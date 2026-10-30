@@ -79,7 +79,9 @@ Requirements:
 
 **Domain fit note:** use **`MultiPoint` bbox corners** for `projection.domain`, not a `Polygon` ring — on equal-earth, `geoPath().bounds(polygon)` spans the full frame and Plot never zooms in.
 
-**Performance:** use **simplified** topology (110m scale); consider clipping to facet bbox only if profiling shows cost with many facets.
+**Performance:** use the **50m** Natural Earth topology (`world-atlas/countries-50m.json`, about 740 KB). The 110m file is too coarse once zoomed into a country; the 10m file is about 3.5 MB and still has no roads. Consider clipping to the facet bbox only if profiling shows cost with many facets.
+
+**City names:** bundled Natural Earth 1:50m populated places (`frontend/src/utils/cities-50m.json`, scientific stations removed). `citiesInView` keeps places whose `minZoom` fits the current lon/lat span (with a bias so a world view still shows the largest cities) and caps the count. Labels are drawn under the data dots and ignore pointer events.
 
 **Edge cases:** single point (padding on fit), antimeridian-spanning sets (fit policy TBD), empty facet → message cell.
 
@@ -291,7 +293,7 @@ The first design (reducer view state `mapViewByPlotId`, `SET_MAP_VIEW_BOUNDS` / 
 | Spike | Status |
 |-------|--------|
 | Plot 0.6.17 — `projection` + `Plot.geo` + `Plot.dot` | **Done** |
-| Topology asset — `world-atlas` countries-110m | **Done** |
+| Topology asset — `world-atlas` countries-50m | **Done** |
 | Pan/zoom without filter | **Done** — master's viewport system, per-cell geo axes (§ Map navigation) |
 | Plot projection fit vs d3 `fitExtent` | **Done** — same math (`createProjection` in Plot 0.6.17); map cells render without margins/insets |
 | Antimeridian facet fit | **Open** — manual QA |

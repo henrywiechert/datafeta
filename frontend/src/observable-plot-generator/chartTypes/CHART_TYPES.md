@@ -260,7 +260,7 @@ Grid-level point map (`globalChartType: 'map'`), dispatched from `GRID_PLOT_GENE
 
 **Key Exports:**
 - `generateMapGrid()` — Picks the innermost continuous numeric dimension on X (longitude) and Y (latitude); other discrete dimensions facet via `coordinateFacetedGrid`
-- `buildMapOptions()` — One map cell: `Plot.geo` country outlines under `Plot.dot` points, `projection: { type: 'equal-earth', domain }`
+- `buildMapOptions()` — One map cell: `Plot.geo` country outlines (Natural Earth 50m, via `getWorldCountries`), then `Plot.text` city names for the current view (`citiesInView`, capped), under `Plot.dot` points. `projection: { type: 'equal-earth', domain }`
 
 **Features:**
 - Home view per `chartTypeParams.map.extentMode`: padded data bounds (`data`) or the whole globe (`world`). The projection domain is a MultiPoint of bbox corners (see `boundsToProjectionDomain` in `utils/mapUtils.ts`).

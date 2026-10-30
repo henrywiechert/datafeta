@@ -48,9 +48,11 @@ describe('buildMapOptions', () => {
 
     expect((opts.projection as any)?.type).toBe('equal-earth');
     expect((opts.projection as any)?.domain?.geometry?.type).toBe('MultiPoint');
-    expect(opts.marks).toHaveLength(2);
-    expect((opts.marks as any[])[0].type).toBe('geo');
-    expect((opts.marks as any[])[1].type).toBe('dot');
+    const marks = opts.marks as any[];
+    expect(marks.map((m) => m.type)).toEqual(['geo', 'text', 'dot']);
+    expect(marks[1].data.map((c: { name: string }) => c.name)).toContain('New York');
+    expect(marks[1].opts.pointerEvents).toBe('none');
+    expect(marks[2].data).toHaveLength(SAMPLE_ROWS.length);
     expect(opts.caption).toBeUndefined();
     expect((opts as any).__mapAspectRatio).toBeGreaterThan(0);
     expect((opts as any).__hideExternalAxes).toBe(true);

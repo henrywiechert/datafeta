@@ -32,6 +32,7 @@ import {
   resolveMapProjectionDomain,
 } from '../../utils/mapUtils';
 import { computeProjectedAspectRatioForBounds, projectedViewAxisRange } from '../../utils/mapProjectionFit';
+import { citiesInView } from '../../utils/mapCities';
 import { applyScatterPointBudget } from './scatterChart';
 import { cellViewportKey, declareViewportAxis } from '../viewport/chartViewport';
 import type { ChartViewport, ViewportRange } from '../viewport/chartViewport';
@@ -235,19 +236,36 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
     dotConfig.strokeWidth = 1.5;
   }
 
+  const cities = citiesInView(renderedView);
+  const marks: Plot.PlotOptions['marks'] = [
+    Plot.geo(world, {
+      stroke: T.textMuted,
+      strokeOpacity: outlineOpacity,
+      fill: 'none',
+    }),
+  ];
+  if (cities.length > 0) {
+    marks.push(Plot.text(cities, {
+      x: 'lon',
+      y: 'lat',
+      text: 'name',
+      fontSize: 10,
+      fill: T.textMuted,
+      stroke: T.chartPlotBg,
+      strokeWidth: 3,
+      textAnchor: 'middle',
+      dy: -6,
+      pointerEvents: 'none',
+    }));
+  }
+  marks.push(Plot.dot(budgeted, dotConfig));
+
   const plotOptions: Plot.PlotOptions = {
     projection: {
       type: DEFAULT_PROJECTION,
       domain: projectionDomain,
     },
-    marks: [
-      Plot.geo(world, {
-        stroke: T.textMuted,
-        strokeOpacity: outlineOpacity,
-        fill: 'none',
-      }),
-      Plot.dot(budgeted, dotConfig),
-    ],
+    marks,
     r: { type: 'identity' } as any,
   };
 

@@ -106,7 +106,7 @@ stays small almost everywhere, so the few points from an error burst stand out a
   home view resets it.
 - With longitude/latitude on both axes but another chart type, DataSlicer shows a hint suggesting Map.
 
-Country outlines: [Natural Earth](https://www.naturalearthdata.com/) (public domain), via `world-atlas`.
+Country outlines and city names: [Natural Earth](https://www.naturalearthdata.com/) 1:50 million (public domain). A wide view shows the largest cities; zooming in shows more.
 
 ---
 

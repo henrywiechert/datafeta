@@ -2,7 +2,7 @@
 import { feature } from 'topojson-client';
 import type { Feature, FeatureCollection, MultiPoint } from 'geojson';
 import type { Topology } from 'topojson-specification';
-import countries110m from 'world-atlas/countries-110m.json';
+import countries50m from 'world-atlas/countries-50m.json';
 import { Field, MapViewBounds } from '../types';
 
 const LON_NAME = /\b(long|lon|lng|longitude)\b/i;
@@ -171,13 +171,13 @@ export function computeMapAspectRatioForBounds(
 
 export function getWorldCountries(): FeatureCollection {
   if (!cachedWorldCountries) {
-    const topology = countries110m as unknown as Topology;
+    const topology = countries50m as unknown as Topology;
     cachedWorldCountries = feature(topology, topology.objects.countries) as FeatureCollection;
   }
   return cachedWorldCountries;
 }
 
-export const MAP_ATTRIBUTION = 'Map outlines © Natural Earth';
+export const MAP_ATTRIBUTION = 'Country outlines and city names © Natural Earth';
 
 /** Plot id for a single (non-faceted) map cell. */
 export const MAP_SINGLE_PLOT_ID = 'map';
