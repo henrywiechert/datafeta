@@ -91,6 +91,25 @@ stays small almost everywhere, so the few points from an error burst stand out a
 
 ---
 
+## Map
+
+**Best for:** where rows are, given longitude and latitude columns.
+
+- Place a numeric **longitude** Dimension on X and a numeric **latitude** Dimension on Y (both
+  continuous), then choose **Map** as the chart type. Each row becomes a point over country outlines.
+- Color, Size, Shape and Tooltip work as in a scatter plot. Discrete Dimensions on the shelves become
+  facets; each facet is its own map.
+- The map button's menu sets the **home view**: **Fit to data** (each map frames its own points) or
+  **Full world**.
+- **Pan and zoom:** drag to pan, Alt + wheel (Cmd + wheel on Mac) to zoom, double-click to go back to
+  the home view. Each facet pans on its own. The view is not saved with the sheet, and changing the
+  home view resets it.
+- With longitude/latitude on both axes but another chart type, DataSlicer shows a hint suggesting Map.
+
+Country outlines: [Natural Earth](https://www.naturalearthdata.com/) (public domain), via `world-atlas`.
+
+---
+
 ## Overriding the chart type
 
 In the **Properties** panel → **Chart Type**, use the dropdown to force a specific type. Choosing **Auto** returns control to DataSlicer's automatic selection.

@@ -11,11 +11,14 @@ Locked product and technical decisions for the **point map** chart type. Impleme
 | 1 | **MVP scope** | **Point map only** (lon/lat rows + encodings). Choropleth, routes, H3/geohash → later. |
 | 2 | **Axis UX** | **Generic X/Y shelves**; user selects chart type **`map`**. No dedicated geo-only shelf UI in MVP. |
 | 3 | **Lon/lat convention** | **Enforce X = longitude, Y = latitude.** Validation error if types/ranges fail; no auto-swap. |
-| 4 | **Basemap** | **Vector outline basemap** (bundled world/country polygons). **No raster tiles**, no third-party tile API, no API keys in MVP. |
+| 4 | **Basemap** | **Vector outline basemap** (bundled world/country polygons). **No raster tiles**, no third-party tile API, no API keys in MVP. Later: optional raster tiles from a **tile URL template in backend config/env, off by default** (requires a Mercator projection). |
 | 5 | **Facet extent** | **Fit projection domain per facet** to that facet’s points (shared projection *type*, independent *bounds* per cell). |
 | 6 | **Non-map chart types** | If axes look like geo (lon/lat continuous pair) but chart type is **not** `map` (e.g. auto → scatter), **show a warning** — do not block rendering. |
-| 7 | **Map zoom / brush** | **No filter-from-map in MVP** (no bbox brush → filter pipeline). Pan/zoom for navigation only is in scope if cheap; otherwise static extent per facet. |
+| 7 | **Map interaction split** | **Phase 1:** pan/zoom for **navigation only** (explore the viewport; no filter/query side effects). **No bbox brush → filter** until Phase 2. |
 | 8 | **Observable Plot** | Stay on **`@observablehq/plot` ^0.6.17**; no version bump for this feature. Verify at implementation time that `projection` + `Plot.geo` + positioned marks meet MVP needs. |
+| 9 | **Map view state** | Pan/zoom lives in the chart area's **`ViewportController`**, like every other chart's viewport: **not persisted**, **not undoable**, reset when the home extent changes. Saved **`extentMode`** (`data` \| `world`) sets the **home** view only. |
+| 10 | **Gestures** | **Same as every other chart:** drag pans, Alt+wheel (Cmd+wheel on Mac) zooms, double-click resets, WASD on the hovered cell. Each facet cell pans **independently**; independent per-cell views exist for maps only. |
+| 11 | **Next steps** | **Choropleth next** (world countries + admin-1, matched by ISO codes plus common English names). Other geo inputs afterwards, region keys first, then ClickHouse `Point`, WKT/GeoJSON, H3/geohash — **converted in backend SQL per connector**, frontend keeps receiving lon/lat or region keys. |
 
 ---
 
@@ -23,8 +26,9 @@ Locked product and technical decisions for the **point map** chart type. Impleme
 
 - User puts **one continuous dimension on X (longitude)** and **one on Y (latitude)**.
 - **`globalChartType: 'map'`** renders a **grid-level chart** (like `heatmap`): **country/coastline outlines** under **point marks** per row, with existing channels (color, size, shape, label, tooltip, facet background).
-- **Faceting**: discrete dimensions on shelves become row/column facets via `planFacets` → `coordinateFacetedGrid`; each facet cell is its own map with **extent fit to that cell’s data**.
+- **Faceting**: discrete dimensions on shelves become row/column facets via `planFacets` → `coordinateFacetedGrid`; each facet cell is its own map with **extent fit to that cell’s data** (or full world when `extentMode: 'world'`).
 - **Shared encodings across facets**: color and size domains match heatmap/scatter faceting (global domain from full dataset, local filter per cell).
+- **Home vs view**: `extentMode` + data bounds define the **home** projection domain. Optional pan/zoom moves to a **view** domain per cell without changing filters or saved config.
 
 Lat/lng on axes define **where each row is drawn**. Choropleth (region polygons filled by measure) and user-supplied region keys are **phase 2+**; MVP outlines are **context only** (fixed geometry, not driven by data).
 
@@ -42,6 +46,7 @@ Lat/lng on axes define **where each row is drawn**. Choropleth (region polygons 
 | CRS | **WGS84** assumed; no reprojection in MVP. |
 | Overlays | Disable regression / MA overlays for `map`. |
 | Basemap | **`Plot.geo`** (or equivalent) with bundled **TopoJSON/GeoJSON**; same `projection` as data points. |
+| Pan/zoom | **Client-side only** — master's viewport system (`ViewportController`, `useViewportGestures`, CSS preview); the cell narrows its projection `domain` and re-renders; **no query refetch**, **no cache invalidation**. |
 
 **Why grid-level:** Two continuous dims today auto-resolve to **scatter** per cell. Map is projection + outline layer + per-facet bounds—not a scatter variant.
 
@@ -64,26 +69,30 @@ Lat/lng on axes define **where each row is drawn**. Choropleth (region polygons 
 
 Requirements:
 
-- **Bundled** simplified world map (countries and/or land mask)—e.g. Natural Earth–style topology, shipped as TopoJSON/GeoJSON in `frontend` (exact asset TBD in spike).
+- **Bundled** simplified world map (countries and/or land mask)—e.g. Natural Earth–style topology, shipped as TopoJSON/GeoJSON in `frontend`.
 - Rendered with Observable Plot **`projection`** + **`Plot.geo`** beneath **`Plot.dot`** (points on top).
-- **Attribution** in UI or chart footer (dataset license, e.g. Natural Earth / OpenStreetMap-derived—match chosen asset).
+- **Attribution** in UI or chart footer (dataset license, e.g. Natural Earth — match chosen asset).
 - **No runtime fetch** of basemap per session in MVP (avoid CDN dependency and flash); optional lazy load later.
 - Outline style: stroke only (no fill), neutral color (e.g. light gray), low opacity so points read clearly.
 
-**Projection (MVP):** single global default (e.g. `equal-earth` or `mercator`); user-selectable projection → phase 2. Per-facet **domain fit** to data bounds; outline geometry clips to visible projection as Plot handles.
+**Projection (MVP):** single global default (`equal-earth`); user-selectable projection → phase 2. Per-facet **domain fit** to data bounds (or `Sphere` in world mode); outline geometry clips to visible projection as Plot handles.
 
-**Performance:** use **simplified** topology (110m or 50m scale, not 10m); consider clipping to facet bbox only if profiling shows cost with many facets.
+**Domain fit note:** use **`MultiPoint` bbox corners** for `projection.domain`, not a `Polygon` ring — on equal-earth, `geoPath().bounds(polygon)` spans the full frame and Plot never zooms in.
 
-**Edge cases:** single point (padding on fit), antimeridian-spanning sets (fit policy TBD in spike), empty facet → `messageOptions` empty cell.
+**Performance:** use **simplified** topology (110m scale); consider clipping to facet bbox only if profiling shows cost with many facets.
+
+**Edge cases:** single point (padding on fit), antimeridian-spanning sets (fit policy TBD), empty facet → message cell.
 
 ---
 
 ## Faceting
 
 - Reuse `coordinateFacetedGrid` + `FacetCellContext`
-- **Per facet:** filter rows → compute lon/lat bounds → set projection `domain` (or equivalent fit) for that cell; draw same outline dataset under facet’s projection
+- **Per facet:** filter rows → compute lon/lat bounds → set projection `domain` for that cell; draw same outline dataset under facet’s projection
+- **Pan/zoom:** each facet cell has an **independent** view (viewport keys `${column}@${plotId}`)
 - **Across facets:** shared color/size scales from full `queryResult.rows` (same as heatmap)
 - Facet labels: existing `facetLabelUtils`
+- **Facet zoom dialog** (`FacetZoomDialog`): shows the cell's current view; no gestures inside the dialog (same as other charts)
 
 ---
 
@@ -93,7 +102,7 @@ When **all** of:
 
 - `globalChartType` is null or a non-map type, and
 - resolved pair is continuous × continuous on X/Y, and
-- fields pass a light **geo heuristic** (e.g. column name contains `lon`/`lng`/`long`/`latitude`/`lat`, or user flagged column cast)—optional heuristic,
+- fields pass a light **geo heuristic** (e.g. column name contains `lon`/`lng`/`long`/`latitude`/`lat`),
 
 show non-blocking banner: *“Longitude/latitude on both axes; Cartesian scatter may be misleading—try Map chart type.”*
 
@@ -101,75 +110,194 @@ Heuristic details can be minimal in MVP; warning must not fire on every continuo
 
 ---
 
-## Interactions (MVP)
+## Interactions
 
-| Feature | MVP |
-|---------|-----|
+### Phase 1 (MVP)
+
+| Feature | Phase 1 |
+|---------|---------|
 | Tooltip, legend, color/size/shape | Yes |
 | Facet background | Yes |
-| Map pan/zoom | Optional (navigation only) |
+| Extent mode toggle (`data` / `world`) | Yes — sets **home** view |
+| Map pan/zoom | **Yes** — navigation only, transient per cell |
 | Brush / zoom → filter | **No** |
 | Cross-filter click | **No** (unless already free via tooltips) |
 | Data labels | Same sampling rules as scatter; may defer if cluttered |
 
+### Phase 2+ (does not conflict with Phase 1 nav)
+
+| Feature | Phase | Notes |
+|---------|-------|-------|
+| Map brush → bbox **filter** | 2 | Separate interaction mode from nav pan/zoom; writes a `Filter`, not view state |
+| Projection picker | 2 | Changes projection *type*; nav zoom still applies on top |
+| Choropleth / raster tiles | 2 | Same projection stack; more marks/layers |
+| Zoom-aware re-fetch / clustering | 3 | May *listen* to view bounds; optional backend detail — not required for Phase 1 nav |
+
+**Critical product line:** navigation zoom changes **what you see**; filter brush (Phase 2) changes **which rows are in the dataset**. Phase 1 must never dispatch filter actions from pan/zoom.
+
 ---
 
-## `chartTypeParams` (saved config)
+## Map navigation — Phase 1 (implemented)
 
-Extend state (names tentative):
+### Gestures
+
+Master's viewport gestures, unchanged (`useViewportGestures`, `useViewportKeyboard`):
+
+| Input | Action |
+|-------|--------|
+| **Drag** (primary button) | Pan |
+| **Alt + wheel** (Cmd + wheel on Mac) | Zoom toward the pointer |
+| **Double-click** | Reset the cell to its home view |
+| **WASD** (cell hovered) | Pan / zoom the hovered cell |
+| Plain wheel | Scrolls the grid, as elsewhere |
+
+The toolbar's zoom reset clears every cell. Brush is disabled for `map`, so no bbox selection.
+
+### Home extent
+
+Derived from saved `chartTypeParams.map.extentMode`:
+
+- **`data`:** padded lon/lat bounds of that cell’s rows (`computeGeoBounds` + `boundsToProjectionDomain`)
+- **`world`:** `{ type: 'Sphere' }` + world aspect ratio; pan/zoom bounds are the full WGS84 extent
+
+Changing `extentMode` clears the map views; removing the lon/lat field drops its views (stale-key filter in `useViewportController`).
+
+### Limits
+
+Master's `viewportMath`: the view stays inside the cell's home bounds (zooming out stops at home), and the minimum span is a millionth of the bounds.
+
+### How it fits the viewport system
+
+```mermaid
+flowchart LR
+  mapGen["mapChart: geo viewport axes, keys lon@plotId / lat@plotId"] --> apply["applyChartViewport: bounds + natural only"]
+  gestures["useViewportGestures: drag, Alt-wheel, dblclick, WASD"] --> ctrl["ViewportController: per-key ranges"]
+  ctrl -->|committed| mapGen
+  ctrl -->|live| preview["useViewportPreview: CSS transform"]
+  gestures -->|"axisFrame"| frame["geo.svgRange from the cell's fitted projection"]
+```
+
+- **Viewport axes:** `buildMapOptions` declares x (lon) and y (lat) with `geo` set, under per-cell keys `cellViewportKey(column, plotId)` (`'longitude@map-r0-c1'`). The extent is the home bounds. Per-cell keys make facets independent without changing the controller, and `resolveCellViewportAxes` / `lockedViewportAxes` ignore `independentDomains` for geo axes.
+- **Projection domain:** the cell reads its own viewport entries and sets `projection.domain` to the clamped view (`boundsToProjectionDomain`). `applyChartViewport` (now also run for grid-level chart types) only fills in `bounds`/`natural` for geo axes and never writes an x/y scale domain.
+- **Pixel ↔ coordinate:** projected plots have no x/y scale, so the axis declaration carries `geo.svgRange(width, height)`: an equal-earth projection fitted to the rendered domain like Plot does (`projectedViewAxisRange`; map cells have no margins). x is measured along the view's middle latitude and y along its middle longitude, a linear approximation per axis that's exact for x along that parallel and close at regional zoom. `geo.rendered` gives the preview the view the SVG was drawn with. Keeping `d3-geo` out of the viewport modules also keeps them loadable in Jest.
+- **Domain fit:** bounds spanning the equator add the side meridians' equator points to the MultiPoint domain; with corners only, equal-earth's bulge at the equator fell outside the fit.
+- **Cell sizing:** `__mapAspectRatio` stays the home view's ratio while zoomed; Plot fits the view inside, so the grid doesn't resize on every commit.
+- **No axis gutters:** map cells set `__hideExternalAxes`.
+
+---
+
+## State model
+
+### Persisted (`chartTypeParams.map`)
 
 ```ts
 map: {
+  extentMode: 'data' | 'world';   // home view — implemented
   // phase 2: projection?: string;
   outlineOpacity?: number;
-  fitPadding?: number;    // degrees or ratio — TBD in spike
+  fitPadding?: number;
 }
 ```
 
-Bump saved-config schema version when added.
+### Transient (not in `chartTypeParams`, not in sheet export, not undoable)
+
+The chart area's `ViewportController` (`ChartGrid/viewport/viewportController.ts`) holds one range per viewport key; map cells use `lon@plotId` / `lat@plotId`. It lives outside React context and is never persisted.
+
+---
+
+## `chartTypeParams` vs view state (summary)
+
+| Setting | Stored where | Affects query? |
+|---------|--------------|----------------|
+| `extentMode` | `chartTypeParams.map` (saved) | No |
+| Pan/zoom view | `ViewportController` (transient, per cell key) | No |
+| Phase 2 bbox brush filter | `Filter` / filter tier | Yes |
 
 ---
 
 ## Phasing
 
-### Phase 1 — MVP (this doc)
+### Phase 1 — MVP
 
-- Point map, WGS84, X=lon Y=lat, **bundled vector outlines**, per-facet fit
+**Shipped:**
+
+- Point map, WGS84, X=lon Y=lat, bundled vector outlines (`world-atlas` + `Plot.geo`)
+- Per-facet fit; `extentMode` toggle (`data` / `world`)
 - Channels + faceting + query `rawRows` + scatter budgets
 - Registry + `isAllowed` + geo scatter warning
-- Plot 0.6.17 spike: `projection` + `Plot.geo` + dots
+- Brush disabled for `map` chart type
+- **Navigation pan/zoom** on master's viewport system, independent per facet (§ Map navigation)
 
-### Phase 2
+**Remaining (Phase 1):**
 
-- Choropleth (region key + measure + join to same or richer geometry)
-- Map brush → bbox filter; projection picker
-- Optional **raster tile** basemap (provider + API key) for users who want street/satellite detail
-- Stronger geo column detection / ClickHouse geo types
+- Manual QA on antimeridian facets (if needed)
+
+### Phase 2 (one plan each, in this order)
+
+1. **Choropleth:** world countries and admin-1 regions filled by a measure; region values matched by ISO codes plus common English names.
+2. **Backend geo inputs:** region keys first, then ClickHouse `Point`, WKT/GeoJSON, H3/geohash, converted to lon/lat or region keys in backend SQL per connector.
+3. **Optional raster tiles:** tile URL template in backend config/env, off by default; needs a Mercator projection.
+
+Not yet scheduled:
+
+- **Map brush → bbox filter** (distinct from nav pan/zoom; toolbar toggle or modifier gesture)
+- Projection picker
 
 ### Phase 3
 
 - Clustering, density on map, routes, non-WGS84
+- Optional zoom-aware backend detail (re-aggregate or fetch when view bounds cross threshold)
 
 ---
 
-## Testing (MVP)
+## Navigation pan/zoom — tests and manual QA
+
+The first design (reducer view state `mapViewByPlotId`, `SET_MAP_VIEW_BOUNDS` / `RESET_MAP_VIEW`, own bbox math, d3-zoom in the renderer) was **replaced** by the viewport integration in § Map navigation and not ported from the `geodata` branch.
+
+**Automated:**
+
+- `chartViewport.test.ts` — geo axes get bounds/natural but no scale domain; cell key helpers
+- `mapChart.test.ts` — per-cell keys, viewport narrows the domain, other cells' entries ignored, home aspect ratio kept
+- `useViewportPreview.test.ts` — `axisFrame` falls back to `geo.svgRange`
+- `useViewportGestures.test.tsx` — geo axes ignore `independentDomains`; drag pans the cell keys
+- `useViewportController.test.ts` — cell keys survive the stale filter; extent change clears them
+- `mapProjectionFit.test.ts` — `projectedViewAxisRange`
+
+**Manual checklist:**
+
+- GB-only data: home = region; Alt+wheel zooms toward the pointer; drag pans; double-click restores home
+- `world` mode: home = full globe; can zoom into a region; reset restores the globe; first zoom step doesn't jump
+- 2×2 facet grid: drag, Alt+wheel and double-click act on one cell only; WASD moves the hovered cell
+- CSS preview during a drag looks acceptable (it is a linear stretch; the commit redraws exactly)
+- Tooltips still work after pan/zoom
+- Extent toggle resets the views; the toolbar zoom reset clears them
+- Saved sheet reload does not restore pan/zoom
+
+---
+
+## Testing (MVP overall)
 
 - Golden: `isAllowed`, view grain, query fields for map type
 - Render: cities fixture, empty facet, single point, 2×2 facets
 - Warning: lon/lat + scatter does not block; map type clears warning
+- Extent: `data` vs `world` domain and aspect ratio
+- Nav: see § Navigation pan/zoom — tests and manual QA
 - Manual: outlines visible at world/regional zoom, facet fit with disparate regions, bundle size acceptable
 
 ---
 
-## Open implementation spikes (not blocking decisions)
+## Resolved spikes
 
-1. Plot **0.6.17** — confirm `projection`, `Plot.geo`, and `Plot.dot` in one plot.
-2. **Topology asset** — which file (Natural Earth TopoJSON vs world-atlas), simplification level, license string for attribution, gzip size in bundle.
-3. **Antimeridian** fit when facet spans Pacific.
-4. **Pan/zoom** without filter: update projection domain + redraw geo layer, or defer to static maps in MVP.
+| Spike | Status |
+|-------|--------|
+| Plot 0.6.17 — `projection` + `Plot.geo` + `Plot.dot` | **Done** |
+| Topology asset — `world-atlas` countries-110m | **Done** |
+| Pan/zoom without filter | **Done** — master's viewport system, per-cell geo axes (§ Map navigation) |
+| Plot projection fit vs d3 `fitExtent` | **Done** — same math (`createProjection` in Plot 0.6.17); map cells render without margins/insets |
+| Antimeridian facet fit | **Open** — manual QA |
 
 ---
 
 ## Reference
 
-Prior discussion captured exploratory options (including raster tiles); **decision #4 is now vector outlines**. This file is the source of truth.
+Prior discussion captured exploratory options (including raster tiles); **decision #4 is vector outlines**, with configurable tiles as a later option. Navigation pan/zoom is **in Phase 1** (implemented); choropleth is next. This file is the source of truth.

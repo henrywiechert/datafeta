@@ -115,6 +115,10 @@ export const TABLE_MEASURE_BAND_ROW_PX = 28;
 // floor both for that fill (below it the grid scrolls) and for manual resize.
 export const HEATMAP_MIN_CELL_SIZE_PX = 4;
 
+// Map chart minimum track sizes when using flexible (fr) grid sizing
+export const MAP_MIN_WIDTH_PX = 200;
+export const MAP_MIN_HEIGHT_PX = 120;
+
 // Gridline resize handles. These draw themselves with raw inline styles (they
 // sit on absolutely positioned gridlines), so they take var() strings rather
 // than sx palette keys. Colors come from layoutTokens so a gridline handle
@@ -159,6 +163,7 @@ export const SIZE_DEFAULTS_BY_CHART_TYPE: Record<UserChartType, number> = {
   cdf: 2,
   density: 2,
   heatmap: 40,  // Cells fill their band; size is not user-tweaked.
+  map: 5,       // Dot radius on projected map
   'table-refactor': 8, // Symbol radius (px); ~π·8² ≈ 200 area, matching legacy default mark.
 };
 

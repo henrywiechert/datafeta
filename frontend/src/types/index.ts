@@ -103,6 +103,8 @@ export type {
   DataLabelMode,
   UserChartType,
   DensityParams,
+  MapExtentMode,
+  MapViewBounds,
   FieldOverrideState,
   QueryOptimizationSettings,
 } from './field';

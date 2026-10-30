@@ -13,6 +13,9 @@
  *   declared axis with the viewport range, clamped to those bounds.
  * - Gesture handlers read the declaration back from the cell options
  *   (`getViewportAxes`) to know which axes are pannable and how far.
+ * - Maps declare `geo` axes under per-cell keys (`cellViewportKey`), so each
+ *   facet pans on its own, and set their projection domain from the viewport
+ *   themselves; `applyChartViewport` only fills in their bounds.
  */
 import type * as Plot from '@observablehq/plot';
 import { epochUnitToPreciseDate } from '../../datetime/datetimeDisplayFormat';
@@ -41,11 +44,34 @@ export interface ViewportAxisInfo {
   bounds?: ViewportRange;
   /** The axis domain before the viewport was applied; set by applyChartViewport. */
   natural?: ViewportRange;
+  /**
+   * Axis of a projected map (longitude on x, latitude on y). The chart applies
+   * the viewport to its projection itself, and since a projection has no x/y
+   * scale, it also supplies the geometry the gestures and the preview need.
+   */
+  geo?: {
+    /** Range this plot was rendered with. */
+    rendered: ViewportRange;
+    /** SVG units [start, end] of `rendered` along the axis, on a width×height plot. */
+    svgRange(width: number, height: number): [number, number] | null;
+  };
 }
 
 export type ViewportAxes = Partial<Record<ViewportAxis, ViewportAxisInfo>>;
 
 const VIEWPORT_KEY = '__viewport';
+const CELL_KEY_SEPARATOR = '@';
+
+/** Viewport key of an axis that pans per cell (map facets) instead of per column. */
+export function cellViewportKey(column: string, cellId: string): string {
+  return `${column}${CELL_KEY_SEPARATOR}${cellId}`;
+}
+
+/** Result column of a viewport key: the key itself unless it is a cell key. */
+export function viewportKeyColumn(key: string): string {
+  const at = key.lastIndexOf(CELL_KEY_SEPARATOR);
+  return at < 0 ? key : key.slice(0, at);
+}
 
 export function declareViewportAxis(
   options: Plot.PlotOptions,
@@ -139,6 +165,7 @@ export function applyChartViewport(
       info.temporal = temporal;
       const natural = domainExtent((plot.options as any)[axis]?.domain);
       info.natural = natural ? { min: natural[0], max: natural[1] } : bounds;
+      if (info.geo) continue;
 
       const range = viewport?.[info.column];
       if (!range) continue;

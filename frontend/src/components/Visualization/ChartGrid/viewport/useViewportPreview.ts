@@ -232,14 +232,16 @@ export function useViewportPreview({
       const info = axes[axis];
       if (!info) continue;
       const live = ctrl.get(info.column) ?? info.natural;
-      // The domain the CURRENT svg was drawn with (it may predate `opts`).
-      const extent = domainExtent((plotElement as any).scale?.(axis)?.domain);
-      const frame = axisFrame(plotElement, axis);
+      // The domain the CURRENT svg was drawn with (it may predate `opts`); a
+      // projected map has no scale domain and reports its rendered view.
+      const drawn = domainExtent((plotElement as any).scale?.(axis)?.domain);
+      const extent = drawn ? { min: drawn[0], max: drawn[1] } : info.geo?.rendered;
+      const frame = axisFrame(plotElement, axis, opts);
       if (!live || !extent || !frame) continue;
       t[axis] = axisPreviewTransform(
         frame.r0 / frame.scale,
         frame.r1 / frame.scale,
-        { min: extent[0], max: extent[1] },
+        extent,
         live,
       );
     }

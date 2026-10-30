@@ -171,6 +171,7 @@ export function computeChartConfigHash(config: ChartAffectingConfig): string {
     String(config.lineColorMode || 'alongPath'),
     String(config.lineSeriesLabels || 'off'),
     String(config.distributionVariant || 'tick-strip'),
+    String(config.mapExtentMode || 'data'),
     String(config.tablePage ?? 0),
     String(config.tablePageSize ?? 0),
     JSON.stringify(config.independentDomains || {}),

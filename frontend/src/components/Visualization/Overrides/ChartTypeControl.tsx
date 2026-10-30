@@ -7,10 +7,11 @@ import ScatterPlotIcon from '@mui/icons-material/ScatterPlot';
 import BarChartIcon from '@mui/icons-material/BarChart';
 import PieChartIcon from '@mui/icons-material/PieChart';
 import GridOnIcon from '@mui/icons-material/GridOn';
+import PublicIcon from '@mui/icons-material/Public';
 import AutoModeIcon from '@mui/icons-material/AutoMode';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import SvgIcon, { SvgIconProps } from '@mui/material/SvgIcon';
-import { DistributionVariant, LineVariant, UserChartType } from '../../../types';
+import { DistributionVariant, LineVariant, MapExtentMode, UserChartType } from '../../../types';
 import { T } from '../../../theme/tokens';
 
 const TickStripIcon: React.FC<SvgIconProps> = (props) => (
@@ -121,6 +122,10 @@ interface ChartTypeControlProps {
   onLineVariantChange?: (variant: LineVariant) => void;
   distributionVariant?: DistributionVariant;
   onDistributionVariantChange?: (variant: DistributionVariant) => void;
+  /** Map extent when globalChartType is 'map'. */
+  mapExtentMode?: MapExtentMode;
+  /** Called when the user picks data vs world extent from the map popover. */
+  onMapExtentModeChange?: (mode: MapExtentMode) => void;
 }
 
 const ChartTypeControl: React.FC<ChartTypeControlProps> = ({
@@ -131,8 +136,11 @@ const ChartTypeControl: React.FC<ChartTypeControlProps> = ({
   onLineVariantChange,
   distributionVariant = 'tick-strip',
   onDistributionVariantChange,
+  mapExtentMode = 'data',
+  onMapExtentModeChange,
 }) => {
   const [distributionMenuAnchor, setDistributionMenuAnchor] = React.useState<HTMLElement | null>(null);
+  const [mapExtentMenuAnchor, setMapExtentMenuAnchor] = React.useState<HTMLElement | null>(null);
 
   const handleChange = (_event: React.MouseEvent<HTMLElement>, newValue: string | null) => {
     if (newValue === 'auto' || newValue === null) {
@@ -152,6 +160,7 @@ const ChartTypeControl: React.FC<ChartTypeControlProps> = ({
   const value = chartType === 'line' && lineVariant === 'area' ? 'area' : (chartType ?? 'auto');
   const isAuto = value === 'auto';
   const effectiveDistributionSelected = value === 'tick' || (isAuto && autoSelectedType === 'tick');
+  const effectiveMapSelected = value === 'map' || (isAuto && autoSelectedType === 'map');
 
   const openDistributionMenu = (event: React.MouseEvent<HTMLElement>) => {
     event.preventDefault();
@@ -166,6 +175,21 @@ const ChartTypeControl: React.FC<ChartTypeControlProps> = ({
   const handleDistributionVariantSelect = (variant: DistributionVariant) => {
     onDistributionVariantChange?.(variant);
     closeDistributionMenu();
+  };
+
+  const openMapExtentMenu = (event: React.MouseEvent<HTMLElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setMapExtentMenuAnchor(event.currentTarget);
+  };
+
+  const closeMapExtentMenu = () => {
+    setMapExtentMenuAnchor(null);
+  };
+
+  const handleMapExtentModeSelect = (mode: MapExtentMode) => {
+    onMapExtentModeChange?.(mode);
+    closeMapExtentMenu();
   };
 
   const getAutoHighlightSx = (buttonValue: UserChartType) =>
@@ -323,6 +347,40 @@ const ChartTypeControl: React.FC<ChartTypeControlProps> = ({
               <GridOnIcon sx={{ fontSize: 16 }} />
             </Tooltip>
           </ToggleButton>
+          <ToggleButton value="map" aria-label="map chart" sx={getAutoHighlightSx('map')}>
+            <Tooltip
+              title={(
+                <>
+                  <ExperimentalBadge /><br/>
+                  Map<br/>
+                  Longitude on <b>X</b>, latitude on <b>Y</b>.<br/>
+                  Open the menu to pick <b>Fit to data</b> or <b>Full world</b>.
+                </>
+              )}
+              placement="top"
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', position: 'relative' }}>
+                <PublicIcon sx={{ fontSize: 16 }} />
+                {onMapExtentModeChange && (
+                  <span
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                    }}
+                    onClick={openMapExtentMenu}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      marginLeft: 1,
+                      opacity: effectiveMapSelected ? 0.95 : 0.7,
+                    }}
+                  >
+                    <ArrowDropDownIcon sx={{ fontSize: 12 }} />
+                  </span>
+                )}
+              </span>
+            </Tooltip>
+          </ToggleButton>
           {/* The table is auto-only (Tableau-style): there is no manual table
               button. The all-discrete shape auto-resolves to the table; adding a
               continuous field switches auto-selection to the right chart. */}
@@ -346,6 +404,27 @@ const ChartTypeControl: React.FC<ChartTypeControlProps> = ({
             onClick={() => handleDistributionVariantSelect('box-plot')}
           >
             Box-Plot
+          </MenuItem>
+        </Menu>
+        <Menu
+          anchorEl={mapExtentMenuAnchor}
+          open={Boolean(mapExtentMenuAnchor)}
+          onClose={closeMapExtentMenu}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+          transformOrigin={{ vertical: 'top', horizontal: 'center' }}
+          MenuListProps={{ dense: true, 'aria-label': 'Map extent modes' }}
+        >
+          <MenuItem
+            selected={mapExtentMode === 'data'}
+            onClick={() => handleMapExtentModeSelect('data')}
+          >
+            Fit to data
+          </MenuItem>
+          <MenuItem
+            selected={mapExtentMode === 'world'}
+            onClick={() => handleMapExtentModeSelect('world')}
+          >
+            Full world
           </MenuItem>
         </Menu>
       </Box>

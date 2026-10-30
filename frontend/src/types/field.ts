@@ -92,7 +92,7 @@ export interface MeasureGroup {
 
 // Per-field chart override configuration
 export type DataLabelMode = 'inherit' | 'on' | 'off';
-export type UserChartType = 'line' | 'scatter' | 'tick' | 'bar' | 'gantt' | 'cdf' | 'density' | 'pie' | 'table-refactor' | 'heatmap';
+export type UserChartType = 'line' | 'scatter' | 'tick' | 'bar' | 'gantt' | 'cdf' | 'density' | 'pie' | 'table-refactor' | 'heatmap' | 'map';
 
 /** KDE parameters for the density chart type (mirrors overlay density params). */
 export interface DensityParams {
@@ -117,6 +117,12 @@ export type LineColorMode = 'alongPath' | 'bySeries';
 
 /** Direct labelling of line ends with the color category value. */
 export type LineSeriesLabelMode = 'off' | 'end' | 'endInside';
+
+/** Map projection extent: zoom to data bounds or show the full world. */
+export type MapExtentMode = 'data' | 'world';
+
+/** Geographic lon/lat bbox (WGS84) for map home or pan/zoom view overrides. */
+export type MapViewBounds = [lonMin: number, latMin: number, lonMax: number, latMax: number];
 
 export interface FieldOverrideState {
   // Color overrides

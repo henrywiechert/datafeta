@@ -6,7 +6,7 @@ import type { ViewportController } from '../../ChartGrid/viewport/viewportContro
 import { sameChartViewport } from '../../../../observable-plot-generator/viewport/chartViewport';
 import { GridResultModel } from '../../../../observable-plot-generator/gridModel';
 import { OverlayConfig } from '../../../../observable-plot-generator/overlays/types';
-import { Field, FieldOverrideState, UserChartType, Channels, DistributionVariant, LineVariant, DensityParams } from '../../../../types';
+import { Field, FieldOverrideState, UserChartType, Channels, DistributionVariant, LineVariant, DensityParams, MapExtentMode } from '../../../../types';
 import { computeOverrideTargets } from '../../../../observable-plot-generator/utils/fieldOverrides';
 import { detectDefaultUserChartType } from '../../../../observable-plot-generator/helpers/chartTypeResolver';
 import { logOperationTiming } from '../utils';
@@ -51,6 +51,7 @@ interface UseChartGenerationProps {
   lineColorMode?: import('../../../../types').LineColorMode;
   lineSeriesLabels?: import('../../../../types').LineSeriesLabelMode;
   distributionVariant?: DistributionVariant;
+  mapExtentMode?: MapExtentMode;
   /** 0-based page index for the 'table-refactor' chart type pager. */
   tablePage?: number;
   /** Rows-per-page (global user setting) for the 'table-refactor' chart type. */
@@ -98,6 +99,7 @@ export const useChartGeneration = ({
   lineColorMode = 'alongPath',
   lineSeriesLabels = 'off',
   distributionVariant = 'tick-strip',
+  mapExtentMode = 'data',
   tablePage,
   tablePageSize,
   measureValuesSourceFields = [],
@@ -316,6 +318,7 @@ export const useChartGeneration = ({
         lineColorMode,
         lineSeriesLabels,
         distributionVariant,
+        mapExtentMode,
         tablePage,
         tablePageSize,
         measureValuesSourceFields,
@@ -346,6 +349,7 @@ export const useChartGeneration = ({
       const facetPlan = planFacets(context);
       if (
         effectiveGlobalChartType !== 'heatmap' &&
+        effectiveGlobalChartType !== 'map' &&
         !isTablePresentation(effectiveGlobalChartType)
       ) {
         const validation = validateRenderCost(
@@ -407,6 +411,7 @@ export const useChartGeneration = ({
     lineColorMode,
     lineSeriesLabels,
     distributionVariant,
+    mapExtentMode,
     tablePage,
     tablePageSize,
     measureValuesSourceFields,

@@ -162,6 +162,7 @@ export const initialState: VisualizationState = {
     line: { variant: 'line', areaFillOpacity: DEFAULT_AREA_FILL_OPACITY, colorMode: 'alongPath', seriesLabels: 'off' },
     distribution: { variant: 'tick-strip' },
     table: { page: 0 },
+    map: { extentMode: 'data' },
   },
 };
 

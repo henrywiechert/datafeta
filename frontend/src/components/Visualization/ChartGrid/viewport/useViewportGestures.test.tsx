@@ -1,7 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React, { useRef } from 'react';
 import { act, render } from '@testing-library/react';
-import { useViewportGestures } from './useViewportGestures';
+import { lockedViewportAxes, resolveCellViewportAxes, useViewportGestures } from './useViewportGestures';
 import AxisZoomGutter from './AxisZoomGutter';
 import { createViewportController, ViewportController } from './viewportController';
 import { applyChartViewport, declareViewportAxis } from '../../../../observable-plot-generator/viewport/chartViewport';
@@ -338,4 +338,57 @@ describe('useViewportGestures', () => {
     expect(controller.getCommitted()).toEqual({});
   });
 
+});
+
+describe('map (geo) viewport axes', () => {
+  /** A map cell: lon [-180, 180] on x, lat [-90, 90] on y, linear onto a 200x100 svg. */
+  function mapOptions() {
+    const options: any = { projection: { type: 'equal-earth', domain: { type: 'Sphere' } } };
+    declareViewportAxis(options, 'x', {
+      column: 'lon@map',
+      extent: [-180, 180],
+      geo: { rendered: { min: -180, max: 180 }, svgRange: (width) => [0, width] },
+    });
+    declareViewportAxis(options, 'y', {
+      column: 'lat@map',
+      extent: [-90, 90],
+      geo: { rendered: { min: -90, max: 90 }, svgRange: (_width, height) => [height, 0] },
+    });
+    applyChartViewport([{ options }], {});
+    return options;
+  }
+
+  test('stay pannable when the facet axes are independent', () => {
+    const options = mapOptions();
+    const independent = { x: true, y: true };
+    expect(resolveCellViewportAxes(options, independent).map((a) => a.column)).toEqual(['lon@map', 'lat@map']);
+    expect(lockedViewportAxes(options, independent)).toEqual([]);
+  });
+
+  test('drag pans the cell keys through the supplied svg range', () => {
+    jest.useFakeTimers();
+    const controller = createViewportController(50);
+    const plot = makePlotElement();
+    (plot as any).scale = () => undefined;
+    controller.set({ 'lon@map': { min: -90, max: 90 }, 'lat@map': { min: -45, max: 45 } });
+    function MapHarness() {
+      const ref = useRef<HTMLDivElement>(null);
+      useViewportGestures({ wrapperRef: ref, options: mapOptions(), getPlotElement: () => plot, controller });
+      return (
+        <div ref={ref}>
+          <div ref={(el) => { if (el && !el.contains(plot)) el.appendChild(plot); }} />
+        </div>
+      );
+    }
+    render(<MapHarness />);
+
+    act(() => { plot.dispatchEvent(pointer('pointerdown', { clientX: 100, clientY: 50 })); });
+    act(() => { document.dispatchEvent(pointer('pointermove', { clientX: 120, clientY: 60 })); });
+    act(() => { document.dispatchEvent(pointer('pointerup', { clientX: 120, clientY: 60 })); });
+
+    // 20px of 200px across a 180° live span = -18°; 10px down of 100px across 90° = +9°.
+    expect(controller.get('lon@map')).toEqual({ min: -108, max: 72 });
+    expect(controller.get('lat@map')).toEqual({ min: -36, max: 54 });
+    jest.useRealTimers();
+  });
 });

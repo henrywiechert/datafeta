@@ -23,6 +23,7 @@ import {
   PLOT_MIN_PX,
 } from './chartColumnLayout';
 import FacetLimitDialog from '../FacetLimitDialog';
+import GeoScatterWarning from './components/GeoScatterWarning';
 import { useCellSizeOverrides } from '../ChartGrid/hooks/useCellSizeOverrides';
 import type { SheetCellSizes } from '../../../types/sheet';
 
@@ -187,6 +188,7 @@ const ChartArea: React.FC<ChartAreaProps> = ({
                 <PanelGroup orientation="horizontal">
                   <Panel minSize={`${PLOT_MIN_PX}px`} style={{ overflow: 'hidden' }}>
                     <div className={styles.chartWrapper}>
+                      <GeoScatterWarning />
                       <ChartRenderer {...renderer} cellSizeOverrides={cellSizeOverrides} />
                     </div>
                   </Panel>

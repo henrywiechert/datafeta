@@ -124,7 +124,10 @@ export interface IndependentAxes {
   y?: boolean;
 }
 
-/** Pannable axes of a cell; axes with independent per-facet domains are excluded. */
+/**
+ * Pannable axes of a cell; axes with independent per-facet domains are
+ * excluded, except map axes, which pan per cell anyway.
+ */
 export function resolveCellViewportAxes(
   options: Plot.PlotOptions | undefined,
   independentDomains: IndependentAxes | undefined,
@@ -134,7 +137,7 @@ export function resolveCellViewportAxes(
   const out: CellViewportAxis[] = [];
   for (const axis of ['x', 'y'] as const) {
     const info = axes[axis];
-    if (!info?.bounds || independentDomains?.[axis]) continue;
+    if (!info?.bounds || (independentDomains?.[axis] && !info.geo)) continue;
     out.push({
       axis,
       column: info.column,
@@ -153,7 +156,7 @@ export function lockedViewportAxes(
 ): Array<'x' | 'y'> {
   const axes = getViewportAxes(options);
   if (!axes) return [];
-  return (['x', 'y'] as const).filter((axis) => axes[axis]?.bounds && independentDomains?.[axis]);
+  return (['x', 'y'] as const).filter((axis) => axes[axis]?.bounds && !axes[axis]?.geo && independentDomains?.[axis]);
 }
 
 /** Live viewport of the axis; without one the axis shows its natural domain. */
@@ -175,13 +178,21 @@ export interface AxisFrame {
   scale: number;
 }
 
-export function axisFrame(plotElement: Element | undefined, axis: 'x' | 'y'): AxisFrame | null {
+export function axisFrame(
+  plotElement: Element | undefined,
+  axis: 'x' | 'y',
+  options?: Plot.PlotOptions,
+): AxisFrame | null {
   if (!plotElement) return null;
-  const scaleDesc = (plotElement as any).scale?.(axis);
-  const range = scaleDesc?.range;
-  if (!Array.isArray(range) || range.length !== 2 || range[0] === range[1]) return null;
   const svg = plotElement instanceof SVGSVGElement ? plotElement : plotElement.querySelector('svg');
   if (!svg) return null;
+  // A projected map has no x/y scale; its viewport declaration supplies the range.
+  const range = (plotElement as any).scale?.(axis)?.range
+    ?? getViewportAxes(options)?.[axis]?.geo?.svgRange(
+      Number(svg.getAttribute('width')),
+      Number(svg.getAttribute('height')),
+    );
+  if (!Array.isArray(range) || range.length !== 2 || range[0] === range[1]) return null;
   // Geometry must ignore the live preview's CSS transform (useViewportPreview):
   // getBoundingClientRect() of the svg or its layer would return the
   // transformed box. The svg sits at the top-left of its (untransformed)
@@ -352,7 +363,7 @@ export function useViewportGestures({
       }
       const patch: ViewportPatch = {};
       for (const axis of axes) {
-        const frame = axisFrame(plotElement, axis.axis);
+        const frame = axisFrame(plotElement, axis.axis, latest.current.options);
         if (!frame) continue;
         let range: ViewportRange | null = currentRange(ctrl, axis);
         if (dy !== 0) {
@@ -449,7 +460,11 @@ export function useViewportGestures({
       const plotElement = latest.current.getPlotElement();
       if (!ctrl || !plotElement) return;
       const axes = resolveAxes()
-        .map((axis) => ({ axis, frame: axisFrame(plotElement, axis.axis), start: currentRange(ctrl, axis) }))
+        .map((axis) => ({
+          axis,
+          frame: axisFrame(plotElement, axis.axis, latest.current.options),
+          start: currentRange(ctrl, axis),
+        }))
         .filter((a): a is PanSession['axes'][number] => a.frame !== null);
       if (axes.length === 0) return;
 
