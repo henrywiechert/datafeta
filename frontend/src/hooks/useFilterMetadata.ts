@@ -79,6 +79,22 @@ export interface UseFilterMetadataReturn {
 /** Canonical key for a discrete value; null/undefined collapse to one bucket. */
 const valueKey = (value: any) => (value === null || value === undefined ? '__NULL__' : String(value));
 
+/**
+ * Drop a settled fetch's abort controller, but only its own. A fetch superseded by a
+ * newer one for the same field settles after the newer one has registered; deleting
+ * by field id alone would remove the newer controller, which then could no longer be
+ * cancelled by the next fetch or on unmount.
+ */
+const releaseAbortController = (
+    controllers: Map<string, AbortController>,
+    fieldId: string,
+    controller: AbortController,
+) => {
+    if (controllers.get(fieldId) === controller) {
+        controllers.delete(fieldId);
+    }
+};
+
 const resolveFilterType = (field: Field): 'discrete' | 'continuous' | 'datetime' | 'measure' => {
     // Measure fields (aggregated) → HAVING filter, no API metadata needed
     if (field.type === 'measure' && field.aggregation) {
@@ -220,15 +236,23 @@ export function useFilterMetadata({
         isFieldLive,
     ]);
 
-    // Cleanup: abort all pending filter metadata fetches on unmount
+    // Cleanup: abort all pending filter metadata fetches on unmount, and forget which
+    // fields were fetched. An aborted fetch never writes its result, so the loading
+    // flag it set stays until a fetch for that field completes. If the hook mounts
+    // again with these refs intact (StrictMode re-runs effects in development), the
+    // auto-fetch effect would see the recorded signatures and skip every field whose
+    // metadata outlives the hook, such as a global filter's in DataSourceContext,
+    // leaving it on "Updating values…" for good.
     useEffect(() => {
-        // Capture current controllers map reference to avoid eslint warning about ref changing
+        // Capture current ref values to avoid eslint warning about ref changing
         const controllers = filterMetadataAbortControllers.current;
+        const fieldSignatures = filterFieldSignaturesRef.current;
         return () => {
             controllers.forEach(controller => {
                 controller.abort();
             });
             controllers.clear();
+            fieldSignatures.clear();
         };
     }, []);
 
@@ -397,7 +421,7 @@ export function useFilterMetadata({
                     abortController.signal,
                 );
                 if (!result) {
-                    filterMetadataAbortControllers.current.delete(field.id);
+                    releaseAbortController(filterMetadataAbortControllers.current, field.id, abortController);
                     return;
                 }
                 const { count, values, sampled, constrained } = result;
@@ -585,10 +609,10 @@ export function useFilterMetadata({
             }
             
             // Clean up the abort controller after successful fetch
-            filterMetadataAbortControllers.current.delete(field.id);
+            releaseAbortController(filterMetadataAbortControllers.current, field.id, abortController);
         } catch (err: any) {
             // Clean up the abort controller
-            filterMetadataAbortControllers.current.delete(field.id);
+            releaseAbortController(filterMetadataAbortControllers.current, field.id, abortController);
             
             // Don't set error state if the request was aborted (this is intentional cancellation)
             if (err.message === 'Request was cancelled') {
@@ -656,7 +680,7 @@ export function useFilterMetadata({
                 abortController.signal,
             );
             if (!result) {
-                filterMetadataAbortControllers.current.delete(fieldId);
+                releaseAbortController(filterMetadataAbortControllers.current, fieldId, abortController);
                 return;
             }
             const { count, values, sampled, constrained } = result;
@@ -737,10 +761,10 @@ export function useFilterMetadata({
             }
             
             // Clean up the abort controller after successful refetch
-            filterMetadataAbortControllers.current.delete(fieldId);
+            releaseAbortController(filterMetadataAbortControllers.current, fieldId, abortController);
         } catch (err: any) {
             // Clean up the abort controller
-            filterMetadataAbortControllers.current.delete(fieldId);
+            releaseAbortController(filterMetadataAbortControllers.current, fieldId, abortController);
             
             // Don't set error state if the request was aborted (this is intentional cancellation)
             if (err.message === 'Request was cancelled') {
