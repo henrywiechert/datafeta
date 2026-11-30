@@ -11,6 +11,8 @@ export interface EffectiveFilterState {
   metadata: Record<string, FilterMetadata>;
   sessionFilterIds: Set<string>;
   disabledFilterIds: Set<string>;
+  /** Filters shown as a control next to the chart on this sheet. */
+  shownFilterIds: Set<string>;
 }
 
 export interface BuildEffectiveFilterStateInput {
@@ -21,6 +23,7 @@ export interface BuildEffectiveFilterStateInput {
   sheetMetadata: Record<string, FilterMetadata>;
   sessionMetadata: Record<string, FilterMetadata>;
   disabledFilterIds?: string[];
+  shownFilterIds?: string[];
 }
 
 export function getSessionFilterIds(sessionFields: Field[]): Set<string> {
@@ -69,6 +72,7 @@ export function buildEffectiveFilterState({
   sheetMetadata,
   sessionMetadata,
   disabledFilterIds = [],
+  shownFilterIds = [],
 }: BuildEffectiveFilterStateInput): EffectiveFilterState {
   return {
     fields: mergeFilterFields(sessionFields, sheetFields),
@@ -76,5 +80,6 @@ export function buildEffectiveFilterState({
     metadata: mergeFilterMetadata(sheetMetadata, sessionMetadata),
     sessionFilterIds: getSessionFilterIds(sessionFields),
     disabledFilterIds: new Set(disabledFilterIds),
+    shownFilterIds: new Set(shownFilterIds),
   };
 }

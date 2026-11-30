@@ -5,13 +5,14 @@ import { useVisualizationContext } from '../contexts/VisualizationContext';
 import { useRecordUndoPoint } from './useRecordUndoPoint';
 import { useGlobalFilters } from './useGlobalFilters';
 import { useFilterConfigWriter } from './useFilterConfigWriter';
+import { useFilterStoreDispatch } from './useFilterStoreDispatch';
 import { FilterConfig } from '../types';
 import {
   buildEffectiveFilterState,
   EffectiveFilterState,
   isSessionFilter,
 } from '../utils/scopedFilters';
-import { hasPendingFilterApply } from '../utils/filterApplyPending';
+import { hasPendingFilterApply, isSameFilterConfig } from '../utils/filterApplyPending';
 import { stabilizeFilterFieldOrder } from '../utils/filterFieldOrder';
 
 export interface UseFilterControllerReturn {
@@ -21,9 +22,12 @@ export interface UseFilterControllerReturn {
   removeFilter: (fieldId: string) => void;
   updateFilterConfig: (fieldId: string, config: FilterConfig) => void;
   applyFilters: () => void;
+  /** Commit one filter's config to the chart, leaving other pending drafts alone. */
+  applyFilterConfig: (fieldId: string, config: FilterConfig) => void;
   markAsSession: (fieldId: string) => void;
   markAsSheet: (fieldId: string) => void;
   toggleFilterDisabled: (fieldId: string) => void;
+  toggleFilterShown: (fieldId: string) => void;
 }
 
 export function useFilterController(): UseFilterControllerReturn {
@@ -32,6 +36,7 @@ export function useFilterController(): UseFilterControllerReturn {
   const { state, dispatch } = useVisualizationContext();
   const recordUndoPoint = useRecordUndoPoint();
   const writeFilterConfig = useFilterConfigWriter();
+  const filterStoreDispatch = useFilterStoreDispatch();
   const {
     markFilterAsGlobal,
     unmarkGlobalFilter,
@@ -43,6 +48,8 @@ export function useFilterController(): UseFilterControllerReturn {
   // resurrecting chips via a stale SET_FILTER_FIELDS payload).
   const filterFieldsRef = useRef(state.filterFields);
   filterFieldsRef.current = state.filterFields;
+  const stateRef = useRef(state);
+  stateRef.current = state;
   const sessionFilterFieldsRef = useRef(dataSource.sessionFilterFields);
   sessionFilterFieldsRef.current = dataSource.sessionFilterFields;
   const removeGlobalFilterRef = useRef(removeGlobalFilter);
@@ -73,6 +80,7 @@ export function useFilterController(): UseFilterControllerReturn {
         sheetMetadata: state.filterMetadata,
         sessionMetadata: dataSource.sessionFilterMetadata,
         disabledFilterIds: state.disabledFilterIds,
+        shownFilterIds: state.shownFilterIds,
       });
       const fields = stabilizeFilterFieldOrder(merged.fields, fieldOrderRef.current);
       fieldOrderRef.current = fields.map((field) => field.id);
@@ -86,6 +94,7 @@ export function useFilterController(): UseFilterControllerReturn {
       state.filterMetadata,
       dataSource.sessionFilterMetadata,
       state.disabledFilterIds,
+      state.shownFilterIds,
     ],
   );
 
@@ -149,8 +158,35 @@ export function useFilterController(): UseFilterControllerReturn {
     dataSourceContextRef.current.applySessionFilters();
   }, [dispatch]);
 
+  // Writes draft and applied together for one filter and re-queries. The
+  // config is passed in rather than read from the draft, so a caller may run
+  // this from a timer without depending on a render having happened.
+  const applyFilterConfig = useCallback((fieldId: string, config: FilterConfig) => {
+    const { dataSource: current } = dataSourceContextRef.current;
+    const applied = isSessionFilter(fieldId, current.sessionFilterFields)
+      ? current.sessionAppliedFilterConfigurations[fieldId]
+      : stateRef.current.appliedFilterConfigurations[fieldId];
+    if (isSameFilterConfig(config, applied)) return;
+
+    filterStoreDispatch({
+      type: 'SET_AND_APPLY_FILTER_CONFIGURATION_SILENT',
+      payload: { fieldId, config },
+    });
+    // The edit batch ends here. A session filter leaves the sheet's applied
+    // map untouched, so the effect above would not see it end.
+    draftDirtyRef.current = false;
+    // A filter disabled on this sheet is not part of the query.
+    if (!(stateRef.current.disabledFilterIds ?? []).includes(fieldId)) {
+      dispatch({ type: 'FORCE_QUERY_REFRESH' });
+    }
+  }, [dispatch, filterStoreDispatch]);
+
   const toggleFilterDisabled = useCallback((fieldId: string) => {
     dispatch({ type: 'TOGGLE_FILTER_DISABLED', payload: fieldId });
+  }, [dispatch]);
+
+  const toggleFilterShown = useCallback((fieldId: string) => {
+    dispatch({ type: 'TOGGLE_FILTER_SHOWN', payload: fieldId });
   }, [dispatch]);
 
   return {
@@ -160,8 +196,10 @@ export function useFilterController(): UseFilterControllerReturn {
     removeFilter,
     updateFilterConfig,
     applyFilters,
+    applyFilterConfig,
     markAsSession: markFilterAsGlobal,
     markAsSheet: unmarkGlobalFilter,
     toggleFilterDisabled,
+    toggleFilterShown,
   };
 }

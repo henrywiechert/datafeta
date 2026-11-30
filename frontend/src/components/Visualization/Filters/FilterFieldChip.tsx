@@ -1,6 +1,6 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import React, { useState, useCallback } from 'react';
-import { Box, IconButton, Collapse, Tooltip, ToggleButton, Menu, MenuItem, Divider, TextField } from '@mui/material';
+import React, { useState } from 'react';
+import { Box, IconButton, Collapse, Tooltip, ToggleButton, Menu, MenuItem, Divider } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import PublicIcon from '@mui/icons-material/Public';
@@ -8,15 +8,11 @@ import DescriptionIcon from '@mui/icons-material/Description';
 import ZoomInIcon from '@mui/icons-material/ZoomIn';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import { Field, FilterConfig, FilterMetadata, FilterScope, DiscreteValueListMode } from '../../../types';
-import DiscreteFilterControl from './DiscreteFilterControl';
-import ContinuousFilterControl from './ContinuousFilterControl';
-import { DateTimeRangeFilter } from '../../DateTime';
+import FilterControl from './FilterControl';
 import styles from './FilterFieldChip.module.css';
 import FieldChip from '../FieldChip';
 import { T } from '../../../theme/tokens';
 import { useVisualizationContext } from '../../../contexts/VisualizationContext';
-import { getResultColumnName } from '../../../utils/fieldUtils';
-import { resolveValueListMode } from '../../../utils/cascadingFilters';
 import type { FilterValueListFetchOptions } from '../../../hooks/useFilterMetadata';
 
 interface FilterFieldChipProps {
@@ -36,27 +32,10 @@ interface FilterFieldChipProps {
   // Disabled state
   isDisabled?: boolean;
   onToggleDisabled?: () => void;
+  // Shown as a control next to the chart
+  isShown?: boolean;
+  onToggleShown?: () => void;
 }
-
-const compactMeasureFieldSx = {
-  '& .MuiInputBase-root': {
-    minHeight: 0,
-    height: 26,
-  },
-  '& .MuiInputBase-input': {
-    fontSize: '0.8125rem',
-    lineHeight: 1.25,
-    height: 'auto',
-    py: '2px',
-    px: 0,
-  },
-  '& .MuiInput-underline:before': {
-    borderBottomColor: T.inputUnderline,
-  },
-  '& .MuiInput-underline:hover:not(.Mui-disabled):before': {
-    borderBottomColor: T.inputUnderlineHover,
-  },
-} as const;
 
 const FilterFieldChip: React.FC<FilterFieldChipProps> = ({
   field,
@@ -70,6 +49,8 @@ const FilterFieldChip: React.FC<FilterFieldChipProps> = ({
   onScopeChange,
   isDisabled = false,
   onToggleDisabled,
+  isShown = false,
+  onToggleShown,
 }) => {
   const [expanded, setExpanded] = useState(false);
   const [menuAnchorEl, setMenuAnchorEl] = useState<null | HTMLElement>(null);
@@ -77,9 +58,6 @@ const FilterFieldChip: React.FC<FilterFieldChipProps> = ({
   
   const isSessionScope = filterScope === 'session';
   const isZoomFilter = !!filterConfig?.isZoomFilter;
-  const discretePattern = filterConfig?.type === 'discrete' ? filterConfig.pattern : undefined;
-  const discretePatternOperator = filterConfig?.type === 'discrete' ? filterConfig.patternOperator : undefined;
-  const discreteInversePattern = filterConfig?.type === 'discrete' ? filterConfig.isInversePattern : undefined;
 
   const handleToggleExpand = () => {
     setExpanded(!expanded);
@@ -99,6 +77,11 @@ const FilterFieldChip: React.FC<FilterFieldChipProps> = ({
     if (onToggleDisabled) onToggleDisabled();
   };
 
+  const handleToggleShown = () => {
+    handleMenuClose();
+    if (onToggleShown) onToggleShown();
+  };
+
   const handleRemoveFromMenu = () => {
     handleMenuClose();
     onRemove();
@@ -110,259 +93,6 @@ const FilterFieldChip: React.FC<FilterFieldChipProps> = ({
       onScopeChange(newScope);
       console.log(`🔧 Filter "${field.columnName}" scope changed to ${newScope}`);
     }
-  };
-
-  // Memoize these handlers to keep callbacks stable for child components (CheckboxItem memoization)
-  const handleDiscreteChange = useCallback((values: any[]) => {
-    // Compute excludedValues for query optimization (NOT IN when shorter than IN).
-    // Both fields describe the column's full value universe, so they may only be
-    // derived from a complete list: a Relevant (sibling-constrained) list would make
-    // "all visible values selected" look like "all values selected" and drop the
-    // filter, and would turn NOT IN into a pass for every value outside the list.
-    let excludedValues: any[] | undefined;
-    let totalAvailableCount: number | undefined;
-    if (
-      filterMetadata
-      && filterMetadata.type === 'discrete'
-      && !filterMetadata.isPartial
-      && !filterMetadata.constrainedByOtherFilters
-    ) {
-      const available = filterMetadata.availableValues;
-      totalAvailableCount = available.length;
-      const selectedKeySet = new Set(values.map(v => v === null || v === undefined ? '__NULL__' : String(v)));
-      const excluded = available.filter(v => !selectedKeySet.has(v === null || v === undefined ? '__NULL__' : String(v)));
-      // Only store excludedValues when it would actually be shorter
-      if (excluded.length > 0 && excluded.length < values.length) {
-        excludedValues = excluded;
-      }
-    }
-    onConfigChange({
-      fieldId: field.id,
-      columnName: field.columnName,
-      type: 'discrete',
-      selectedValues: values,
-      matchMode: 'selection',
-      pattern: discretePattern,
-      patternOperator: discretePatternOperator,
-      isInversePattern: discreteInversePattern,
-      excludedValues,
-      totalAvailableCount,
-      dateTimePart: field.dateTimePart,
-      dateTimeMode: field.dateTimeMode,
-      isZoomFilter: filterConfig?.isZoomFilter,
-      valueListMode: filterConfig?.type === 'discrete' ? filterConfig.valueListMode : undefined,
-    });
-  }, [
-    field.id,
-    field.columnName,
-    field.dateTimePart,
-    field.dateTimeMode,
-    onConfigChange,
-    filterMetadata,
-    discretePattern,
-    discretePatternOperator,
-    discreteInversePattern,
-    filterConfig,
-  ]);
-
-  const handleDiscretePatternChange = useCallback((patternConfig: {
-    matchMode: 'selection' | 'pattern';
-    pattern: string;
-    patternOperator: 'like' | 'ilike';
-    isInversePattern: boolean;
-  }) => {
-    onConfigChange({
-      fieldId: field.id,
-      columnName: field.columnName,
-      type: 'discrete',
-      selectedValues: filterConfig && filterConfig.type === 'discrete' ? filterConfig.selectedValues : [],
-      matchMode: patternConfig.matchMode,
-      pattern: patternConfig.pattern,
-      patternOperator: patternConfig.patternOperator,
-      isInversePattern: patternConfig.isInversePattern,
-      dateTimePart: field.dateTimePart,
-      dateTimeMode: field.dateTimeMode,
-      isZoomFilter: filterConfig?.isZoomFilter,
-      valueListMode: filterConfig?.type === 'discrete' ? filterConfig.valueListMode : undefined,
-    });
-  }, [field.id, field.columnName, field.dateTimePart, field.dateTimeMode, onConfigChange, filterConfig]);
-
-  const handleContinuousChange = useCallback((
-    newMin: number | null,
-    newMax: number | null,
-    adaptToRange: boolean,
-  ) => {
-    onConfigChange({
-      fieldId: field.id,
-      columnName: field.columnName,
-      type: 'continuous',
-      min: newMin,
-      max: newMax,
-      adaptToRange,
-      isZoomFilter: filterConfig?.isZoomFilter,
-    });
-  }, [field.id, field.columnName, onConfigChange, filterConfig?.isZoomFilter]);
-
-  const handleMeasureChange = useCallback((newMin: number | null, newMax: number | null) => {
-    onConfigChange({
-      fieldId: field.id,
-      columnName: getResultColumnName(field),
-      type: 'measure',
-      min: newMin,
-      max: newMax,
-    });
-  }, [field, onConfigChange]);
-
-  const handleDateTimeChange = useCallback((
-    startDate: string | null,
-    endDate: string | null,
-    preset?: string,
-  ) => {
-    onConfigChange({
-      fieldId: field.id,
-      columnName: field.columnName,
-      type: 'datetime',
-      startDate,
-      endDate,
-      // Kept so relative ranges ('Last 7 Days') are recalculated on load
-      // instead of restoring the dates they resolved to when saved.
-      preset,
-      dateTimePart: field.dateTimePart,
-      dateTimeMode: field.dateTimeMode,
-      isZoomFilter: filterConfig?.isZoomFilter,
-    });
-  }, [field.id, field.columnName, field.dateTimePart, field.dateTimeMode, onConfigChange, filterConfig?.isZoomFilter]);
-
-  // Determine filter type based on field characteristics
-  const getFilterType = (): 'discrete' | 'continuous' | 'datetime' | 'measure' => {
-    // Measure fields (aggregated) → HAVING filter
-    if (field.type === 'measure' && field.aggregation) {
-      return 'measure';
-    }
-    // Datetime parts with discrete flavour or distinct mode → discrete filter (checkbox list)
-    if (field.dataType === 'datetime' && field.dateTimePart &&
-        (field.dateTimeMode === 'distinct' || field.flavour === 'discrete')) {
-      return 'discrete';
-    }
-    // Full datetime OR continuous timeline parts → datetime range filter
-    if (field.dataType === 'datetime') {
-      return 'datetime';
-    }
-    return field.flavour === 'discrete' ? 'discrete' : 'continuous';
-  };
-
-  const filterType = getFilterType();
-
-  // Render the appropriate filter control based on type
-  const renderFilterControl = () => {
-    // Measure filters don't need metadata (no API fetch)
-    if (filterType === 'measure') {
-      const min = filterConfig && filterConfig.type === 'measure' ? filterConfig.min : null;
-      const max = filterConfig && filterConfig.type === 'measure' ? filterConfig.max : null;
-
-      return (
-        <Box className={styles.measureFilter} title="Filter aggregated values (HAVING)">
-          <Box className={styles.measureInputGroup}>
-            <Box component="label" className={styles.measureRowLabel}>
-              Min
-            </Box>
-            <TextField
-              aria-label="Min value"
-              type="number"
-              size="small"
-              variant="standard"
-              value={min ?? ''}
-              onChange={(e) => {
-                const v = e.target.value === '' ? null : Number(e.target.value);
-                handleMeasureChange(Number.isNaN(v as number) ? null : v, max);
-              }}
-              inputProps={{ step: 'any' }}
-              className={styles.measureInput}
-              sx={compactMeasureFieldSx}
-            />
-          </Box>
-          <Box className={styles.measureInputGroup}>
-            <Box component="label" className={styles.measureRowLabel}>
-              Max
-            </Box>
-            <TextField
-              aria-label="Max value"
-              type="number"
-              size="small"
-              variant="standard"
-              value={max ?? ''}
-              onChange={(e) => {
-                const v = e.target.value === '' ? null : Number(e.target.value);
-                handleMeasureChange(min, Number.isNaN(v as number) ? null : v);
-              }}
-              inputProps={{ step: 'any' }}
-              className={styles.measureInput}
-              sx={compactMeasureFieldSx}
-            />
-          </Box>
-        </Box>
-      );
-    }
-
-    if (!filterMetadata) {
-      return <div className={styles.loading}>Loading...</div>;
-    }
-
-    if (filterType === 'discrete' && filterMetadata.type === 'discrete') {
-      const selectedValues = filterConfig && filterConfig.type === 'discrete' 
-        ? filterConfig.selectedValues 
-        : [];
-
-      return (
-        <DiscreteFilterControl
-          metadata={filterMetadata}
-          selectedValues={selectedValues}
-          matchMode={filterConfig && filterConfig.type === 'discrete' ? filterConfig.matchMode : 'selection'}
-          pattern={filterConfig && filterConfig.type === 'discrete' ? filterConfig.pattern : ''}
-          patternOperator={filterConfig && filterConfig.type === 'discrete' ? filterConfig.patternOperator : 'like'}
-          isInversePattern={filterConfig && filterConfig.type === 'discrete' ? filterConfig.isInversePattern : false}
-          valueListMode={resolveValueListMode(filterConfig)}
-          onChange={handleDiscreteChange}
-          onPatternChange={handleDiscretePatternChange}
-          onValueListModeChange={onValueListModeChange}
-          onRefetchValues={onRefetchValues}
-        />
-      );
-    }
-
-    if (filterType === 'continuous' && filterMetadata.type === 'continuous') {
-      const min = filterConfig && filterConfig.type === 'continuous' ? filterConfig.min : null;
-      const max = filterConfig && filterConfig.type === 'continuous' ? filterConfig.max : null;
-
-      return (
-        <ContinuousFilterControl
-          metadata={filterMetadata}
-          min={min}
-          max={max}
-          adaptToRange={filterConfig && filterConfig.type === 'continuous' ? filterConfig.adaptToRange : undefined}
-          onChange={handleContinuousChange}
-        />
-      );
-    }
-
-    if (filterType === 'datetime' && filterMetadata.type === 'datetime') {
-      const startDateTime = filterConfig && filterConfig.type === 'datetime' ? filterConfig.startDate : null;
-      const endDateTime = filterConfig && filterConfig.type === 'datetime' ? filterConfig.endDate : null;
-      const preset = filterConfig && filterConfig.type === 'datetime' ? filterConfig.preset : undefined;
-
-      return (
-        <DateTimeRangeFilter
-          metadata={filterMetadata}
-          startDateTime={startDateTime}
-          endDateTime={endDateTime}
-          dateTimePart={field.dateTimePart}
-          preset={preset}
-          onChange={handleDateTimeChange}
-        />
-      );
-    }
-
-    return null;
   };
 
   // Format number for display (smart decimal places)
@@ -533,6 +263,11 @@ const FilterFieldChip: React.FC<FilterFieldChipProps> = ({
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
         slotProps={{ paper: { sx: { minWidth: 180 } } }}
       >
+        {onToggleShown && (
+          <MenuItem onClick={handleToggleShown}>
+            {isShown ? 'Hide filter' : 'Show filter'}
+          </MenuItem>
+        )}
         <MenuItem onClick={handleToggleDisabled} disabled={!onToggleDisabled}>
           {isDisabled ? 'Enable on this sheet' : 'Disable on this sheet'}
         </MenuItem>
@@ -545,7 +280,14 @@ const FilterFieldChip: React.FC<FilterFieldChipProps> = ({
       {/* Unmounted when closed so the discrete list re-pins its selection on reopen */}
       <Collapse in={expanded} unmountOnExit>
         <Box className={styles.controlContainer}>
-          {renderFilterControl()}
+          <FilterControl
+            field={field}
+            filterConfig={filterConfig}
+            filterMetadata={filterMetadata}
+            onConfigChange={onConfigChange}
+            onRefetchValues={onRefetchValues}
+            onValueListModeChange={onValueListModeChange}
+          />
         </Box>
       </Collapse>
     </Box>

@@ -48,6 +48,7 @@ import { Field, DragSource, RemovableDragSource } from '../types';
 import type { RemoveFromZone } from '../hooks/useFieldsPanelDrag';
 import type { SheetPanelLayout } from '../types/sheet';
 import { FieldAssignProvider } from '../contexts/FieldAssignContext';
+import { FilterControlsProvider } from '../contexts/FilterControlsContext';
 import { useAssignToShelf } from '../hooks/useAssignToShelf';
 import { useTabletUi } from '../hooks/useTabletUi';
 
@@ -415,6 +416,17 @@ const VisualizationPageContent = ({ fileMenu }: VisualizationPageProps) => {
     } = dataSourceContext.dataSource;
 
     const filterController = useFilterController();
+    const filterControlsApi = React.useMemo(() => ({
+        effective: filterController.effective,
+        updateFilterConfig: filterController.updateFilterConfig,
+        applyFilterConfig: filterController.applyFilterConfig,
+        toggleFilterShown: filterController.toggleFilterShown,
+    }), [
+        filterController.effective,
+        filterController.updateFilterConfig,
+        filterController.applyFilterConfig,
+        filterController.toggleFilterShown,
+    ]);
 
     const {
         toggleJoinedTable: toggleJoinedTableBase,
@@ -658,6 +670,7 @@ const VisualizationPageContent = ({ fileMenu }: VisualizationPageProps) => {
 
     return (
         <FieldAssignProvider value={fieldAssignApi}>
+        <FilterControlsProvider value={filterControlsApi}>
         <Box sx={{ 
             height: '100%', 
             display: 'flex',
@@ -874,6 +887,8 @@ const VisualizationPageContent = ({ fileMenu }: VisualizationPageProps) => {
                                   globalFilterIds={filterController.effective.sessionFilterIds}
                                   disabledFilterIds={filterController.effective.disabledFilterIds}
                                   onToggleFilterDisabled={filterController.toggleFilterDisabled}
+                                  shownFilterIds={filterController.effective.shownFilterIds}
+                                  onToggleFilterShown={filterController.toggleFilterShown}
                               />
                               <FieldOverridesPanel />
                               <OverlaysSection />
@@ -937,6 +952,7 @@ const VisualizationPageContent = ({ fileMenu }: VisualizationPageProps) => {
             {/* Loading Modal for long-running operations */}
             <SheetLoadingModal onCancel={handleCancelOperation} />
         </Box>
+        </FilterControlsProvider>
         </FieldAssignProvider>
     );
 };

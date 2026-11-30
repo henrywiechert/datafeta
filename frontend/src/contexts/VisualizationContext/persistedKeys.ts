@@ -76,6 +76,7 @@ const _persistedKeysGuard: readonly ValidPersistedKey[] = PERSISTED_STATE_KEYS;
  */
 export const SHEET_ONLY_STATE_KEYS = [
   'disabledFilterIds',
+  'shownFilterIds',
   'optimizationSettings',
   'measureGroup',
 ] as const;

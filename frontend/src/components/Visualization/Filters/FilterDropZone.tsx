@@ -28,6 +28,9 @@ interface FilterDropZoneProps {
   /** Set of field IDs that are disabled on this sheet */
   disabledFilterIds?: Set<string>;
   onToggleFilterDisabled?: (fieldId: string) => void;
+  /** Set of field IDs shown as a control next to the chart */
+  shownFilterIds?: Set<string>;
+  onToggleFilterShown?: (fieldId: string) => void;
 }
 
 const FilterDropZone: React.FC<FilterDropZoneProps> = ({
@@ -44,6 +47,8 @@ const FilterDropZone: React.FC<FilterDropZoneProps> = ({
   globalFilterIds,
   disabledFilterIds,
   onToggleFilterDisabled,
+  shownFilterIds,
+  onToggleFilterShown,
 }) => {
   const [isOver, setIsOver] = useState(false);
 
@@ -143,6 +148,8 @@ const FilterDropZone: React.FC<FilterDropZoneProps> = ({
               onScopeChange={isScopeChangeEnabled ? (newScope) => handleScopeChange(field.id, newScope) : undefined}
               isDisabled={disabledFilterIds?.has(field.id) ?? false}
               onToggleDisabled={onToggleFilterDisabled ? () => onToggleFilterDisabled(field.id) : undefined}
+              isShown={shownFilterIds?.has(field.id) ?? false}
+              onToggleShown={onToggleFilterShown ? () => onToggleFilterShown(field.id) : undefined}
             />
           ))}
         </Box>

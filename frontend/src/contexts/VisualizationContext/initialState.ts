@@ -21,6 +21,7 @@ export const initialState: VisualizationState = {
   filterMetadata: {},
   appliedFilterConfigurations: {},
   disabledFilterIds: [],
+  shownFilterIds: [],
   // Color encoding state
   colorField: null,
   colorScheme: 'tableau10',

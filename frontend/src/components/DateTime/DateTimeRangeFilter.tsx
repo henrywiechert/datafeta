@@ -17,6 +17,7 @@ import {
   FormControl,
 } from '@mui/material';
 import { DateTimeFilterMetadata } from '../../types';
+import { useFullscreenPortalTarget } from '../../hooks/useFullscreenPortalTarget';
 import {
   parseISODateTime,
   formatISODateTime,
@@ -127,6 +128,10 @@ const DateTimeRangeFilter: React.FC<DateTimeRangeFilterProps> = ({
 
   // Get appropriate presets for this field type
   const presets = getPresetsForField(dateTimePart);
+
+  // A filter shown next to the chart is inside the fullscreen element, where a
+  // menu portalled to document.body would not be visible.
+  const portalTarget = useFullscreenPortalTarget();
 
   // Follow the persisted preset (snapshot load, undo/redo, chip re-mount).
   useEffect(() => {
@@ -253,6 +258,7 @@ const DateTimeRangeFilter: React.FC<DateTimeRangeFilterProps> = ({
                 '& .MuiSelect-select': { py: 0.25, pr: '24px !important' },
               }}
               MenuProps={{
+                container: portalTarget,
                 MenuListProps: { dense: true },
                 PaperProps: {
                   sx: {

@@ -11,6 +11,9 @@ Filters/
 ├── FilterPanel.tsx              # Top-level panel with Apply button
 ├── FilterDropZone.tsx           # Drop zone container for filter fields
 ├── FilterFieldChip.tsx          # Expandable chip with embedded controls
+├── FilterControl.tsx            # The control for one filter; builds the FilterConfig
+├── DiscreteValueList.tsx        # Plain multi-select value list (shown filters)
+├── ShownFilters.tsx             # Filter cards shown next to the chart (apply immediately)
 ├── DiscreteFilterControl.tsx    # Checkbox list with search/regex
 ├── ContinuousFilterControl.tsx  # Slider + text inputs for numeric range
 ├── DateTimeFilterControl.tsx    # Date pickers (legacy, simple)
@@ -29,7 +32,13 @@ FilterPanel
         ├── FieldChip (reuses unified chip component)
         ├── Expand/Collapse Button
         └── Collapse
-            └── [DiscreteFilterControl | ContinuousFilterControl | DateTimeRangeFilter]
+            └── FilterControl
+                └── [DiscreteFilterControl | ContinuousFilterControl | DateTimeRangeFilter | measure min/max]
+
+ShownFilters                      (in ChartArea's LegendStack)
+└── ShownFilterCard (per shown field)
+    └── FilterControl variant="list"
+        └── [DiscreteValueList | ContinuousFilterControl | DateTimeRangeFilter | measure min/max]
 ```
 
 ---
@@ -67,8 +76,63 @@ FilterPanel
 **Key features**:
 - **Lock icon**: Toggle between base (🔒) and refinement (🔓) filter
 - **Summary text**: Shows selection count or range in chip label
-- **Filter type detection**: Auto-selects control based on field properties
+- **Options menu**: Show filter / Hide filter, Disable on this sheet, Remove
 - **Reuses `FieldChip`**: Consistent styling with axis/panel chips
+
+### FilterControl
+
+| Aspect | Description |
+|--------|-------------|
+| Role | The editing control for one filter, shared by `FilterFieldChip` and `ShownFilters` |
+| Props | `field`, `filterConfig`, `filterMetadata`, `onConfigChange`; `variant` (`'full'` by default, or `'list'`); `onRefetchValues` and `onValueListModeChange` for the full variant only |
+| State | None |
+
+Picks the control from the field (see [Filter Type Detection](#filter-type-detection)) and turns
+the control's output into a `FilterConfig`. This is also where `excludedValues` and
+`totalAvailableCount` are derived for discrete filters. It does not decide where the config is
+written or when it reaches the chart; that is the caller's job.
+
+`variant` only changes discrete filters. `'full'` renders `DiscreteFilterControl` with every
+list option. `'list'` renders `DiscreteValueList`: one checkbox per value in a fixed sorted
+order, with no search, pattern mode, All/Relevant toggle, select-all or pinned group. Both go
+through the same `handleDiscreteChange`, so the config is built identically. A filter in
+pattern mode cannot be shown as ticked values, and ticking one would replace the pattern, so
+the list variant shows the pattern as text with a pointer to the Filters panel.
+
+The value rules both controls share live in `utils/filterValueKey.ts`: `sortFilterValues`,
+`displayFilterValue`, `toggleFilterValue` and `normalizeFilterValueForSelection`.
+
+### ShownFilters
+
+| Aspect | Description |
+|--------|-------------|
+| Role | Cards for the filters a sheet shows next to its chart ("Show filter" in the chip menu) |
+| Data | `useFilterControls()` (`FilterControlsContext`), not props |
+| Placement | First child of `LegendStack` in `ChartArea`, above the legends |
+| State | Per-sheet `shownFilterIds` in `VisualizationState` (`TOGGLE_FILTER_SHOWN`), saved with the sheet, not undoable |
+
+A change in a card applies to the chart without the Apply button:
+
+1. The card writes the draft through `updateFilterConfig` (which records the undo point of the
+   batch) so the control shows the new value at once.
+2. After 400 ms without a further change it calls `applyFilterConfig(fieldId, config)` on the
+   filter controller. That writes draft and applied for this one filter
+   (`SET_AND_APPLY_FILTER_CONFIGURATION_SILENT`, routed by scope through
+   `useFilterStoreDispatch`) and bumps `queryVersion`. Other pending drafts are left alone.
+   Continuous filters skip the delay: their control already commits on release, blur or Enter.
+
+**Mount guard**: `DateTimeRangeFilter` reports its value from an effect when it mounts. A card
+ignores every change until the user has touched it (pointer, key or input event inside the
+card), and ignores a change equal to the current draft. Showing a filter or switching to a
+sheet therefore never re-queries on its own.
+
+**Scope**: "shown" survives moving a filter between sheet and session scope. It is pruned only
+by `REMOVE_FILTER_CONFIGURATION`, the real removal; the silent variant used by the move to
+session scope keeps it.
+
+**Layout**: a card keeps its content height (no `min-height` override, no inner scroll), so a
+column that is too short scrolls as a whole rather than cutting a control off. Legends below it
+shrink first, down to their own minimum.
 
 ### DiscreteFilterControl
 
@@ -189,7 +253,7 @@ The module supports a **two-tier filter system** managed by `filterTierManager`:
 
 ## Filter Type Detection
 
-`FilterFieldChip.getFilterType()` determines which control to render:
+`FilterControl`'s `getFilterType()` determines which control to render:
 
 ```
 field.dataType === 'datetime' && field.dateTimePart
@@ -212,6 +276,7 @@ else
 | Connection | Direction | Description |
 |------------|-----------|-------------|
 | `VisualizationContext` | ↔ | Reads `filterFields`, `filterConfigurations`, `filterMetadata`; dispatches `UPDATE_FIELD` |
+| `FilterControlsContext` | ← | Gives `ShownFilters` the effective filter state and the edit/apply/hide operations (no value refetch: the list variant never asks for one) |
 | `useFilterStoreDispatch` | → | Routes `useFilterMetadata`'s per-field writes to the store that wins the merge — session store for global filters, sheet reducer otherwise |
 | `filterTierManager` | → | Checks/sets base vs. refinement tier per column |
 | `FieldChip` module | → | Reuses unified chip component for consistent styling |
@@ -273,6 +338,8 @@ Each component has a corresponding `.module.css` file for scoped styling:
 | `FilterPanel.module.css` | Panel container styling |
 | `FilterDropZone.module.css` | `.dropZone`, `.isOver`, `.placeholder`, `.fieldsList` |
 | `FilterFieldChip.module.css` | `.container`, `.chipContainer`, `.expandButton`, `.controlContainer` |
+| `FilterControl.module.css` | `.loading`, `.measureFilter`, `.measureInputGroup` |
+| `ShownFilters.module.css` | `.card`, `.header`, `.title`, `.hideButton`, `.body`, `.disabled` |
 | `DiscreteFilterControl.module.css` | `.checkboxList`, `.checkboxItem`, `.searchRow`, `.buttonGroup` |
 | `ContinuousFilterControl.module.css` | `.filterBox`, `.sliderContainer`, `.inputsContainer` |
 | `DateTimeFilterControl.module.css` | `.container`, `.inputsContainer` |

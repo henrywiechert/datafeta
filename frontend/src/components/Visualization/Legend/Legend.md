@@ -11,6 +11,7 @@ Legend/
 ├── LegendPanel.tsx           # Main legend component (with filter-from-legend support)
 ├── BackgroundLegendPanel.tsx  # Facet background colour legend
 ├── LegendStack.tsx           # Resizable container for stacked legend panels
+│                             # (also holds the shown-filter cards, see Filters/ShownFilters.tsx)
 └── LegendPanel.module.css    # Scoped styles
 ```
 

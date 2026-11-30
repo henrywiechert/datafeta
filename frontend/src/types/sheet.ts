@@ -143,6 +143,8 @@ export interface VisualizationStateSnapshot {
   chartTypeParams?: import('../contexts/VisualizationContext/types').ChartTypeParams;
   // Filter IDs that are temporarily disabled on this sheet (config preserved)
   disabledFilterIds?: string[];
+  // Filter IDs shown as a control next to the chart on this sheet
+  shownFilterIds?: string[];
 }
 
 // --- Sheet Types --- //

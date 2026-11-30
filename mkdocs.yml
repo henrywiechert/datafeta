@@ -32,6 +32,7 @@ nav:
     - Continuous Filters: filtering/continuous-filters.md
     - DateTime Filters: filtering/datetime-filters.md
     - Global Filters: filtering/global-filters.md
+    - Shown Filters: filtering/shown-filters.md
   - Advanced:
     - Virtual Columns: advanced/virtual-columns.md
     - Joins & Unions: advanced/joins.md

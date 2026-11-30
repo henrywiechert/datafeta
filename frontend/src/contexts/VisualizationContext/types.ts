@@ -106,6 +106,8 @@ export interface VisualizationState {
   appliedFilterConfigurations: Record<string, FilterConfig>;
   // Filter IDs that are temporarily disabled on this sheet (config preserved)
   disabledFilterIds: string[];
+  // Filter IDs shown as a control next to the chart on this sheet
+  shownFilterIds: string[];
   // Color encoding state
   colorField: Field | null;
   colorScheme: string;
@@ -238,6 +240,7 @@ export type VisualizationAction =
   | { type: 'REMOVE_FILTER_CONFIGURATION'; payload: string }
   | { type: 'APPLY_FILTERS' }
   | { type: 'TOGGLE_FILTER_DISABLED'; payload: string }
+  | { type: 'TOGGLE_FILTER_SHOWN'; payload: string }
   // Color encoding actions
   | { type: 'SET_COLOR_FIELD'; payload: Field | null }
   | { type: 'SET_COLOR_SCHEME'; payload: string }

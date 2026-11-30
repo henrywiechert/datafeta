@@ -43,6 +43,7 @@ dispatches into visualization state directly — it emits `'connection:reset'` o
 | `DataSourceContext` | App-wide | None | DB/table selection, available fields |
 | `VisualizationContext` | Per-sheet | Via SheetContext | Chart axes, filters, encodings, query/render state |
 | `UndoRedoContext` | Per-sheet | Memory only | Action history for undo/redo |
+| `FilterControlsContext` | Per-sheet | None (view over the filter stores) | Filter state and operations for filter controls rendered outside the Properties panel |
 
 ---
 
@@ -165,6 +166,24 @@ Provides undo/redo functionality for visualization state:
 - Deep-clones state to avoid reference issues
 
 **Integration:** `useUndoRedo` hook used in `VisualizationPage` to record state changes.
+
+---
+
+### 6. FilterControlsContext
+**File:** `FilterControlsContext.tsx`
+
+Carries what a filter control needs when it is rendered outside the Properties
+panel: the merged sheet + session filter state (`EffectiveFilterState`) and the
+operations to edit, apply and hide one filter. It holds no state of its own.
+`VisualizationPage` builds the value from `useFilterController` and
+`useVisualizationState`.
+
+The consumer is `ShownFilters`, the filter cards a sheet shows next to its chart
+(see `components/Visualization/Filters/Filters.md`). They read the context
+instead of taking props through `ChartPanel` and `ChartArea`, so a draft edit
+re-renders the cards and not the chart area.
+
+`useFilterControls()` returns `null` when no provider is mounted.
 
 ---
 

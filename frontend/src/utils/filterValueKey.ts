@@ -26,3 +26,53 @@ export const deduplicateFilterValues = <T>(values: T[]): T[] => {
     return true;
   });
 };
+
+/** Text shown for a value in a filter's value list. */
+export const displayFilterValue = (value: unknown): string =>
+  value === null || value === undefined ? '(null)' : String(value);
+
+/** Numeric order when every non-null value is numeric, otherwise alphabetic; nulls last. */
+export const sortFilterValues = <T>(values: T[]): T[] => {
+  const sorted = [...values];
+  const nonNull = sorted.filter((v) => v !== null && v !== undefined);
+  const allNumeric = nonNull.length > 0 && nonNull.every((v) => {
+    const num = Number(v);
+    return !isNaN(num) && isFinite(num);
+  });
+  const isNull = (v: T) => v === null || v === undefined;
+  sorted.sort((a, b) => {
+    if (isNull(a)) return 1;
+    if (isNull(b)) return -1;
+    return allNumeric ? Number(a) - Number(b) : String(a).localeCompare(String(b));
+  });
+  return sorted;
+};
+
+/**
+ * The value to store when a value from the list gets selected. A saved selection
+ * may hold numbers while the list comes back as strings (or vice versa), so a
+ * string is stored as a number when the selection already uses numbers. Only when
+ * the number keeps the same key: Number('') and Number(' ') are 0, and '007' /
+ * '1e3' would also change identity, so the value would never match again.
+ */
+export const normalizeFilterValueForSelection = (value: any, selectionPrefersNumber: boolean): any => {
+  if (value === null || value === undefined) return value;
+  if (selectionPrefersNumber && typeof value === 'string') {
+    const n = Number(value);
+    if (Number.isFinite(n) && filterValueKey(n) === filterValueKey(value)) return n;
+  }
+  return value;
+};
+
+/**
+ * The selection with one value toggled. Matching is by key, so removing drops
+ * every entry that stands for the value ("1" and 1 alike).
+ */
+export const toggleFilterValue = (selectedValues: any[], value: any): any[] => {
+  const key = filterValueKey(value);
+  if (selectedValues.some((v) => filterValueKey(v) === key)) {
+    return selectedValues.filter((v) => filterValueKey(v) !== key);
+  }
+  const prefersNumber = selectedValues.some((v) => typeof v === 'number');
+  return [...selectedValues, normalizeFilterValueForSelection(value, prefersNumber)];
+};

@@ -1,0 +1,51 @@
+/* A shown filter is a card in the legend stack. Header and title reuse the
+   LegendPanel.module.css classes so filters and legends read as one column;
+   the rules here only add properties those classes do not set. */
+
+/* Same frame as a legend panel, but without its fixed min-height: a legend
+   scrolls its own content when squeezed, a filter control cannot. Leaving
+   min-height at auto keeps the card at its content height, so a column that
+   is too short scrolls as a whole instead of cutting controls off. */
+.card {
+  display: flex;
+  flex-direction: column;
+  background-color: var(--df-surface-panel);
+  border-bottom: 1px solid var(--df-border-hairline);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.scopeIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--df-text-dim);
+}
+
+/* Pulled into the header padding so the icon lines up with the panel edge. */
+.hideButton {
+  flex-shrink: 0;
+  padding: 2px;
+  margin-right: -6px;
+}
+
+.body {
+  min-width: 0;
+}
+
+/* Disabled on this sheet: still editable, but it does not filter the chart. */
+.disabled {
+  background-color: var(--df-surface-sunken);
+}
+
+.disabled .body {
+  opacity: 0.55;
+}

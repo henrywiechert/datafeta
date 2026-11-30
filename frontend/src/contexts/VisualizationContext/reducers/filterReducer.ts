@@ -67,7 +67,12 @@ export function filterReducer(state: VisualizationState, action: VisualizationAc
     case 'REMOVE_FILTER_CONFIGURATION_SILENT':
       return removeFilterConfiguration(action.payload, false, true);
     case 'REMOVE_FILTER_CONFIGURATION': {
-      return removeFilterConfiguration(action.payload, true);
+      // Only a real removal hides the filter; the silent variant above is the
+      // move to session scope, where the filter lives on and stays shown.
+      return {
+        ...removeFilterConfiguration(action.payload, true),
+        shownFilterIds: (state.shownFilterIds ?? []).filter(id => id !== action.payload),
+      };
     }
     case 'APPLY_FILTERS':
       return {
@@ -81,6 +86,12 @@ export function filterReducer(state: VisualizationState, action: VisualizationAc
       const isDisabled = current.includes(id);
       const next = isDisabled ? current.filter(x => x !== id) : [...current, id];
       return { ...state, disabledFilterIds: next, queryVersion: state.queryVersion + 1 };
+    }
+    case 'TOGGLE_FILTER_SHOWN': {
+      const id = action.payload;
+      const current = state.shownFilterIds ?? [];
+      const next = current.includes(id) ? current.filter(x => x !== id) : [...current, id];
+      return { ...state, shownFilterIds: next };
     }
     default:
       return null; // Not handled by this reducer

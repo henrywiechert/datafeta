@@ -32,6 +32,7 @@ import BackgroundLegendPanel from '../Legend/BackgroundLegendPanel';
 import ShapeLegendPanel from '../Legend/ShapeLegendPanel';
 import LineStyleLegendPanel from '../Legend/LineStyleLegendPanel';
 import LegendStack from '../Legend/LegendStack';
+import ShownFilters from '../Filters/ShownFilters';
 import { Panel, Group as PanelGroup } from 'react-resizable-panels';
 import type { PanelImperativeHandle } from 'react-resizable-panels';
 import SplitHandle from '../../Layout/SplitHandle';
@@ -109,6 +110,7 @@ const ChartArea: React.FC<ChartAreaProps> = ({
     overlays,
     chartTypeParams,
     disabledFilterIds,
+    shownFilterIds,
     categoryTickStyles,
     axisLabelStyles,
     facetLabelStyles,
@@ -120,8 +122,14 @@ const ChartArea: React.FC<ChartAreaProps> = ({
   const distributionVariant = chartTypeParams.distribution.variant;
   const { page: tablePage } = chartTypeParams.table;
 
-  const { selectedTable, selectedDatabase, virtualTable, virtualColumns, sessionAppliedFilterConfigurations } =
-    dataSource;
+  const {
+    selectedTable,
+    selectedDatabase,
+    virtualTable,
+    virtualColumns,
+    sessionAppliedFilterConfigurations,
+    sessionFilterFields,
+  } = dataSource;
 
   const [autoCategoryTickStyles, setAutoCategoryTickStyles] = useState({
     xHeightPx: null as number | null,
@@ -593,6 +601,16 @@ const ChartArea: React.FC<ChartAreaProps> = ({
   const showLineStyleLegend = Boolean(channels.lineStyle.field && queryResult?.rows?.length) && !showTableRows;
   const showLegend = showColorLegend || showBackgroundLegend || showShapeLegend || showLineStyleLegend;
 
+  // Shown filters share the legend column. Unlike the legends they stay in the
+  // raw-rows table and on an empty result: a filter that excludes everything
+  // has to remain reachable to be undone.
+  const hasShownFilters = useMemo(() => {
+    if (!shownFilterIds?.length) return false;
+    const shown = new Set(shownFilterIds);
+    return [...state.filterFields, ...sessionFilterFields].some((field) => shown.has(field.id));
+  }, [shownFilterIds, state.filterFields, sessionFilterFields]);
+  const showSidePanel = showLegend || hasShownFilters;
+
   // Grouped prop bags forwarded to ChartRenderer (and on to ChartGrid). Memoized
   // so ChartRenderer's React.memo isn't defeated by fresh object identities.
   const ganttProps = useMemo<ChartGridGanttProps>(() => ({ isGanttChart }), [isGanttChart]);
@@ -650,7 +668,7 @@ const ChartArea: React.FC<ChartAreaProps> = ({
                     </div>
                   </Panel>
 
-                  {showLegend && (
+                  {showSidePanel && (
                     <SplitHandle
                       inGroup
                       orientation="vertical"
@@ -660,7 +678,7 @@ const ChartArea: React.FC<ChartAreaProps> = ({
                       onCommitPx={legendSplit.onCommitPx}
                     />
                   )}
-                  {showLegend && (
+                  {showSidePanel && (
                     <Panel
                       panelRef={legendPanelRef}
                       defaultSize={`${initialLegendWidth}px`}
@@ -670,6 +688,7 @@ const ChartArea: React.FC<ChartAreaProps> = ({
                       onResize={(size) => persistLegendWidth(size.inPixels)}
                     >
                       <LegendStack>
+                        <ShownFilters />
                         {showColorLegend && (
                           <LegendPanel
                             colorField={channels.color.field}

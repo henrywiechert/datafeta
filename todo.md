@@ -79,6 +79,7 @@ Actual result: Horizontal line chart. Fields are flipped on the axes. Cont. meas
 - Done, but could be improved
 
 ## [] Dashboard mode
+- Tracked in [doc/plans/dashboard.md](doc/plans/dashboard.md).
 - Per sheet chart areas combined in in one page.
 - Keep controls visible, when not changing query.
 - Data-set is unchanged. Filtering is then delegated to frontend.

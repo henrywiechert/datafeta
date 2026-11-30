@@ -14,7 +14,13 @@ import {
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { DiscreteFilterMatchMode, DiscreteFilterMetadata, DiscretePatternOperator, DiscreteValueListMode } from '../../../types';
-import { filterValueKey } from '../../../utils/filterValueKey';
+import {
+  displayFilterValue,
+  filterValueKey,
+  normalizeFilterValueForSelection,
+  sortFilterValues,
+  toggleFilterValue,
+} from '../../../utils/filterValueKey';
 import styles from './DiscreteFilterControl.module.css';
 import type { FilterValueListFetchOptions } from '../../../hooks/useFilterMetadata';
 
@@ -51,7 +57,7 @@ interface CheckboxItemProps {
   onToggle: (value: any) => void;
 }
 
-const CheckboxItem = React.memo<CheckboxItemProps>(({ value, valueStr, isChecked, onToggle }) => {
+export const CheckboxItem = React.memo<CheckboxItemProps>(({ value, valueStr, isChecked, onToggle }) => {
   const handleChange = useCallback(() => {
     onToggle(value);
   }, [value, onToggle]);
@@ -113,46 +119,16 @@ const DiscreteFilterControl: React.FC<DiscreteFilterControlProps> = ({
     [selectedValues]
   );
 
-  // Only convert when the number keeps the same key: Number('') and Number(' ') are 0,
-  // and '007' / '1e3' would also change identity, so the value would never match again.
-  const normalizeValueForSelection = useCallback((v: any) => {
-    if (v === null || v === undefined) return v;
-    if (selectionPrefersNumber && typeof v === 'string') {
-      const n = Number(v);
-      if (Number.isFinite(n) && filterValueKey(n) === filterValueKey(v)) return n;
-    }
-    return v;
-  }, [selectionPrefersNumber]);
+  const normalizeValueForSelection = useCallback(
+    (v: any) => normalizeFilterValueForSelection(v, selectionPrefersNumber),
+    [selectionPrefersNumber],
+  );
 
   // O(1) lookup by canonical key (stringified)
   const selectedKeysSet = useMemo(
     () => new Set(selectedValues.map(filterValueKey)),
     [selectedValues]
   );
-
-  // Sort helper: numeric if all non-null values are numeric, otherwise alphabetic
-  const sortValues = useCallback((values: any[]) => {
-    const sorted = [...values];
-    const nonNull = sorted.filter(v => v !== null && v !== undefined);
-    const allNumeric = nonNull.length > 0 && nonNull.every(v => {
-      const num = Number(v);
-      return !isNaN(num) && isFinite(num);
-    });
-    if (allNumeric) {
-      sorted.sort((a, b) => {
-        if (a === null || a === undefined) return 1;
-        if (b === null || b === undefined) return -1;
-        return Number(a) - Number(b);
-      });
-    } else {
-      sorted.sort((a, b) => {
-        if (a === null || a === undefined) return 1;
-        if (b === null || b === undefined) return -1;
-        return String(a).localeCompare(String(b));
-      });
-    }
-    return sorted;
-  }, []);
 
   // Partition into selected and unselected values
   const { pinnedValues, unpinnedValues } = useMemo(() => {
@@ -170,7 +146,7 @@ const DiscreteFilterControl: React.FC<DiscreteFilterControlProps> = ({
     const hasSearch = term.length > 0;
     setRegexError(null);
     const matchesSearch = (value: any) => {
-      const displayValue = value === null || value === undefined ? '(null)' : String(value);
+      const displayValue = displayFilterValue(value);
       if (!hasSearch) return true;
       if (useRegex) {
         try {
@@ -189,10 +165,10 @@ const DiscreteFilterControl: React.FC<DiscreteFilterControlProps> = ({
     const filteredUnselected = unselected.filter(matchesSearch);
 
     return {
-      pinnedValues: sortValues(filteredSelected),
-      unpinnedValues: sortValues(filteredUnselected),
+      pinnedValues: sortFilterValues(filteredSelected),
+      unpinnedValues: sortFilterValues(filteredUnselected),
     };
-  }, [metadata.availableValues, selectedKeysSet, listFilterTerm, useRegex, sortValues]);
+  }, [metadata.availableValues, selectedKeysSet, listFilterTerm, useRegex]);
 
   // The pinned list has its own max-height and scrolls, so it starts expanded: a collapsed
   // group hides most of the filter's values. Grouping only makes sense when both groups
@@ -227,16 +203,8 @@ const DiscreteFilterControl: React.FC<DiscreteFilterControlProps> = ({
 
   // Memoize the toggle handler to prevent unnecessary re-renders of child components
   const handleToggle = useCallback((value: any) => {
-    const key = filterValueKey(value);
-    const normalizedValue = normalizeValueForSelection(value);
-
-    if (selectedKeysSet.has(key)) {
-      // Remove all entries that match by key (handles "1" vs 1, etc.)
-      onChange(selectedValues.filter((v) => filterValueKey(v) !== key));
-    } else {
-      onChange([...selectedValues, normalizedValue]);
-    }
-  }, [selectedValues, selectedKeysSet, onChange, normalizeValueForSelection]);
+    onChange(toggleFilterValue(selectedValues, value));
+  }, [selectedValues, onChange]);
 
   const handleToggleSelectAll = useCallback(() => {
     if (visibleSelectionState.allSelected) {
@@ -270,7 +238,7 @@ const DiscreteFilterControl: React.FC<DiscreteFilterControlProps> = ({
       <CheckboxItem
         key={key}
         value={value}
-        valueStr={value === null || value === undefined ? '(null)' : String(value)}
+        valueStr={displayFilterValue(value)}
         isChecked={selectedKeysSet.has(key)}
         onToggle={handleToggle}
       />

@@ -38,6 +38,9 @@ interface FilterPanelProps {
   /** Set of field IDs that are disabled on this sheet */
   disabledFilterIds?: Set<string>;
   onToggleFilterDisabled?: (fieldId: string) => void;
+  /** Set of field IDs shown as a control next to the chart */
+  shownFilterIds?: Set<string>;
+  onToggleFilterShown?: (fieldId: string) => void;
 }
 
 /**
@@ -60,6 +63,8 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
   globalFilterIds,
   disabledFilterIds,
   onToggleFilterDisabled,
+  shownFilterIds,
+  onToggleFilterShown,
 }) => {
   const hasActiveFilters = filterFields.length > 0;
 
@@ -111,6 +116,8 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
         globalFilterIds={globalFilterIds}
         disabledFilterIds={disabledFilterIds}
         onToggleFilterDisabled={onToggleFilterDisabled}
+        shownFilterIds={shownFilterIds}
+        onToggleFilterShown={onToggleFilterShown}
       />
     </PropertySection>
   );
