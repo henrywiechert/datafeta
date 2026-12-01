@@ -84,7 +84,7 @@ const SizeFieldControl: React.FC<SizeFieldControlProps> = ({
         <Box sx={{ minWidth: 0 }}>
           <PropertyDropZone
             hasContent={field !== null}
-            emptyMessage="Drag field"
+            emptyMessage="Size"
             variant="plain"
             onDrop={handleDrop}
           >

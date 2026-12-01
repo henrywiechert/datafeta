@@ -80,7 +80,7 @@ const TooltipFieldControl: React.FC<TooltipFieldControlProps> = ({
         <Box sx={{ minWidth: 0 }}>
           <PropertyDropZone
             hasContent={tooltipFields.length > 0}
-            emptyMessage="Drag fields"
+            emptyMessage="Tooltip"
             variant="plain"
             onDrop={handleDrop}
           >

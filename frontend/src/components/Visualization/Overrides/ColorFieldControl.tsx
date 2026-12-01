@@ -76,7 +76,7 @@ const ColorFieldControl: React.FC<ColorFieldControlProps> = ({
         <Box sx={{ minWidth: 0 }}>
           <PropertyDropZone
             hasContent={field !== null}
-            emptyMessage="Drag field"
+            emptyMessage="Color"
             variant="plain"
             onDrop={handleDrop}
           >

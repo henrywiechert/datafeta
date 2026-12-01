@@ -147,7 +147,7 @@ const LabelFieldControl: React.FC<LabelFieldControlProps> = ({
         <Box sx={{ minWidth: 0 }}>
           <PropertyDropZone
             hasContent={labelFields.length > 0}
-            emptyMessage="Drag fields"
+            emptyMessage="Label"
             variant="plain"
             onDrop={handleDrop}
           >
