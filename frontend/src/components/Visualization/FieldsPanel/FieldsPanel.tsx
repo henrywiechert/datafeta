@@ -67,6 +67,14 @@ const FieldsPanel: React.FC<FieldsPanelProps> = ({
   useEffect(() => {
     localStorage.setItem(FIELDS_EXPANDED_KEY, String(fieldsExpanded));
   }, [fieldsExpanded]);
+
+  // The collapsed layout (`fieldsSectionCollapsed`) drops the height bound that
+  // keeps the virtualized lists small. Applying it on click, while the Collapse
+  // animation is still running, lets each list box grow to its full content
+  // height (fields * row height), so react-window mounts every row (thousands
+  // of chips) just to hide them. Apply it only once the animation has finished.
+  const [collapseExited, setCollapseExited] = useState(!fieldsExpanded);
+  const collapsedLayout = !fieldsExpanded && collapseExited;
   
   // State for bin config dialog
   const [binDialogOpen, setBinDialogOpen] = useState(false);
@@ -218,7 +226,7 @@ const FieldsPanel: React.FC<FieldsPanelProps> = ({
 
   return (
     <div ref={containerRef} className={styles.container} onClick={handleContainerClick}>
-      <div className={`${styles.fieldsSection} ${fieldsExpanded ? '' : styles.fieldsSectionCollapsed}`}>
+      <div className={`${styles.fieldsSection} ${collapsedLayout ? styles.fieldsSectionCollapsed : ''}`}>
       {/* Title row and search, above the field lists */}
       <div className={styles.header}>
         <SectionHeader
@@ -268,7 +276,13 @@ const FieldsPanel: React.FC<FieldsPanelProps> = ({
           </div>
         )}
       </div>
-      <Collapse in={fieldsExpanded} timeout={200} className={styles.fieldsCollapse}>
+      <Collapse
+        in={fieldsExpanded}
+        timeout={200}
+        className={styles.fieldsCollapse}
+        onEnter={() => setCollapseExited(false)}
+        onExited={() => setCollapseExited(true)}
+      >
       <div
         id="fields-panel-content"
         className={`${styles.fieldsList} df-drop-target df-drop-target-remove ${isDragOver ? styles.dragOver : styles.normal}`}
