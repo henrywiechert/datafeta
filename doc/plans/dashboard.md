@@ -1,9 +1,8 @@
 # Dashboard feature — working log and plan
 
-**Status:** stage 1 ("Show filter") implemented, not committed, awaiting review; stages 2–7 not planned in detail
-**Last updated:** 2026-11-30
-**Branch:** `dashboard`. Stage 1 sits in the working tree, uncommitted as of
-2026-11-30; Henry does the commit.
+**Status:** stage 1 ("Show filter") done and committed (`c0fa94b0`); stage 2 implemented and verified, not committed, awaiting review; stages 3–7 not planned in detail
+**Last updated:** 2026-12-02
+**Branch:** `dashboard`, pushed to `origin/dashboard`. Henry does the commits.
 
 This file is the single place to track the dashboard effort across sessions:
 findings, options, decisions, open questions and, later, the plan. A new session
@@ -23,20 +22,27 @@ should read it top to bottom before doing anything, and update it before ending.
 
 ## Resume here
 
-**Where things stand (2026-11-30):** stage 1, "Show filter", is implemented and
-verified, but not committed and not yet reviewed by Henry. Stages 2–7 have an
-agreed order and no detailed plan.
+**Where things stand (2026-12-02):** stage 1, "Show filter", is done and
+committed (`c0fa94b0`). The spinner fix is committed too (`8e754441` locally).
+Stage 2, explicit sheet identity, is implemented and verified in the working
+tree, not committed (see [stage 2](#stage-2-plan-explicit-sheet-identity)).
+Stages 3–7 have an agreed order and no detailed plan. The "(All)" row is
+deferred.
+
+Local `dashboard` and `origin/dashboard` have diverged by one commit each: both
+hold "Fix spinner" with identical content (`8e754441` locally, `b4738187` on
+the remote, committed about ten hours apart). Henry settles this before the
+next push.
 
 **Next steps, in order**
 
-1. Henry reviews and commits stage 1. The files are listed under
-   [Files of stage 1](#files-of-stage-1).
-2. Settle the two small follow-ups in [Open questions](#open-questions): an
-   "(All)" row in the discrete card, and whether to fix the stuck
-   "Updating values…" spinner before stage 2.
-3. Write the detailed plan for stage 2 (explicit sheet identity) into this
-   file, get Henry's agreement, then implement it. Block 1 under
-   [What blocks](#what-blocks) lists the places that read "the active sheet".
+1. Henry reviews and commits stage 2. The files are listed under
+   [Files of stage 2](#files-of-stage-2).
+2. Decide whether the three pre-existing issues found by the stage 2 browser
+   check (under [Found during stage 2](#found-during-stage-2-not-fixed)) are
+   fixed now, later, or folded into a stage.
+3. Write the detailed plan for stage 3 (sheet-safe query caches) into this
+   file, get Henry's agreement, then implement it.
 
 **How to verify frontend work**
 
@@ -51,6 +57,17 @@ agreed order and no detailed plan.
   `dragover`, `drop` and `dragend` events with a shared `DataTransfer`. Sheets
   are stored in `localStorage` under `data-slicer-sheets`, written about a
   second after a change.
+- Browser checks on this host (2026-12-02): Playwright is in
+  `frontend/node_modules`, but its expected Chromium build is not installed;
+  pass `executablePath` for
+  `~/.cache/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-linux64/chrome-headless-shell`.
+  The agent sandbox gives each command its own network, so the dev server and
+  the browser script both have to run with network access to reach each
+  other. Field chips are `.field-chip`; the X/Y zones are the `.df-drop-target`
+  next to `svg[aria-label="X axis"]` / `"Y axis"`; other zones are the
+  `.df-drop-target` whose text is the zone name ("Filters", "Color"). Split
+  handles are `role="separator"` with an aria-label ("Resize legend") and
+  move with the arrow keys. Chart queries are `POST /api/v1/data/query-arrow`.
 
 **Working rules that apply here** (from the project guidelines): no commits or
 pushes by the agent; new tests for the backend only; ask before a refactor that
@@ -143,6 +160,16 @@ hierarchy.
    so tiles load one after another. This affects speed only.
 8. **No view-only mode.** Nothing in the frontend distinguishes editing a sheet
    from viewing it.
+9. **Two copies of a live sheet's state** (found 2026-11-30). A live sheet
+   keeps its state in its own reducer and syncs it into the stored snapshot,
+   overwriting the snapshot's copy. Code that writes stored snapshots from
+   outside therefore reaches a live sheet only by also dispatching into its
+   reducer. Moving a filter between global and sheet scope
+   ([useGlobalFilters.ts](../../frontend/src/hooks/useGlobalFilters.ts)) writes
+   every sheet's snapshot and then dispatches the same change into the one live
+   reducer. With several live sheets, the others would overwrite the change on
+   their next sync. Stage 5 has to settle which copy is authoritative for a
+   tile.
 
 ---
 
@@ -178,6 +205,8 @@ Costs are rough guesses made before any detailed planning.
 | 2026-11-30 | Both sheet filters and global filters can be shown. "Shown" is stored per sheet, so each sheet decides whether to display a global filter. |
 | 2026-11-30 | Shown filters reuse the existing discrete, continuous, datetime and measure controls. Compact variants may follow later. *(Superseded for discrete filters by the next entry.)* |
 | 2026-11-30 | A shown **discrete** filter is a plain multi-select list of its values and nothing else. The panel's options (search, pattern mode, Respect other filters, select-all, invert) are not repeated in the card; they stay in the Filters panel. Continuous, datetime and measure cards keep the panel's control. |
+| 2026-11-30 | No "(All)" row in the discrete card for now. It can be reconsidered later. |
+| 2026-11-30 | Fix the stuck "Updating values…" spinner on global filters before stage 2. Done the same day, see [Found on the way](#found-on-the-way-not-fixed). |
 
 ### Consequences of these decisions
 
@@ -203,23 +232,13 @@ Costs are rough guesses made before any detailed planning.
 
 ## Open questions
 
-Follow-ups to stage 1:
-
-1. **"(All)" row in a discrete card.** The card has no select-all, because the
-   request was for just the list. A single "(All)" row at the top, as Tableau
-   has, would let a whole selection be cleared or restored without opening the
-   Filters panel. Wanted or not?
-2. **Fix the stuck spinner before stage 2?** See
-   [Found on the way, not fixed](#found-on-the-way-not-fixed). Suggested: yes,
-   it is small and it affects global filters, which the dashboard relies on.
-
 For the dashboard (stage 6):
 
-3. **Dashboard editing.** How sheets are added to a dashboard and how panels are
+1. **Dashboard editing.** How sheets are added to a dashboard and how panels are
    split (drag a sheet tab in, a menu, split buttons).
-4. **Viewport per tile.** Whether pan/zoom of the viewport belongs to the tile
+2. **Viewport per tile.** Whether pan/zoom of the viewport belongs to the tile
    or to the sheet.
-5. **Sharing and view-only.** Whether a shared dashboard link should open
+3. **Sharing and view-only.** Whether a shared dashboard link should open
    without the editing chrome.
 
 ---
@@ -231,8 +250,8 @@ detail yet. Each stage should be mergeable on its own and leave the app working.
 
 | # | Stage | Why | Status |
 |---|---|---|---|
-| 1 | "Show filter" in sheets: a filter can be shown as a visible control next to the chart and applies immediately | User-visible on its own; settles blocks 4 and 6 for filter controls | implemented 2026-11-30, awaiting review; see plan below |
-| 2 | Explicit sheet identity: pass a sheet id through the chart path and write state back by id instead of "the active sheet" | Removes block 1; small | agreed |
+| 1 | "Show filter" in sheets: a filter can be shown as a visible control next to the chart and applies immediately | User-visible on its own; settles blocks 4 and 6 for filter controls | done, committed 2026-11-30 as `c0fa94b0`; see plan below |
+| 2 | Explicit sheet identity: pass a sheet id through the chart path and write state back by id instead of "the active sheet" | Removes block 1; small | implemented and verified 2026-12-02, not committed; see plan below |
 | 3 | Sheet-safe query caches, with a test that runs two sheets on one table with different filters and columns | Removes block 2; has to be correct, not fast | agreed |
 | 4 | Split `ChartArea` into pipeline (query and chart generation) and chrome (toolbar, legend split, debug, fullscreen) | Removes block 3 | agreed |
 | 5 | Context-free pipeline: a headless sheet view that takes a sheet snapshot plus the shared data source | The core of option B; removes blocks 5 and 8 | agreed |
@@ -243,7 +262,7 @@ detail yet. Each stage should be mergeable on its own and leave the app working.
 
 ## Stage 1 plan: "Show filter" in sheets
 
-**Status:** implemented 2026-11-30, not committed, awaiting Henry's review
+**Status:** done; committed by Henry on 2026-11-30 as `c0fa94b0`
 
 ### Behaviour
 
@@ -352,17 +371,35 @@ All under `frontend/src/` unless a full path is given.
 ### Found on the way, not fixed
 
 - **Stuck "Updating values…" on a global discrete filter after a sheet switch.**
-  A value refetch sets `loading: true` on the filter metadata
-  ([useFilterMetadata.ts](../../frontend/src/hooks/useFilterMetadata.ts)). When
-  the sheet switch aborts the request, the abort branch returns without
-  clearing the flag. Sheet filter metadata is discarded with the sheet, but
-  global filter metadata lives in `DataSourceContext` and keeps the flag. It
-  shows in the Filters panel chip as well, with no filter shown, so it is not
-  caused by this stage; it was not checked on `master`. It is more visible now
-  that a global filter can sit next to the chart, and it matters for the
-  dashboard. Since the discrete card became a plain list it has no loading
-  overlay, so the card itself should no longer show the spinner (not re-checked
-  in the browser); the Filters panel still does.
+  *Fixed 2026-11-30, after stage 1.* The cause was not quite the one first
+  guessed. In [useFilterMetadata.ts](../../frontend/src/hooks/useFilterMetadata.ts)
+  the auto-fetch effect records a signature per fetched field and skips fields
+  it has already recorded. The development build runs React StrictMode, which
+  runs every effect's cleanup once right after mount. On the new sheet's mount
+  the hook starts a fetch for each filter, setting `loading: true`. The
+  StrictMode cleanup aborts these fetches but kept the recorded signatures, so
+  the re-run skipped every field whose metadata was already there. Sheet filter
+  metadata starts empty and was fetched again. A global filter's metadata lives
+  in `DataSourceContext`, so it was skipped and kept the flag of the aborted
+  fetch. A production build mounts once and fetches every field, so by this
+  analysis it was not affected (not checked in a production build).
+  Two changes:
+  - The unmount cleanup clears the recorded signatures along with aborting
+    the fetches, so a re-mount fetches again.
+  - A settled fetch removes only its own abort controller. Before, a fetch
+    superseded by a newer one removed the newer one's controller by field id,
+    so the newer fetch could no longer be cancelled, by the next fetch or on
+    unmount. In development this happened on every sheet mount once the first
+    change was in.
+
+  Both were reproduced with a temporary hook test under StrictMode, which fails
+  without the change and passes with it. The test was removed again, as new
+  frontend tests are not added. In the dev server (headless browser, a global
+  discrete filter, two sheets, seven switches) the spinner no longer sticks,
+  and a filter change applied on one sheet carries to the other. A control run
+  with the signature reset taken out of the served bundle stuck on every
+  switch. Each switch now sends two `distinct-count` requests and one value
+  query, and nothing while idle. Without the fix it sent one and none.
 - **Empty date inputs for a new filter on a DATE column.** The default range was
   stored as `2026-01-01` (no time part) and the datetime control showed empty
   date fields until the range was edited. Seen in a shown card; the Filters
@@ -374,9 +411,145 @@ passing.
 
 ---
 
+## Stage 2 plan: explicit sheet identity
+
+**Status:** agreed by Henry on 2026-12-02; implemented and verified the same
+day, not committed, awaiting review. Implemented as designed below; no
+deviations.
+
+### Goal
+
+A live sheet reads and writes its own sheet, addressed by id, never "the active
+sheet". Afterwards, a second live sheet would keep its state, panel layout and
+render cache apart from the first. Nothing changes for the user.
+
+### Inventory (checked 2026-11-30)
+
+Places inside a live sheet that read or write the active sheet:
+
+| Where | What it does with the active sheet |
+|---|---|
+| [useVisualizationState.ts](../../frontend/src/hooks/useVisualizationState.ts) | The debounced sync writes the reducer state through `updateActiveSheetState`, and flushes through it on unmount. |
+| [ChartArea.tsx](../../frontend/src/components/Visualization/ChartArea/ChartArea.tsx) | Uses `activeSheet.id` for the render cache save (`useSheetCacheSave`). Reads `activeSheet.panelLayout` (cell sizes, debug height, legend width) and writes it through `updateActiveSheetPanelLayout`. |
+| [useQueryExecution.ts](../../frontend/src/components/Visualization/ChartArea/hooks/useQueryExecution.ts) | Uses `activeSheet.id` for the render cache lookup on mount. |
+| [VisualizationPage.tsx](../../frontend/src/pages/VisualizationPage.tsx) (`VisualizationPageContent`) | Reads `activeSheet.panelLayout` for the shell's left and middle panels and writes it through `updateActiveSheetPanelLayout`. |
+
+Block 1 also named `useChartControlsProps`. It only uses `resetWorkspace` and
+needs no change.
+
+These keep using the active sheet, because there "active" means the selected
+tab: `App.tsx` (tab bar, sheet menu, export), `configurationService` (saves
+`activeSheetId`), `VisualizationPage` choosing which sheet to mount, and
+`UndoRedoProvider` (the editor's undo stacks; undo on a dashboard is left to
+stage 6).
+
+### Design
+
+| Piece | Change |
+|---|---|
+| Provider | `VisualizationProvider` gets a `sheetId` prop and puts it in the context value. `VisualizationPage` passes the active sheet's id next to the existing `key`. The prop is optional: a provider without it is detached and writes to no sheet. Only tests render it that way, so they need no change. |
+| Sheet actions | `SheetContext` gains `updateSheetState(id, state)` and `updateSheetPanelLayout(id, layout)`. They are stable callbacks over the existing `UPDATE_SHEET_STATE` and `UPDATE_SHEET_PANEL_LAYOUT` actions. `updateActiveSheetState` and `updateActiveSheetPanelLayout` are removed, since nothing uses them afterwards. |
+| Binding hook | New `useBoundSheet()` in `hooks/useBoundSheet.ts`. It returns the provider's `sheetId`, that `Sheet`, and `updateState` and `updatePanelLayout` bound to the id. The four places in the inventory use it instead of `activeSheet`. |
+| Docs | `CONTEXTS.md`: the provider's `sheetId` and the binding hook. |
+| Tests | `ChartArea.test.tsx` mocks the sheet context and is the only test that does; its mock follows the new shape. No new tests. |
+
+A side effect makes the sync more robust. Today the unmount flush writes to the
+right sheet only because the old subtree unmounts in the same render that
+changes the active id, so its effect still holds the old callback. With the id
+bound, this no longer depends on render order.
+
+### Expected blast radius
+
+Six production files (`SheetContext.tsx`, `VisualizationProvider.tsx`,
+`VisualizationPage.tsx`, `useVisualizationState.ts`, `ChartArea.tsx`,
+`useQueryExecution.ts`), one new hook, `CONTEXTS.md` and one test mock. No
+backend change.
+
+### Verification
+
+- Type-check through the TypeScript API, lint, and the existing frontend tests.
+- A temporary test that mounts two providers for two sheets under one
+  `SheetProvider`, changes each, and checks that each change lands in its own
+  sheet. It is removed afterwards, like the one for the spinner fix.
+- Browser check against the dev server: switching sheets keeps each sheet's
+  chart, filters and panel sizes (left, middle, legend width, debug height),
+  and returning to a sheet restores it from the render cache without a query.
+
+### Not in this stage
+
+- The query caches keyed per table (block 2): stage 3.
+- Global listeners and the loading modal (block 4): stage 4 or 5.
+- Writes into the snapshots of live sheets (block 9): stage 5.
+
+### Verification (2026-12-02)
+
+- `npx tsc --noEmit -p tsconfig.json`: exit 0, no errors. ESLint on the eight
+  touched files: clean.
+- Full frontend suite: 181 suites, 1814 tests pass. Jest printed "A worker
+  process has failed to exit gracefully"; not checked whether that predates
+  this stage.
+- Temporary test (removed afterwards) under one `SheetProvider`, through the
+  real `useVisualizationState` sync. Three cases pass:
+  - Two live providers each write their own sheet's state and panel layout;
+    a detached provider writes nothing.
+  - With the debounce active, a pending edit is flushed into the sheet being
+    left on a sheet switch.
+  - A pending edit of a removed sheet lands nowhere.
+
+  Control run: with the hook's writes pointed back at the active sheet, the
+  first case fails (sheet B's change lands in sheet A). The flush case passes
+  in the control too, as expected: today it works through render order.
+- Browser check with Playwright against the dev server, run on the stage 2
+  tree and on a baseline checkout of `8e754441`. Sheet 1: region × sales,
+  color region, filter product, legend and debug view resized, Properties
+  resized, Fields collapsed. Sheet 2: channel × units, default panels. Then
+  three switches. Both trees give the same result, 19 of 26 checks, with
+  identical request lists and panel sizes:
+  - Pass: each sheet keeps its axes, filter, legend width (333 px) and Fields
+    collapse state across switches; building sheet 2 leaves sheet 1's stored
+    state untouched; sheet 2 never receives sheet 1's sizes.
+  - Fail on both trees: the three issues under
+    [Found during stage 2](#found-during-stage-2-not-fixed). None comes from
+    this stage.
+
+### Files of stage 2
+
+All under `frontend/src/`.
+
+| Area | Files |
+|---|---|
+| New hook | `hooks/useBoundSheet.ts` |
+| Contexts | `contexts/SheetContext.tsx`, `contexts/VisualizationContext/VisualizationProvider.tsx` |
+| Call sites | `hooks/useVisualizationState.ts`, `components/Visualization/ChartArea/ChartArea.tsx`, `components/Visualization/ChartArea/hooks/useQueryExecution.ts`, `pages/VisualizationPage.tsx` |
+| Test mock | `components/Visualization/ChartArea/ChartArea.test.tsx` |
+| Developer docs | `contexts/CONTEXTS.md` |
+| Tracking | `doc/plans/dashboard.md` (repository root) |
+
+### Found during stage 2, not fixed
+
+All three show identically on `8e754441`, so they predate this stage.
+
+- **Properties panel shrinks when a sheet with a collapsed Fields panel is
+  revisited.** Width 286 px, then 257, then 225 over two returns; the stored
+  `middlePanelSize` drops from 18 to 14. Each step is about the Fields rail
+  width, so the rail probably takes its space from Properties on mount, and
+  the smaller size is then persisted. Not investigated further.
+- **A revisit sends a chart query.** Each return to a sheet sends
+  `POST /api/v1/data/query-arrow` (sheet 1 also sends a filter value `query`
+  and two `distinct-count`, sheet 2 a `row-count`). The stage 2 plan expected
+  a render-cache restore without a query; this matters for block 5 (cold
+  sheets). Not checked which code path sends it.
+- **Console noise on the visualization page.** An MUI warning that a
+  `Tooltip` child (`AreaChartIcon`) cannot hold a ref, and three 404s for
+  resources.
+
+---
+
 ## Session log
 
 | Date | Summary |
 |---|---|
 | 2026-11-29 | Explored the sheet architecture, listed blocks and options. Chose option B in stages. Recorded decisions on interactivity, "Show filter", layout and scope. Created this file. Next: settle the open questions, then write the detailed plan for stage 1. |
 | 2026-11-30 | Settled five open questions (filter panels, live tiles, immediate apply, no frontend-only filtering, stage order). "Show filter" moved to stage 1. Settled its three design questions (placement, scope, control style), wrote the stage 1 plan and implemented it. Verified by type-check, lint, existing tests and a browser run. Nothing committed. Later the same day Henry changed the discrete card to a plain multi-select value list; implemented and re-verified. Added the "Resume here" section. Next: see [Resume here](#resume-here). |
+| 2026-11-30 | Read the plan and started the agent's memory notes for this effort. Found that stage 1 had been committed (`c0fa94b0`) and pushed, and updated the status lines to match. Henry deferred the "(All)" row and asked for the spinner fix; fixed in `useFilterMetadata.ts` (the cause was StrictMode's effect re-run, not the abort branch), verified with a temporary hook test, type-check, lint, the existing tests and a browser run against the dev server. Not committed. Then wrote the stage 2 plan and recorded block 9 (two copies of a live sheet's state). Next: see [Resume here](#resume-here). |
+| 2026-12-02 | Found the spinner fix committed (`8e754441`) and local and remote `dashboard` diverged by one identical commit. Henry agreed to the stage 2 plan; implemented it as designed. Verified by type-check, lint, the full frontend suite, a temporary two-provider test with a control run, and a Playwright browser check on the stage 2 tree and a baseline checkout. Recorded three pre-existing issues the check found. Not committed. Next: see [Resume here](#resume-here). |

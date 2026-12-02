@@ -7,6 +7,7 @@ import { SHEET_SNAPSHOT_KEYS } from '../contexts/VisualizationContext/persistedK
 import { buildSheetSnapshot } from '../contexts/VisualizationContext/sheetSnapshot';
 import { useDataSource } from '../contexts/DataSourceContext';
 import { VisualizationStateSnapshot } from '../types';
+import { useBoundSheet } from './useBoundSheet';
 import { useVirtualColumns } from './useVirtualColumns';
 import { useFieldOperations } from './useFieldOperations';
 import { useMetadataOperations } from './useMetadataOperations';
@@ -24,7 +25,8 @@ import {
 export function useVisualizationState() {
     const { connectionDetails, updateConnectionDatabase } = useConnection();
     const { state, dispatch } = useVisualizationContext();
-    const { updateActiveSheetState, state: sheetState } = useSheetContext();
+    const { state: sheetState } = useSheetContext();
+    const { updateState: updateSheetState } = useBoundSheet();
     const dataSourceContext = useDataSource();
     const { 
         dataSource, 
@@ -152,7 +154,7 @@ export function useVisualizationState() {
         refetchFilterValues: filterMetadata.refetchFilterValues,
     });
 
-    // Sync visualization state changes back to the active sheet.
+    // Sync visualization state changes back to this provider's sheet.
     // Debounced so a burst of reducer ticks (typing in a filter, dragging
     // a chip) becomes a single SheetContext update — otherwise every tick
     // rebuilds state.sheets and re-renders every useSheetContext consumer.
@@ -162,27 +164,27 @@ export function useVisualizationState() {
     const sheetSnapshotDeps = [
         ...SHEET_SNAPSHOT_KEYS.map((key) => state[key]),
         sessionFilterIds,
-        updateActiveSheetState,
+        updateSheetState,
         isTestEnv,
     ];
     useEffect(() => {
         const snapshot = buildSheetSnapshot(state, sessionFilterIds);
         pendingSnapshotRef.current = snapshot;
         if (isTestEnv) {
-            updateActiveSheetState(snapshot);
+            updateSheetState(snapshot);
             pendingSnapshotRef.current = null;
             return;
         }
         const timer = window.setTimeout(() => {
             if (pendingSnapshotRef.current) {
-                updateActiveSheetState(pendingSnapshotRef.current);
+                updateSheetState(pendingSnapshotRef.current);
                 pendingSnapshotRef.current = null;
             }
         }, 300);
         return () => {
             window.clearTimeout(timer);
             if (pendingSnapshotRef.current) {
-                updateActiveSheetState(pendingSnapshotRef.current);
+                updateSheetState(pendingSnapshotRef.current);
                 pendingSnapshotRef.current = null;
             }
         };

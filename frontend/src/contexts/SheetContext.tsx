@@ -275,8 +275,8 @@ interface SheetContextType {
   removeSheet: (id: string) => void;
   renameSheet: (id: string, name: string) => void;
   setActiveSheet: (id: string) => void;
-  updateActiveSheetState: (state: Partial<VisualizationStateSnapshot>) => void;
-  updateActiveSheetPanelLayout: (layout: Partial<SheetPanelLayout>) => void;
+  updateSheetState: (id: string, state: Partial<VisualizationStateSnapshot>) => void;
+  updateSheetPanelLayout: (id: string, layout: Partial<SheetPanelLayout>) => void;
   duplicateSheet: (id: string) => void;
   resetWorkspace: () => void;
   // Global filter operations
@@ -361,21 +361,19 @@ export function SheetProvider({ children }: { children: React.ReactNode }) {
     dispatch({ type: 'SET_ACTIVE_SHEET', payload: id });
   }, []);
 
-  const updateActiveSheetState = useCallback((stateUpdate: Partial<VisualizationStateSnapshot>) => {
-    if (!state.activeSheetId) return;
+  const updateSheetState = useCallback((id: string, stateUpdate: Partial<VisualizationStateSnapshot>) => {
     dispatch({
       type: 'UPDATE_SHEET_STATE',
-      payload: { id: state.activeSheetId, state: stateUpdate },
+      payload: { id, state: stateUpdate },
     });
-  }, [state.activeSheetId]);
+  }, []);
 
-  const updateActiveSheetPanelLayout = useCallback((layout: Partial<SheetPanelLayout>) => {
-    if (!state.activeSheetId) return;
+  const updateSheetPanelLayout = useCallback((id: string, layout: Partial<SheetPanelLayout>) => {
     dispatch({
       type: 'UPDATE_SHEET_PANEL_LAYOUT',
-      payload: { id: state.activeSheetId, layout },
+      payload: { id, layout },
     });
-  }, [state.activeSheetId]);
+  }, []);
 
   const duplicateSheet = useCallback((id: string) => {
     dispatch({ type: 'DUPLICATE_SHEET', payload: id });
@@ -405,13 +403,13 @@ export function SheetProvider({ children }: { children: React.ReactNode }) {
     removeSheet,
     renameSheet,
     setActiveSheet,
-    updateActiveSheetState,
-    updateActiveSheetPanelLayout,
+    updateSheetState,
+    updateSheetPanelLayout,
     duplicateSheet,
     resetWorkspace,
     addFilterToAllSheets,
     removeFilterFromAllSheets,
-  }), [state, activeSheet, addSheet, removeSheet, renameSheet, setActiveSheet, updateActiveSheetState, updateActiveSheetPanelLayout, duplicateSheet, resetWorkspace, addFilterToAllSheets, removeFilterFromAllSheets]);
+  }), [state, activeSheet, addSheet, removeSheet, renameSheet, setActiveSheet, updateSheetState, updateSheetPanelLayout, duplicateSheet, resetWorkspace, addFilterToAllSheets, removeFilterFromAllSheets]);
 
   return (
     <SheetContext.Provider value={value}>

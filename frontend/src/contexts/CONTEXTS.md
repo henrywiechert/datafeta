@@ -21,7 +21,7 @@ index.tsx
 │                   │
 │                   └── VisualizationPage.tsx
 │                       │
-│                       └── VisualizationProvider key={activeSheet.id}
+│                       └── VisualizationProvider key={activeSheet.id} sheetId={activeSheet.id}
 │                           │             ← Per-sheet chart configuration
 │                           │                (remounts on sheet switch)
 │                           └── UndoRedoProvider
@@ -154,6 +154,16 @@ VisualizationContext/
 
 **Key pattern:** Uses `useReducer` with combined reducers for organized state management.
 
+**Bound sheet:** The provider takes a `sheetId` prop and exposes it in the
+context value. Code inside a live sheet reaches its stored `Sheet` through
+`useBoundSheet()` (`hooks/useBoundSheet.ts`), which returns that sheet and
+`updateState` / `updatePanelLayout` bound to the id. It never goes through
+`activeSheet`, so two live providers would each write their own sheet. A
+provider without `sheetId` is detached: `sheet` is undefined and the updaters
+write nothing. Only tests render it that way. `activeSheet` stays for code
+where "active" means the selected tab (tab bar, sheet menu, export, choosing
+which sheet to mount, undo/redo).
+
 ---
 
 ### 5. UndoRedoContext
@@ -227,10 +237,14 @@ VisualizationContext state changes
     ↓
 useVisualizationState detects change
     ↓
-SheetContext.updateActiveSheetState({ ...snapshot })
+useBoundSheet().updateState({ ...snapshot })
+    → SheetContext.updateSheetState(sheetId, snapshot)
     ↓
 Persisted to localStorage
 ```
+The sync is debounced and flushed on unmount. The flush writes to the
+provider's own `sheetId`, so on a sheet switch it lands in the sheet being left
+regardless of render order.
 
 ### UndoRedo ↔ Visualization
 ```

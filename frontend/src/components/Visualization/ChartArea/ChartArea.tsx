@@ -3,7 +3,7 @@ import React, { useRef, useCallback, useMemo, useState, useEffect } from 'react'
 import styles from './ChartArea.module.css';
 import { useVisualizationContext, useChannels, useLoadingState, useLoadingStore } from '../../../contexts/VisualizationContext';
 import { useDataSource } from '../../../contexts/DataSourceContext';
-import { useSheetContext } from '../../../contexts/SheetContext';
+import { useBoundSheet } from '../../../hooks/useBoundSheet';
 import { useUndoRedo } from '../../../hooks/useUndoRedo';
 import { useRenderingCoordinator } from '../../../hooks/useRenderingCoordinator';
 import { useSheetCacheSave } from '../../../hooks/useSheetCacheCoordinator';
@@ -86,7 +86,7 @@ const ChartArea: React.FC<ChartAreaProps> = ({
     useVisualizationContext();
   const { discardLastAction } = useUndoRedo();
   const { dataSource } = useDataSource();
-  const { activeSheet, updateActiveSheetPanelLayout } = useSheetContext();
+  const { sheetId, sheet, updatePanelLayout } = useBoundSheet();
   const renderingCoordinator = useRenderingCoordinator();
   const channels = useChannels();
   const loadingStore = useLoadingStore();
@@ -163,7 +163,6 @@ const ChartArea: React.FC<ChartAreaProps> = ({
   const chartFilterConfigurations = stableEffectiveFilterConfigurationsRef.current;
 
   const fullscreenWrapperRef = useRef<HTMLDivElement>(null);
-  const sheetId = activeSheet?.id;
   const isGanttChart = globalChartType === 'gantt';
 
   // Global user setting: rows per page for the table-presentation pager.
@@ -326,13 +325,13 @@ const ChartArea: React.FC<ChartAreaProps> = ({
     handleLineStyleLegendFilterAction,
     gridWithTooltipAction,
   } = useFilterActions({ grid, virtualColumns });
-  const storedCellSizes = activeSheet?.panelLayout?.cellSizes;
+  const storedCellSizes = sheet?.panelLayout?.cellSizes;
   const cellSizeStore = useMemo(
     () => ({
       value: storedCellSizes,
-      onChange: (cellSizes: SheetCellSizes | undefined) => updateActiveSheetPanelLayout({ cellSizes }),
+      onChange: (cellSizes: SheetCellSizes | undefined) => updatePanelLayout({ cellSizes }),
     }),
-    [storedCellSizes, updateActiveSheetPanelLayout],
+    [storedCellSizes, updatePanelLayout],
   );
   const cellSizeOverrides = useCellSizeOverrides(gridWithTooltipAction, cellSizeStore);
 
@@ -384,10 +383,10 @@ const ChartArea: React.FC<ChartAreaProps> = ({
   // Per-sheet panel layout. ChartArea is remounted on sheet switch (its provider
   // is keyed by sheet id), so these initial reads reflect the sheet we switch into.
   const [initialDebugHeight] = useState(
-    () => activeSheet?.panelLayout?.debugHeight ?? DEFAULT_DEBUG_HEIGHT_PX,
+    () => sheet?.panelLayout?.debugHeight ?? DEFAULT_DEBUG_HEIGHT_PX,
   );
   const [initialLegendWidth] = useState(
-    () => activeSheet?.panelLayout?.legendWidth ?? DEFAULT_LEGEND_WIDTH_PX,
+    () => sheet?.panelLayout?.legendWidth ?? DEFAULT_LEGEND_WIDTH_PX,
   );
 
   // The legend and debug drawer are Panels, so the group reports their size on
@@ -399,16 +398,16 @@ const ChartArea: React.FC<ChartAreaProps> = ({
     const rounded = Math.round(width);
     if (rounded > 0 && rounded !== lastLegendWidthRef.current) {
       lastLegendWidthRef.current = rounded;
-      updateActiveSheetPanelLayout({ legendWidth: rounded });
+      updatePanelLayout({ legendWidth: rounded });
     }
-  }, [updateActiveSheetPanelLayout]);
+  }, [updatePanelLayout]);
   const persistDebugHeight = useCallback((height: number) => {
     const rounded = Math.round(height);
     if (rounded > 0 && rounded !== lastDebugHeightRef.current) {
       lastDebugHeightRef.current = rounded;
-      updateActiveSheetPanelLayout({ debugHeight: rounded });
+      updatePanelLayout({ debugHeight: rounded });
     }
-  }, [updateActiveSheetPanelLayout]);
+  }, [updatePanelLayout]);
 
   const { isDebugOpen, toggleDebugView } = useDebugView();
   const legendPanelRef = useRef<PanelImperativeHandle>(null);

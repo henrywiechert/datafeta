@@ -15,7 +15,7 @@
 
 import { useMemo, useRef, useEffect, useState } from 'react';
 import { useVisualizationContext } from '../../../../contexts/VisualizationContext';
-import { useSheetContext } from '../../../../contexts/SheetContext';
+import { useBoundSheet } from '../../../../hooks/useBoundSheet';
 import { QueryDescription, Field, OptimizationHints, VirtualTableDefinition, VirtualColumnDefinition, QueryOptimizationSettings, Channels } from '../../../../types';
 import { useConnection } from '../../../../contexts/ConnectionContext';
 import { requiresUnpivoting } from '../../../../queryBuilder/syntheticQueryBuilder';
@@ -107,7 +107,7 @@ export const useQueryExecution = ({
   const { connectionDetails } = useConnection();
   const { dataSource } = useDataSource();
   const { state: vizState, dispatch, startOperation, completeOperation } = useVisualizationContext();
-  const { activeSheet } = useSheetContext();
+  const { sheetId } = useBoundSheet();
 
   // Track query version for deduplication.
   // Initialize to the CURRENT queryVersion (not null) so that snapshot-restored sheets
@@ -136,7 +136,6 @@ export const useQueryExecution = ({
     if (mountCheckedRef.current) return;
     mountCheckedRef.current = true;
     
-    const sheetId = activeSheet?.id;
     if (!sheetId) return;
     
     // Compute config hash for current state
