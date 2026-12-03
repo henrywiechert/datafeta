@@ -8,6 +8,7 @@ The **Legend** module displays a color legend for the visualization when a color
 
 ```
 Legend/
+├── ChartLegends.tsx          # The legends of one chart (color, background, shape, line style)
 ├── LegendPanel.tsx           # Main legend component (with filter-from-legend support)
 ├── BackgroundLegendPanel.tsx  # Facet background colour legend
 ├── LegendStack.tsx           # Resizable container for stacked legend panels
@@ -110,7 +111,7 @@ colorField + queryResult + colorScheme + colorBias
     onFilterAction('keep' | 'exclude', values, allDomainValues)
          │
          ▼
-    ChartArea.handleLegendFilterAction
+    handleLegendFilterAction (useFilterActions, wired by useChartPipeline)
          │
          ├── existing filter? ──► updateExistingDiscreteFilter()
          │                           (filterActions.ts)
@@ -130,7 +131,8 @@ colorField + queryResult + colorScheme + colorBias
 
 | Connection | Direction | Description |
 |------------|-----------|-------------|
-| `ChartArea` | ← | Parent renders `LegendPanel` when `colorField` is set; provides `onFilterAction` for discrete fields |
+| `ChartLegends` | ← | Renders `LegendPanel` when the chart has a color field and rows; passes `onFilterAction` and `onHighlightChange` for discrete fields only. Its data comes from `useChartPipeline().legends` |
+| `ChartArea` | ← | Renders `ChartLegends` below the shown-filter cards inside the resizable `LegendStack` column |
 | `colorSchemeUtils` | → | Uses `deriveColorScaleInfo()` to compute scale |
 | `colorSchemes.ts` | → | Imports `DEFAULT_CATEGORICAL_SCHEME` |
 | `fieldUtils` | → | Uses `getFieldDisplayName()` for header label |
@@ -162,21 +164,17 @@ colorField + queryResult + colorScheme + colorBias
 
 ```tsx
 // In ChartArea.tsx
-{state.colorField && (
-  <LegendPanel
-    colorField={state.colorField}
-    queryResult={state.queryResult}
-    colorScheme={state.colorScheme}
-    colorBias={state.colorBias}
-    onFilterAction={
-      state.colorField?.flavour === 'discrete'
-        ? handleLegendFilterAction
-        : undefined
-    }
-  />
-)}
+const { legends } = useChartPipeline(fullscreenWrapperRef);
+...
+<LegendStack>
+  <ShownFilters />
+  <ChartLegends {...legends} />
+</LegendStack>
 ```
 
-The legend is conditionally rendered only when a color field is active.
-The `onFilterAction` callback is only provided for discrete color fields,
-keeping continuous legends non-interactive.
+`ChartLegends` renders each legend only when its channel has a field and the
+query returned rows, and never in the raw-rows table view. The
+`onFilterAction` callback is only provided for discrete color fields, keeping
+continuous legends non-interactive. Shown filters are not part of
+`ChartLegends`: the editor stacks them above it, and a dashboard gives them
+their own panel.
