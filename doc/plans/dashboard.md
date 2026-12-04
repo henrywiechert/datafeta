@@ -1,8 +1,8 @@
 # Dashboard feature — working log and plan
 
-**Status:** stage 1 ("Show filter") done and committed (`c0fa94b0`); stage 2 (explicit sheet identity) done and committed (`bc540d44`); stage 3 decided (option C, no code); stage 4 done and committed (`a09fb5a0`); stage 5 done and committed (`4ca102b4`); stage 6 split into 6a (done, not committed) and 6b (outlined); stage 7 not planned in detail
+**Status:** stage 1 ("Show filter") done and committed (`c0fa94b0`); stage 2 (explicit sheet identity) done and committed (`bc540d44`); stage 3 decided (option C, no code); stage 4 done and committed (`a09fb5a0`); stage 5 done and committed (`4ca102b4`); stage 6 split into 6a (done and committed, `6caf3d65`) and 6b (outlined, not planned); stage 7 not planned in detail
 **Last updated:** 2026-12-04
-**Branch:** `dashboard`. Stages 4 and 5 are committed locally, two commits ahead of `origin/dashboard` (not pushed as of 2026-12-04). Henry does the commits and pushes.
+**Branch:** `dashboard`, in step with `origin/dashboard` at `6caf3d65` (2026-12-04). Henry does the commits and pushes.
 
 This file is the single place to track the dashboard effort across sessions:
 findings, options, decisions, open questions and, later, the plan. A new session
@@ -22,8 +22,8 @@ should read it top to bottom before doing anything, and update it before ending.
 
 ## Resume here
 
-**Where things stand (2026-12-04):** stages 1 to 5 are done and committed.
-Stage 6a (dashboards with sheet tiles) is done and verified but not committed.
+**Where things stand (2026-12-04):** stages 1 to 6a are done, committed and
+pushed. Henry tried stage 6a after committing it: "it seems to work".
 
 | Stage | Commit | What it gave |
 |---|---|---|
@@ -32,9 +32,8 @@ Stage 6a (dashboards with sheet tiles) is done and verified but not committed.
 | 3 Query caches | no code | Option C: tiles always query the backend |
 | 4 Pipeline and chrome | `a09fb5a0` | `useChartPipeline`, `ChartLegends`; `ChartArea` is the editor chrome |
 | 5 Headless sheet view | `4ca102b4` | `SheetView`: one sheet's live chart outside the editor, own provider, remote-only |
-| 6a Dashboards with sheet tiles | not committed | Dashboard tabs, split layout of live tiles, tile header controls, saved with the sheets |
+| 6a Dashboards with sheet tiles | `6caf3d65` | Dashboard tabs, split layout of live tiles, tile header controls, saved with the sheets |
 
-Stages 4 and 5 are not pushed yet (two commits ahead of `origin/dashboard`).
 Stage 5 was first committed as `0c771eec` and then amended to `4ca102b4`; the
 amendment adds only this file's handoff edits. Stage 6 is split into 6a
 (dashboards with sheet tiles, done) and 6b (shown-filter panels, outlined).
@@ -46,14 +45,18 @@ slices.
 
 **Next steps, in order**
 
-1. Henry reviews and commits stage 6a (see its
-   [verification](#verification-of-stage-6a-2026-12-04) and
-   [known limits](#known-limits-stage-6a)).
-2. Plan stage 6b from its [outline](#stage-6b-outline-shown-filter-panels),
+1. Plan stage 6b from its [outline](#stage-6b-outline-shown-filter-panels),
    starting with the open point: does a tile show its sheet's own shown
-   filters?
-3. Decide whether the half-cut top tick label (found during 6a, also in the
-   editor) goes to `todo.md`.
+   filters, or does the dashboard show no controls for local filters?
+2. Questions still open with Henry from the end of stage 6a:
+   - Should the half-cut top tick label (found during 6a, also in the
+     editor) go to `todo.md`?
+   - `.cursor/rules/default.mdc` still says "Execute tests in the backend
+     only", which Henry called outdated on 2026-12-04. Should the rule be
+     updated? Not changed so far.
+3. Stage 6a's [known limits](#known-limits-stage-6a) are inputs for 6b, in
+   particular that tiles remount (and re-query) when the dashboard tab is shown
+   again.
 
 **How to verify frontend work**
 
@@ -317,7 +320,7 @@ detail yet. Each stage should be mergeable on its own and leave the app working.
 | 3 | Sheet-safe query caches, with a test that runs two sheets on one table with different filters and columns | Removes block 2; has to be correct, not fast | decided 2026-12-03: option C (remote-only tiles), no code here; the rule moves into stage 5. A local cache for tiles (option A or B) is an optional later stage. See plan below |
 | 4 | Split `ChartArea` into pipeline (query and chart generation) and chrome (toolbar, legend split, debug, fullscreen) | Removes block 3 | done, committed 2026-12-03 as `a09fb5a0`; see plan below |
 | 5 | Headless sheet view: one stored sheet's chart outside the editor, with its own provider (decided 2026-12-04; originally "context-free pipeline"). Tiles query with `forceRemote` on (stage 3 decision) | The core of option B; removes blocks 5 and 8 | done, committed 2026-12-04 as `4ca102b4` (amended from `0c771eec`); see plan below |
-| 6a | Dashboards with sheet tiles: data model and saving, tab entry, split-panel layout, tiles with header controls (split from stage 6 on 2026-12-04) | The feature itself, without filter panels | done 2026-12-04, not committed; see plan below |
+| 6a | Dashboards with sheet tiles: data model and saving, tab entry, split-panel layout, tiles with header controls (split from stage 6 on 2026-12-04) | The feature itself, without filter panels | done, committed 2026-12-04 as `6caf3d65`; see plan below |
 | 6b | Shown-filter panels on dashboards; tiles re-query when global filters change | Filtering across tiles | outlined; planned after 6a |
 | – | View-only mode for shared dashboard links | Left out of stage 6 on 2026-12-04 | later, not planned |
 | 7 | User manual pages under `docs/` and updates to the frontend architecture docs | Keep docs current | agreed |
@@ -1113,8 +1116,9 @@ All under `frontend/src/`.
 ## Stage 6a plan: dashboards with sheet tiles
 
 **Status:** done; agreed and implemented on 2026-12-04. Answers: our own split
-tree; stored in `SheetContext`; the layout test is kept; one step. Not
-committed. Deviations from the design below:
+tree; stored in `SheetContext`; the layout test is kept; one step. Committed
+and pushed by Henry the same day as `6caf3d65`. Deviations from the design
+below:
 
 - `UPDATE_DASHBOARD_LAYOUT` carries an operation (`DashboardLayoutOp`: split,
   remove, set sheet, set sizes), not a new root. The reducer applies it to the
@@ -1412,3 +1416,4 @@ All under `frontend/src/` unless a full path is given.
 | 2026-12-04 | Handoff before a chat switch. Found stage 5 committed (`0c771eec`; stages 4 and 5 not pushed). Rewrote "Resume here" as a summary table with the inputs settled for stage 6, and added the browser-check workflow and selectors to "How to verify". No code change. Next: see [Resume here](#resume-here). |
 | 2026-12-04 | Found stage 5 amended to `4ca102b4` (adds only this file's handoff edits; still not pushed) and updated the status lines. Henry answered the three stage 6 questions and three more: tile header menu for editing, viewport owned by the tile, no view-only in stage 6, global-only filter panels with local filters always applying, Undo/Redo, Reset zoom and Open in editor on tiles, and stage 6 split into 6a and 6b. Recorded them as decisions. Explored what a dashboard needs (metadata loading outside the editor, global-filter re-query, undo, saving, the panel library's `Workspace`) and wrote the stage 6a plan with four questions, plus an outline of 6b. Nothing implemented. Next: see [Resume here](#resume-here). |
 | 2026-12-04 | Henry agreed to stage 6a (own split tree, stored in `SheetContext`, one step) and said frontend tests are wanted and kept; the old backend-only rule is outdated. Implemented 6a; deviations: layout changes are operations applied to the latest tree, sizes saved by comparison, 8 px padding in the view. Verified by type-check, lint, the full suite with three kept test files (183 suites, 1853 tests), a 9-step Playwright check run twice plus a control run for the dashboard's metadata loading, and the stage 4 editor comparison against `4ca102b4`, identical. The two-thirds tile height of stage 5 did not occur. Found a half-cut top tick label that the editor shows too. Not committed. Next: see [Resume here](#resume-here). |
+| 2026-12-04 | Handoff before a chat switch. Found stage 6a committed and pushed (`6caf3d65`, branch in step with `origin/dashboard`); Henry reports it seems to work. Updated the status lines and "Resume here" (next: plan 6b; two small questions still open). No code change. Next: see [Resume here](#resume-here). |
