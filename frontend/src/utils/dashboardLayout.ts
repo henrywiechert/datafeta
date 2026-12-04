@@ -49,8 +49,26 @@ export function layoutSheetIds(root: DashboardNode): string[] {
   return root.children.flatMap(layoutSheetIds);
 }
 
+/** Whether the layout has its global filter panel. */
+export function hasGlobalFilterPanel(root: DashboardNode): boolean {
+  if (root.type === 'tile') return root.globalFilters === true;
+  return root.children.some(hasGlobalFilterPanel);
+}
+
+/** Puts a sheet into a tile, or empties it (`null`); a filter panel stops being one. */
 export function setTileSheet(root: DashboardNode, tileId: string, sheetId: string | null): DashboardNode {
-  return mapTiles(root, (tile) => (tile.id === tileId && tile.sheetId !== sheetId ? { ...tile, sheetId } : tile));
+  return mapTiles(root, (tile) => {
+    if (tile.id !== tileId || (tile.sheetId === sheetId && !tile.globalFilters)) return tile;
+    return { type: 'tile', id: tile.id, sheetId };
+  });
+}
+
+/** Makes a tile the global filter panel, unless the layout already has one. */
+export function showGlobalFilters(root: DashboardNode, tileId: string): DashboardNode {
+  if (hasGlobalFilterPanel(root)) return root;
+  return mapTiles(root, (tile) => (
+    tile.id === tileId ? { type: 'tile', id: tile.id, sheetId: null, globalFilters: true } : tile
+  ));
 }
 
 /** Empties every tile that shows the sheet. */
@@ -124,7 +142,7 @@ export function setSplitSizes(root: DashboardNode, splitId: string, sizes: numbe
 
 /**
  * Applies one layout change. A sheet already on the dashboard is not put into
- * a second tile (see `sanitizeLayout`).
+ * a second tile, and a second filter panel is refused (see `sanitizeLayout`).
  */
 export function applyLayoutOp(root: DashboardNode, op: DashboardLayoutOp): DashboardNode {
   switch (op.kind) {
@@ -135,6 +153,8 @@ export function applyLayoutOp(root: DashboardNode, op: DashboardLayoutOp): Dashb
     case 'setSheet':
       if (op.sheetId !== null && layoutSheetIds(root).includes(op.sheetId)) return root;
       return setTileSheet(root, op.tileId, op.sheetId);
+    case 'showGlobalFilters':
+      return showGlobalFilters(root, op.tileId);
     case 'setSizes':
       return setSplitSizes(root, op.splitId, op.sizes);
   }
@@ -164,20 +184,29 @@ export function isDashboard(value: unknown): value is Dashboard {
 /**
  * Makes a loaded layout safe to show. A sheet may be shown only once per
  * dashboard, because a live view owns its sheet's state: tiles of unknown
- * sheets and later tiles of a repeated sheet become empty. Empty splits are
+ * sheets and later tiles of a repeated sheet become empty. Only the first
+ * filter panel is kept, and only on a tile without a sheet. Empty splits are
  * dropped, a split with one child is replaced by it, and sizes that do not
  * fit their children are spread evenly.
  */
 export function sanitizeLayout(root: DashboardNode, knownSheetIds: ReadonlySet<string>): DashboardNode {
   const seen = new Set<string>();
+  let hasPanel = false;
   const visit = (node: DashboardNode): DashboardNode | null => {
     if (node.type === 'tile') {
-      if (node.sheetId === null) return node;
+      if (node.sheetId === null) {
+        if (node.globalFilters === undefined) return node;
+        if (node.globalFilters === true && !hasPanel) {
+          hasPanel = true;
+          return node;
+        }
+        return { type: 'tile', id: node.id, sheetId: null };
+      }
       if (knownSheetIds.has(node.sheetId) && !seen.has(node.sheetId)) {
         seen.add(node.sheetId);
-        return node;
+        return node.globalFilters === undefined ? node : { type: 'tile', id: node.id, sheetId: node.sheetId };
       }
-      return { ...node, sheetId: null };
+      return { type: 'tile', id: node.id, sheetId: null };
     }
     const children: DashboardNode[] = [];
     const sizes: number[] = [];

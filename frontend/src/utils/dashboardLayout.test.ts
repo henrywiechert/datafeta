@@ -2,6 +2,7 @@
 import {
   applyLayoutOp,
   clearSheet,
+  hasGlobalFilterPanel,
   isDashboard,
   layoutSheetIds,
   removeTile,
@@ -12,6 +13,7 @@ import {
 import { DashboardNode, DashboardSplitNode, DashboardTileNode } from '../types/dashboard';
 
 const tile = (id: string, sheetId: string | null = null): DashboardTileNode => ({ type: 'tile', id, sheetId });
+const panel = (id: string): DashboardTileNode => ({ type: 'tile', id, sheetId: null, globalFilters: true });
 const split = (
   id: string,
   orientation: DashboardSplitNode['orientation'],
@@ -113,6 +115,40 @@ describe('applyLayoutOp setSheet', () => {
     const next = applyLayoutOp(root, { kind: 'setSheet', tileId: 'a', sheetId: null });
     expect(layoutSheetIds(next)).toEqual([]);
   });
+
+  it('turns the filter panel into a sheet tile or an empty tile', () => {
+    const withPanel = split('r', 'horizontal', [tile('a', 's1'), panel('p')], [50, 50]);
+
+    const sheet = asSplit(applyLayoutOp(withPanel, { kind: 'setSheet', tileId: 'p', sheetId: 's2' }));
+    expect(sheet.children[1]).toEqual({ type: 'tile', id: 'p', sheetId: 's2' });
+
+    const empty = asSplit(applyLayoutOp(withPanel, { kind: 'setSheet', tileId: 'p', sheetId: null }));
+    expect(empty.children[1]).toEqual({ type: 'tile', id: 'p', sheetId: null });
+  });
+});
+
+describe('applyLayoutOp showGlobalFilters', () => {
+  it('makes an empty tile the filter panel and leaves the other tiles alone', () => {
+    const a = tile('a', 's1');
+    const root = split('r', 'horizontal', [a, tile('b')], [50, 50]);
+    const next = asSplit(applyLayoutOp(root, { kind: 'showGlobalFilters', tileId: 'b' }));
+
+    expect(next.children[0]).toBe(a);
+    expect(next.children[1]).toEqual(panel('b'));
+    expect(hasGlobalFilterPanel(next)).toBe(true);
+  });
+
+  it('refuses a second panel', () => {
+    const root = split('r', 'horizontal', [panel('a'), tile('b')], [50, 50]);
+    expect(applyLayoutOp(root, { kind: 'showGlobalFilters', tileId: 'b' })).toBe(root);
+  });
+
+  it('keeps the panel through splits and removals of other tiles', () => {
+    const root = split('r', 'horizontal', [panel('p'), tile('a', 's1')], [30, 70]);
+    const splitRoot = applyLayoutOp(root, { kind: 'split', tileId: 'a', orientation: 'vertical' });
+    expect(hasGlobalFilterPanel(splitRoot)).toBe(true);
+    expect(applyLayoutOp(root, { kind: 'remove', tileId: 'a' })).toEqual(panel('p'));
+  });
 });
 
 describe('setSplitSizes', () => {
@@ -152,6 +188,22 @@ describe('sanitizeLayout', () => {
   it('drops empty splits and replaces a split with one child by it', () => {
     const root = split('r', 'horizontal', [split('e', 'vertical', [], []), tile('a')], [50, 50]);
     expect(sanitizeLayout(root, new Set())).toMatchObject({ type: 'tile', id: 'a' });
+  });
+
+  it('keeps the first filter panel and empties later ones', () => {
+    const first = panel('p1');
+    const root = split('r', 'horizontal', [first, panel('p2')], [50, 50]);
+    const next = asSplit(sanitizeLayout(root, new Set()));
+
+    expect(next.children[0]).toBe(first);
+    expect(next.children[1]).toEqual({ type: 'tile', id: 'p2', sheetId: null });
+  });
+
+  it.each([
+    ['on a sheet tile', { type: 'tile', id: 'a', sheetId: 's1', globalFilters: true }, { type: 'tile', id: 'a', sheetId: 's1' }],
+    ['when it is not true', { type: 'tile', id: 'a', sheetId: null, globalFilters: 'yes' }, { type: 'tile', id: 'a', sheetId: null }],
+  ])('drops the panel flag %s', (_label, node, expected) => {
+    expect(sanitizeLayout(node as DashboardNode, new Set(['s1']))).toEqual(expected);
   });
 });
 

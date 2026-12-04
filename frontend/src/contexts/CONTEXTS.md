@@ -47,7 +47,7 @@ dispatches into visualization state directly — it emits `'connection:reset'` o
 | `DataSourceContext` | App-wide | None | DB/table selection, available fields |
 | `VisualizationContext` | Per-sheet | Via SheetContext | Chart axes, filters, encodings, query/render state |
 | `UndoRedoContext` | Per-sheet | Memory only | Action history for undo/redo |
-| `FilterControlsContext` | Per-sheet | None (view over the filter stores) | Filter state and operations for filter controls rendered outside the Properties panel |
+| `FilterControlsContext` | Per-sheet; per dashboard filter panel | None (view over the filter stores) | Filter state and operations for filter controls rendered outside the Properties panel |
 
 ---
 
@@ -203,6 +203,11 @@ It receives the view's controls (undo and redo on the view's own stack, and
 reset zoom), which is how a dashboard tile's header reaches them. The view's
 undo history ends when the view unmounts.
 
+A view re-queries when an applied global filter that its sheet does not
+disable changes (`useSessionFilterRefresh`), for example from a dashboard's
+filter panel. The editor does not need this: it moves `queryVersion` itself
+when it applies a filter.
+
 ---
 
 ### 5. UndoRedoContext
@@ -231,6 +236,10 @@ The consumer is `ShownFilters`, the filter cards a sheet shows next to its chart
 (see `components/Visualization/Filters/Filters.md`). They read the context
 instead of taking props through `ChartPanel` and `ChartArea`, so a draft edit
 re-renders the cards and not the chart area.
+
+A dashboard's global filter panel (`DashboardFilterPanel`) is a second
+provider: it builds the value from the session store alone, shows every global
+filter and leaves out `toggleFilterShown`, so its cards have no hide button.
 
 `useFilterControls()` returns `null` when no provider is mounted.
 

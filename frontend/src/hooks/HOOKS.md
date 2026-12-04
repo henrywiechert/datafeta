@@ -50,7 +50,8 @@ Custom React hooks for state management, data operations, and UI interactions.
 | Hook | Purpose | Used By |
 |------|---------|---------|
 | `useMetadataOperations` | Database/table/column API calls | `useVisualizationState`, `DashboardPage` |
-| `useFilterMetadata` | Filter values (discrete) and ranges (continuous) | `useVisualizationState` |
+| `useFilterMetadata` | Filter values (discrete) and ranges (continuous) | `useVisualizationState`, `DashboardPage` |
+| `useSessionFilterRefresh` | Re-query a sheet view when an applied global filter it uses changes | `SheetView` |
 | `useConnectionForm` | Connection form state (ClickHouse, CSV, Kaggle) | `DataSourceSelectionPage` |
 
 ### UI Helpers
@@ -205,6 +206,12 @@ snapshot. `SheetView` runs the same hook without the metadata fetching.
 `DashboardPage` runs this hook too, with no axis fields and a dispatch that
 drops the sheet actions, so a dashboard opened first (from a loaded file or a
 shared link) still loads the table's columns that its tiles wait for.
+
+While a dashboard has its global filter panel, `DashboardPage` also runs
+`useFilterMetadata` and `useRelevantValueLists` for the global filters. Their
+dispatch is `dispatchToSessionStore` (from `useFilterStoreDispatch.ts`) alone:
+the per-field writes land in the session store and every sheet action is
+dropped.
 
 ---
 

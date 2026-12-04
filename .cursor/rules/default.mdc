@@ -29,7 +29,6 @@ alwaysApply: true
 - Never create commits unless the user explicitly asks for a commit.
 
 ## Validation
-- Execute tests in the backend only.
 - Generate or update tests when needed to maintain reasonable coverage for changed behavior.
 - If execution is not possible, provide exact verification steps.
 

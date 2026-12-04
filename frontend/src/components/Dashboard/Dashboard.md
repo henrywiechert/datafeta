@@ -10,11 +10,13 @@ offers "New sheet" and "New dashboard". The plan and its decisions are in
 | File | Role |
 |---|---|
 | `types/dashboard.ts` | `Dashboard`, the split-tree nodes and `DashboardLayoutOp` |
-| `utils/dashboardLayout.ts` | Pure tree operations: split, remove, set a tile's sheet, set sizes, sanitize a loaded layout |
+| `utils/dashboardLayout.ts` | Pure tree operations: split, remove, set a tile's sheet, make the filter panel, set sizes, sanitize a loaded layout |
 | `contexts/SheetContext.tsx` | Stores the dashboards next to the sheets; `updateDashboardLayout(id, op)` |
-| `pages/DashboardPage.tsx` | The page: brand header with the file menu, metadata loading, the layout |
+| `pages/DashboardPage.tsx` | The page: brand header with the file menu, metadata and filter value loading, the layout |
 | `DashboardLayout.tsx` | Renders the tree as nested `react-resizable-panels` groups with `SplitHandle`s |
-| `DashboardTile.tsx` | One tile: a `SheetView` with a header, or the sheet picker of an empty tile |
+| `DashboardTile.tsx` | One tile with its header: a `SheetView`, the filter panel, or the picker of an empty tile |
+| `DashboardFilterPanel.tsx` | The filter panel's body: a card for every global filter |
+| `hooks/useSessionFilterRefresh.ts` | Lets a tile re-query when an applied global filter it uses changes |
 
 ## Data model
 
@@ -22,8 +24,8 @@ offers "New sheet" and "New dashboard". The plan and its decisions are in
 interface Dashboard { id; name; root: DashboardNode; createdAt; lastModified }
 
 type DashboardNode =
-  | { type: 'tile'; id; sheetId: string | null }          // null: empty tile
-  | { type: 'split'; id; orientation; children; sizes };  // sizes: % per child
+  | { type: 'tile'; id; sheetId: string | null; globalFilters?: true } // null: empty tile, or the filter panel
+  | { type: 'split'; id; orientation; children; sizes };               // sizes: % per child
 ```
 
 `horizontal` puts a split's children side by side, `vertical` stacks them.
@@ -39,8 +41,10 @@ the operation to the latest tree, so several changes made before a re-render
 Dashboards are saved wherever sheets are: browser storage
 (`data-slicer-sheets` holds `{ sheets, dashboards }`), exported files and
 server snapshots (`SavedConfiguration.dashboards` and `activeDashboardId`,
-configuration version 1.1.0). A file saved while a dashboard was open opens on
-it. Older files have no dashboards and load as before.
+configuration version 1.1.0; the filter panel since 1.2.0). A file saved while
+a dashboard was open opens on it. Older files have no dashboards and load as
+before. The filter panel is a flag on a tile rather than its own node type, so
+a 1.1.0 build still loads a 1.2.0 file and shows the panel as an empty tile.
 
 ## Rules
 
@@ -53,7 +57,19 @@ it. Older files have no dashboards and load as before.
   is mounted at a time.
 - **A tile is a live view of its sheet.** A legend or tooltip filter action and
   a brush zoom on a tile change the sheet itself. The sheet's own filters
-  always apply, shown or not.
+  always apply, shown or not; their cards stay in the sheet editor.
+- **One global filter panel per dashboard.** An empty tile offers "Global
+  filters" while the dashboard has no panel; `applyLayoutOp` refuses a second
+  one and `sanitizeLayout` empties later ones. The panel shows a card for every
+  global filter, the same cards a sheet shows next to its chart, without a hide
+  button. A card applies at once (after the card's quiet time) and only its own
+  filter, so drafts pending in a sheet's Properties panel stay pending. Panel
+  edits are not undoable, like global filter changes in the editor. The panel
+  offers no sheets: remove it to put a sheet there.
+- **Tiles follow the global filters.** A tile re-queries when an applied global
+  filter changes, unless its sheet disables that filter
+  (`useSessionFilterRefresh` in `SheetView`). Draft edits and value lists do
+  not trigger it.
 - **Tiles always query the backend** (`SheetView` sets `forceRemote`), because
   the browser-side caches are not safe with several live sheets.
 - **Pan and zoom of the viewport belong to the tile** and are not saved.
@@ -65,12 +81,16 @@ it. Older files have no dashboards and load as before.
 - **Metadata.** The editor normally loads the table's columns. `DashboardPage`
   runs `useMetadataOperations` itself, with no axis fields and a dispatch that
   drops sheet actions, so a dashboard opened first still gets the columns its
-  tiles wait for.
+  tiles wait for. While it has the filter panel, it also loads the global
+  filters' value lists and ranges (`useFilterMetadata`, with Relevant lists
+  kept in step by `useRelevantValueLists`), writing only into the session
+  store.
 
 ## Known limits
 
 - A tile remounts, and so queries again and loses its undo history and
   viewport, when splitting or removing a neighbour moves it to another level
   of the tree, and whenever the dashboard tab is shown again.
-- Shown-filter panels are not there yet (stage 6b). Changing a global filter
-  elsewhere reaches a tile only when the dashboard is shown again.
+- A card shows the global filter's draft, like a sheet's cards. A draft left
+  pending in a sheet's Properties panel therefore shows in the panel although
+  the tiles use the applied value.

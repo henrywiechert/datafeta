@@ -5,6 +5,7 @@ import {
   IconButton,
   List,
   ListItemButton,
+  ListItemIcon,
   ListItemText,
   ListSubheader,
   Menu,
@@ -17,8 +18,12 @@ import RedoIcon from '@mui/icons-material/Redo';
 import CenterFocusStrongIcon from '@mui/icons-material/CenterFocusStrong';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
+import PublicIcon from '@mui/icons-material/Public';
 import styles from './Dashboard.module.css';
+// Chart before filter cards, as in the editor: the production build shares
+// their CSS between both pages and fails when the two orders differ.
 import SheetView, { SheetViewControls } from '../Visualization/SheetView/SheetView';
+import DashboardFilterPanel from './DashboardFilterPanel';
 import { DashboardLayoutOp, DashboardTileNode, Sheet } from '../../types';
 
 /** What every tile needs from its dashboard. */
@@ -26,6 +31,8 @@ export interface DashboardTileActions {
   sheets: Sheet[];
   /** Sheets not yet on this dashboard: a sheet may be shown only once. */
   availableSheets: Sheet[];
+  /** False once the dashboard has its filter panel: there is at most one. */
+  canShowGlobalFilters: boolean;
   apply: (op: DashboardLayoutOp) => void;
   openInEditor: (sheetId: string) => void;
 }
@@ -35,9 +42,23 @@ interface DashboardTileProps {
   actions: DashboardTileActions;
 }
 
-/** A tile shows one sheet live; an empty tile offers the sheets to choose from. */
+const GLOBAL_FILTERS_TITLE = 'Global filters';
+
+/**
+ * A tile shows one sheet live or the global filter panel; an empty tile
+ * offers the sheets to choose from and, while there is none, the panel.
+ */
 const DashboardTile: React.FC<DashboardTileProps> = ({ tile, actions }) => {
   const sheet = tile.sheetId ? actions.sheets.find((candidate) => candidate.id === tile.sheetId) : undefined;
+
+  if (tile.globalFilters) {
+    return (
+      <div className={styles.tile}>
+        <TileHeader title={GLOBAL_FILTERS_TITLE} tile={tile} actions={actions} />
+        <DashboardFilterPanel />
+      </div>
+    );
+  }
 
   if (!sheet) {
     return (
@@ -64,6 +85,16 @@ const DashboardTile: React.FC<DashboardTileProps> = ({ tile, actions }) => {
             <Typography variant="body2" color="text.secondary">
               Every sheet is already on this dashboard.
             </Typography>
+          )}
+          {actions.canShowGlobalFilters && (
+            <List dense aria-label="Filter panel">
+              <ListItemButton onClick={() => actions.apply({ kind: 'showGlobalFilters', tileId: tile.id })}>
+                <ListItemIcon sx={{ minWidth: 32 }}>
+                  <PublicIcon fontSize="small" />
+                </ListItemIcon>
+                <ListItemText primary={GLOBAL_FILTERS_TITLE} />
+              </ListItemButton>
+            </List>
           )}
         </div>
       </div>
@@ -141,6 +172,9 @@ const TileMenu: React.FC<Omit<TileHeaderProps, 'controls'>> = ({ title, tile, ac
     setAnchor(null);
     actions.apply(op);
   };
+  // The panel offers no sheets: remove it to put a sheet there.
+  const sheetChoices = tile.globalFilters ? [] : actions.availableSheets;
+  const offerPanel = !tile.sheetId && !tile.globalFilters && actions.canShowGlobalFilters;
 
   return (
     <>
@@ -150,10 +184,10 @@ const TileMenu: React.FC<Omit<TileHeaderProps, 'controls'>> = ({ title, tile, ac
         </IconButton>
       </Tooltip>
       <Menu open={anchor !== null} anchorEl={anchor} onClose={() => setAnchor(null)}>
-        {actions.availableSheets.length > 0 && (
+        {sheetChoices.length > 0 && (
           <ListSubheader>{tile.sheetId ? 'Change sheet' : 'Show sheet'}</ListSubheader>
         )}
-        {actions.availableSheets.map((candidate) => (
+        {sheetChoices.map((candidate) => (
           <MenuItem
             key={candidate.id}
             onClick={() => run({ kind: 'setSheet', tileId: tile.id, sheetId: candidate.id })}
@@ -161,7 +195,12 @@ const TileMenu: React.FC<Omit<TileHeaderProps, 'controls'>> = ({ title, tile, ac
             {candidate.name}
           </MenuItem>
         ))}
-        {actions.availableSheets.length > 0 && <Divider />}
+        {offerPanel && (
+          <MenuItem onClick={() => run({ kind: 'showGlobalFilters', tileId: tile.id })}>
+            Show global filters
+          </MenuItem>
+        )}
+        {(sheetChoices.length > 0 || offerPanel) && <Divider />}
         <MenuItem onClick={() => run({ kind: 'split', tileId: tile.id, orientation: 'horizontal' })}>
           Split right
         </MenuItem>

@@ -1,8 +1,8 @@
 # Dashboard feature — working log and plan
 
-**Status:** stage 1 ("Show filter") done and committed (`c0fa94b0`); stage 2 (explicit sheet identity) done and committed (`bc540d44`); stage 3 decided (option C, no code); stage 4 done and committed (`a09fb5a0`); stage 5 done and committed (`4ca102b4`); stage 6 split into 6a (done and committed, `6caf3d65`) and 6b (outlined, not planned); stage 7 not planned in detail
-**Last updated:** 2026-12-04
-**Branch:** `dashboard`, in step with `origin/dashboard` at `6caf3d65` (2026-12-04). Henry does the commits and pushes.
+**Status:** stage 1 ("Show filter") done and committed (`c0fa94b0`); stage 2 (explicit sheet identity) done and committed (`bc540d44`); stage 3 decided (option C, no code); stage 4 done and committed (`a09fb5a0`); stage 5 done and committed (`4ca102b4`); stage 6 split into 6a (done and committed, `6caf3d65`) and 6b (implemented 2026-12-05, not committed); stage 7 not planned in detail
+**Last updated:** 2026-12-05
+**Branch:** `dashboard`, in step with `origin/dashboard` at `2ba61f9c` (a build fix after 6a, 2026-12-04). Henry does the commits and pushes.
 
 This file is the single place to track the dashboard effort across sessions:
 findings, options, decisions, open questions and, later, the plan. A new session
@@ -22,8 +22,12 @@ should read it top to bottom before doing anything, and update it before ending.
 
 ## Resume here
 
-**Where things stand (2026-12-04):** stages 1 to 6a are done, committed and
-pushed. Henry tried stage 6a after committing it: "it seems to work".
+**Where things stand (2026-12-05):** stages 1 to 6a are done, committed and
+pushed. Henry tried stage 6a after committing it: "it seems to work". Stage
+6b ([plan](#stage-6b-plan-global-filter-panels)) is implemented and verified
+in the working tree, not committed. A first 6b attempt by another model is
+parked on the branch `dashboard-6b-astra-272k`; Henry restarted from
+`2ba61f9c`, and this effort does not build on that branch.
 
 | Stage | Commit | What it gave |
 |---|---|---|
@@ -33,6 +37,7 @@ pushed. Henry tried stage 6a after committing it: "it seems to work".
 | 4 Pipeline and chrome | `a09fb5a0` | `useChartPipeline`, `ChartLegends`; `ChartArea` is the editor chrome |
 | 5 Headless sheet view | `4ca102b4` | `SheetView`: one sheet's live chart outside the editor, own provider, remote-only |
 | 6a Dashboards with sheet tiles | `6caf3d65` | Dashboard tabs, split layout of live tiles, tile header controls, saved with the sheets |
+| 6b Global filter panel | not committed | One panel per dashboard with a card for every global filter; tiles re-query when an applied global filter they use changes |
 
 Stage 5 was first committed as `0c771eec` and then amended to `4ca102b4`; the
 amendment adds only this file's handoff edits. Stage 6 is split into 6a
@@ -45,18 +50,16 @@ slices.
 
 **Next steps, in order**
 
-1. Plan stage 6b from its [outline](#stage-6b-outline-shown-filter-panels),
-   starting with the open point: does a tile show its sheet's own shown
-   filters, or does the dashboard show no controls for local filters?
-2. Questions still open with Henry from the end of stage 6a:
-   - Should the half-cut top tick label (found during 6a, also in the
-     editor) go to `todo.md`?
-   - `.cursor/rules/default.mdc` still says "Execute tests in the backend
-     only", which Henry called outdated on 2026-12-04. Should the rule be
-     updated? Not changed so far.
-3. Stage 6a's [known limits](#known-limits-stage-6a) are inputs for 6b, in
-   particular that tiles remount (and re-query) when the dashboard tab is shown
-   again.
+1. Henry reviews stage 6b and commits it when ready. Then plan stage 7 (the
+   user manual, including the filter panel).
+2. The CI build failure found during 6b (CSS order, since 6a) is left alone:
+   Henry thinks it is fixed upstream (2026-12-05). See
+   [Found during stage 6b](#found-during-stage-6b-not-fixed).
+3. The rule question from 6a is settled: Henry removed "Execute tests in the
+   backend only" from `.cursor/rules/default.mdc` (in the working tree on
+   2026-12-05, not committed yet).
+4. Stage 6a's [known limits](#known-limits-stage-6a) stay: tiles remount (and
+   re-query) when the dashboard tab is shown again. 6b does not change that.
 
 **How to verify frontend work**
 
@@ -272,6 +275,9 @@ Costs are rough guesses made before any detailed planning.
 | 2026-12-04 | Stage 6 is split: 6a dashboards with sheet tiles, 6b shown-filter panels. View-only follows later. |
 | 2026-12-04 | Stage 6a plan agreed: our own split tree (`Group`, `Panel`, `SplitHandle`), dashboards stored in `SheetContext`, implemented in one step. The layout test is kept. |
 | 2026-12-04 | The rule "new tests for the backend only" is outdated: frontend tests are wanted too (Henry). Tests written from stage 6a on stay in the suite. |
+| 2026-12-05 | A dashboard shows no cards for a sheet's own (local) filters: their controls stay in the sheet editor, and they still apply on the tile. Filter panels hold global filters only. Settles the open point of the [stage 6b outline](#stage-6b-outline-shown-filter-panels). |
+| 2026-12-05 | The half-cut top tick label (6a) and the exclusion gap in `filtersToHashKey` (found planning 6b) go to `todo.md`, outside the dashboard effort. |
+| 2026-12-05 | A dashboard filter panel always shows all global filters; there is no choice of cards. Supersedes "the user picks which, and a new panel starts with all of them" (2026-12-04). |
 
 ### Consequences of these decisions
 
@@ -301,10 +307,7 @@ Costs are rough guesses made before any detailed planning.
 The three stage 6 questions (dashboard editing, viewport per tile, view-only)
 were answered on 2026-12-04; see [Decisions](#decisions).
 
-- Stage 6a: four questions in its plan, see
-  [Questions for Henry (stage 6a)](#questions-for-henry-stage-6a).
-- Stage 6b: whether a tile shows its sheet's own shown filters, see its
-  [outline](#stage-6b-outline-shown-filter-panels).
+- None.
 
 ---
 
@@ -321,7 +324,7 @@ detail yet. Each stage should be mergeable on its own and leave the app working.
 | 4 | Split `ChartArea` into pipeline (query and chart generation) and chrome (toolbar, legend split, debug, fullscreen) | Removes block 3 | done, committed 2026-12-03 as `a09fb5a0`; see plan below |
 | 5 | Headless sheet view: one stored sheet's chart outside the editor, with its own provider (decided 2026-12-04; originally "context-free pipeline"). Tiles query with `forceRemote` on (stage 3 decision) | The core of option B; removes blocks 5 and 8 | done, committed 2026-12-04 as `4ca102b4` (amended from `0c771eec`); see plan below |
 | 6a | Dashboards with sheet tiles: data model and saving, tab entry, split-panel layout, tiles with header controls (split from stage 6 on 2026-12-04) | The feature itself, without filter panels | done, committed 2026-12-04 as `6caf3d65`; see plan below |
-| 6b | Shown-filter panels on dashboards; tiles re-query when global filters change | Filtering across tiles | outlined; planned after 6a |
+| 6b | Shown-filter panels on dashboards; tiles re-query when global filters change | Filtering across tiles | implemented and verified 2026-12-05, not committed; see plan below |
 | – | View-only mode for shared dashboard links | Left out of stage 6 on 2026-12-04 | later, not planned |
 | 7 | User manual pages under `docs/` and updates to the frontend architecture docs | Keep docs current | agreed |
 
@@ -1378,7 +1381,8 @@ All under `frontend/src/` unless a full path is given.
 
 ## Stage 6b outline: shown-filter panels
 
-**Status:** outline only; planned after 6a.
+**Status:** outline; worked out in the
+[stage 6b plan](#stage-6b-plan-global-filter-panels) on 2026-12-05.
 
 - A filter-panel node in the layout, chosen in an empty tile. It holds global
   filters only; the user picks which, and a new panel starts with all of them
@@ -1396,6 +1400,235 @@ All under `frontend/src/` unless a full path is given.
   local filters at all. Henry chose the option whose text kept them in the
   tile and added that local filters apply although not shown on the
   dashboard. To confirm when 6b is planned.
+
+---
+
+## Stage 6b plan: global filter panels
+
+**Status:** implemented and verified 2026-12-05, not committed. Agreed by
+Henry the same day, including at most one panel per dashboard. Written from
+the outline above and the code at `2ba61f9c`. A first attempt by another model
+is parked on the branch `dashboard-6b-astra-272k` (Henry, 2026-12-05); this
+plan does not build on it. Deviations from the design below:
+
+- `DashboardFilterPanel` is only the panel's body. Its header is the tile
+  header `DashboardTile` already renders for sheets and empty tiles.
+- `DashboardTile` imports `SheetView` before `DashboardFilterPanel`. The
+  production build puts CSS that the editor and dashboard bundles share into
+  one chunk, and the build with `CI=true` fails when the two import orders
+  differ; the editor loads chart CSS before the filter cards' CSS.
+
+### Goal
+
+A dashboard tile can be its **Global filters** panel: one card for every
+global filter, with no choice of cards (Henry, 2026-12-05). The cards are the
+shown-filter cards of stage 1 and apply immediately. When a global filter's
+applied value changes, every tile whose sheet uses that filter queries again,
+once.
+
+### Findings (checked 2026-12-05)
+
+- **Tiles do not notice an applied global filter.** A tile's query
+  description already contains the applied global filters (`useChartPipeline`
+  merges `sessionAppliedFilterConfigurations`, minus the filters disabled on
+  the sheet), but a query runs only when the tile's `queryVersion` moves. In
+  the editor, `applyFilterConfig` moves it for the one live sheet; nothing
+  moves it in a tile.
+- **The cards need no sheet.** `ShownFilters` takes everything from
+  `FilterControlsContext` (the effective state, edit, apply, hide). The card's
+  controls read only `DataSourceContext` (field aliases) and the fullscreen
+  portal target. A panel can provide its own context and reuse `ShownFilters`;
+  stage 1 designed the context for this. The one thing that does not fit is
+  the card's hide button, which always calls `toggleFilterShown`.
+- **Global filter values live in `DataSourceContext`**, so draft, applied
+  value and metadata are shared by all panels and survive tab switches.
+  `setAndApplySessionFilterConfiguration` writes draft and applied for one
+  field, so applying a card leaves other pending drafts pending, as in stage 1.
+- **Value lists for the cards.** `useFilterMetadata` reads no context; it gets
+  fields, configurations and a dispatch. The editor passes a dispatch
+  (`useFilterStoreDispatch`) that sends the per-field writes of a global
+  filter to the session store. A dashboard can run the hook for the global
+  filters with a dispatch that does only that. Relevant-mode lists are
+  refreshed by `useRelevantValueLists`, which also takes plain inputs. Without
+  them, a dashboard opened first (a loaded file or a shared link) has empty
+  cards.
+- **Saved files.** `validateConfiguration` rejects the whole file when a
+  dashboard node fails `isDashboardNode`. A new node type would make a 6b file
+  unloadable in a 6a build. An optional field on the tile node is ignored by a
+  6a build, which then shows the panel as an empty tile.
+
+### Design
+
+| Piece | Change |
+|---|---|
+| Data model | `DashboardTileNode` gains an optional `globalFilters: true`. A tile with it (and `sheetId` null) is the filter panel; it stores nothing else, because it shows every global filter. New layout op `{ kind: 'showGlobalFilters', tileId }`, refused when the dashboard already has a panel. `setSheet` drops the flag. `sanitizeLayout` drops it on a sheet tile and when it is not `true`, and empties later panels, like repeated sheets. `CURRENT_VERSION` goes to `1.2.0`. |
+| Empty tile | The picker lists the sheets as now and offers **Global filters** below them while the dashboard has no panel. The empty tile's menu offers it too. |
+| Panel | New `components/Dashboard/DashboardFilterPanel.tsx`: the tile header ("Global filters" and the menu) and a scrolling body. The body provides `FilterControlsContext` from the session store and renders `ShownFilters`: `effective` holds the global filters, all of them shown and none disabled; edit writes the session draft; apply calls `setAndApplySessionFilterConfiguration` unless the config equals the applied one; there is no hide. Cards are in the order of the global filters, keep the legend width and wrap, so a wide panel fills rows and a narrow one is a column. With no global filters yet, the panel says how to make one (the globe in a sheet's Filters panel). |
+| Card | `toggleFilterShown` becomes optional in `FilterControlsApi`, and `ShownFilters` shows the hide button only when it is given. The editor gives it, so its cards are unchanged. |
+| Panel menu | Split right, Split below, Remove tile. A panel does not offer sheets: remove it to put a sheet there. |
+| Live tiles | New `hooks/useSessionFilterRefresh.ts`, called by `SheetView`. It keys the applied global filters that are not disabled on the sheet, with `filtersToHashKey` (the key the pipeline already uses), and dispatches `FORCE_QUERY_REFRESH` when the key changes, not on mount. Draft edits, metadata and filters disabled on the sheet leave the key alone. The editor keeps its own refresh in `applyFilterConfig` and does not use the hook, so it is unchanged. |
+| Metadata | `DashboardPage` runs `useFilterMetadata` and `useRelevantValueLists` for all global filters while the dashboard has a panel (for none otherwise). Its dispatch sends `SET_FILTER_METADATA`, `SET_FILTER_CONFIGURATION` and `SET_AND_APPLY_FILTER_CONFIGURATION_SILENT` to the session store and drops everything else. That routing moves out of `useFilterStoreDispatch` into a helper both use. |
+| Docs | `Dashboard.md` (panels, live tiles, data model), `Filters.md` and `CONTEXTS.md` (a second provider of `FilterControlsContext`), `HOOKS.md` (the new hook, the dashboard's metadata loading). The user manual follows in stage 7. |
+
+Decided here, for review with the plan:
+
+- **No undo for panel edits.** Global filter changes are not undoable in the
+  editor either (stage 1 known limit). A tile's Undo covers its own sheet.
+- **No dashboard filter state.** A panel stores no filters of its own. The
+  values are the global filters themselves, so a change made on a dashboard is
+  in effect in every sheet and dashboard (no dashboard-own filters, decision
+  of 2026-11-29).
+- **At most one panel per dashboard.** Two panels would show the same cards.
+  Several dashboards may each have one.
+- The globe icon stays on the panel's cards.
+
+### Expected blast radius
+
+Two new source files (`DashboardFilterPanel.tsx`, `useSessionFilterRefresh.ts`)
+and two new test files. Changed: `types/dashboard.ts`,
+`utils/dashboardLayout.ts` (and its test), `DashboardTile.tsx`,
+`DashboardLayout.tsx` (global filters in the tile actions),
+`Dashboard.module.css`, `SheetView.tsx`, `DashboardPage.tsx`,
+`useFilterStoreDispatch.ts`, `ShownFilters.tsx` and `FilterControlsContext.tsx`
+(the optional hide), `configurationService.ts` (and its test), and the four
+developer docs. `FilterControl`, the chart pipeline and the editor's behaviour
+stay as they are. No backend change.
+
+### Verification
+
+- Type-check, lint, the full frontend suite.
+- Kept tests: layout helpers (`showGlobalFilters`, a second panel refused,
+  `setSheet` on a panel, sanitizing); saved configuration (a panel round
+  trip, version 1.2.0); `useSessionFilterRefresh` (no refresh on mount; one
+  per applied change of an enabled filter; none for a disabled filter, a draft
+  edit or metadata); `DashboardFilterPanel` (a card for every global filter,
+  no hide button; applying one filter leaves another pending draft alone; the
+  empty state).
+- Browser check with Playwright against the dev server and the CSV of earlier
+  stages: sheets 1 and 2 as in 6a, `region` made global, and sheet 2 disables
+  it.
+  1. Empty tile, "Global filters": a panel with a `region` card.
+  2. Untick one region: after the quiet time, sheet 1's tile sends one
+     `query-arrow` with the filter and draws fewer bars; sheet 2's tile sends
+     none.
+  3. A draft of a second global filter, left pending in sheet 1's Properties
+     panel beforehand, is still pending in the editor afterwards.
+  4. Another empty tile no longer offers "Global filters". A filter made
+     global in the editor afterwards has a card in the panel on return.
+  5. Export with the dashboard active, reset, load the file: the panel and its
+     card come back with values loaded by the dashboard (no editor visited),
+     and the tiles are filtered.
+  6. Open in editor: sheet 1 shows the applied region filter.
+- Editor regression: the stage 4 comparison script against `2ba61f9c`.
+
+### Questions for Henry (stage 6b)
+
+1. **Local shown filters on a tile.** *Answered 2026-12-05: editor only (A).*
+   A tile applies its sheet's own filters but shows no cards for them. (B,
+   cards for local filters in the tile, was not chosen.)
+2. **A global filter created later.** *Answered 2026-12-05: the simpler
+   variant.* Asked first as whether a new global filter appears "in every
+   panel"; Henry pointed out that all panels share the same global filters.
+   They do: panels share the values and could only differ in the cards they
+   show. Henry chose that a panel always shows all global filters, with no
+   choice of cards. The design above follows it, with at most one panel per
+   dashboard.
+3. **Half-cut top tick label (from 6a).** *Answered 2026-12-05: to `todo.md`*,
+   together with the exclusion gap below.
+
+### Not in this stage
+
+- Local filter cards on tiles (question 1), a choice of cards or several
+  panels per dashboard (question 2), view-only mode, a card showing which
+  tiles it affects, movable legends, keyboard undo on a dashboard, and tiles
+  remounting when the tab is shown again (6a limit).
+
+### Found while planning, not fixed
+
+- **A second "Exclude" in table-rows mode may not re-query.**
+  `filtersToHashKey` leaves out `excludedValues` and `totalAvailableCount`.
+  On a pure exclusion (empty selection) a second "Exclude" only lengthens the
+  exclusion list, so the key stays the same, the pipeline keeps the old filter
+  configurations, and neither query changes. Inferred from the code, not
+  reproduced; it affects the editor and predates 6b. A card edit always
+  changes the selection, so 6b's refresh is not affected. Moved to
+  `todo.md` (Henry, 2026-12-05).
+
+### Verification of stage 6b (2026-12-05)
+
+- `npx tsc --noEmit -p tsconfig.json`: exit 0. ESLint on every changed and
+  new TypeScript file: clean.
+- Full frontend suite: 185 suites, 1869 tests pass (before: 183 and 1853).
+  New and kept: `hooks/useSessionFilterRefresh.test.ts` (no refresh on mount;
+  one per applied change; none for a disabled filter, a draft or metadata;
+  another enabled filter while one is disabled) and
+  `components/Dashboard/DashboardFilterPanel.test.tsx` (a card per global
+  filter without hide buttons; applying one card leaves another pending draft
+  alone, with the real `DataSourceProvider`; the empty state). Extended:
+  `utils/dashboardLayout.test.ts` (the panel op, a second panel refused, the
+  panel through splits and removals, `setSheet` on a panel, sanitizing) and
+  `services/configurationService.test.ts` (a panel round trip as 1.2.0).
+- `CI=true npm run build`: fails with the same five CSS order conflicts as
+  the `2ba61f9c` baseline (built in a temporary worktree), all about
+  `ContextMenu.module.css`; see below. Before the import order in
+  `DashboardTile` was fixed, 6b added eight more; now it adds none.
+- Browser check with Playwright (`/tmp/stage2-check/s6b/check.js`) against a
+  dev server of this tree on the CSV of earlier stages. Sheet 1 region ×
+  sales, sheet 2 channel × units, both colored by region; `region` and
+  `channel` made global, `region` disabled on sheet 2.
+  1. Dashboard with sheet 1, sheet 2 and an empty tile: the empty tile listed
+     "Global filters", its menu "Show global filters".
+  2. Choosing it: a "Global filters" tile with a `region` card (4 values) and
+     a `channel` card (2), no hide buttons; two `distinct-count` and two
+     value queries, no chart query; stored as a panel tile.
+  3. Unticking South in the region card: one `query-arrow`, sheet 1's, with
+     `region not in ["South"]`; sheet 1 went from 4 to 3 bars; sheet 2 sent
+     nothing.
+  4. Unticking Store in the channel card: one `query-arrow` per tile, both
+     with `channel in ["Online"]`; sheet 2 went from 8 to 4 bars.
+  5. Open in editor: no pending Apply. Made `product` global and ticked South
+     in the region chip without applying: Apply pending.
+  6. Back on the dashboard: a `product` card had appeared; the region card
+     showed the draft. Both tiles re-queried (remount, 6a limit).
+  7. Unticking Banana in the product card: one `query-arrow` per tile with
+     `product not in ["Banana"]` and still `region not in ["South"]`.
+  8. Editor: Apply still pending.
+  9. Split below on sheet 1: the new empty tile offered no panel, in the tile
+     or its menu; the panel's menu held Split right, Split below, Remove
+     tile. Removed the empty tile again.
+  10. Export: version 1.2.0 with the panel tile. Loading it opened on the
+      dashboard; the panel's three cards had their values (fetched on the
+      dashboard, no editor visited) and both tiles queried with all three
+      filters.
+  - Console: only the known kinds (the Tooltip ref warning and 404s).
+- Editor regression: `stage4check6.js` on this tree and on a `2ba61f9c`
+  worktree: all 14 steps and the stored sheets identical, 8 console errors on
+  both. The worktree was removed afterwards.
+
+### Found during stage 6b, not fixed
+
+- **The CI build fails on this branch since 6a.** `.github/workflows/test.yml`
+  runs `CI=true npm run build`, which treats warnings as errors. At
+  `2ba61f9c` it fails with five "Conflicting order" warnings in one CSS chunk
+  shared by the editor and dashboard bundles, all about
+  `ContextMenu.module.css`: the editor loads it early (through the field
+  chips), the dashboard after the chart CSS. A build without `CI` compiles
+  with warnings. Not fixed here: outside 6b. Henry thinks it is fixed
+  upstream and leaves it (2026-12-05).
+
+### Files of stage 6b
+
+All under `frontend/src/` unless a full path is given.
+
+| Area | Files |
+|---|---|
+| New | `components/Dashboard/DashboardFilterPanel.tsx`, `hooks/useSessionFilterRefresh.ts` |
+| Data model and saving | `types/dashboard.ts`, `utils/dashboardLayout.ts`, `services/configurationService.ts`, `types/savedConfig.ts` (comment) |
+| Dashboard | `components/Dashboard/DashboardTile.tsx`, `DashboardLayout.tsx`, `Dashboard.module.css`, `pages/DashboardPage.tsx` |
+| Shared | `components/Visualization/SheetView/SheetView.tsx`, `components/Visualization/Filters/ShownFilters.tsx`, `contexts/FilterControlsContext.tsx`, `hooks/useFilterStoreDispatch.ts` |
+| Tests (kept) | `hooks/useSessionFilterRefresh.test.ts`, `components/Dashboard/DashboardFilterPanel.test.tsx`, `utils/dashboardLayout.test.ts`, `services/configurationService.test.ts` |
+| Developer docs | `components/Dashboard/Dashboard.md`, `components/Visualization/Filters/Filters.md`, `contexts/CONTEXTS.md`, `hooks/HOOKS.md` |
+| Tracking | `doc/plans/dashboard.md`, `todo.md` (repository root) |
 
 ---
 
@@ -1417,3 +1650,4 @@ All under `frontend/src/` unless a full path is given.
 | 2026-12-04 | Found stage 5 amended to `4ca102b4` (adds only this file's handoff edits; still not pushed) and updated the status lines. Henry answered the three stage 6 questions and three more: tile header menu for editing, viewport owned by the tile, no view-only in stage 6, global-only filter panels with local filters always applying, Undo/Redo, Reset zoom and Open in editor on tiles, and stage 6 split into 6a and 6b. Recorded them as decisions. Explored what a dashboard needs (metadata loading outside the editor, global-filter re-query, undo, saving, the panel library's `Workspace`) and wrote the stage 6a plan with four questions, plus an outline of 6b. Nothing implemented. Next: see [Resume here](#resume-here). |
 | 2026-12-04 | Henry agreed to stage 6a (own split tree, stored in `SheetContext`, one step) and said frontend tests are wanted and kept; the old backend-only rule is outdated. Implemented 6a; deviations: layout changes are operations applied to the latest tree, sizes saved by comparison, 8 px padding in the view. Verified by type-check, lint, the full suite with three kept test files (183 suites, 1853 tests), a 9-step Playwright check run twice plus a control run for the dashboard's metadata loading, and the stage 4 editor comparison against `4ca102b4`, identical. The two-thirds tile height of stage 5 did not occur. Found a half-cut top tick label that the editor shows too. Not committed. Next: see [Resume here](#resume-here). |
 | 2026-12-04 | Handoff before a chat switch. Found stage 6a committed and pushed (`6caf3d65`, branch in step with `origin/dashboard`); Henry reports it seems to work. Updated the status lines and "Resume here" (next: plan 6b; two small questions still open). No code change. Next: see [Resume here](#resume-here). |
+| 2026-12-05 | Henry parked a 6b attempt by another model on the branch `dashboard-6b-astra-272k` and restarted from `2ba61f9c` (6a plus a build fix, pushed); this session ignores that branch. Found the backend-only test rule removed in the working tree. Explored how tiles re-query, how the stage 1 cards are wired and where global filter value lists come from, and wrote the stage 6b plan with three questions. Found a likely pre-existing gap in `filtersToHashKey` (exclusions not in the key). Henry answered two: local filter cards stay in the editor; the tick label and the exclusion gap went to `todo.md`. He asked why a new global filter would appear "in every panel" when all panels share the same global filters; they do, and Henry chose the simpler variant: a panel shows all global filters, with no choice of cards. Reworked the design for it (a `globalFilters` flag on the tile, at most one panel per dashboard, the card's hide button made optional). Henry approved the plan ("+"). Implemented 6b as designed; deviations: the panel component is only the body, and `DashboardTile`'s import order keeps the CSS order the editor uses. Verified by type-check, lint, the full suite with two new and two extended test files (185 suites, 1869 tests), a 10-step Playwright check of the panel and live tiles, and the stage 4 editor comparison against `2ba61f9c`, identical. Found that `CI=true npm run build` fails at `2ba61f9c` already (CSS order, since 6a); 6b adds no conflict. Henry thinks it is fixed upstream and leaves it. Not committed. Next: see [Resume here](#resume-here). |

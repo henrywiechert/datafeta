@@ -17,7 +17,7 @@ import type { ClickHouseOverrides, InfluxDbOverrides } from '../components/Conne
 import { refreshRelativeDateTimeFilters } from './relativeDateTimeFilters';
 import { isDashboard } from '../utils/dashboardLayout';
 
-const CURRENT_VERSION = '1.1.0';
+const CURRENT_VERSION = '1.2.0';
 const APP_NAME = 'data-slicer';
 
 type VirtualColumnFieldPreferences = Record<

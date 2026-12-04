@@ -10,12 +10,36 @@
  * dispatches through here instead of straight into the visualization reducer.
  *
  * Only the three per-field writes have a session equivalent; everything else falls
- * through to the visualization reducer unchanged.
+ * through to the visualization reducer unchanged. A dashboard, which has no sheet
+ * reducer, uses `dispatchToSessionStore` alone and drops the rest.
  */
 import { useCallback, useRef } from 'react';
-import { useDataSource } from '../contexts/DataSourceContext';
+import { DataSourceContextType, useDataSource } from '../contexts/DataSourceContext';
 import { useVisualizationContext } from '../contexts/VisualizationContext';
 import { isSessionFilter } from '../utils/scopedFilters';
+
+/**
+ * Writes one of the three per-field filter actions of a session filter into the
+ * session store. Returns false, writing nothing, for any other action or field.
+ */
+export function dispatchToSessionStore(context: DataSourceContextType, action: any): boolean {
+  const fieldId = action?.payload?.fieldId;
+  if (!fieldId || !isSessionFilter(fieldId, context.dataSource.sessionFilterFields)) return false;
+
+  switch (action.type) {
+    case 'SET_FILTER_METADATA':
+      context.setSessionFilterMetadata(fieldId, action.payload.metadata);
+      return true;
+    case 'SET_FILTER_CONFIGURATION':
+      context.setSessionFilterConfiguration(fieldId, action.payload.config);
+      return true;
+    case 'SET_AND_APPLY_FILTER_CONFIGURATION_SILENT':
+      context.setAndApplySessionFilterConfiguration(fieldId, action.payload.config);
+      return true;
+    default:
+      return false;
+  }
+}
 
 export function useFilterStoreDispatch(): React.Dispatch<any> {
   const dataSourceContext = useDataSource();
@@ -27,25 +51,7 @@ export function useFilterStoreDispatch(): React.Dispatch<any> {
   dataSourceContextRef.current = dataSourceContext;
 
   return useCallback((action: any) => {
-    const context = dataSourceContextRef.current;
-    const fieldId = action?.payload?.fieldId;
-
-    if (fieldId && isSessionFilter(fieldId, context.dataSource.sessionFilterFields)) {
-      switch (action.type) {
-        case 'SET_FILTER_METADATA':
-          context.setSessionFilterMetadata(fieldId, action.payload.metadata);
-          return;
-        case 'SET_FILTER_CONFIGURATION':
-          context.setSessionFilterConfiguration(fieldId, action.payload.config);
-          return;
-        case 'SET_AND_APPLY_FILTER_CONFIGURATION_SILENT':
-          context.setAndApplySessionFilterConfiguration(fieldId, action.payload.config);
-          return;
-        default:
-          break;
-      }
-    }
-
+    if (dispatchToSessionStore(dataSourceContextRef.current, action)) return;
     dispatch(action);
   }, [dispatch]);
 }

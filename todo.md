@@ -259,3 +259,17 @@ Actual result: Horizontal line chart. Fields are flipped on the axes. Cont. meas
 - a later aggregating view whose columns are a subset gets a cache hit and
   aggregates over the sample; the cache-hit path does not check for sampling
 - inferred from the code, not reproduced
+
+## [] Top tick label cut in half
+- found 2026-12-04 during dashboard stage 6a, also in the editor
+- when the y domain ends on a tick (e.g. a bar chart with only North: 210),
+  the upper half of that label lies outside the axis
+
+## [] Second "Exclude" in table-rows mode may not re-query
+- found 2026-12-05 while planning dashboard stage 6b, see doc/plans/dashboard.md
+- filtersToHashKey (utils/sheetConfigHash.ts) leaves out excludedValues and
+  totalAvailableCount
+- on a pure exclusion (empty selection) a second "Exclude" only lengthens the
+  exclusion list, so the key stays, useChartPipeline keeps the old filter
+  configurations and neither the chart nor the rows query changes
+- inferred from the code, not reproduced

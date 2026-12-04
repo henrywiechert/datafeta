@@ -14,6 +14,7 @@ import {
 } from '../../../contexts/VisualizationContext';
 import { useSheetStateSync } from '../../../hooks/useSheetStateSync';
 import { useInitialQuery } from '../../../hooks/useInitialQuery';
+import { useSessionFilterRefresh } from '../../../hooks/useSessionFilterRefresh';
 import { useChartPipeline } from '../ChartArea/useChartPipeline';
 import { useChartActions } from '../ChartArea/hooks/useChartActions';
 import { ChartRenderer } from '../ChartArea/components';
@@ -52,7 +53,8 @@ interface SheetViewProps {
  *
  * Queries always go to the backend, whatever the sheet's "Force remote query"
  * setting says, because the browser-side caches are not safe with several
- * live sheets (dashboard plan, stage 3).
+ * live sheets (dashboard plan, stage 3). A view queries again when an applied
+ * global filter that its sheet does not disable changes.
  *
  * The view's undo history is its own and ends when the view unmounts.
  */
@@ -92,6 +94,7 @@ const SheetViewBody: React.FC<Pick<SheetViewProps, 'header'>> = ({ header }) => 
     isConnected: !!connectionDetails,
     dispatch,
   });
+  useSessionFilterRefresh();
 
   const { renderer, showLegend, legends, facetLimit, toolbar } = useChartPipeline(containerRef, { forceRemote: true });
   const cellSizeOverrides = useCellSizeOverrides(renderer.grid);

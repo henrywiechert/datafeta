@@ -97,6 +97,22 @@ describe('dashboards in saved configurations', () => {
     expect(validateConfiguration(config).dashboards).toEqual([dashboard]);
   });
 
+  test('a dashboard with a filter panel round-trips as version 1.2.0', () => {
+    const withPanel: Dashboard = {
+      ...dashboard,
+      root: {
+        type: 'split',
+        id: 's',
+        orientation: 'horizontal',
+        children: [dashboard.root, { type: 'tile', id: 't2', sheetId: null, globalFilters: true }],
+        sizes: [70, 30],
+      },
+    };
+    const config = JSON.parse(JSON.stringify(exportWith([withPanel], 'd1')));
+    expect(config.version).toBe('1.2.0');
+    expect(validateConfiguration(config).dashboards).toEqual([withPanel]);
+  });
+
   test('a 1.0.0 file without dashboards still validates', () => {
     const config = JSON.parse(JSON.stringify(exportWith()));
     config.version = '1.0.0';

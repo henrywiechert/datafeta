@@ -4,11 +4,15 @@
  * A dashboard shows several sheets side by side in resizable tiles.
  */
 
-/** One tile of a dashboard: a live view of one sheet, or empty (`sheetId` null). */
+/**
+ * One tile of a dashboard: a live view of one sheet, the dashboard's global
+ * filter panel (`globalFilters`, with `sheetId` null), or empty.
+ */
 export interface DashboardTileNode {
   type: 'tile';
   id: string;
   sheetId: string | null;
+  globalFilters?: true;
 }
 
 /**
@@ -30,6 +34,7 @@ export type DashboardLayoutOp =
   | { kind: 'split'; tileId: string; orientation: DashboardSplitNode['orientation'] }
   | { kind: 'remove'; tileId: string }
   | { kind: 'setSheet'; tileId: string; sheetId: string | null }
+  | { kind: 'showGlobalFilters'; tileId: string }
   | { kind: 'setSizes'; splitId: string; sizes: number[] };
 
 export interface Dashboard {

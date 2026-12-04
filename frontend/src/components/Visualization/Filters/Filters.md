@@ -134,6 +134,13 @@ session scope keeps it.
 column that is too short scrolls as a whole rather than cutting a control off. Legends below it
 shrink first, down to their own minimum.
 
+**On a dashboard**: the global filter panel (`components/Dashboard/DashboardFilterPanel.tsx`)
+provides its own `FilterControlsContext` from the session store and renders `ShownFilters`
+unchanged: every global filter is shown, none is disabled, edits write the session draft and
+apply one filter with `setAndApplySessionFilterConfiguration`. It gives no `toggleFilterShown`,
+so the cards have no hide button. Tiles re-query on their own when an applied global filter
+changes (`useSessionFilterRefresh`).
+
 ### DiscreteFilterControl
 
 | Aspect | Description |
@@ -276,7 +283,7 @@ else
 | Connection | Direction | Description |
 |------------|-----------|-------------|
 | `VisualizationContext` | ↔ | Reads `filterFields`, `filterConfigurations`, `filterMetadata`; dispatches `UPDATE_FIELD` |
-| `FilterControlsContext` | ← | Gives `ShownFilters` the effective filter state and the edit/apply/hide operations (no value refetch: the list variant never asks for one) |
+| `FilterControlsContext` | ← | Gives `ShownFilters` the effective filter state and the edit/apply/hide operations (no value refetch: the list variant never asks for one). Provided by `VisualizationPage` and by a dashboard's filter panel, which gives no hide |
 | `useFilterStoreDispatch` | → | Routes `useFilterMetadata`'s per-field writes to the store that wins the merge — session store for global filters, sheet reducer otherwise |
 | `filterTierManager` | → | Checks/sets base vs. refinement tier per column |
 | `FieldChip` module | → | Reuses unified chip component for consistent styling |

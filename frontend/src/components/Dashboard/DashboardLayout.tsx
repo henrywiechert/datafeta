@@ -8,7 +8,7 @@ import { PanelConstraints, usePanelSplit } from '../Layout/usePanelSplit';
 import DashboardTile, { DashboardTileActions } from './DashboardTile';
 import { useSheetContext } from '../../contexts/SheetContext';
 import { Dashboard, DashboardLayoutOp, DashboardNode, DashboardSplitNode } from '../../types';
-import { layoutSheetIds } from '../../utils/dashboardLayout';
+import { hasGlobalFilterPanel, layoutSheetIds } from '../../utils/dashboardLayout';
 
 /** A tile stays usable down to a header and a small chart. */
 const TILE_PANEL: PanelConstraints = { minPx: 160, maxPercent: 90 };
@@ -26,12 +26,14 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ dashboard }) => {
   const dashboardId = dashboard.id;
 
   const usedSheetIds = useMemo(() => new Set(layoutSheetIds(dashboard.root)), [dashboard.root]);
+  const canShowGlobalFilters = !hasGlobalFilterPanel(dashboard.root);
   const actions = useMemo<DashboardTileActions>(() => ({
     sheets: state.sheets,
     availableSheets: state.sheets.filter((sheet) => !usedSheetIds.has(sheet.id)),
+    canShowGlobalFilters,
     apply: (op: DashboardLayoutOp) => updateDashboardLayout(dashboardId, op),
     openInEditor: setActiveSheet,
-  }), [state.sheets, usedSheetIds, updateDashboardLayout, dashboardId, setActiveSheet]);
+  }), [state.sheets, usedSheetIds, canShowGlobalFilters, updateDashboardLayout, dashboardId, setActiveSheet]);
 
   return (
     <div className={styles.layout}>

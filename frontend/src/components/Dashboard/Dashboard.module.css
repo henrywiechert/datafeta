@@ -56,3 +56,18 @@
   padding: 12px;
   text-align: left;
 }
+
+/* The filter panel's cards; columns are set inline from the legend width.
+   Cards keep their content height, so a short panel scrolls. */
+.filterPanel {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  align-items: start;
+  align-content: start;
+  gap: 8px;
+  padding: 8px;
+  box-sizing: border-box;
+  text-align: left;
+}
