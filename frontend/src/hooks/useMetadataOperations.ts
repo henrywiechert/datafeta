@@ -10,6 +10,7 @@ import {
     DatabaseSwitchError,
 } from '../services/switchDatabasePreserveTables';
 import { SchemaCheckResult } from '../utils/schemaValidation';
+import { useInitialQuery } from './useInitialQuery';
 
 interface DataSourceState {
     databases: any[];
@@ -552,43 +553,15 @@ export function useMetadataOperations({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [dataSource.selectedTable, dataSource.joinedTables, dataSource.unionTables, dataSource.customRelationships]);
 
-    // --- Effect to handle snapshot loading with pre-populated axis fields ---
-    // When VisualizationProvider mounts with initialState containing axis fields,
-    // and metadata is already loaded (e.g., user connected on DataSourcePage first),
-    // we need to force a query refresh since fetchColumns won't be called again.
-    // 
-    // Key insight: We only want to trigger this for snapshot-loaded fields, not when
-    // user adds fields interactively. We detect this by checking if fields were present
-    // on the FIRST render of this hook instance.
-    const initialAxisFieldsRef = useRef<{ x: number; y: number } | null>(null);
-    const hasTriggeredInitialQueryRef = useRef(false);
-    
-    // Capture initial field counts on first render only
-    if (initialAxisFieldsRef.current === null) {
-        initialAxisFieldsRef.current = {
-            x: xAxisFields.length,
-            y: yAxisFields.length
-        };
-    }
-    
-    useEffect(() => {
-        // Only trigger once per mount
-        if (hasTriggeredInitialQueryRef.current) return;
-        
-        // Only trigger if fields were present on initial render (snapshot load)
-        const hadInitialFields = initialAxisFieldsRef.current && 
-            (initialAxisFieldsRef.current.x > 0 || initialAxisFieldsRef.current.y > 0);
-        if (!hadInitialFields) return;
-        
-        // Check conditions for snapshot-loaded state
-        const hasMetadata = dataSource.selectedTable && dataSource.availableFields.length > 0;
-        const isConnected = !!connectionDetails;
-        
-        if (hasMetadata && isConnected) {
-            hasTriggeredInitialQueryRef.current = true;
-            dispatch({ type: 'FORCE_QUERY_REFRESH' });
-        }
-    }, [dataSource.selectedTable, dataSource.availableFields.length, connectionDetails, dispatch]);
+    // --- Snapshot loading with pre-populated axis fields ---
+    useInitialQuery({
+        xAxisFields,
+        yAxisFields,
+        selectedTable: dataSource.selectedTable,
+        availableFieldCount: dataSource.availableFields.length,
+        isConnected: !!connectionDetails,
+        dispatch,
+    });
 
     // Dispatch TABLE_JOINS_UNIONS_MODIFIED when virtualTable changes
     // This ensures virtualTable is updated in context before query executes

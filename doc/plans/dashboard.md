@@ -1,8 +1,8 @@
 # Dashboard feature — working log and plan
 
-**Status:** stage 1 ("Show filter") done and committed (`c0fa94b0`); stage 2 (explicit sheet identity) done and committed (`bc540d44`); stage 3 decided (option C, no code); stage 4 implemented and verified, not committed, awaiting review; stages 5–7 not planned in detail
-**Last updated:** 2026-12-03
-**Branch:** `dashboard`, pushed to `origin/dashboard`. Henry does the commits.
+**Status:** stage 1 ("Show filter") done and committed (`c0fa94b0`); stage 2 (explicit sheet identity) done and committed (`bc540d44`); stage 3 decided (option C, no code); stage 4 done and committed (`a09fb5a0`); stage 5 done and committed (`0c771eec`); stages 6–7 not planned in detail
+**Last updated:** 2026-12-04
+**Branch:** `dashboard`. Stages 4 and 5 are committed locally, two commits ahead of `origin/dashboard` (not pushed as of 2026-12-04). Henry does the commits and pushes.
 
 This file is the single place to track the dashboard effort across sessions:
 findings, options, decisions, open questions and, later, the plan. A new session
@@ -22,25 +22,42 @@ should read it top to bottom before doing anything, and update it before ending.
 
 ## Resume here
 
-**Where things stand (2026-12-03):** stage 1, "Show filter", is done and
-committed (`c0fa94b0`), and so is the spinner fix (`8e754441`). Stage 2,
-explicit sheet identity, is done: Henry committed it as `bc540d44` and pushed
-it; local and `origin/dashboard` match again (see
-[stage 2](#stage-2-plan-explicit-sheet-identity)). Stages 3–7 have an agreed
-order. Stage 3 is decided (option C, remote-only tiles; no code, the rule
-moves into stage 5). Stage 4 (pipeline hook and `ChartLegends`) is
-implemented and verified in the working tree, not committed. Stages 5–7 have
-no detailed plan. The "(All)" row is deferred. The three issues found during
-stage 2, and the sampled-slice issue found while planning stage 3, are
-handled outside the dashboard effort (tracked in [todo.md](../../todo.md)).
+**Where things stand (2026-12-04):** stages 1 to 5 are done and committed;
+the working tree is clean.
+
+| Stage | Commit | What it gave |
+|---|---|---|
+| 1 "Show filter" | `c0fa94b0` (+ spinner fix `8e754441`) | Filters shown as controls next to the chart |
+| 2 Explicit sheet identity | `bc540d44` | A live provider writes its own sheet by id (`useBoundSheet`) |
+| 3 Query caches | no code | Option C: tiles always query the backend |
+| 4 Pipeline and chrome | `a09fb5a0` | `useChartPipeline`, `ChartLegends`; `ChartArea` is the editor chrome |
+| 5 Headless sheet view | `0c771eec` | `SheetView`: one sheet's live chart outside the editor, own provider, remote-only |
+
+Stages 4 and 5 are not pushed yet (two commits ahead of `origin/dashboard`).
+Stages 6 and 7 have no detailed plan. The "(All)" row is deferred. Four
+issues found on the way are handled outside the dashboard effort and tracked
+in [todo.md](../../todo.md): the Properties panel shrink, the render cache
+that never hits, console noise, and sampled DuckDB slices.
 
 **Next steps, in order**
 
-1. Henry reviews and commits stage 4. The files are listed under
-   [Files of stage 4](#files-of-stage-4).
-2. Write the detailed plan for stage 5 (context-free pipeline, remote-only
-   tiles, scoped global listeners) into this file, get Henry's agreement,
-   then implement it.
+1. Settle the three open questions for stage 6 with Henry (see
+   [Open questions](#open-questions)): how sheets are added to a dashboard
+   and how panels are split; whether pan and zoom belong to the tile or the
+   sheet; whether a shared dashboard opens view-only.
+2. Write the stage 6 plan into this file, get Henry's agreement, implement it.
+   Inputs already settled for stage 6:
+   - A tile is a `SheetView`; it must not have a separate fetch path (stage 3).
+   - One live view per sheet at a time, and shown-filter panels need a way to
+     dispatch into the live view of a sheet (block 9 rule, stage 5).
+   - Decided to leave to stage 6: undo on a dashboard, a tile's own controls
+     (zoom out and reset), cell sizes on tiles, pan and zoom ownership, how a
+     tile reacts to the facet limit (today: the editor's dialog).
+   - In a 420 px box, a view's chart used only about two thirds of the height
+     (stage 5 check): tile sizing needs attention.
+   - Dashboards themselves were decided earlier: several dashboards, split
+     resizable panels, shown filters as their own panel type, legends inside
+     their tile (see [Decisions](#decisions)).
 
 **How to verify frontend work**
 
@@ -66,6 +83,34 @@ handled outside the dashboard effort (tracked in [todo.md](../../todo.md)).
   `.df-drop-target` whose text is the zone name ("Filters", "Color"). Split
   handles are `role="separator"` with an aria-label ("Resize legend") and
   move with the arrow keys. Chart queries are `POST /api/v1/data/query-arrow`.
+- Browser-check workflow that worked in stages 4 and 5:
+  - Start the frontend alone against the running backend, on a spare port:
+    `cd frontend && DEV_BACKEND_URL=http://127.0.0.1:8010 HOST=127.0.0.1 PORT=3002 BROWSER=none npm start`
+    (with network access). A backend on 8010 has been running since
+    2026-12-02 outside the agent sessions; check with `ss -ltnp` before
+    starting `./dev.sh`, which would clash with it.
+  - For a baseline, check out the previous commit as a worktree
+    (`git worktree add --detach /tmp/<name> <commit>`), symlink
+    `frontend/node_modules` into it, and run it on another port. Remove the
+    symlink first, then `git worktree remove` without `--force`.
+  - Compare the two trees step by step (bars, legend, filter zone, request
+    counts, stored sheets). Delete old result files before a run, so a failed
+    run cannot compare stale output.
+  - Dev servers started by the agent can stop while a run waits for approval;
+    restart them if the browser gets "connection refused".
+  - The scripts used so far live in `/tmp/stage2-check/` (not in the repo,
+    may be gone): `stage4check.js` + `stage4diff.js` (editor, 14 steps) and
+    `stage5check.js` (two `SheetView`s; needs a temporary page that mounts
+    them).
+  - Useful selectors: legend items `[class*="LegendPanel_legendItem__"]`
+    (right-click opens "Keep only" / "Exclude" in
+    `[class*="ContextMenu_menu__"]`); toolbar buttons wrapped in a `<span>`
+    carry the name on the span (`span[aria-label="Undo (Ctrl+Z)"] > button`,
+    same for "Reset zoom", "Zoom out (2x)"); "Show Data Table" / "Show Chart"
+    need `exact: true`; brush zoom is Ctrl+drag; a pinned tooltip (click a
+    mark) has `button[title="Exclude"]`; the debug toggle is
+    `[data-testid="query-status-indicator"]`; bars are
+    `svg g[aria-label="bar"] > rect`.
 
 **Working rules that apply here** (from the project guidelines): no commits or
 pushes by the agent; new tests for the backend only; ask before a refactor that
@@ -206,6 +251,7 @@ Costs are rough guesses made before any detailed planning.
 | 2026-11-30 | No "(All)" row in the discrete card for now. It can be reconsidered later. |
 | 2026-11-30 | Fix the stuck "Updating values…" spinner on global filters before stage 2. Done the same day, see [Found on the way](#found-on-the-way-not-fixed). |
 | 2026-12-03 | The three issues found during stage 2 (Properties panel shrink, render cache never hits, console noise) are handled later and outside the dashboard effort. They are tracked in [todo.md](../../todo.md). |
+| 2026-12-04 | Stage 5 plan agreed. A sheet view mounts its own `VisualizationProvider` (option A), so the pipeline stays context-bound; "context-free" in the stage title is dropped. A temporary dev-only page is used for the browser check and removed afterwards. A view shows the editor's facet-limit dialog until stage 6 decides otherwise. |
 | 2026-12-03 | Stage 4 plan agreed. Global listeners that stay on while a chart is mounted (block 4) are scoped in stage 5, where several instances first exist. |
 | 2026-12-03 | Stage 3 takes option C: dashboard tiles always query the backend (`forceRemote` forced on for tiles, through the existing executor). The shared caches stay as they are. A sheet-safe local cache for tiles can follow later as an optional stage. See [stage 3](#decision-option-c). |
 
@@ -254,8 +300,8 @@ detail yet. Each stage should be mergeable on its own and leave the app working.
 | 1 | "Show filter" in sheets: a filter can be shown as a visible control next to the chart and applies immediately | User-visible on its own; settles blocks 4 and 6 for filter controls | done, committed 2026-11-30 as `c0fa94b0`; see plan below |
 | 2 | Explicit sheet identity: pass a sheet id through the chart path and write state back by id instead of "the active sheet" | Removes block 1; small | done, committed 2026-12-02 as `bc540d44`; see plan below |
 | 3 | Sheet-safe query caches, with a test that runs two sheets on one table with different filters and columns | Removes block 2; has to be correct, not fast | decided 2026-12-03: option C (remote-only tiles), no code here; the rule moves into stage 5. A local cache for tiles (option A or B) is an optional later stage. See plan below |
-| 4 | Split `ChartArea` into pipeline (query and chart generation) and chrome (toolbar, legend split, debug, fullscreen) | Removes block 3 | implemented and verified 2026-12-03, not committed; see plan below |
-| 5 | Context-free pipeline: a headless sheet view that takes a sheet snapshot plus the shared data source. Tiles query with `forceRemote` on (stage 3 decision) | The core of option B; removes blocks 5 and 8 | agreed |
+| 4 | Split `ChartArea` into pipeline (query and chart generation) and chrome (toolbar, legend split, debug, fullscreen) | Removes block 3 | done, committed 2026-12-03 as `a09fb5a0`; see plan below |
+| 5 | Headless sheet view: one stored sheet's chart outside the editor, with its own provider (decided 2026-12-04; originally "context-free pipeline"). Tiles query with `forceRemote` on (stage 3 decision) | The core of option B; removes blocks 5 and 8 | done, committed 2026-12-04 as `0c771eec`; see plan below |
 | 6 | Dashboard: data model and saving, tab entry, split-panel layout, sheet tiles, shown-filter panels | The feature itself | agreed |
 | 7 | User manual pages under `docs/` and updates to the frontend architecture docs | Keep docs current | agreed |
 
@@ -746,9 +792,9 @@ cache.
 
 ## Stage 4 plan: split `ChartArea` into pipeline and chrome
 
-**Status:** agreed by Henry on 2026-12-03 and implemented the same day as
-designed, no deviations; verified, not committed, awaiting review. The
-question was answered: global listeners are left to stage 5.
+**Status:** done; agreed and implemented on 2026-12-03 as designed, no
+deviations; committed by Henry the same day as `a09fb5a0`. The question was
+answered: global listeners are left to stage 5.
 
 ### Goal
 
@@ -878,6 +924,174 @@ All under `frontend/src/components/Visualization/`.
 
 ---
 
+## Stage 5 plan: headless sheet view
+
+**Status:** done; agreed and implemented on 2026-12-04 as designed, no
+deviations; committed by Henry the same day as `0c771eec`. Answers:
+option A (one provider per view); a temporary dev-only page for the browser
+check, removed afterwards; the editor's facet-limit dialog in a view for now.
+
+### Goal
+
+A `SheetView` that renders one stored sheet's chart outside the editor: live,
+with tooltips, legend and tooltip filter actions, brush zoom and series
+highlight, but no shelves, panels, toolbar or debug drawer. Several can be
+mounted at once. Each queries the backend (the stage 3 rule), writes its
+changes back into its own sheet, and does not disturb the others. Nothing
+uses it yet; the dashboard does in stage 6. Removes blocks 5 and 8; settles
+the rest of block 4 and the rule for block 9.
+
+### Findings (checked 2026-12-03)
+
+- **A freshly mounted chart does not query by itself.** `useQueryExecution`
+  runs only when `queryVersion` moves past the value it had on mount. In the
+  editor, `useMetadataOperations` dispatches `FORCE_QUERY_REFRESH` once per
+  mount, when the table, its fields and the connection are there. A view
+  needs that trigger, but not the rest of the hook, which fetches metadata.
+- **The state sync lives in `useVisualizationState`**, next to metadata
+  fetching, filter metadata and value lists that only the editor needs. A view
+  needs only the sync, so that a legend filter or brush zoom on a view lands in
+  its sheet (the "live view" decision).
+- **Contexts below the renderer**: `MultiPlotGrid`, the top and left facet
+  labels and `BarSortControl` read and dispatch the visualization context
+  (label styles, bar sort). Everything else below `ChartRenderer` takes props
+  or a media query (`useTabletUi`).
+- **Undo needs a provider**: `useUndoRedo` throws without an
+  `UndoRedoProvider`, and the pipeline records undo points (filter actions,
+  brush zoom). The provider keeps its stacks in its own state, so a view with
+  its own provider gets a local stack (at most 50 entries) that nothing undoes
+  yet. Undo on a dashboard is left to stage 6.
+- **Filter metadata** is read by the pipeline only for "Zoom out (2x)", which
+  sits in the toolbar. A view has no toolbar, so it needs no filter metadata.
+- **Loading**: the loading modal is rendered by the editor page, not by the
+  provider. In a view nobody renders it, so a long query shows nothing unless
+  the view shows its own indicator.
+- **Always-on listeners (block 4):**
+
+  | Listener | With several views |
+  |---|---|
+  | Viewport keyboard (`useViewportKeyboard`, W/A/S/D/R on `window`) | Already acts only while the pointer is over its own grid (`mouseenter`/`mouseleave`). Harmless. |
+  | Wheel zoom (`useViewportGestures`) | One module-wide hovered cell; listeners attach only while a cell is hovered. Harmless. |
+  | Escape in series highlight and Gantt measurement (`document` keydown) | Registered only while active; each clears only its own highlight or measurement. Harmless. |
+  | Tooltip (`addTooltipListeners`: `document` click, scroll, keydown, mousemove; `window` blur; per plot) | Each hides or unpins only its own tooltip. Harmless. |
+  | **Series-highlight stylesheet** (`useSeriesHighlight`) | **Bug.** Its rules use `[data-series-hl]`, which matches every highlighted chart on the page. Two views highlighting different categories apply each other's rules, so marks that should be dimmed stay visible. |
+
+### Options
+
+| Option | Idea | For | Against |
+|---|---|---|---|
+| **A. One provider per view** (recommended) | `SheetView` mounts its own `VisualizationProvider` (with the `sheetId` of stage 2) and `UndoRedoProvider`, and uses `useChartPipeline` as is. | The pipeline and everything below it work unchanged. The provider is simply the view's state container. The original reason to reject "mount N editors" (each tile carrying undo, drag and drop, and filter-metadata fetching) no longer applies: after stages 2 and 4 a view needs only the provider, the pipeline, the sync and the first-query trigger. | The pipeline stays context-bound; the stage table's word "context-free" would be dropped. |
+| B. Context-free pipeline | Turn the pipeline's context reads into inputs and give `MultiPlotGrid`, the facet labels and `BarSortControl` props instead of the context. | Literal reading of the stage. | A view still needs a reducer for its query state and its edits, which is what `VisualizationProvider` already is. Much more change for the same result. |
+
+The rest of this plan describes option A.
+
+### Design (option A)
+
+| Piece | Change |
+|---|---|
+| Sheet view | New `SheetView` in `components/Visualization/SheetView/SheetView.tsx`, with a `sheetId` prop. It reads that sheet from `SheetContext` and mounts `UndoRedoProvider` and `VisualizationProvider` for it (keyed by the id), then a body that renders `ChartRenderer` and `ChartLegends` side by side with a fixed legend width: no panel persistence, toolbar, debug drawer, fullscreen or shown-filter cards. |
+| Remote only | `useChartPipeline` gains an option `{ forceRemote?: boolean }`. When set, it hands `{ ...optimizationSettings, forceRemote: true }` to the query hooks. The view sets it; the sheet's stored setting is never changed. The editor passes nothing. |
+| State sync | The debounced sync moves out of `useVisualizationState` into `useSheetStateSync` (`hooks/useSheetStateSync.ts`), unchanged. The editor and the view both call it. |
+| First query | The once-per-mount `FORCE_QUERY_REFRESH` moves out of `useMetadataOperations` into `useInitialQuery` (`hooks/useInitialQuery.ts`), unchanged. The editor and the view both call it. |
+| Loading | The view shows a small spinner over its chart while its own query or rendering runs (its loading store). |
+| Facet limit | Question 3. |
+| Series highlight | Each instance stamps its container with its own id (`data-series-hl="<id>"`) and scopes its rules to it. |
+| Block 9 rule | While a view is mounted, its reducer is the authoritative copy of the sheet. Anything outside it that changes the sheet has to dispatch into it. Stage 5 has no such writer while views are mounted: scope changes ("mark as global") live in the editor's Filters panel, and only one tab is mounted at a time. Stage 6 needs a way for shown-filter panels to reach a view's dispatch, and its data model must not show the same sheet twice at once. |
+| Docs | `CONTEXTS.md` (the view's provider tree, the block 9 rule), `ChartArea.md` (the `forceRemote` option), `hooks/HOOKS.md` (the two moved hooks). |
+
+### Expected blast radius
+
+Three new files (`SheetView.tsx`, `useSheetStateSync.ts`, `useInitialQuery.ts`),
+four changed production files (`useChartPipeline.ts`,
+`useVisualizationState.ts`, `useMetadataOperations.ts`,
+`useSeriesHighlight.ts`), three docs, and the harness of question 2. No
+backend change.
+
+### Verification
+
+- Type-check, lint, and the full frontend suite.
+- Browser check through the harness (question 2), with two sheets on one table,
+  one of them with "Force remote query" switched off:
+  - Both views render and send their own `query-arrow` on mount; the sheet with
+    the local cache switched off still queries remotely, and its stored
+    setting stays off.
+  - A legend "Keep only" on view 1 filters only view 1 and lands in sheet 1's
+    stored state; view 2 is untouched.
+  - Series highlight on both views with different categories: each dims only
+    its own marks.
+  - A viewport key (W) pans or zooms only the hovered view.
+  - Back in the editor, sheet 1 shows the filter set on its view.
+- The editor itself behaves as before: the stage 4 comparison script, run
+  against the previous commit, stays identical.
+
+### Questions for Henry (stage 5)
+
+1. **Approach**: one provider per view (A, recommended), or a context-free
+   pipeline (B).
+2. **How to check the view before the dashboard exists**: a temporary
+   dev-only page that shows every sheet as a `SheetView` side by side, used for
+   the browser check and removed afterwards (recommended); the same page kept
+   until stage 6 replaces it; or no page, with the view first checked in
+   stage 6.
+3. **Facet limit in a view**: when a view's chart exceeds the render-cost
+   limit, show the same proceed/cancel dialog as the editor (recommended for
+   now; stage 6 can change it), draw it anyway, or show a short message in the
+   view instead of the chart.
+
+### Not in this stage
+
+- The dashboard itself: data model, tab, layout, tiles, shown-filter panels
+  (stage 6).
+- Undo on a dashboard, a view's own toolbar (zoom out, reset), cell sizes and
+  pan/zoom ownership on tiles (stage 6).
+- The render cache's hit problem: tracked outside the dashboard.
+
+### Verification (2026-12-04)
+
+- `npx tsc --noEmit -p tsconfig.json`: exit 0, no errors. ESLint on the seven
+  changed and new files: clean. Full frontend suite: 181 suites, 1814 tests
+  pass. All three re-run on the final tree, after the temporary page was
+  removed.
+- Browser check through the temporary `/sheet-views` page (removed
+  afterwards; `App.tsx` is unchanged). Sheet 1: region × sales, color region.
+  Sheet 2: channel × units, color region, with "Force remote query" switched
+  off.
+  - **Control:** in the editor, sheet 2 then sent `row-count` and a raw slice
+    (`force_raw_rows`), so the browser-cache path was active.
+  - **Remote only:** on the page, each view sent its own aggregated
+    `query-arrow` on mount (region × sales, channel+region × units), with no
+    raw slice and no `row-count`. Sheet 2's stored setting stayed off.
+  - **Series highlight:** East on view 1 and West on view 2 dimmed 3 of 4 bars
+    in view 1 and 6 of 8 in view 2; Escape cleared both. Control run with the
+    old `useSeriesHighlight.ts` restored temporarily: 2 of 4 and 4 of 8, so
+    each view's rules leaked into the other. The fixed file was put back.
+  - **Writes stay in their sheet:** "Keep only" North on view 1 left 1 bar
+    there; view 2 kept its 8. Stored: sheet 1 has the region filter, sheet 2
+    none. Back in the editor, sheet 1 shows "region (1 selected)" and 1 bar.
+  - **Inconclusive:** W and R over view 1 changed neither view's axis, so the
+    check says nothing about viewport keys; the evidence there is the code's
+    hover gate.
+  - Console: only the known kinds (the Tooltip ref warning and 404s).
+- Editor regression: the stage 4 comparison script on this tree and on
+  `a09fb5a0`: all 14 steps and the stored sheets identical; 8 console errors
+  on both.
+- **Seen, for stage 6:** in a 420 px box, a view's chart used only about two
+  thirds of the height. Tile sizing is stage 6 work.
+
+### Files of stage 5
+
+All under `frontend/src/`.
+
+| Area | Files |
+|---|---|
+| New view | `components/Visualization/SheetView/SheetView.tsx` (+ `.module.css`) |
+| Moved hooks | `hooks/useSheetStateSync.ts` (from `useVisualizationState.ts`), `hooks/useInitialQuery.ts` (from `useMetadataOperations.ts`) |
+| Changed | `hooks/useVisualizationState.ts`, `hooks/useMetadataOperations.ts`, `components/Visualization/ChartArea/useChartPipeline.ts` (`forceRemote` option), `components/Visualization/ChartArea/hooks/useSeriesHighlight.ts` (scoped stylesheet) |
+| Developer docs | `contexts/CONTEXTS.md`, `components/Visualization/ChartArea/ChartArea.md`, `hooks/HOOKS.md` |
+| Tracking | `doc/plans/dashboard.md` (repository root) |
+
+---
+
 ## Session log
 
 | Date | Summary |
@@ -890,3 +1104,6 @@ All under `frontend/src/components/Visualization/`.
 | 2026-12-03 | Henry moved the three stage 2 issues out of the dashboard effort; added them to `todo.md`. Explored the query caches and wrote the stage 3 plan: inventory of shared cache state, three options (sheet-scoped recommended), design, test cases and four open questions. Nothing implemented. Next: see [Resume here](#resume-here). |
 | 2026-12-03 | Henry asked whether C blocks A or B later; it does not, as long as tiles go through the existing executor. Henry chose option C for stage 3; recorded the decision and the rule for stage 5, kept option A's design for an optional later stage, and moved the sampled-slice issue to `todo.md`. Explored `ChartArea` and wrote the stage 4 plan (pipeline hook plus `ChartLegends`, one question on global listeners). Nothing implemented. Next: see [Resume here](#resume-here). |
 | 2026-12-03 | Henry agreed to stage 4 and left global listeners to stage 5. Implemented it as designed: `useChartPipeline`, `ChartLegends`, `ChartArea` reduced to the chrome, docs. Verified by type-check, lint, the full frontend suite (`ChartArea.test.tsx` unchanged) and a 14-step Playwright comparison against `bc540d44`, identical at every step. Not committed. Next: see [Resume here](#resume-here). |
+| 2026-12-03 | Found stage 4 committed (`a09fb5a0`, not pushed). Explored what a view outside the editor needs (first-query trigger, state sync, contexts below the renderer, undo, listeners) and wrote the stage 5 plan: one provider per view recommended over a context-free pipeline, a series-highlight scoping bug, the block 9 rule, three questions. Nothing implemented. Next: see [Resume here](#resume-here). |
+| 2026-12-04 | Henry agreed to stage 5 (one provider per view, temporary check page, editor's facet dialog). Implemented as designed: `SheetView`, `useSheetStateSync` and `useInitialQuery` moved out of the editor hooks, the pipeline's `forceRemote` option, the scoped series-highlight stylesheet, docs. Verified by type-check, lint, the full suite, a browser check of two views with control runs (local-cache path in the editor; the old highlight leaking between views), and the stage 4 editor comparison against `a09fb5a0`, identical. The check page was removed. Not committed. Next: see [Resume here](#resume-here). |
+| 2026-12-04 | Handoff before a chat switch. Found stage 5 committed (`0c771eec`; stages 4 and 5 not pushed). Rewrote "Resume here" as a summary table with the inputs settled for stage 6, and added the browser-check workflow and selectors to "How to verify". No code change. Next: see [Resume here](#resume-here). |

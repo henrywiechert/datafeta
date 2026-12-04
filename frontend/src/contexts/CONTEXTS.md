@@ -164,6 +164,25 @@ write nothing. Only tests render it that way. `activeSheet` stays for code
 where "active" means the selected tab (tab bar, sheet menu, export, choosing
 which sheet to mount, undo/redo).
 
+**Sheet views:** Besides the editor's keyed provider, a sheet can be shown
+outside the editor by `SheetView`
+(`components/Visualization/SheetView/SheetView.tsx`). Each view mounts its own
+tree, so several can be live at once:
+
+```
+SheetView sheetId
+└── UndoRedoProvider sheetId        ← the view's own undo stack
+    └── VisualizationProvider key={sheetId} sheetId={sheetId}
+        └── useSheetStateSync + useInitialQuery + useChartPipeline({ forceRemote: true })
+```
+
+While a sheet is live (in the editor or in a view), its provider's reducer is
+the authoritative copy of the sheet. `useSheetStateSync` writes it into the
+stored snapshot, overwriting the snapshot's copy, so anything outside that
+changes the sheet has to dispatch into the live provider as well (as
+`useGlobalFilters` does for the editor). A sheet must not be live in two
+providers at the same time.
+
 ---
 
 ### 5. UndoRedoContext

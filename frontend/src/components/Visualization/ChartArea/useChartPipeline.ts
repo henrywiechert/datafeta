@@ -42,9 +42,13 @@ import type {
  * warning, the heatmap size-bar state and the debug data.
  *
  * All context reads sit at the top of the hook. `containerRef` is the element
- * whose marks series highlight dims.
+ * whose marks series highlight dims. `forceRemote` sends every query to the
+ * backend regardless of the sheet's own setting, without changing that setting.
  */
-export function useChartPipeline(containerRef: React.RefObject<HTMLDivElement>) {
+export function useChartPipeline(
+  containerRef: React.RefObject<HTMLDivElement>,
+  options: { forceRemote?: boolean } = {},
+) {
   // -- Contexts ----------------------------------------------------------------
   const { state, dispatch, startOperation, completeOperation, showOperationModal } =
     useVisualizationContext();
@@ -146,6 +150,12 @@ export function useChartPipeline(containerRef: React.RefObject<HTMLDivElement>) 
     virtualColumns,
   });
 
+  const forceRemote = options.forceRemote ?? false;
+  const queryOptimizationSettings = useMemo(
+    () => (forceRemote ? { ...optimizationSettings, forceRemote: true } : optimizationSettings),
+    [forceRemote, optimizationSettings],
+  );
+
   const { queryDescription, optimizationHints, viewSpec, lastQueryDecision } = useQueryExecution({
     selectedTable,
     selectedDatabase,
@@ -158,7 +168,7 @@ export function useChartPipeline(containerRef: React.RefObject<HTMLDivElement>) 
     additionalColorFields,
     additionalSizeFields,
     additionalLabelFields,
-    optimizationSettings,
+    optimizationSettings: queryOptimizationSettings,
   });
 
   // Chart type actually rendered: user pick, or auto-default from the planner

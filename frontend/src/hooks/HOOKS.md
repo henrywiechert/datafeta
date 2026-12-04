@@ -31,6 +31,9 @@ Custom React hooks for state management, data operations, and UI interactions.
 | Hook | Purpose | Used By |
 |------|---------|---------|
 | `useVisualizationState` | Facade composing field, metadata, and filter hooks | `VisualizationPage` |
+| `useSheetStateSync` | Debounced sync of the provider's state into its stored sheet (flushed on unmount) | `useVisualizationState`, `SheetView` |
+| `useInitialQuery` | One `FORCE_QUERY_REFRESH` per mount for a sheet restored with axis fields, once table, fields and connection are there | `useMetadataOperations`, `SheetView` |
+| `useBoundSheet` | The provider's stored sheet and updaters bound to its `sheetId` | `useSheetStateSync`, `ChartArea`, `useChartPipeline`, `useQueryExecution`, `VisualizationPage` |
 | `useDragDrop` | Drag-drop operations with undo/redo integration | `VisualizationPage` |
 | `useUndoRedo` | Re-export of `UndoRedoContext` hook | Multiple components |
 
@@ -195,6 +198,9 @@ Handles all metadata API calls and **auto-fetching effects**:
 2. Database selected → fetch tables
 3. Table selected → fetch columns
 4. Joined tables change → fetch merged columns
+
+It also runs `useInitialQuery`, the first query of a sheet restored from its
+snapshot. `SheetView` runs the same hook without the metadata fetching.
 
 ---
 

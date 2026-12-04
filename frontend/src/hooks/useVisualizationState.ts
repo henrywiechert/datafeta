@@ -3,11 +3,8 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useConnection } from '../contexts/ConnectionContext';
 import { useVisualizationContext } from '../contexts/VisualizationContext';
 import { useSheetContext } from '../contexts/SheetContext';
-import { SHEET_SNAPSHOT_KEYS } from '../contexts/VisualizationContext/persistedKeys';
-import { buildSheetSnapshot } from '../contexts/VisualizationContext/sheetSnapshot';
 import { useDataSource } from '../contexts/DataSourceContext';
-import { VisualizationStateSnapshot } from '../types';
-import { useBoundSheet } from './useBoundSheet';
+import { useSheetStateSync } from './useSheetStateSync';
 import { useVirtualColumns } from './useVirtualColumns';
 import { useFieldOperations } from './useFieldOperations';
 import { useMetadataOperations } from './useMetadataOperations';
@@ -26,7 +23,6 @@ export function useVisualizationState() {
     const { connectionDetails, updateConnectionDatabase } = useConnection();
     const { state, dispatch } = useVisualizationContext();
     const { state: sheetState } = useSheetContext();
-    const { updateState: updateSheetState } = useBoundSheet();
     const dataSourceContext = useDataSource();
     const { 
         dataSource, 
@@ -154,45 +150,7 @@ export function useVisualizationState() {
         refetchFilterValues: filterMetadata.refetchFilterValues,
     });
 
-    // Sync visualization state changes back to this provider's sheet.
-    // Debounced so a burst of reducer ticks (typing in a filter, dragging
-    // a chip) becomes a single SheetContext update — otherwise every tick
-    // rebuilds state.sheets and re-renders every useSheetContext consumer.
-    // Flushed on unmount so a sheet switch never loses pending edits.
-    const isTestEnv = process.env.NODE_ENV === 'test';
-    const pendingSnapshotRef = useRef<Partial<VisualizationStateSnapshot> | null>(null);
-    const sheetSnapshotDeps = [
-        ...SHEET_SNAPSHOT_KEYS.map((key) => state[key]),
-        sessionFilterIds,
-        updateSheetState,
-        isTestEnv,
-    ];
-    useEffect(() => {
-        const snapshot = buildSheetSnapshot(state, sessionFilterIds);
-        pendingSnapshotRef.current = snapshot;
-        if (isTestEnv) {
-            updateSheetState(snapshot);
-            pendingSnapshotRef.current = null;
-            return;
-        }
-        const timer = window.setTimeout(() => {
-            if (pendingSnapshotRef.current) {
-                updateSheetState(pendingSnapshotRef.current);
-                pendingSnapshotRef.current = null;
-            }
-        }, 300);
-        return () => {
-            window.clearTimeout(timer);
-            if (pendingSnapshotRef.current) {
-                updateSheetState(pendingSnapshotRef.current);
-                pendingSnapshotRef.current = null;
-            }
-        };
-    // REASON: deps are derived from SHEET_SNAPSHOT_KEYS so every persisted key
-    // triggers a sync without listing it here; `state` itself changes on every
-    // reducer tick and is read only through those keys.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, sheetSnapshotDeps);
+    useSheetStateSync(sessionFilterIds);
 
     const lastVirtualColumnsSignature = useRef<string | null>(null);
     useEffect(() => {
