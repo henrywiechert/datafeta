@@ -1,0 +1,41 @@
+// Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Dashboard Types
+ * A dashboard shows several sheets side by side in resizable tiles.
+ */
+
+/** One tile of a dashboard: a live view of one sheet, or empty (`sheetId` null). */
+export interface DashboardTileNode {
+  type: 'tile';
+  id: string;
+  sheetId: string | null;
+}
+
+/**
+ * A split of the dashboard area. `horizontal` puts the children side by side,
+ * `vertical` stacks them. `sizes` holds one percentage per child.
+ */
+export interface DashboardSplitNode {
+  type: 'split';
+  id: string;
+  orientation: 'horizontal' | 'vertical';
+  children: DashboardNode[];
+  sizes: number[];
+}
+
+export type DashboardNode = DashboardTileNode | DashboardSplitNode;
+
+/** A change to a dashboard's layout, applied by the sheet reducer to the latest tree. */
+export type DashboardLayoutOp =
+  | { kind: 'split'; tileId: string; orientation: DashboardSplitNode['orientation'] }
+  | { kind: 'remove'; tileId: string }
+  | { kind: 'setSheet'; tileId: string; sheetId: string | null }
+  | { kind: 'setSizes'; splitId: string; sizes: number[] };
+
+export interface Dashboard {
+  id: string;
+  name: string;
+  root: DashboardNode;
+  createdAt: number;
+  lastModified: number;
+}

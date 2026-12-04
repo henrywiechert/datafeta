@@ -7,6 +7,7 @@
 import { Field, FieldOverrideState, MeasureGroup, UserChartType, QueryOptimizationSettings, DistributionVariant, LineVariant } from './field';
 import { FilterConfig } from './filter';
 import { VirtualColumnDefinition } from './virtualColumn';
+import { Dashboard, DashboardLayoutOp } from './dashboard';
 
 // --- Axis/Facet Label Styling Types --- //
 
@@ -197,6 +198,10 @@ export interface SheetManagerState {
   sheets: Sheet[];
   activeSheetId: string;
   nextSheetNumber: number;
+  dashboards: Dashboard[];
+  /** Dashboard shown instead of the active sheet's editor; null while a sheet is shown. */
+  activeDashboardId: string | null;
+  nextDashboardNumber: number;
 }
 
 export type SheetAction =
@@ -210,4 +215,10 @@ export type SheetAction =
   | { type: 'LOAD_SHEETS'; payload: Sheet[] }
   | { type: 'RESET_WORKSPACE' }
   | { type: 'ADD_FILTER_TO_ALL_SHEETS'; payload: { field: Field; config: FilterConfig } }
-  | { type: 'REMOVE_FILTER_FROM_ALL_SHEETS'; payload: { fieldId: string } };
+  | { type: 'REMOVE_FILTER_FROM_ALL_SHEETS'; payload: { fieldId: string } }
+  | { type: 'ADD_DASHBOARD' }
+  | { type: 'REMOVE_DASHBOARD'; payload: string }
+  | { type: 'RENAME_DASHBOARD'; payload: { id: string; name: string } }
+  | { type: 'SET_ACTIVE_DASHBOARD'; payload: string }
+  | { type: 'UPDATE_DASHBOARD_LAYOUT'; payload: { id: string; op: DashboardLayoutOp } }
+  | { type: 'LOAD_DASHBOARDS'; payload: { dashboards: Dashboard[]; activeDashboardId?: string | null } };

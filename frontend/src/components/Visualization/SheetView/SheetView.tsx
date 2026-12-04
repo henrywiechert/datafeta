@@ -5,15 +5,17 @@ import styles from './SheetView.module.css';
 import { useSheetContext } from '../../../contexts/SheetContext';
 import { useConnection } from '../../../contexts/ConnectionContext';
 import { useDataSource } from '../../../contexts/DataSourceContext';
-import { UndoRedoProvider } from '../../../contexts/UndoRedoContext';
+import { UndoRedoProvider, useUndoRedo } from '../../../contexts/UndoRedoContext';
 import {
   VisualizationProvider,
+  useChannels,
   useLoadingState,
   useVisualizationContext,
 } from '../../../contexts/VisualizationContext';
 import { useSheetStateSync } from '../../../hooks/useSheetStateSync';
 import { useInitialQuery } from '../../../hooks/useInitialQuery';
 import { useChartPipeline } from '../ChartArea/useChartPipeline';
+import { useChartActions } from '../ChartArea/hooks/useChartActions';
 import { ChartRenderer } from '../ChartArea/components';
 import { DEFAULT_LEGEND_WIDTH_PX } from '../ChartArea/chartColumnLayout';
 import { useCellSizeOverrides } from '../ChartGrid/hooks/useCellSizeOverrides';
@@ -21,8 +23,20 @@ import ChartLegends from '../Legend/ChartLegends';
 import LegendStack from '../Legend/LegendStack';
 import FacetLimitDialog from '../FacetLimitDialog';
 
+/** What a view offers to the header around it (e.g. a dashboard tile's). */
+export interface SheetViewControls {
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
+  hasActiveZoomFilters: boolean;
+  onZoomReset: () => void;
+}
+
 interface SheetViewProps {
   sheetId: string;
+  /** Rendered above the chart, inside the view's providers. */
+  header?: (controls: SheetViewControls) => React.ReactNode;
 }
 
 /**
@@ -39,8 +53,10 @@ interface SheetViewProps {
  * Queries always go to the backend, whatever the sheet's "Force remote query"
  * setting says, because the browser-side caches are not safe with several
  * live sheets (dashboard plan, stage 3).
+ *
+ * The view's undo history is its own and ends when the view unmounts.
  */
-const SheetView: React.FC<SheetViewProps> = ({ sheetId }) => {
+const SheetView: React.FC<SheetViewProps> = ({ sheetId, header }) => {
   const { state } = useSheetContext();
   const sheet = state.sheets.find((s) => s.id === sheetId);
   if (!sheet) return null;
@@ -48,16 +64,19 @@ const SheetView: React.FC<SheetViewProps> = ({ sheetId }) => {
   return (
     <UndoRedoProvider sheetId={sheetId}>
       <VisualizationProvider key={sheetId} sheetId={sheetId} initialState={sheet.visualizationState}>
-        <SheetViewBody />
+        <SheetViewBody header={header} />
       </VisualizationProvider>
     </UndoRedoProvider>
   );
 };
 
-const SheetViewBody: React.FC = () => {
-  const { state, dispatch } = useVisualizationContext();
+const SheetViewBody: React.FC<Pick<SheetViewProps, 'header'>> = ({ header }) => {
+  const { state, dispatch, getUndoableSnapshot } = useVisualizationContext();
+  const channels = useChannels();
   const { connectionDetails } = useConnection();
-  const { dataSource } = useDataSource();
+  const { dataSource, clearSessionFilters } = useDataSource();
+  const { resetWorkspace } = useSheetContext();
+  const { undo, completeUndo, redo, completeRedo, canUndo, canRedo } = useUndoRedo();
   const containerRef = useRef<HTMLDivElement>(null);
 
   const sessionFilterIds = useMemo(
@@ -74,27 +93,51 @@ const SheetViewBody: React.FC = () => {
     dispatch,
   });
 
-  const { renderer, showLegend, legends, facetLimit } = useChartPipeline(containerRef, { forceRemote: true });
+  const { renderer, showLegend, legends, facetLimit, toolbar } = useChartPipeline(containerRef, { forceRemote: true });
   const cellSizeOverrides = useCellSizeOverrides(renderer.grid);
   const loading = useLoadingState((s) => s.isLoadingQuery || s.isLoadingRendering);
 
+  const { handleUndo, handleRedo } = useChartActions({
+    dispatch,
+    getUndoableSnapshot,
+    undo,
+    completeUndo,
+    redo,
+    completeRedo,
+    resetWorkspace,
+    clearSessionFilters,
+    bandThicknessScale: channels.size.bandThicknessScale,
+    selectedTable: dataSource.selectedTable,
+    selectedDatabase: dataSource.selectedDatabase,
+  });
+
   return (
     <div ref={containerRef} className={styles.view}>
-      <div className={styles.chart}>
-        <ChartRenderer {...renderer} cellSizeOverrides={cellSizeOverrides} />
-        {loading && (
-          <div className={styles.loading}>
-            <CircularProgress size={20} />
+      {header?.({
+        canUndo,
+        canRedo,
+        onUndo: handleUndo,
+        onRedo: handleRedo,
+        hasActiveZoomFilters: toolbar.hasActiveZoomFilters,
+        onZoomReset: toolbar.onZoomReset,
+      })}
+      <div className={styles.content}>
+        <div className={styles.chart}>
+          <ChartRenderer {...renderer} cellSizeOverrides={cellSizeOverrides} />
+          {loading && (
+            <div className={styles.loading}>
+              <CircularProgress size={20} />
+            </div>
+          )}
+        </div>
+        {showLegend && (
+          <div className={styles.legends} style={{ width: DEFAULT_LEGEND_WIDTH_PX }}>
+            <LegendStack>
+              <ChartLegends {...legends} />
+            </LegendStack>
           </div>
         )}
       </div>
-      {showLegend && (
-        <div className={styles.legends} style={{ width: DEFAULT_LEGEND_WIDTH_PX }}>
-          <LegendStack>
-            <ChartLegends {...legends} />
-          </LegendStack>
-        </div>
-      )}
       <FacetLimitDialog
         open={facetLimit.warning !== null}
         validationResult={facetLimit.warning}

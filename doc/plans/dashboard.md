@@ -1,6 +1,6 @@
 # Dashboard feature — working log and plan
 
-**Status:** stage 1 ("Show filter") done and committed (`c0fa94b0`); stage 2 (explicit sheet identity) done and committed (`bc540d44`); stage 3 decided (option C, no code); stage 4 done and committed (`a09fb5a0`); stage 5 done and committed (`0c771eec`); stages 6–7 not planned in detail
+**Status:** stage 1 ("Show filter") done and committed (`c0fa94b0`); stage 2 (explicit sheet identity) done and committed (`bc540d44`); stage 3 decided (option C, no code); stage 4 done and committed (`a09fb5a0`); stage 5 done and committed (`4ca102b4`); stage 6 split into 6a (done, not committed) and 6b (outlined); stage 7 not planned in detail
 **Last updated:** 2026-12-04
 **Branch:** `dashboard`. Stages 4 and 5 are committed locally, two commits ahead of `origin/dashboard` (not pushed as of 2026-12-04). Henry does the commits and pushes.
 
@@ -22,8 +22,8 @@ should read it top to bottom before doing anything, and update it before ending.
 
 ## Resume here
 
-**Where things stand (2026-12-04):** stages 1 to 5 are done and committed;
-the working tree is clean.
+**Where things stand (2026-12-04):** stages 1 to 5 are done and committed.
+Stage 6a (dashboards with sheet tiles) is done and verified but not committed.
 
 | Stage | Commit | What it gave |
 |---|---|---|
@@ -31,33 +31,29 @@ the working tree is clean.
 | 2 Explicit sheet identity | `bc540d44` | A live provider writes its own sheet by id (`useBoundSheet`) |
 | 3 Query caches | no code | Option C: tiles always query the backend |
 | 4 Pipeline and chrome | `a09fb5a0` | `useChartPipeline`, `ChartLegends`; `ChartArea` is the editor chrome |
-| 5 Headless sheet view | `0c771eec` | `SheetView`: one sheet's live chart outside the editor, own provider, remote-only |
+| 5 Headless sheet view | `4ca102b4` | `SheetView`: one sheet's live chart outside the editor, own provider, remote-only |
+| 6a Dashboards with sheet tiles | not committed | Dashboard tabs, split layout of live tiles, tile header controls, saved with the sheets |
 
 Stages 4 and 5 are not pushed yet (two commits ahead of `origin/dashboard`).
-Stages 6 and 7 have no detailed plan. The "(All)" row is deferred. Four
-issues found on the way are handled outside the dashboard effort and tracked
-in [todo.md](../../todo.md): the Properties panel shrink, the render cache
-that never hits, console noise, and sampled DuckDB slices.
+Stage 5 was first committed as `0c771eec` and then amended to `4ca102b4`; the
+amendment adds only this file's handoff edits. Stage 6 is split into 6a
+(dashboards with sheet tiles, done) and 6b (shown-filter panels, outlined).
+Stage 7 has no detailed plan. The
+"(All)" row is deferred. Four issues found on the way are handled outside the
+dashboard effort and tracked in [todo.md](../../todo.md): the Properties panel
+shrink, the render cache that never hits, console noise, and sampled DuckDB
+slices.
 
 **Next steps, in order**
 
-1. Settle the three open questions for stage 6 with Henry (see
-   [Open questions](#open-questions)): how sheets are added to a dashboard
-   and how panels are split; whether pan and zoom belong to the tile or the
-   sheet; whether a shared dashboard opens view-only.
-2. Write the stage 6 plan into this file, get Henry's agreement, implement it.
-   Inputs already settled for stage 6:
-   - A tile is a `SheetView`; it must not have a separate fetch path (stage 3).
-   - One live view per sheet at a time, and shown-filter panels need a way to
-     dispatch into the live view of a sheet (block 9 rule, stage 5).
-   - Decided to leave to stage 6: undo on a dashboard, a tile's own controls
-     (zoom out and reset), cell sizes on tiles, pan and zoom ownership, how a
-     tile reacts to the facet limit (today: the editor's dialog).
-   - In a 420 px box, a view's chart used only about two thirds of the height
-     (stage 5 check): tile sizing needs attention.
-   - Dashboards themselves were decided earlier: several dashboards, split
-     resizable panels, shown filters as their own panel type, legends inside
-     their tile (see [Decisions](#decisions)).
+1. Henry reviews and commits stage 6a (see its
+   [verification](#verification-of-stage-6a-2026-12-04) and
+   [known limits](#known-limits-stage-6a)).
+2. Plan stage 6b from its [outline](#stage-6b-outline-shown-filter-panels),
+   starting with the open point: does a tile show its sheet's own shown
+   filters?
+3. Decide whether the half-cut top tick label (found during 6a, also in the
+   editor) goes to `todo.md`.
 
 **How to verify frontend work**
 
@@ -101,7 +97,17 @@ that never hits, console noise, and sampled DuckDB slices.
   - The scripts used so far live in `/tmp/stage2-check/` (not in the repo,
     may be gone): `stage4check.js` + `stage4diff.js` (editor, 14 steps) and
     `stage5check.js` (two `SheetView`s; needs a temporary page that mounts
-    them).
+    them). Since stage 6a the "+" button opens a menu ("New sheet", "New
+    dashboard"); `stage4check6.js` + `stage4diff6.js` handle both, and
+    `stage6check.js` is the dashboard check (`STOP_AFTER_LOAD=1` ends it after
+    the file load, for the control run).
+  - Dashboard selectors: tabs by name (`Dashboard 1`); the "+" button is
+    `Add sheet or dashboard`; tiles are `[class*="Dashboard_tile__"]` with the
+    title in `[class*="Dashboard_title__"]`; tile buttons are named `Undo`,
+    `Redo`, `Reset zoom`, `Open in editor` and `Tile menu for <title>`; an
+    empty tile's picker is the list `Sheets to show`; tile handles are
+    separators named `Resize tile`. Saving to a file needs
+    `window.showSaveFilePicker` removed, so the download fallback runs.
   - Useful selectors: legend items `[class*="LegendPanel_legendItem__"]`
     (right-click opens "Keep only" / "Exclude" in
     `[class*="ContextMenu_menu__"]`); toolbar buttons wrapped in a `<span>`
@@ -113,8 +119,9 @@ that never hits, console noise, and sampled DuckDB slices.
     `svg g[aria-label="bar"] > rect`.
 
 **Working rules that apply here** (from the project guidelines): no commits or
-pushes by the agent; new tests for the backend only; ask before a refactor that
-spreads over many files.
+pushes by the agent; ask before a refactor that spreads over many files. The
+guideline "new tests for the backend only" is outdated (Henry, 2026-12-04):
+frontend tests are written and kept too.
 
 ---
 
@@ -254,13 +261,22 @@ Costs are rough guesses made before any detailed planning.
 | 2026-12-04 | Stage 5 plan agreed. A sheet view mounts its own `VisualizationProvider` (option A), so the pipeline stays context-bound; "context-free" in the stage title is dropped. A temporary dev-only page is used for the browser check and removed afterwards. A view shows the editor's facet-limit dialog until stage 6 decides otherwise. |
 | 2026-12-03 | Stage 4 plan agreed. Global listeners that stay on while a chart is mounted (block 4) are scoped in stage 5, where several instances first exist. |
 | 2026-12-03 | Stage 3 takes option C: dashboard tiles always query the backend (`forceRemote` forced on for tiles, through the existing executor). The shared caches stay as they are. A sheet-safe local cache for tiles can follow later as an optional stage. See [stage 3](#decision-option-c). |
+| 2026-12-04 | Dashboard editing: each tile has a header with the sheet name and a menu (change sheet, split right, split below, remove). An empty tile offers the sheets not yet on this dashboard, and from stage 6b also a filter panel. Dragging sheet tabs onto a dashboard can follow later. |
+| 2026-12-04 | Pan and zoom of the viewport belong to the tile and are not saved. Brush zoom keeps writing filters to the sheet. |
+| 2026-12-04 | No view-only mode in stage 6. A shared link opens the workspace on the tab that was active when it was saved, which can be a dashboard. View-only becomes a later stage. |
+| 2026-12-04 | Dashboard filter panels hold global filters only. The user picks which, and a new panel starts with all of them. A sheet's own filters always apply on its tile, shown or not: a change made in the sheet's editor is in effect on return to the dashboard. Whether a tile shows its sheet's own shown filters is still open (see the [stage 6b outline](#stage-6b-outline-shown-filter-panels)). |
+| 2026-12-04 | A tile's header has Undo and Redo (of the tile's own changes), Reset zoom and Open in editor. Zoom out (2x) is not in stage 6. |
+| 2026-12-04 | Stage 6 is split: 6a dashboards with sheet tiles, 6b shown-filter panels. View-only follows later. |
+| 2026-12-04 | Stage 6a plan agreed: our own split tree (`Group`, `Panel`, `SplitHandle`), dashboards stored in `SheetContext`, implemented in one step. The layout test is kept. |
+| 2026-12-04 | The rule "new tests for the backend only" is outdated: frontend tests are wanted too (Henry). Tests written from stage 6a on stay in the suite. |
 
 ### Consequences of these decisions
 
 - **Brush zoom on a tile changes the sheet.** Brush zoom works by writing
   filters to the sheet, so it follows the "live view" decision. Pan/zoom of the
   viewport is view state that is not persisted today; whether a tile keeps its
-  own viewport is still to be settled in the dashboard stage.
+  own viewport is still to be settled in the dashboard stage. *(Settled
+  2026-12-04: the tile's own, not saved.)*
 - **Immediate apply needs rate limiting.** A checkbox list should not fire one
   query per click, and a slider should commit on release. The plumbing for
   writing draft and applied together already exists for global filters
@@ -279,14 +295,13 @@ Costs are rough guesses made before any detailed planning.
 
 ## Open questions
 
-For the dashboard (stage 6):
+The three stage 6 questions (dashboard editing, viewport per tile, view-only)
+were answered on 2026-12-04; see [Decisions](#decisions).
 
-1. **Dashboard editing.** How sheets are added to a dashboard and how panels are
-   split (drag a sheet tab in, a menu, split buttons).
-2. **Viewport per tile.** Whether pan/zoom of the viewport belongs to the tile
-   or to the sheet.
-3. **Sharing and view-only.** Whether a shared dashboard link should open
-   without the editing chrome.
+- Stage 6a: four questions in its plan, see
+  [Questions for Henry (stage 6a)](#questions-for-henry-stage-6a).
+- Stage 6b: whether a tile shows its sheet's own shown filters, see its
+  [outline](#stage-6b-outline-shown-filter-panels).
 
 ---
 
@@ -301,8 +316,10 @@ detail yet. Each stage should be mergeable on its own and leave the app working.
 | 2 | Explicit sheet identity: pass a sheet id through the chart path and write state back by id instead of "the active sheet" | Removes block 1; small | done, committed 2026-12-02 as `bc540d44`; see plan below |
 | 3 | Sheet-safe query caches, with a test that runs two sheets on one table with different filters and columns | Removes block 2; has to be correct, not fast | decided 2026-12-03: option C (remote-only tiles), no code here; the rule moves into stage 5. A local cache for tiles (option A or B) is an optional later stage. See plan below |
 | 4 | Split `ChartArea` into pipeline (query and chart generation) and chrome (toolbar, legend split, debug, fullscreen) | Removes block 3 | done, committed 2026-12-03 as `a09fb5a0`; see plan below |
-| 5 | Headless sheet view: one stored sheet's chart outside the editor, with its own provider (decided 2026-12-04; originally "context-free pipeline"). Tiles query with `forceRemote` on (stage 3 decision) | The core of option B; removes blocks 5 and 8 | done, committed 2026-12-04 as `0c771eec`; see plan below |
-| 6 | Dashboard: data model and saving, tab entry, split-panel layout, sheet tiles, shown-filter panels | The feature itself | agreed |
+| 5 | Headless sheet view: one stored sheet's chart outside the editor, with its own provider (decided 2026-12-04; originally "context-free pipeline"). Tiles query with `forceRemote` on (stage 3 decision) | The core of option B; removes blocks 5 and 8 | done, committed 2026-12-04 as `4ca102b4` (amended from `0c771eec`); see plan below |
+| 6a | Dashboards with sheet tiles: data model and saving, tab entry, split-panel layout, tiles with header controls (split from stage 6 on 2026-12-04) | The feature itself, without filter panels | done 2026-12-04, not committed; see plan below |
+| 6b | Shown-filter panels on dashboards; tiles re-query when global filters change | Filtering across tiles | outlined; planned after 6a |
+| – | View-only mode for shared dashboard links | Left out of stage 6 on 2026-12-04 | later, not planned |
 | 7 | User manual pages under `docs/` and updates to the frontend architecture docs | Keep docs current | agreed |
 
 ---
@@ -927,7 +944,8 @@ All under `frontend/src/components/Visualization/`.
 ## Stage 5 plan: headless sheet view
 
 **Status:** done; agreed and implemented on 2026-12-04 as designed, no
-deviations; committed by Henry the same day as `0c771eec`. Answers:
+deviations; committed by Henry the same day as `0c771eec`, then amended to
+`4ca102b4` (the amendment adds only this file's handoff edits). Answers:
 option A (one provider per view); a temporary dev-only page for the browser
 check, removed afterwards; the editor's facet-limit dialog in a view for now.
 
@@ -1092,6 +1110,291 @@ All under `frontend/src/`.
 
 ---
 
+## Stage 6a plan: dashboards with sheet tiles
+
+**Status:** done; agreed and implemented on 2026-12-04. Answers: our own split
+tree; stored in `SheetContext`; the layout test is kept; one step. Not
+committed. Deviations from the design below:
+
+- `UPDATE_DASHBOARD_LAYOUT` carries an operation (`DashboardLayoutOp`: split,
+  remove, set sheet, set sizes), not a new root. The reducer applies it to the
+  latest tree, so several changes made before a re-render (several groups
+  saving their sizes after one window resize) do not overwrite each other.
+- Sizes are saved from the group's `onLayoutChanged` by comparing with the
+  stored sizes, not by the library's "user interaction" flag: `SplitHandle`
+  resizes through the imperative API, which the library does not count as user
+  interaction.
+- The chart area of a `SheetView` got the editor's 8 px padding, because the
+  top tick label was cut off right under the tile header.
+- The two-thirds height seen in stage 5 does not occur in tiles, so there was
+  nothing to fix (see the verification below).
+
+### Goal
+
+Several dashboards can exist next to the sheets. A dashboard is a tab in the
+bottom bar. Its page is split into resizable tiles, and each tile shows one
+sheet live through a `SheetView`. Tiles are filled and split from a menu in
+the tile header, which also has Undo, Redo, Reset zoom and Open in editor.
+Dashboards are saved with the sheets: in the browser, in exported files and in
+server snapshots. Shown-filter panels are stage 6b.
+
+### Findings (checked 2026-12-04)
+
+- **Table metadata is loaded by the editor only.** `useMetadataOperations`,
+  called from `useVisualizationState`, fetches the table's columns (and, for a
+  union, the virtual table) into `DataSourceContext`. A tile's first query
+  waits for these columns (`useInitialQuery`). So a dashboard opened before any
+  editor has mounted, from a loaded file or a shared link, would never query.
+  The hook reads no context itself. Into the sheet reducer it dispatches only
+  `VALIDATE_ALL_FIELDS`, `FORCE_QUERY_REFRESH` and
+  `TABLE_JOINS_UNIONS_MODIFIED`, which a dashboard can drop: tiles run their
+  own first query, and the editor already skips field validation when it
+  mounts with metadata loaded (the sheet-switch path).
+- **Applying a global filter re-queries only the live sheet.** A chart
+  re-queries only when its `queryVersion` moves (`useQueryExecution`).
+  Applying or removing a global filter bumps it only in the one live reducer
+  (`useFilterController.applyFilterConfig`,
+  `useGlobalFilters.removeGlobalFilter`). In 6a nothing on a dashboard changes
+  a global filter: legend and tooltip filter actions and brush zoom write sheet
+  filters only (`useFilterActions`). It matters from 6b, when filter panels
+  exist.
+- **Undo.** Each `SheetView` already mounts its own `UndoRedoProvider`, and its
+  filter actions and brush zoom record into it. The editor applies undo through
+  `useChartActions` (`handleUndo`, `handleRedo`, with `getUndoableSnapshot` from
+  the visualization context); a tile can call it the same way. Leaving a tab
+  unmounts its page, so a tile's history does not survive a tab switch. The
+  editor's history already does not survive a visit to Data Sources.
+- **Reset zoom** is already a pipeline output (`toolbar.onZoomReset`,
+  `toolbar.hasActiveZoomFilters`).
+- **Saving.** `SavedConfiguration` holds `sheets`, `activeSheetId` and
+  `nextSheetNumber`. Validation accepts any `1.x` version and ignores unknown
+  fields, so a file with dashboards still loads in an older build, which
+  drops them. The backend stores a snapshot's configuration as an opaque dict.
+  The browser keeps `{ sheets }` under `data-slicer-sheets`; the active sheet
+  is not stored there, so a reload opens the first sheet.
+- **Layout pieces.** The app's one resize handle is `SplitHandle`
+  (`components/Layout/`). It owns the drag gesture and leaves sizing to
+  `react-resizable-panels` groups (`Group`, `Panel`, `onLayoutChanged`). The
+  installed version (4.24.3) also has a `Workspace` component: a docking
+  layout of tabsets, with drag to rearrange, maximize, and drops from outside.
+  See question 1.
+- **Cell sizes.** `SheetView` keeps cell-size overrides in local state, so a
+  tile already ignores cell sizes dragged in the editor.
+- **Tile sizing.** In the stage 5 check, a view's chart used about two thirds
+  of a 420 px box. The cause is not known yet.
+
+### Design
+
+| Piece | Change |
+|---|---|
+| Data model | New `types/dashboard.ts`: `Dashboard { id, name, root, createdAt, lastModified }`. `root` is a split tree. A split is `{ type: 'split', id, orientation, children, sizes }`, with sizes in percent, one per child; `horizontal` puts the children side by side. A tile is `{ type: 'tile', id, sheetId }`, where a null `sheetId` is an empty tile. Stage 6b adds a filter-panel node. |
+| Layout helpers | New `utils/dashboardLayout.ts`, pure functions: split a tile (a new empty tile to the right or below; it joins the parent split when that has the same orientation, so the tree stays flat), remove a tile (a split left with one child is replaced by it; removing the last tile leaves one empty tile), set a tile's sheet, set a split's sizes, empty the tiles of a removed sheet, list the sheets of a layout, and sanitize a loaded layout (tiles of unknown or repeated sheets become empty). |
+| Store | `SheetManagerState` gains `dashboards`, `activeDashboardId` (null while a sheet or Data Sources is shown) and `nextDashboardNumber`. New actions: `ADD_DASHBOARD` ("Dashboard N" with one empty tile; becomes active), `REMOVE_DASHBOARD`, `RENAME_DASHBOARD`, `SET_ACTIVE_DASHBOARD`, `UPDATE_DASHBOARD_LAYOUT` (id and new root) and `LOAD_DASHBOARDS`. `SET_ACTIVE_SHEET`, `ADD_SHEET` and `DUPLICATE_SHEET` clear `activeDashboardId`; `REMOVE_SHEET` empties that sheet's tiles; `RESET_WORKSPACE` drops all dashboards. `SheetContext` exposes matching callbacks. See question 2. |
+| Browser storage | `data-slicer-sheets` holds `{ sheets, dashboards }`; an entry without dashboards loads as before. The active dashboard is not stored, like the active sheet. |
+| Saved configuration | `SavedConfiguration` gains optional `dashboards` and `activeDashboardId`. `exportConfiguration` writes them, `validateConfiguration` checks their shape, and `App.tsx` dispatches `LOAD_DASHBOARDS` after `LOAD_SHEETS` when a configuration is loaded. `CURRENT_VERSION` goes to `1.1.0`. The configuration compared for "unsaved changes" then includes the dashboards, so a layout change marks an open snapshot as modified. |
+| Tabs | `App.tsx` and `useSheetManagement.ts`: dashboard tabs follow the sheet tabs, with a dashboard icon. Their tab value is the dashboard id; the selected tab is the active dashboard, else the active sheet. The tab menu offers Rename and Delete for a dashboard. The "+" button opens a menu with "New sheet" and "New dashboard". |
+| Page | `/visualize` renders the new `DashboardPage` while a dashboard is active and `VisualizationPage` otherwise; both get the file menu. `DashboardPage` (`pages/DashboardPage.tsx`) has a thin top bar with `AppBrandHeader` and the file menu, and the layout below. It runs `useMetadataOperations` with no axis fields and a dispatch that drops sheet actions, so a dashboard opened first still loads the table's columns. |
+| Layout | New `components/Dashboard/DashboardLayout.tsx` renders the tree: a split as a `Group` of `Panel`s with a `SplitHandle` between neighbours, saving its sizes from `onLayoutChanged` after a user resize; a tile as a `DashboardTile`. |
+| Tile | New `components/Dashboard/DashboardTile.tsx`. An empty tile lists the sheets not yet on this dashboard. A sheet tile is a `SheetView` with a one-line header: the sheet name; Undo, Redo, Reset zoom (enabled while zoom filters are active) and Open in editor; and a menu with Change sheet (again only sheets not yet on this dashboard), Split right, Split below and Remove. Open in editor makes the sheet active, which shows its editor. |
+| Sheet view | `SheetView` gains an optional `header` render prop. It is rendered inside the view's providers and receives the view's controls: whether undo and redo are possible, undo and redo (`useChartActions` on the view's own stack), whether zoom filters are active, and reset zoom (the pipeline's toolbar output). The chart fills the space below the header; the cause of the two-thirds height is found and fixed here. |
+| Docs | New `components/Dashboard/Dashboard.md`: data model, layout, tiles and the rules below. `CONTEXTS.md`: dashboards in `SheetContext` and a dashboard's provider tree. The user manual follows in stage 7. |
+
+Decided here, for review with the plan:
+
+- **One live view per sheet.** The pickers offer only sheets not yet on the
+  dashboard, and loading sanitizes repeated sheets. Several dashboards may
+  show the same sheet, because only one tab is mounted at a time.
+- **No keyboard undo on a dashboard.** Ctrl+Z stays with the editor; tiles have
+  buttons. Which tile a shortcut should act on can be settled later.
+- **No layout undo.** Splitting, removing a tile and changing its sheet are not
+  undoable. Removing a tile loses nothing of the sheet.
+- **Facet limit:** a tile keeps the editor's dialog, as in stage 5.
+- **Remote only:** tiles keep querying the backend (stage 3).
+- **Viewport:** each tile has its own, not saved (decision of 2026-12-04; so
+  since stage 4).
+
+### Expected blast radius
+
+Seven new files: `types/dashboard.ts`, `utils/dashboardLayout.ts`,
+`pages/DashboardPage.tsx`, `components/Dashboard/DashboardLayout.tsx`,
+`DashboardTile.tsx`, a CSS module and `Dashboard.md`. Ten changed files:
+`types/index.ts`, `types/sheet.ts`, `types/savedConfig.ts`,
+`contexts/SheetContext.tsx`, `services/configurationService.ts`, `App.tsx`,
+`hooks/useSheetManagement.ts`, `SheetView.tsx` and its CSS module, and
+`CONTEXTS.md`. Existing tests that build a sheet state or a configuration
+(`configurationService.test.ts`, `App.test.tsx`, context mocks) may need the
+new fields. No backend change. This is a new feature rather than a refactor,
+so no refactoring step comes first; question 4 offers cutting it in two.
+
+### Verification
+
+- Type-check, lint, and the full frontend suite.
+- A test of the layout helpers and the new reducer actions, kept in the suite
+  (question 3).
+- Browser check with Playwright against the dev server, two sheets on one
+  table:
+  1. "+", then "New dashboard": a tab appears with one empty tile listing both
+     sheets.
+  2. Sheet 1 in the tile, Split right, sheet 2 in the new tile, Split below on
+     sheet 2: the pickers no longer offer sheets 1 and 2, and each tile sends
+     its own `query-arrow`.
+  3. Resize a split by keyboard, switch to a sheet and back: layout and sizes
+     are kept. Reload: the dashboard tab and its layout are back.
+  4. Legend "Keep only" on tile 1 leaves one bar; Undo in its header restores
+     it, Redo repeats it. Tile 2 is untouched.
+  5. Brush zoom on tile 2 enables Reset zoom, which removes the zoom.
+  6. Open in editor on tile 1: the editor shows sheet 1 with the filter set on
+     the tile.
+  7. Export to a file with the dashboard active, reset the workspace, load the
+     file: it opens on the dashboard and the tiles query, with the columns
+     loaded by the dashboard.
+  8. Delete sheet 2 from its tab menu: its tile becomes an empty picker. Rename
+     and delete the dashboard.
+  9. Tile sizing: a tile's chart fills its box below the header.
+- The editor behaves as before: the stage 4 comparison script against
+  `4ca102b4`.
+
+### Questions for Henry (stage 6a)
+
+1. **Layout engine.** Our own split tree built from `Group`, `Panel` and the
+   app's `SplitHandle` (recommended: the same resize look and behaviour as the
+   rest of the app, a small model we own, and the tile header can sit inside
+   the view's providers). Or the library's `Workspace`: moving tiles by drag,
+   maximize and drops from the tab bar come with it, but it brings its own tab
+   headers, separators and drag gestures; its model is uncontrolled and has to
+   be kept in step with the sheet store; and the header it renders sits outside
+   the view's providers, so undo and reset zoom need extra wiring.
+2. **Where dashboards are stored.** In `SheetContext` next to the sheets
+   (recommended: tab selection and sheet removal stay in one reducer and one
+   storage entry), or in a new `DashboardContext` with its own storage key.
+3. **The layout test.** Remove it after the stage, like the temporary tests
+   before (the project rule puts new tests in the backend), or keep it,
+   because it guards the tree operations that saved files depend on.
+4. **One step or two.** Implement 6a in one go (recommended), or first the data
+   model, saving and tabs (a dashboard shows only empty tiles), then the layout
+   and tiles.
+
+### Not in this stage
+
+- Shown-filter panels, and tiles re-querying when global filters change:
+  stage 6b.
+- View-only mode for shared links: a later stage.
+- Dragging sheet tabs onto a dashboard, Zoom out (2x) on tiles, keyboard undo
+  on a dashboard, duplicating a dashboard.
+
+### Verification of stage 6a (2026-12-04)
+
+- `npx tsc --noEmit -p tsconfig.json`: exit 0. ESLint on the 16 changed and
+  new TypeScript files: clean.
+- Full frontend suite: 183 suites, 1853 tests pass (before: 181 and 1814).
+  New and kept: `utils/dashboardLayout.test.ts` (tree operations, sanitizing,
+  shape checks), `contexts/SheetContext.dashboards.test.tsx` (reducer actions,
+  two changes from one render both landing, browser storage with and without
+  dashboards), and five cases in `services/configurationService.test.ts`
+  (export, 1.0.0 files, a malformed dashboard).
+- Browser check with Playwright (`/tmp/stage2-check/stage6check.js`) against a
+  dev server of this tree, two sheets on the CSV from earlier stages (sheet 1
+  region × sales, sheet 2 channel × units, both colored by region). Run twice
+  with the same result, the second time on the final tree:
+  1. New dashboard: a "Dashboard 1" tab with an icon opens, with one empty tile
+     listing both sheets.
+  2. Sheet 1 in the tile, Split right, sheet 2 in the new tile, Split below on
+     sheet 2: the new tile's picker offered only sheet 2, then "Every sheet is
+     already on this dashboard". Each tile sent its own `query-arrow` (region ×
+     sales; channel+region × units).
+  3. Ten arrow-key steps on the first handle moved it 80 px (tile 1 from 794 to
+     874 px); stored sizes went from 50/50 to 55/45. After switching to sheet 1
+     and back, all three tiles had the same sizes.
+  4. Legend "Keep only" North on tile 1: 1 bar, a query with the region filter;
+     tile 2 kept its 8 bars. Undo gave 4 bars, Redo 1 bar; the buttons were
+     enabled and disabled accordingly. Sheet 1's stored state then held the
+     region filter.
+  5. Brush zoom on tile 2: 4 bars and Reset zoom enabled; Reset zoom gave 8
+     bars and disabled the button. Tile 1 was untouched.
+  6. Open in editor on tile 1: the editor showed sheet 1 with 1 bar and
+     "region (1 selected)".
+  7. Export to a file with the dashboard open: version 1.1.0, one dashboard,
+     `activeDashboardId` set. Loading it (reconnecting the CSV) opened on
+     Dashboard 1; the page fetched the columns and both tiles queried and drew
+     1 and 8 bars. **Control run** with the dashboard's metadata loading
+     switched off (restored afterwards): after the load the tiles stayed
+     empty, with no columns or chart request.
+  8. Deleting sheet 2 from its tab menu emptied its tile, also in the stored
+     layout. A dashboard's tab menu offers Rename and Delete only; the dialog
+     says "Rename Dashboard". After Delete the sheet 1 editor was shown.
+  9. Tile sizing: in every tile the drawn chart starts at the top of its box
+     and ends 25 px above the bottom. The editor's chart, measured the same
+     way, has the same 0 and 25 px. The two-thirds height from stage 5 did not
+     occur.
+  - Reload: with a CSV source the whole workspace resets, sheets included,
+    because the connection does not survive a reload (the existing "reset on
+    load when not connected"). Restoring dashboards from browser storage is
+    covered by the context test instead.
+  - Console: only the known kinds (the Tooltip ref warning and 404s), more of
+    them than in the editor-only runs because the editor mounts more often.
+- Editor regression: the stage 4 comparison script (a copy that also handles
+  the new "+" menu, `stage4check6.js`) on this tree and on a `4ca102b4`
+  worktree: all 14 steps and the stored sheets identical, 8 console errors on
+  both. The worktree was removed afterwards.
+
+### Known limits (stage 6a)
+
+- A tile remounts when it moves to another level of the tree: splitting it the
+  other way, or removing a neighbour that collapses its split. It then queries
+  again and loses its undo history and viewport. Every tile also remounts and
+  queries when the dashboard tab is shown again (the render cache does not hit,
+  see [todo.md](../../todo.md)).
+- Every change a tile syncs into its sheet re-renders all tiles, because each
+  reads the sheet store. The cost was not measured.
+- A global filter changed in the editor reaches the tiles when the dashboard is
+  shown again, not live (stage 6b).
+
+### Found during stage 6a, not fixed
+
+- **The top tick label can be cut in half.** When the y domain ends on a tick
+  (sheet 1 with only North: 210), the upper half of that label is outside the
+  axis. The editor shows the same, so this predates the stage.
+
+### Files of stage 6a
+
+All under `frontend/src/` unless a full path is given.
+
+| Area | Files |
+|---|---|
+| New types and helpers | `types/dashboard.ts`, `utils/dashboardLayout.ts` |
+| New page and components | `pages/DashboardPage.tsx`, `components/Dashboard/DashboardLayout.tsx`, `DashboardTile.tsx`, `Dashboard.module.css` |
+| Store and saving | `types/sheet.ts`, `types/index.ts`, `types/savedConfig.ts`, `contexts/SheetContext.tsx`, `services/configurationService.ts` |
+| Tabs and routing | `App.tsx`, `hooks/useSheetManagement.ts` |
+| Sheet view | `components/Visualization/SheetView/SheetView.tsx` (+ `.module.css`) |
+| Tests (kept) | `utils/dashboardLayout.test.ts`, `contexts/SheetContext.dashboards.test.tsx`, `services/configurationService.test.ts` |
+| Developer docs | `components/Dashboard/Dashboard.md`, `contexts/CONTEXTS.md`, `hooks/HOOKS.md` |
+| Tracking | `doc/plans/dashboard.md` (repository root) |
+
+---
+
+## Stage 6b outline: shown-filter panels
+
+**Status:** outline only; planned after 6a.
+
+- A filter-panel node in the layout, chosen in an empty tile. It holds global
+  filters only; the user picks which, and a new panel starts with all of them
+  (decision of 2026-12-04). Its controls are the shown-filter cards of stage 1
+  and apply immediately.
+- Each tile re-queries when the applied global filters change, unless the
+  changed filter is disabled on its sheet (see the 6a findings).
+- Value lists for the cards: `useFilterMetadata` fetches them for the live
+  sheet in the editor today. A panel needs them for global filters, whose
+  metadata lives in `DataSourceContext`.
+- A sheet's own filters always apply on its tile, shown or not; a change made
+  in the editor is in effect on return to the dashboard (Henry, 2026-12-04).
+- **Open:** whether a tile shows its sheet's own shown filters as cards next to
+  its legends, as the editor does, or the dashboard shows no controls for
+  local filters at all. Henry chose the option whose text kept them in the
+  tile and added that local filters apply although not shown on the
+  dashboard. To confirm when 6b is planned.
+
+---
+
 ## Session log
 
 | Date | Summary |
@@ -1107,3 +1410,5 @@ All under `frontend/src/`.
 | 2026-12-03 | Found stage 4 committed (`a09fb5a0`, not pushed). Explored what a view outside the editor needs (first-query trigger, state sync, contexts below the renderer, undo, listeners) and wrote the stage 5 plan: one provider per view recommended over a context-free pipeline, a series-highlight scoping bug, the block 9 rule, three questions. Nothing implemented. Next: see [Resume here](#resume-here). |
 | 2026-12-04 | Henry agreed to stage 5 (one provider per view, temporary check page, editor's facet dialog). Implemented as designed: `SheetView`, `useSheetStateSync` and `useInitialQuery` moved out of the editor hooks, the pipeline's `forceRemote` option, the scoped series-highlight stylesheet, docs. Verified by type-check, lint, the full suite, a browser check of two views with control runs (local-cache path in the editor; the old highlight leaking between views), and the stage 4 editor comparison against `a09fb5a0`, identical. The check page was removed. Not committed. Next: see [Resume here](#resume-here). |
 | 2026-12-04 | Handoff before a chat switch. Found stage 5 committed (`0c771eec`; stages 4 and 5 not pushed). Rewrote "Resume here" as a summary table with the inputs settled for stage 6, and added the browser-check workflow and selectors to "How to verify". No code change. Next: see [Resume here](#resume-here). |
+| 2026-12-04 | Found stage 5 amended to `4ca102b4` (adds only this file's handoff edits; still not pushed) and updated the status lines. Henry answered the three stage 6 questions and three more: tile header menu for editing, viewport owned by the tile, no view-only in stage 6, global-only filter panels with local filters always applying, Undo/Redo, Reset zoom and Open in editor on tiles, and stage 6 split into 6a and 6b. Recorded them as decisions. Explored what a dashboard needs (metadata loading outside the editor, global-filter re-query, undo, saving, the panel library's `Workspace`) and wrote the stage 6a plan with four questions, plus an outline of 6b. Nothing implemented. Next: see [Resume here](#resume-here). |
+| 2026-12-04 | Henry agreed to stage 6a (own split tree, stored in `SheetContext`, one step) and said frontend tests are wanted and kept; the old backend-only rule is outdated. Implemented 6a; deviations: layout changes are operations applied to the latest tree, sizes saved by comparison, 8 px padding in the view. Verified by type-check, lint, the full suite with three kept test files (183 suites, 1853 tests), a 9-step Playwright check run twice plus a control run for the dashboard's metadata loading, and the stage 4 editor comparison against `4ca102b4`, identical. The two-thirds tile height of stage 5 did not occur. Found a half-cut top tick label that the editor shows too. Not committed. Next: see [Resume here](#resume-here). |

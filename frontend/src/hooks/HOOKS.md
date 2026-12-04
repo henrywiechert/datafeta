@@ -49,7 +49,7 @@ Custom React hooks for state management, data operations, and UI interactions.
 
 | Hook | Purpose | Used By |
 |------|---------|---------|
-| `useMetadataOperations` | Database/table/column API calls | `useVisualizationState` |
+| `useMetadataOperations` | Database/table/column API calls | `useVisualizationState`, `DashboardPage` |
 | `useFilterMetadata` | Filter values (discrete) and ranges (continuous) | `useVisualizationState` |
 | `useConnectionForm` | Connection form state (ClickHouse, CSV, Kaggle) | `DataSourceSelectionPage` |
 
@@ -201,6 +201,10 @@ Handles all metadata API calls and **auto-fetching effects**:
 
 It also runs `useInitialQuery`, the first query of a sheet restored from its
 snapshot. `SheetView` runs the same hook without the metadata fetching.
+
+`DashboardPage` runs this hook too, with no axis fields and a dispatch that
+drops the sheet actions, so a dashboard opened first (from a loaded file or a
+shared link) still loads the table's columns that its tiles wait for.
 
 ---
 
