@@ -193,6 +193,7 @@ const ObservablePlot: React.FC<ObservablePlotProps> = ({
           onUnpin={unpinTooltip}
           onFilterAction={options.__customTooltip?.onFilterAction}
           linkColumns={options.__customTooltip?.linkColumns}
+          allowFilterVisible={options.__customTooltip?.allowFilterVisible}
           autoExpandPinnedComparison={autoExpandPinnedComparison}
           onAutoExpandPinnedComparisonChange={onAutoExpandPinnedComparisonChange}
         />,

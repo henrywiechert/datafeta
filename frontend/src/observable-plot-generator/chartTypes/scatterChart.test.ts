@@ -17,6 +17,11 @@ describe('scatterChart viewport', () => {
     expect(opts.__viewport.y).toMatchObject({ column: 'b', extent: opts.y.domain, temporal: false });
   });
 
+  test('offers filter-visible from the tooltip', () => {
+    const opts: any = scatterChart(rows(2), 'a', 'b');
+    expect(opts.__customTooltip.allowFilterVisible).toBe(true);
+  });
+
   test('does not declare discrete axes', () => {
     const data = [{ a: 'p', b: 1 }, { a: 'q', b: 2 }];
     const opts: any = scatterChart(data, 'a', 'b');

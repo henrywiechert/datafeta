@@ -8,6 +8,7 @@
  */
 
 import { Field } from './field';
+import type { FilterScope } from './filter';
 
 /**
  * Represents a single field displayed in a chart tooltip.
@@ -95,13 +96,19 @@ export interface CustomTooltipConfig {
   getPinnedComparison?: (data: any) => PinnedTooltipComparison | undefined;
   /**
    * Callback for filter actions triggered from a pinned tooltip.
-   * Injected post-hoc by ChartArea after chart generation.
+   * `scope` is `session` when the platform modifier (Cmd on Mac, Ctrl elsewhere)
+   * was held on the click, and `sheet` otherwise. Injected post-hoc by ChartArea.
    */
-  onFilterAction?: (action: TooltipFilterAction, field: TooltipField) => void;
+  onFilterAction?: (action: TooltipFilterAction, field: TooltipField, scope?: FilterScope) => void;
   /**
    * Column names whose values are URLs and should render as clickable links
    * in a pinned tooltip. Injected post-hoc by ChartArea after chart generation,
    * alongside `onFilterAction`.
    */
   linkColumns?: string[];
+  /**
+   * Show "Filter to all visible values". Set by the scatter chart only:
+   * that action's domain is the points on screen.
+   */
+  allowFilterVisible?: boolean;
 }

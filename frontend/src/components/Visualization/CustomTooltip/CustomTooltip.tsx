@@ -1,6 +1,6 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { TooltipField, TooltipFilterAction, PinnedTooltipComparison } from '../../../types';
+import { FilterScope, TooltipField, TooltipFilterAction, PinnedTooltipComparison } from '../../../types';
 import { sanitizeLinkHref } from '../../../utils/linkColumnUrl';
 import { useTooltipPreferencesStore } from '../../../stores/tooltipPreferencesStore';
 import './CustomTooltip.css';
@@ -17,7 +17,9 @@ interface CustomTooltipProps {
   pinnedComparison?: PinnedTooltipComparison;
   pinned?: boolean;
   onUnpin?: () => void;
-  onFilterAction?: (action: TooltipFilterAction, field: TooltipField) => void;
+  onFilterAction?: (action: TooltipFilterAction, field: TooltipField, scope?: FilterScope) => void;
+  /** Show the "filter to visible values" action. Scatter charts set this. */
+  allowFilterVisible?: boolean;
   autoExpandPinnedComparison?: boolean;
   onAutoExpandPinnedComparisonChange?: (enabled: boolean) => void;
   /** Column names whose values are URLs; rendered as links while pinned. */
@@ -62,6 +64,22 @@ const ExternalLinkIcon: React.FC = () => (
   </svg>
 );
 
+/**
+ * Global-filter modifier: Cmd on Mac, Ctrl on Windows and Linux.
+ * Ctrl-click on a Mac opens the browser context menu, so Ctrl there stays a sheet filter.
+ */
+function usesCommandForGlobalFilter(): boolean {
+  return typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform);
+}
+
+function isGlobalFilterModifierDown(event: { ctrlKey: boolean; metaKey: boolean }): boolean {
+  return usesCommandForGlobalFilter() ? event.metaKey : event.ctrlKey;
+}
+
+function isGlobalFilterModifierKey(event: KeyboardEvent): boolean {
+  return event.key === (usesCommandForGlobalFilter() ? 'Meta' : 'Control');
+}
+
 /** Inline SVG close icon – 16×16 */
 const CloseIconSvg: React.FC = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
@@ -89,6 +107,7 @@ export const CustomTooltip: React.FC<CustomTooltipProps> = ({
   autoExpandPinnedComparison = false,
   onAutoExpandPinnedComparisonChange,
   linkColumns,
+  allowFilterVisible = false,
 }) => {
   const tooltipRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{ x: number; y: number; anchor: string }>({ 
@@ -96,6 +115,31 @@ export const CustomTooltip: React.FC<CustomTooltipProps> = ({
     y, 
     anchor: 'right' 
   });
+  // Preview only. The click event's modifier is what chooses sheet vs session,
+  // so a keyup landing in the same moment as the click cannot desync them.
+  const [globalModifier, setGlobalModifier] = useState(false);
+
+  useEffect(() => {
+    if (!pinned) {
+      setGlobalModifier(false);
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (isGlobalFilterModifierKey(event)) setGlobalModifier(true);
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (isGlobalFilterModifierKey(event)) setGlobalModifier(false);
+    };
+    const onBlur = () => setGlobalModifier(false);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [pinned]);
 
   // Smart positioning to prevent tooltip from going off-screen
   useEffect(() => {
@@ -204,8 +248,15 @@ export const CustomTooltip: React.FC<CustomTooltipProps> = ({
     event: React.MouseEvent<HTMLButtonElement>
   ) => {
     stopTooltipControlPropagation(event);
-    onFilterAction?.(action, field);
+    const scope: FilterScope = isGlobalFilterModifierDown(event) ? 'session' : 'sheet';
+    onFilterAction?.(action, field, scope);
   };
+
+  const keepTitle = globalModifier ? 'Keep only, all sheets' : 'Keep only';
+  const excludeTitle = globalModifier ? 'Exclude, all sheets' : 'Exclude';
+  const filterVisibleTitle = globalModifier
+    ? 'Filter to all visible values, all sheets'
+    : 'Filter to all visible values';
 
   const handleAutoExpandPinnedComparisonToggle = (event: React.MouseEvent<HTMLButtonElement>) => {
     stopTooltipControlPropagation(event);
@@ -319,10 +370,10 @@ export const CustomTooltip: React.FC<CustomTooltipProps> = ({
           </span>
           {/* Inline filter action icons for discrete fields when pinned */}
           {isFilterable(field) && (
-            <span className="custom-tooltip__actions">
+            <span className={`custom-tooltip__actions${globalModifier ? ' custom-tooltip__actions--global' : ''}`}>
               <button
                 className="custom-tooltip__action-btn custom-tooltip__action-btn--keep"
-                title="Keep only"
+                title={keepTitle}
                 type="button"
                 onClick={(event) => handleFilterActionClick('keep', field, event)}
                 onMouseDown={stopTooltipControlPropagation}
@@ -331,22 +382,24 @@ export const CustomTooltip: React.FC<CustomTooltipProps> = ({
               </button>
               <button
                 className="custom-tooltip__action-btn custom-tooltip__action-btn--exclude"
-                title="Exclude"
+                title={excludeTitle}
                 type="button"
                 onClick={(event) => handleFilterActionClick('exclude', field, event)}
                 onMouseDown={stopTooltipControlPropagation}
               >
                 <ExcludeIcon />
               </button>
-              <button
-                className="custom-tooltip__action-btn custom-tooltip__action-btn--filter-visible"
-                title="Filter to all visible values"
-                type="button"
-                onClick={(event) => handleFilterActionClick('filter-visible', field, event)}
-                onMouseDown={stopTooltipControlPropagation}
-              >
-                <FilterVisibleIcon />
-              </button>
+              {allowFilterVisible && (
+                <button
+                  className="custom-tooltip__action-btn custom-tooltip__action-btn--filter-visible"
+                  title={filterVisibleTitle}
+                  type="button"
+                  onClick={(event) => handleFilterActionClick('filter-visible', field, event)}
+                  onMouseDown={stopTooltipControlPropagation}
+                >
+                  <FilterVisibleIcon />
+                </button>
+              )}
             </span>
           )}
         </div>

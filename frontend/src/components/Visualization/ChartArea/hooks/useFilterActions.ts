@@ -5,10 +5,13 @@
  * Encapsulates:
  *  • Legend "Keep only" / "Exclude" from discrete colour legend
  *  • Tooltip-initiated keep / exclude (with datetime-part normalisation)
+ *  • The same tooltip actions written to the session (global) filter store
  *  • Injection of the tooltip callback into the chart grid
  */
 
 import { useCallback, useMemo, useRef } from 'react';
+import { v4 as uuidv4 } from 'uuid';
+import { useDataSourceSessionFilters } from '../../../../contexts/DataSourceContext';
 import { useVisualizationContext } from '../../../../contexts/VisualizationContext';
 import { useRecordUndoPoint } from '../../../../hooks/useRecordUndoPoint';
 import { toDatePartInteger } from '../utils/dateTimeConversion';
@@ -18,9 +21,76 @@ import {
   updateExistingDiscreteFilter,
 } from '../../../../utils/filterActions';
 import { getResultColumnName } from '../../../../utils/fieldUtils';
-import type { DateTimePart, Field, VirtualColumnDefinition } from '../../../../types';
+import type {
+  DateTimePart,
+  DiscreteFilterConfig,
+  Field,
+  FilterScope,
+  TooltipField,
+  TooltipFilterAction,
+  VirtualColumnDefinition,
+} from '../../../../types';
 import type { LegendFilterAction } from '../../Legend/LegendPanel';
 import type { GridResultModel } from '../../../../observable-plot-generator/gridModel';
+
+function distinctNormalised(
+  rows: any[] | undefined,
+  columnName: string,
+  normalise: (value: any) => any,
+): any[] {
+  if (!rows) return [];
+  return Array.from(new Set(rows.map((row) => normalise(row[columnName]))));
+}
+
+/**
+ * Session discrete config for a tooltip action.
+ * Keep and filter-visible replace the selection and drop any exclusion list.
+ * Exclude appends one value to the exclusion list and drops it from the selection.
+ * An empty selection with exclusions is NOT IN, which the query builder already emits.
+ */
+function buildSessionDiscreteConfig(
+  fieldId: string,
+  columnName: string,
+  action: TooltipFilterAction,
+  excludedValue: any,
+  keepValues: any[],
+  existing: DiscreteFilterConfig | undefined,
+  dateTimePart: DateTimePart | undefined,
+  dateTimeMode: Field['dateTimeMode'],
+): DiscreteFilterConfig {
+  if (action === 'exclude') {
+    const prevExcluded = existing?.excludedValues ?? [];
+    const excludedValues = Array.from(
+      new Set([...prevExcluded, excludedValue].map((value) => (value == null ? null : value))),
+    );
+    const excludeSet = new Set(excludedValues.map((value) => String(value)));
+    const selectedValues = (existing?.selectedValues ?? []).filter(
+      (value) => !excludeSet.has(String(value)),
+    );
+    return {
+      fieldId,
+      columnName,
+      type: 'discrete',
+      selectedValues,
+      excludedValues,
+      matchMode: 'selection',
+      dateTimePart,
+      dateTimeMode,
+      scope: 'session',
+    };
+  }
+
+  return {
+    fieldId,
+    columnName,
+    type: 'discrete',
+    selectedValues: keepValues,
+    matchMode: 'selection',
+    dateTimePart,
+    dateTimeMode,
+    scope: 'session',
+  };
+}
 
 interface UseFilterActionsProps {
   /** Chart grid produced by useChartGeneration – used for tooltip callback injection. */
@@ -38,6 +108,12 @@ export function useFilterActions({
 }: UseFilterActionsProps) {
   const { state, dispatch } = useVisualizationContext();
   const { colorField, filterFields, filterConfigurations, queryResult, shapeField, lineStyleField } = state;
+  const {
+    sessionFilterFields,
+    sessionFilterConfigurations,
+    addSessionFilterField,
+    setAndApplySessionFilterConfiguration,
+  } = useDataSourceSessionFilters();
   const recordUndoPoint = useRecordUndoPoint();
 
   // Names of virtual columns whose value is a URL.
@@ -64,6 +140,21 @@ export function useFilterActions({
   // callbacks stable.
   const latest = useRef({ filterFields, filterConfigurations, queryResult });
   latest.current = { filterFields, filterConfigurations, queryResult };
+
+  // Session fields change when a global filter is edited. Reading them through a ref
+  // keeps this callback's identity stable, so the chart grid is not rebuilt.
+  const sessionLatest = useRef({
+    sessionFilterFields,
+    sessionFilterConfigurations,
+    addSessionFilterField,
+    setAndApplySessionFilterConfiguration,
+  });
+  sessionLatest.current = {
+    sessionFilterFields,
+    sessionFilterConfigurations,
+    addSessionFilterField,
+    setAndApplySessionFilterConfiguration,
+  };
 
   const applyDiscreteLegendFilterAction = useCallback(
     (field: Field | null, action: LegendFilterAction, values: any[], allDomainValues: any[]) => {
@@ -130,13 +221,83 @@ export function useFilterActions({
 
   // ── Tooltip → Filter bridge ──────────────────────────────────────────
   const handleTooltipFilterAction = useCallback(
-    (action: 'keep' | 'exclude' | 'filter-visible', field: import('../../../../types').TooltipField) => {
+    (action: TooltipFilterAction, field: TooltipField, scope: FilterScope = 'sheet') => {
       const sourceField = field.sourceField;
       if (!sourceField) return;
       // 'keep' and 'exclude' require a concrete rawValue; 'filter-visible' does not
       if (action !== 'filter-visible' && field.rawValue == null) return;
 
       const { filterFields, filterConfigurations, queryResult } = latest.current;
+
+      if (scope === 'session') {
+        const {
+          sessionFilterFields: sessionFields,
+          sessionFilterConfigurations: sessionConfigs,
+          addSessionFilterField: addSessionField,
+          setAndApplySessionFilterConfiguration: applySessionConfig,
+        } = sessionLatest.current;
+
+        // A session filter on this column wins. The sheet's own filter on the same
+        // column and part is removed afterwards so the two do not AND.
+        const sessionMatch = findDiscreteFilterFor(sourceField, sessionFields, sessionConfigs);
+        const sheetMatch = findDiscreteFilterFor(sourceField, filterFields, filterConfigurations);
+        const partField = sessionMatch ?? sourceField;
+        const filterDateTimePart = partField.dateTimePart;
+        const filterDateTimeMode = partField.dateTimeMode;
+        const needsPartExtraction = !!filterDateTimePart;
+        const effectiveDateTimeMode = needsPartExtraction
+          ? ('distinct' as const)
+          : filterDateTimeMode;
+        const normalise = (value: any): any =>
+          needsPartExtraction ? toDatePartInteger(value, filterDateTimePart!) : value;
+
+        const resultColName = getResultColumnName(sourceField);
+        const keepValues = action === 'keep'
+          ? [normalise(field.rawValue)]
+          : action === 'filter-visible'
+            ? distinctNormalised(queryResult?.rows, resultColName, normalise)
+            : [];
+
+        const existingConfig = sessionMatch
+          ? sessionConfigs[sessionMatch.id] as DiscreteFilterConfig | undefined
+          : undefined;
+        const created: Field | undefined = sessionMatch
+          ? undefined
+          : {
+              ...sourceField,
+              id: uuidv4(),
+              flavour: 'discrete',
+              dateTimePart: filterDateTimePart,
+              dateTimeMode: effectiveDateTimeMode,
+            };
+        if (created) addSessionField(created);
+
+        const fieldId = sessionMatch?.id ?? created!.id;
+        const columnName = sessionMatch?.columnName ?? created!.columnName;
+        applySessionConfig(
+          fieldId,
+          buildSessionDiscreteConfig(
+            fieldId,
+            columnName,
+            action,
+            action === 'exclude' ? normalise(field.rawValue) : undefined,
+            keepValues,
+            existingConfig?.type === 'discrete' ? existingConfig : undefined,
+            filterDateTimePart,
+            effectiveDateTimeMode,
+          ),
+        );
+
+        if (sheetMatch) {
+          dispatch({
+            type: 'SET_FILTER_FIELDS',
+            payload: filterFields.filter((candidate) => candidate.id !== sheetMatch.id),
+          });
+          dispatch({ type: 'REMOVE_FILTER_CONFIGURATION', payload: sheetMatch.id });
+        }
+        return;
+      }
+
       recordUndoPoint();
 
       const existingFilter = findDiscreteFilterFor(sourceField, filterFields, filterConfigurations);

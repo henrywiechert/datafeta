@@ -170,3 +170,109 @@ describe('CustomTooltip', () => {
     expect(screen.queryByRole('checkbox', { name: 'Disable Tooltip' })).not.toBeInTheDocument();
   });
 });
+
+const discreteField = {
+  label: 'Species',
+  value: 'Adelie',
+  rawValue: 'Adelie',
+  sourceField: {
+    id: 'species',
+    columnName: 'species',
+    type: 'dimension' as const,
+    flavour: 'discrete' as const,
+    dataType: 'string' as const,
+  },
+};
+
+function setPlatform(platform: string) {
+  Object.defineProperty(navigator, 'platform', { value: platform, configurable: true });
+}
+
+describe('CustomTooltip filter actions', () => {
+  const originalPlatform = navigator.platform;
+
+  afterEach(() => {
+    setPlatform(originalPlatform);
+  });
+
+  const renderPinned = (props: Partial<React.ComponentProps<typeof CustomTooltip>> = {}) => {
+    const onFilterAction = jest.fn();
+    render(
+      <CustomTooltip
+        x={10}
+        y={20}
+        fields={[discreteField]}
+        visible
+        pinned
+        onFilterAction={onFilterAction}
+        {...props}
+      />
+    );
+    return onFilterAction;
+  };
+
+  test('hides filter-visible unless the chart opts in', () => {
+    const first = render(
+      <CustomTooltip x={10} y={20} fields={[discreteField]} visible pinned onFilterAction={jest.fn()} />
+    );
+    expect(screen.getByTitle('Keep only')).toBeInTheDocument();
+    expect(screen.queryByTitle('Filter to all visible values')).not.toBeInTheDocument();
+    first.unmount();
+
+    renderPinned({ allowFilterVisible: true });
+    expect(screen.getByTitle('Filter to all visible values')).toBeInTheDocument();
+  });
+
+  test('Cmd on Mac previews a global filter and the click writes session scope', () => {
+    setPlatform('MacIntel');
+    const onFilterAction = renderPinned({ allowFilterVisible: true });
+
+    fireEvent.keyDown(window, { key: 'Meta' });
+
+    expect(document.querySelector('.custom-tooltip__actions--global')).not.toBeNull();
+    expect(screen.getByTitle('Keep only, all sheets')).toBeInTheDocument();
+    expect(screen.getByTitle('Exclude, all sheets')).toBeInTheDocument();
+    expect(screen.getByTitle('Filter to all visible values, all sheets')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTitle('Keep only, all sheets'), { metaKey: true });
+    expect(onFilterAction).toHaveBeenCalledWith('keep', discreteField, 'session');
+
+    fireEvent.keyUp(window, { key: 'Meta' });
+    expect(document.querySelector('.custom-tooltip__actions--global')).toBeNull();
+    expect(screen.getByTitle('Keep only')).toBeInTheDocument();
+  });
+
+  test('Ctrl on Mac stays a sheet filter', () => {
+    setPlatform('MacIntel');
+    const onFilterAction = renderPinned();
+
+    fireEvent.keyDown(window, { key: 'Control', ctrlKey: true });
+    expect(document.querySelector('.custom-tooltip__actions--global')).toBeNull();
+
+    fireEvent.click(screen.getByTitle('Keep only'), { ctrlKey: true });
+    expect(onFilterAction).toHaveBeenCalledWith('keep', discreteField, 'sheet');
+  });
+
+  test('Ctrl elsewhere previews a global filter and the click writes session scope', () => {
+    setPlatform('Win32');
+    const onFilterAction = renderPinned();
+
+    fireEvent.keyDown(window, { key: 'Control', ctrlKey: true });
+    expect(screen.getByTitle('Exclude, all sheets')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTitle('Exclude, all sheets'), { ctrlKey: true });
+    expect(onFilterAction).toHaveBeenCalledWith('exclude', discreteField, 'session');
+
+    fireEvent.blur(window);
+    expect(document.querySelector('.custom-tooltip__actions--global')).toBeNull();
+  });
+
+  test('a click without the modifier writes a sheet filter even if the preview is showing', () => {
+    setPlatform('MacIntel');
+    const onFilterAction = renderPinned();
+
+    fireEvent.keyDown(window, { key: 'Meta' });
+    fireEvent.click(screen.getByTitle('Keep only, all sheets'));
+    expect(onFilterAction).toHaveBeenCalledWith('keep', discreteField, 'sheet');
+  });
+});

@@ -245,6 +245,43 @@ line.chart-mark--highlighted {
   color: var(--df-inverse-accent); /* Blue tint for "filter visible" */
 }
 
+/* Held platform modifier: these clicks write a global (session) filter.
+   The violet matches the scope toggle, and it has to win over the per-action
+   hover tints above or the preview disappears under the cursor. */
+.custom-tooltip__actions--global .custom-tooltip__action-btn,
+.custom-tooltip__actions--global .custom-tooltip__action-btn:hover,
+.custom-tooltip__actions--global .custom-tooltip__action-btn--keep:hover,
+.custom-tooltip__actions--global .custom-tooltip__action-btn--exclude:hover,
+.custom-tooltip__actions--global .custom-tooltip__action-btn--filter-visible:hover {
+  color: var(--df-scope-toggle-bg);
+}
+
+.custom-tooltip__actions--global .custom-tooltip__action-btn:hover {
+  color: var(--df-scope-toggle-hover-bg);
+  border-color: var(--df-scope-toggle-bg);
+}
+
+/* The scope-toggle fill is a deep purple in dark schemes, which disappears on
+   the tooltip's dark surface. Use the lighter glyph color there instead. */
+[data-df-color-scheme="dark"] .custom-tooltip__actions--global .custom-tooltip__action-btn,
+[data-df-color-scheme="dark"] .custom-tooltip__actions--global .custom-tooltip__action-btn:hover,
+[data-df-color-scheme="dark"] .custom-tooltip__actions--global .custom-tooltip__action-btn--keep:hover,
+[data-df-color-scheme="dark"] .custom-tooltip__actions--global .custom-tooltip__action-btn--exclude:hover,
+[data-df-color-scheme="dark"] .custom-tooltip__actions--global .custom-tooltip__action-btn--filter-visible:hover,
+[data-df-color-scheme="dim"] .custom-tooltip__actions--global .custom-tooltip__action-btn,
+[data-df-color-scheme="dim"] .custom-tooltip__actions--global .custom-tooltip__action-btn:hover,
+[data-df-color-scheme="dim"] .custom-tooltip__actions--global .custom-tooltip__action-btn--keep:hover,
+[data-df-color-scheme="dim"] .custom-tooltip__actions--global .custom-tooltip__action-btn--exclude:hover,
+[data-df-color-scheme="dim"] .custom-tooltip__actions--global .custom-tooltip__action-btn--filter-visible:hover {
+  color: var(--df-scope-toggle-ink);
+  border-color: transparent;
+}
+
+[data-df-color-scheme="dark"] .custom-tooltip__actions--global .custom-tooltip__action-btn:hover,
+[data-df-color-scheme="dim"] .custom-tooltip__actions--global .custom-tooltip__action-btn:hover {
+  border-color: var(--df-scope-toggle-ink);
+}
+
 .custom-tooltip__comparison {
   margin-top: 8px;
   padding-top: 8px;

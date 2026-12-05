@@ -7,9 +7,16 @@ const mockUseVisualizationContext = jest.fn();
 const mockAddFieldAsDiscreteFilter = jest.fn();
 const mockUpdateExistingDiscreteFilter = jest.fn();
 const mockRecordUndoPoint = jest.fn();
+const mockAddSessionFilterField = jest.fn();
+const mockSetAndApplySessionFilterConfiguration = jest.fn();
+const mockUseDataSourceSessionFilters = jest.fn();
 
 jest.mock('../../../../contexts/VisualizationContext', () => ({
   useVisualizationContext: () => mockUseVisualizationContext(),
+}));
+
+jest.mock('../../../../contexts/DataSourceContext', () => ({
+  useDataSourceSessionFilters: () => mockUseDataSourceSessionFilters(),
 }));
 
 // Stable identity across renders, as the real hook guarantees.
@@ -22,6 +29,17 @@ jest.mock('../../../../utils/filterActions', () => ({
   addFieldAsDiscreteFilter: (...args: any[]) => mockAddFieldAsDiscreteFilter(...args),
   updateExistingDiscreteFilter: (...args: any[]) => mockUpdateExistingDiscreteFilter(...args),
 }));
+
+const emptySessionFilters = () => ({
+  sessionFilterFields: [] as Field[],
+  sessionFilterConfigurations: {},
+  addSessionFilterField: mockAddSessionFilterField,
+  setAndApplySessionFilterConfiguration: mockSetAndApplySessionFilterConfiguration,
+});
+
+beforeEach(() => {
+  mockUseDataSourceSessionFilters.mockReturnValue(emptySessionFilters());
+});
 
 const makeField = (columnName: string, overrides?: Partial<Field>): Field => ({
   id: `${columnName}-id`,
@@ -275,5 +293,192 @@ describe('useFilterActions tooltip bridge with several datetime parts of one col
       'weekday',
       'distinct',
     );
+  });
+});
+
+describe('useFilterActions tooltip session scope', () => {
+  const dispatch = jest.fn();
+  const grid = {
+    layout: { rows: 1, columns: 1 },
+    cells: [{ id: 'c', content: { kind: 'plot', options: { __customTooltip: { enabled: true } } } }],
+  } as any;
+
+  const species = makeField('species');
+  const sheetState = (filterFields: Field[] = [], filterConfigurations: Record<string, any> = {}, queryResult: any = null) => ({
+    dispatch,
+    state: {
+      colorField: null,
+      shapeField: null,
+      filterFields,
+      filterConfigurations,
+      queryResult,
+    },
+  });
+
+  const onFilterAction = () => {
+    const { result } = renderHook(() => useFilterActions({ grid }));
+    return (result.current.gridWithTooltipAction as any).cells[0].content.options.__customTooltip.onFilterAction as (
+      action: string,
+      field: any,
+      scope?: string,
+    ) => void;
+  };
+
+  beforeEach(() => jest.clearAllMocks());
+
+  it('creates a session filter for keep and does not record a sheet undo point', () => {
+    mockUseVisualizationContext.mockReturnValue(sheetState());
+
+    const action = onFilterAction();
+    act(() => {
+      action('keep', { label: 'Species', value: 'Adelie', rawValue: 'Adelie', sourceField: species }, 'session');
+    });
+
+    expect(mockRecordUndoPoint).not.toHaveBeenCalled();
+    expect(mockAddFieldAsDiscreteFilter).not.toHaveBeenCalled();
+    expect(mockAddSessionFilterField).toHaveBeenCalledTimes(1);
+    const created = mockAddSessionFilterField.mock.calls[0][0];
+    expect(created.columnName).toBe('species');
+    expect(created.flavour).toBe('discrete');
+    expect(created.id).not.toBe(species.id);
+    expect(mockSetAndApplySessionFilterConfiguration).toHaveBeenCalledWith(
+      created.id,
+      expect.objectContaining({
+        fieldId: created.id,
+        columnName: 'species',
+        type: 'discrete',
+        selectedValues: ['Adelie'],
+        matchMode: 'selection',
+        scope: 'session',
+      }),
+    );
+    expect(mockSetAndApplySessionFilterConfiguration.mock.calls[0][1].excludedValues).toBeUndefined();
+  });
+
+  it('updates an existing session filter and removes the sheet filter on the same column', () => {
+    const sessionField = makeField('species', { id: 'session-species' });
+    const sheetField = makeField('species', { id: 'sheet-species' });
+    mockUseDataSourceSessionFilters.mockReturnValue({
+      ...emptySessionFilters(),
+      sessionFilterFields: [sessionField],
+      sessionFilterConfigurations: {
+        [sessionField.id]: {
+          fieldId: sessionField.id,
+          columnName: 'species',
+          type: 'discrete',
+          selectedValues: ['Chinstrap'],
+          excludedValues: ['Gentoo'],
+          scope: 'session',
+        },
+      },
+    });
+    mockUseVisualizationContext.mockReturnValue(sheetState(
+      [sheetField],
+      {
+        [sheetField.id]: {
+          fieldId: sheetField.id,
+          columnName: 'species',
+          type: 'discrete',
+          selectedValues: ['Adelie'],
+        },
+      },
+    ));
+
+    const action = onFilterAction();
+    act(() => {
+      action('keep', { label: 'Species', value: 'Adelie', rawValue: 'Adelie', sourceField: species }, 'session');
+    });
+
+    expect(mockAddSessionFilterField).not.toHaveBeenCalled();
+    expect(mockSetAndApplySessionFilterConfiguration).toHaveBeenCalledWith(
+      'session-species',
+      expect.objectContaining({ selectedValues: ['Adelie'], scope: 'session' }),
+    );
+    expect(mockSetAndApplySessionFilterConfiguration.mock.calls[0][1].excludedValues).toBeUndefined();
+    expect(dispatch).toHaveBeenCalledWith({ type: 'SET_FILTER_FIELDS', payload: [] });
+    expect(dispatch).toHaveBeenCalledWith({ type: 'REMOVE_FILTER_CONFIGURATION', payload: 'sheet-species' });
+    expect(mockRecordUndoPoint).not.toHaveBeenCalled();
+  });
+
+  it('excludes one value on a new session filter', () => {
+    mockUseVisualizationContext.mockReturnValue(sheetState());
+
+    const action = onFilterAction();
+    act(() => {
+      action('exclude', { label: 'Species', value: 'Adelie', rawValue: 'Adelie', sourceField: species }, 'session');
+    });
+
+    const created = mockAddSessionFilterField.mock.calls[0][0];
+    expect(mockSetAndApplySessionFilterConfiguration).toHaveBeenCalledWith(
+      created.id,
+      expect.objectContaining({
+        selectedValues: [],
+        excludedValues: ['Adelie'],
+        scope: 'session',
+      }),
+    );
+  });
+
+  it('drops an excluded value from an existing session selection and remembers the exclusion', () => {
+    const sessionField = makeField('species', { id: 'session-species' });
+    mockUseDataSourceSessionFilters.mockReturnValue({
+      ...emptySessionFilters(),
+      sessionFilterFields: [sessionField],
+      sessionFilterConfigurations: {
+        [sessionField.id]: {
+          fieldId: sessionField.id,
+          columnName: 'species',
+          type: 'discrete',
+          selectedValues: ['Adelie', 'Gentoo'],
+          scope: 'session',
+        },
+      },
+    });
+    mockUseVisualizationContext.mockReturnValue(sheetState());
+
+    const action = onFilterAction();
+    act(() => {
+      action('exclude', { label: 'Species', value: 'Adelie', rawValue: 'Adelie', sourceField: species }, 'session');
+    });
+
+    expect(mockSetAndApplySessionFilterConfiguration).toHaveBeenCalledWith(
+      'session-species',
+      expect.objectContaining({
+        selectedValues: ['Gentoo'],
+        excludedValues: ['Adelie'],
+      }),
+    );
+  });
+
+  it('writes the chart result values for filter-visible', () => {
+    mockUseVisualizationContext.mockReturnValue(sheetState([], {}, {
+      rows: [{ species: 'Adelie' }, { species: 'Gentoo' }, { species: 'Adelie' }],
+    }));
+
+    const action = onFilterAction();
+    act(() => {
+      action('filter-visible', { label: 'Species', value: 'Adelie', rawValue: 'Adelie', sourceField: species }, 'session');
+    });
+
+    const created = mockAddSessionFilterField.mock.calls[0][0];
+    expect(mockSetAndApplySessionFilterConfiguration.mock.calls[0][1]).toEqual(expect.objectContaining({
+      fieldId: created.id,
+      selectedValues: ['Adelie', 'Gentoo'],
+    }));
+    expect(mockSetAndApplySessionFilterConfiguration.mock.calls[0][1].excludedValues).toBeUndefined();
+  });
+
+  it('keeps the grid identity when the session filter list changes', () => {
+    mockUseVisualizationContext.mockReturnValue(sheetState());
+    const { result, rerender } = renderHook(() => useFilterActions({ grid }));
+    const injected = result.current.gridWithTooltipAction;
+
+    mockUseDataSourceSessionFilters.mockReturnValue({
+      ...emptySessionFilters(),
+      sessionFilterFields: [makeField('species', { id: 'session-species' })],
+    });
+    rerender();
+
+    expect(result.current.gridWithTooltipAction).toBe(injected);
   });
 });
