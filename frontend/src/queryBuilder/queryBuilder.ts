@@ -242,6 +242,7 @@ export const buildAggregatedQuery = ({
   tooltipFields = [],
   virtualTable = null,
   virtualColumns = [],
+  separateUnionTables = false,
 }: {
   fields: Field[];
   selectedTable: string;
@@ -251,6 +252,13 @@ export const buildAggregatedQuery = ({
   tooltipFields?: Field[];
   virtualTable?: VirtualTableDefinition | null;
   virtualColumns?: import('../types').VirtualColumnDefinition[];
+  /**
+   * Measure × measure scatter over a union. With a color field, each table is
+   * already its own point and points that share a color value share that color.
+   * With no color field, keep the same rows and let them use the default color
+   * instead of collapsing every table into one combined value.
+   */
+  separateUnionTables?: boolean;
 }): QueryDescription | null => {
 
   const defaultAggFor = (f: Field): Measure['aggregation'] => {
@@ -356,6 +364,18 @@ export const buildAggregatedQuery = ({
     // Part-only by rule: "Full DateTime" orders by the plain column name.
     return { field: dateTimeOutputName(f.columnName, resolveDateTime(f)) };
   });
+
+  // A source dimension stops the union from merging per-table aggregates into
+  // one row. It is not a shelf field, so it is not used as a color or an axis.
+  if (
+    separateUnionTables &&
+    virtualTable?.mode === 'union' &&
+    dimensions.length === 0 &&
+    measures.length > 0
+  ) {
+    dimensions.push({ field: '_source_database', flavour: 'discrete', axis: undefined });
+    orderBy.push({ field: '_source_database' });
+  }
   
   // Convert filter configurations to filters
   const filters = convertFilterConfigsToFilters(filterConfigurations);
@@ -747,7 +767,21 @@ export const buildQuery = ({
     : getQueryTypeFromFields(fields);
   
   if (queryType === 'aggregated') {
-    return buildAggregatedQuery({ fields, selectedTable, selectedDatabase, filterConfigurations, labelFields, tooltipFields, virtualTable, virtualColumns });
+    const xHasMeasure = (xAxisFields ?? []).some(f => f.type === 'measure');
+    const yHasMeasure = (yAxisFields ?? []).some(f => f.type === 'measure');
+    return buildAggregatedQuery({
+      fields,
+      selectedTable,
+      selectedDatabase,
+      filterConfigurations,
+      labelFields,
+      tooltipFields,
+      virtualTable,
+      virtualColumns,
+      // Measure × measure is a scatter: one mark per row. Keep each stacked
+      // table as its own row so an unset color still draws one point per table.
+      separateUnionTables: xHasMeasure && yHasMeasure,
+    });
   } else {
     return buildRawQuery({ fields, selectedTable, selectedDatabase, filterConfigurations, labelFields, tooltipFields, virtualTable, virtualColumns });
   }

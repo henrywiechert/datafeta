@@ -122,6 +122,16 @@ function tryBarLayoutForDiscreteCategory(
   return null;
 }
 
+function rowsSplitByUnionSource(data: any[]): boolean {
+  if (!Array.isArray(data) || data.length < 2) return false;
+  const sources = new Set(
+    data.map((row) => `${row?._source_database ?? ''}\0${row?._source_table ?? ''}`)
+  );
+  // Identical keys mean the columns are absent or constant, so this is not a
+  // per-table split.
+  return sources.size > 1 && !sources.has('\0');
+}
+
 function handleScatter(data: any[], xf: Field, yf: Field, ctx: ChartContext): Plot.PlotOptions {
   // Measure vs discrete category: keep bar layout (band + zero baseline) and
   // draw a single dot at each bar's measure value.
@@ -158,9 +168,14 @@ function handleScatter(data: any[], xf: Field, yf: Field, ctx: ChartContext): Pl
     !!ctx.shapeField ||
     ctx.sizeField?.type === 'dimension';
 
+  // A union with no color still returns one row per table. Those rows share
+  // the default color; collapsing them would need a median of medians, which
+  // is not the median, and the dot is dropped.
+  const hasSourceSplit = rowsSplitByUnionSource(data);
+
   // Special-case: measure vs measure with no disaggregating dimension should be
   // a single dot (global aggregate).
-  if (xf.type === 'measure' && yf.type === 'measure' && !hasDiscreteColor && !hasDetailDimension) {
+  if (xf.type === 'measure' && yf.type === 'measure' && !hasDiscreteColor && !hasDetailDimension && !hasSourceSplit) {
     const single = [{
       [xCol]: aggregateValues(data, xCol, (xf as any).aggregation),
       [yCol]: aggregateValues(data, yCol, (yf as any).aggregation)

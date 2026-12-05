@@ -1,6 +1,6 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { buildQuery, convertFilterConfigsToFilters } from './queryBuilder';
-import { Field, FilterConfig } from '../types';
+import { Field, FilterConfig, VirtualTableDefinition } from '../types';
 
 const field = (columnName: string, overrides?: Partial<Field>): Field => ({
   id: `${columnName}-id`,
@@ -258,6 +258,52 @@ describe('buildQuery', () => {
     expect(query?.measures).toEqual([
       { field: 'sales', aggregation: 'sum', alias: 'SUM(sales)' },
     ]);
+  });
+
+  test('keeps one row per stacked table when a measure × measure chart has no color', () => {
+    const tbSize = measure('dlFdSchedData.tbSize', 'median', 'tb');
+    const numOfPrb = measure('dlFdSchedData.numOfPrb', 'median', 'prb');
+    const union: VirtualTableDefinition = {
+      primary_table: 'dlFdSchedData',
+      mode: 'union',
+      joined_tables: [],
+      union_tables: [{ table_name: 'dlFdSchedData', database: 'other_db' }],
+    };
+
+    const query = buildQuery({
+      fields: [tbSize, numOfPrb],
+      selectedTable: 'dlFdSchedData',
+      selectedDatabase: 'tti_db',
+      virtualTable: union,
+      queryMode: 'aggregated',
+      axes: { x: [tbSize], y: [numOfPrb] },
+    });
+
+    expect(query?.dimensions).toEqual([
+      { field: '_source_database', flavour: 'discrete', axis: undefined },
+    ]);
+    expect(query?.orderBy).toEqual([{ field: '_source_database' }]);
+    expect(query?.measures).toHaveLength(2);
+  });
+
+  test('does not split a single-measure union query into per-table rows', () => {
+    const tbSize = measure('dlFdSchedData.tbSize', 'median', 'tb');
+    const union: VirtualTableDefinition = {
+      primary_table: 'dlFdSchedData',
+      mode: 'union',
+      joined_tables: [],
+      union_tables: [{ table_name: 'dlFdSchedData', database: 'other_db' }],
+    };
+
+    const query = buildQuery({
+      fields: [tbSize],
+      selectedTable: 'dlFdSchedData',
+      virtualTable: union,
+      queryMode: 'aggregated',
+      axes: { x: [tbSize], y: [] },
+    });
+
+    expect(query?.dimensions).toEqual([]);
   });
 
   test('keeps a tooltip-only measure aggregation', () => {

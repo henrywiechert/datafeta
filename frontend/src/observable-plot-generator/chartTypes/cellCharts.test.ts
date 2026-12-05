@@ -95,6 +95,22 @@ describe('generatePairChartOptions – field combination dispatch', () => {
     });
     expect(markTypes(opts)).toContain('dot');
   });
+
+  test('measure x measure keeps one point per stacked table when there is no color', () => {
+    const opts = generatePairChartOptions({
+      data: [
+        { 'MEDIAN(a)': 1, 'MEDIAN(b)': 10, _source_database: 'db_a', _source_table: 't' },
+        { 'MEDIAN(a)': 3, 'MEDIAN(b)': 30, _source_database: 'db_b', _source_table: 't' },
+      ],
+      xField: measure('a', { aggregation: 'median' }),
+      yField: measure('b', { aggregation: 'median' }),
+    });
+    const dot = marksOf(opts).find((m) => m.type === 'dot');
+    expect(dot.data).toEqual([
+      { 'MEDIAN(a)': 1, 'MEDIAN(b)': 10, _source_database: 'db_a', _source_table: 't' },
+      { 'MEDIAN(a)': 3, 'MEDIAN(b)': 30, _source_database: 'db_b', _source_table: 't' },
+    ]);
+  });
 });
 
 describe('generatePairChartOptions – settings reach the chart builders', () => {
