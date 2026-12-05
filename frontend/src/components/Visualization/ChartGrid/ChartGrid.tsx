@@ -16,6 +16,7 @@ import type { ViewportGridConfig } from './viewport/viewportController';
 import { useViewportKeyboard } from './viewport/useViewportKeyboard';
 import { getViewportAxes } from '../../../observable-plot-generator/viewport/chartViewport';
 import { useChartGridLayout } from './hooks/useChartGridLayout';
+import { getFillTrackFloors } from './utils/layoutUtils';
 import { MultiPlotGrid } from './MultiPlotGrid';
 import { PlotBrushEvent } from './PlotArea';
 import { AxisLabelStyles, CategoryTickStyles, FacetLabelStyles } from '../../../contexts/VisualizationContext/types';
@@ -126,6 +127,7 @@ const ChartGrid: React.FC<ChartGridProps> = ({
   // so scroll handlers must be attached whenever we have plots, not just when count > 1
   const usesGridLayout = (grid?.cells.length ?? 0) >= 1;
   const rowsForSizing = grid?.layout.rows ?? 1;
+  const { minRowPx } = getFillTrackFloors(grid?.layout, globalChartType);
 
   // Custom hooks for state management
   const stabilization = useStabilization(grid, containerRef);
@@ -134,7 +136,8 @@ const ChartGrid: React.FC<ChartGridProps> = ({
     rowsForSizing,
     containerRef,
     stabilization.pendingRowHeightRef,
-    stabilization.isStabilizing
+    stabilization.isStabilizing,
+    minRowPx
   );
   const containerDimensions = useContainerDimensions(containerRef, stabilization.isStabilizing, usesGridLayout);
   const scrollSync = useScrollSync(

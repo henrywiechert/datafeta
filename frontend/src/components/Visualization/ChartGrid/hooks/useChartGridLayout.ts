@@ -2,8 +2,6 @@
 import { useMemo, RefObject } from 'react';
 import { GridResultModel } from '../../../../observable-plot-generator/gridModel';
 import {
-  MIN_GRID_COLUMN_PX,
-  MIN_GRID_ROW_PX,
   NAMES_BAND_LEFT_PX,
   TABLE_FACET_TOP_HEADER_PX,
   TABLE_MEASURE_BAND_COL_PX,
@@ -28,6 +26,7 @@ import {
   computeTotalContentWidth,
   generateColumnTemplate,
   getEffectiveFacetLabelStyles,
+  getFillTrackFloors,
   inferRowSizes,
   generateRowTemplate,
   getActualRowHeights,
@@ -97,7 +96,7 @@ export function useChartGridLayout(
     const rows = grid.layout?.rows || 1;
     const columnSizes = grid.layout?.columnSizes;
     const rowSizes = grid.layout?.rowSizes;
-    const minColumnPx = MIN_GRID_COLUMN_PX;
+    const { minColumnPx, minRowPx } = getFillTrackFloors(grid.layout, globalChartType);
 
     // CRITICAL: Calculate rowHeightPx synchronously during render
     // This prevents stale height values when faceting changes (e.g., 30 rows → 3 rows)
@@ -106,7 +105,7 @@ export function useChartGridLayout(
     if (vScrollRef.current && userCellHeight === null) {
       const availableHeight = vScrollRef.current.clientHeight;
       if (availableHeight > 0) {
-        calculatedRowHeightPx = Math.max(MIN_GRID_ROW_PX, Math.floor(availableHeight / Math.max(1, rows)));
+        calculatedRowHeightPx = Math.max(minRowPx, Math.floor(availableHeight / Math.max(1, rows)));
       }
     } else if (userCellHeight !== null) {
       calculatedRowHeightPx = userCellHeight;

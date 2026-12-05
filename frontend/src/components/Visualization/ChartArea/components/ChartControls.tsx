@@ -20,7 +20,10 @@ import TitleIcon from '@mui/icons-material/Title';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import ViewSidebarIcon from '@mui/icons-material/ViewSidebar';
 import ViewSidebarOutlinedIcon from '@mui/icons-material/ViewSidebarOutlined';
+import AspectRatioIcon from '@mui/icons-material/AspectRatio';
 import QueryStatusIndicator from './QueryStatusIndicator';
+import HeatmapSizePopover from './HeatmapSizePopover';
+import type { HeatmapSizeToolbarState } from '../../ChartGrid/hooks/useHeatmapSizeToolbar';
 import DatasetStatus from './DatasetStatus';
 import { QueryOptimizationSettings } from '../../../../types';
 import OptimizationSettingsDialog from './OptimizationSettingsDialog';
@@ -61,6 +64,8 @@ export interface ChartControlsProps {
   canRebaseSeries?: boolean;
   rebaseSeries?: boolean;
   onToggleRebaseSeries?: (rebase: boolean) => void;
+  /** Heatmap cell size controls; null unless a heatmap is shown. */
+  heatmapSize?: HeatmapSizeToolbarState | null;
   showTableRows?: boolean;
   onToggleTableRows?: (show: boolean) => void;
   showChartCaption?: boolean;
@@ -101,6 +106,7 @@ const ChartControls: React.FC<ChartControlsProps> = ({
   canRebaseSeries = false,
   rebaseSeries = false,
   onToggleRebaseSeries,
+  heatmapSize = null,
   showTableRows = false,
   onToggleTableRows,
   showChartCaption = false,
@@ -115,6 +121,7 @@ const ChartControls: React.FC<ChartControlsProps> = ({
   const [settingsDialogOpen, setSettingsDialogOpen] = useState(false);
   const [draftSettings, setDraftSettings] = useState<QueryOptimizationSettings>(optimizationSettings);
   const [bandAnchorEl, setBandAnchorEl] = useState<HTMLElement | null>(null);
+  const [heatmapSizeAnchorEl, setHeatmapSizeAnchorEl] = useState<HTMLElement | null>(null);
   const [overflowAnchorEl, setOverflowAnchorEl] = useState<HTMLElement | null>(null);
   const moreButtonRef = useRef<HTMLButtonElement | null>(null);
   const [draftBandScale, setDraftBandScale] = useState<number>(bandThicknessScale);
@@ -199,6 +206,13 @@ const ChartControls: React.FC<ChartControlsProps> = ({
     }
   };
 
+  const openHeatmapSizeFromOverflow = () => {
+    handleOverflowClose();
+    if (moreButtonRef.current) {
+      setHeatmapSizeAnchorEl(moreButtonRef.current);
+    }
+  };
+
   const openSettingsFromOverflow = () => {
     handleOverflowClose();
     setSettingsDialogOpen(true);
@@ -223,6 +237,7 @@ const ChartControls: React.FC<ChartControlsProps> = ({
   addIf(showChartOnlyControls && onZoomOut, 'zoomOut');
   addIf(showChartOnlyControls && onZoomReset, 'zoomReset');
   addIf(showChartOnlyControls && canRebaseSeries && onToggleRebaseSeries, 'rebase');
+  addIf(showChartOnlyControls && heatmapSize, 'heatmapSize');
   addIf(onForceRefresh, 'refresh');
   addIf(showChartOnlyControls, 'band');
   addIf(true, 'settings');
@@ -245,6 +260,7 @@ const ChartControls: React.FC<ChartControlsProps> = ({
   const showInlineZoomOut = inline.has('zoomOut');
   const showInlineZoomReset = inline.has('zoomReset');
   const showInlineRebase = inline.has('rebase');
+  const showInlineHeatmapSize = inline.has('heatmapSize');
   const showInlineRefresh = inline.has('refresh');
   const showInlineBand = inline.has('band');
   const showInlineSettings = inline.has('settings');
@@ -261,6 +277,7 @@ const ChartControls: React.FC<ChartControlsProps> = ({
   const showOverflowZoomOut = overflow.has('zoomOut');
   const showOverflowZoomReset = overflow.has('zoomReset');
   const showOverflowRebase = overflow.has('rebase');
+  const showOverflowHeatmapSize = overflow.has('heatmapSize');
   const showOverflowRefresh = overflow.has('refresh');
   const showOverflowBand = overflow.has('band');
   const showOverflowSettings = overflow.has('settings');
@@ -482,6 +499,23 @@ const ChartControls: React.FC<ChartControlsProps> = ({
                 <StackedLineChartIcon sx={{ fontSize: 16 }} />
                 <Box component="span" sx={{ fontSize: '0.6rem', mt: -0.3 }}>100</Box>
               </Box>
+            </IconButton>
+          </Tooltip>
+        )}
+
+        {showInlineHeatmapSize && heatmapSize && (
+          <Tooltip title="Heatmap cell size">
+            <IconButton
+              onClick={(event) => setHeatmapSizeAnchorEl(event.currentTarget)}
+              size="small"
+              sx={{
+                color: heatmapSize.hasOverrides ? 'primary.main' : 'text.secondary',
+                '&:hover': {
+                  backgroundColor: 'action.hover',
+                },
+              }}
+            >
+              <AspectRatioIcon fontSize="small" />
             </IconButton>
           </Tooltip>
         )}
@@ -711,6 +745,13 @@ const ChartControls: React.FC<ChartControlsProps> = ({
           </MenuItem>
         )}
 
+        {showOverflowHeatmapSize && heatmapSize && (
+          <MenuItem onClick={openHeatmapSizeFromOverflow}>
+            <ListItemIcon><AspectRatioIcon fontSize="small" /></ListItemIcon>
+            <ListItemText>Heatmap cell size</ListItemText>
+          </MenuItem>
+        )}
+
         {showOverflowRefresh && onForceRefresh && (
           <MenuItem onClick={() => { onForceRefresh(); handleOverflowClose(); }}>
             <ListItemIcon><RefreshIcon fontSize="small" /></ListItemIcon>
@@ -779,6 +820,14 @@ const ChartControls: React.FC<ChartControlsProps> = ({
           />
         </Box>
       </Popover>
+
+      {heatmapSize && (
+        <HeatmapSizePopover
+          anchorEl={heatmapSizeAnchorEl}
+          onClose={() => setHeatmapSizeAnchorEl(null)}
+          toolbarState={heatmapSize}
+        />
+      )}
 
       {/* Reset Workspace Confirmation Dialog */}
       <Dialog

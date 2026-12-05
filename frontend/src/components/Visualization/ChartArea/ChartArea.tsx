@@ -10,7 +10,6 @@ import { useChartControlsProps } from './hooks/useChartControlsProps';
 import { useChartPipeline } from './useChartPipeline';
 import { ChartRenderer, ChartControls, DebugPanel } from './components';
 import { useAppConfig } from '../../../contexts/AppConfigContext';
-import HeatmapSizeBar from './components/HeatmapSizeBar';
 import ChartLegends from '../Legend/ChartLegends';
 import LegendColumn from '../Legend/LegendColumn';
 import ShownFilters from '../Filters/ShownFilters';
@@ -33,8 +32,7 @@ import type { SheetCellSizes } from '../../../types/sheet';
  * The chart itself (query, generation, interactions) comes from
  * `useChartPipeline`. ChartArea adds what only the editor has: the resizable
  * legend column with the shown filters, the per-sheet panel sizes, the
- * toolbar, the debug drawer, fullscreen, the heatmap size bar and the
- * facet-limit dialog.
+ * toolbar, the debug drawer, fullscreen and the facet-limit dialog.
  */
 interface ChartAreaProps {
   axisDropFieldIdsRef?: React.MutableRefObject<string[] | null>;
@@ -66,8 +64,6 @@ const ChartArea: React.FC<ChartAreaProps> = ({
     legends,
     toolbar,
     facetLimit,
-    showHeatmapSizeBar,
-    heatmapSizeToolbarState,
     debugData,
   } = useChartPipeline(fullscreenWrapperRef);
 
@@ -205,10 +201,6 @@ const ChartArea: React.FC<ChartAreaProps> = ({
               </div>
 
               <ChartControls {...chartControlsProps} />
-
-              {showHeatmapSizeBar && (
-                <HeatmapSizeBar toolbarState={heatmapSizeToolbarState} />
-              )}
             </div>
           </Panel>
 

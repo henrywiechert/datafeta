@@ -1,12 +1,9 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { Field } from '../../types';
 import {
-  HEATMAP_DEFAULT_CELL_SIZE_PX,
   HEATMAP_MIN_CELL_SIZE_PX,
   MIN_CELL_HEIGHT_PX,
   MIN_CELL_WIDTH_PX,
-  MIN_GRID_COLUMN_PX,
-  MIN_GRID_ROW_PX,
 } from '../../config/chartLayoutConfig';
 import { ChartGenerationContext } from '../types';
 import { buildHeatmapOptions, generateHeatmapGrid } from './heatmapChart';
@@ -191,12 +188,8 @@ describe('generateHeatmapGrid', () => {
     expect(result.layout.rows).toBe(1);
     expect(result.plots).toHaveLength(1);
     expect(result.plots[0].id).toBe('heatmap');
-    expect(result.layout.columnSizes).toEqual([
-      Math.max(MIN_GRID_COLUMN_PX, 2 * HEATMAP_DEFAULT_CELL_SIZE_PX),
-    ]);
-    expect(result.layout.rowSizes).toEqual([
-      Math.max(MIN_GRID_ROW_PX, 2 * HEATMAP_DEFAULT_CELL_SIZE_PX),
-    ]);
+    expect(result.layout.columnSizes).toEqual(['fr']);
+    expect(result.layout.rowSizes).toEqual(['fr']);
     expect(result.layout.minColumnSizes).toEqual([
       Math.max(MIN_CELL_WIDTH_PX, 2 * HEATMAP_MIN_CELL_SIZE_PX),
     ]);
@@ -284,17 +277,12 @@ describe('generateHeatmapGrid', () => {
       [10, 200],
       [10, 200],
     ]);
-    expect(result.layout.columnSizes).toEqual([
-      Math.max(MIN_GRID_COLUMN_PX, 2 * HEATMAP_DEFAULT_CELL_SIZE_PX),
-      Math.max(MIN_GRID_COLUMN_PX, 2 * HEATMAP_DEFAULT_CELL_SIZE_PX),
-    ]);
+    expect(result.layout.columnSizes).toEqual(['fr', 'fr']);
     expect(result.layout.minColumnSizes).toEqual([
       Math.max(MIN_CELL_WIDTH_PX, 2 * HEATMAP_MIN_CELL_SIZE_PX),
       Math.max(MIN_CELL_WIDTH_PX, 2 * HEATMAP_MIN_CELL_SIZE_PX),
     ]);
-    expect(result.layout.rowSizes).toEqual([
-      Math.max(MIN_GRID_ROW_PX, HEATMAP_DEFAULT_CELL_SIZE_PX),
-    ]);
+    expect(result.layout.rowSizes).toEqual(['fr']);
     expect(result.layout.minRowSizes).toEqual([
       Math.max(MIN_CELL_HEIGHT_PX, HEATMAP_MIN_CELL_SIZE_PX),
     ]);

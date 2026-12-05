@@ -111,10 +111,9 @@ export const TABLE_MEASURE_BAND_COL_PX = 88;
 export const TABLE_MEASURE_BAND_ROW_PX = 28;
 
 // Heatmap layout constants.
-// Reset-to-auto should size a facet from its cell counts rather than from the
-// generic facet floor, while manual resize can still shrink below that default.
-export const HEATMAP_DEFAULT_CELL_SIZE_PX = 14;
-export const HEATMAP_MIN_CELL_SIZE_PX = 1;
+// Heatmaps fill their space with no upper bound. Per category, this is the
+// floor both for that fill (below it the grid scrolls) and for manual resize.
+export const HEATMAP_MIN_CELL_SIZE_PX = 4;
 
 // Gridline resize handles. These draw themselves with raw inline styles (they
 // sit on absolutely positioned gridlines), so they take var() strings rather

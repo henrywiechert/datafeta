@@ -27,12 +27,9 @@ import * as Plot from '@observablehq/plot';
 import { ColorChannel } from '../../types';
 import {
   DEFAULT_CHART_COLOR,
-  HEATMAP_DEFAULT_CELL_SIZE_PX,
   HEATMAP_MIN_CELL_SIZE_PX,
   MIN_CELL_HEIGHT_PX,
   MIN_CELL_WIDTH_PX,
-  MIN_GRID_COLUMN_PX,
-  MIN_GRID_ROW_PX,
   SIZE_DEFAULTS_BY_CHART_TYPE,
 } from '../../config/chartLayoutConfig';
 import { Field } from '../../types';
@@ -130,8 +127,6 @@ function normalizeHeatmapCellScale(size: number, fullCellSize: number): number {
 }
 
 function computeHeatmapCellSizing(data: any[], xField: Field, yField: Field): {
-  defaultWidth: number;
-  defaultHeight: number;
   minWidth: number;
   minHeight: number;
 } {
@@ -139,8 +134,6 @@ function computeHeatmapCellSizing(data: any[], xField: Field, yField: Field): {
   const yCount = Math.max(1, getOrderedDistinctValues(data, getResultColumnName(yField)).length);
 
   return {
-    defaultWidth: Math.max(MIN_GRID_COLUMN_PX, xCount * HEATMAP_DEFAULT_CELL_SIZE_PX),
-    defaultHeight: Math.max(MIN_GRID_ROW_PX, yCount * HEATMAP_DEFAULT_CELL_SIZE_PX),
     minWidth: Math.max(MIN_CELL_WIDTH_PX, xCount * HEATMAP_MIN_CELL_SIZE_PX),
     minHeight: Math.max(MIN_CELL_HEIGHT_PX, yCount * HEATMAP_MIN_CELL_SIZE_PX),
   };
@@ -527,8 +520,8 @@ function createHeatmapCellGenerator(
       ],
       columns: 1,
       rows: 1,
-      columnSizes: [sizing.defaultWidth],
-      rowSizes: [sizing.defaultHeight],
+      columnSizes: ['fr'],
+      rowSizes: ['fr'],
       minColumnSizes: [sizing.minWidth],
       minRowSizes: [sizing.minHeight],
     };

@@ -1,13 +1,11 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { useCallback, useMemo } from 'react';
-import {
-  HORIZONTAL_SCROLLBAR_GUTTER_PX,
-  VERTICAL_SCROLLBAR_GUTTER_PX,
-} from '../../../../config/chartLayoutConfig';
+import { VERTICAL_SCROLLBAR_GUTTER_PX } from '../../../../config/chartLayoutConfig';
 import { GridResultModel } from '../../../../observable-plot-generator/gridModel';
 import { CellSizeOverrides } from './useCellSizeOverrides';
 import { LayoutCalculations } from './useChartGridLayout';
 import { Dimensions } from './useContainerDimensions';
+import { getUniformCellSizeConstraints } from '../utils/uniformCellSizing';
 
 export interface HeatmapSizeToolbarState {
   currentColumnWidth: number | null;
@@ -18,8 +16,8 @@ export interface HeatmapSizeToolbarState {
   increaseColumnWidth: () => void;
   decreaseRowHeight: () => void;
   increaseRowHeight: () => void;
+  /** Drops the manual size so the heatmap fills its space again. */
   fitToView: () => void;
-  reset: () => void;
 }
 
 const HEATMAP_SHRINK_FACTOR = 0.7;
@@ -46,21 +44,20 @@ export function useHeatmapSizeToolbar({
     hasOverrides,
     handleColumnResize,
     handleRowResize,
-    handleSizeResize,
     handleReset,
   } = cellSizeOverrides;
 
+  // Without a manual size the columns are flexible tracks, so their width is
+  // the share of the visible plot width, but never below the heatmap floor.
   const currentColumnWidth = useMemo(() => {
-    const columnSize = grid?.layout.columnSizes?.[0];
-    const intrinsicWidth = typeof columnSize === 'number' ? columnSize : null;
-    return userCellWidth ?? intrinsicWidth;
-  }, [grid?.layout.columnSizes, userCellWidth]);
+    if (userCellWidth !== null) return userCellWidth;
+    if (!layoutCalcs || layoutCalcs.columns <= 0 || containerDimensions.width <= 0) return null;
+    const availableWidth = containerDimensions.width - layoutCalcs.leftFixedWidthPx - VERTICAL_SCROLLBAR_GUTTER_PX;
+    const { minWidth } = getUniformCellSizeConstraints(grid?.layout);
+    return Math.max(minWidth, Math.floor(availableWidth / layoutCalcs.columns));
+  }, [userCellWidth, layoutCalcs, containerDimensions.width, grid?.layout]);
 
-  const currentRowHeight = useMemo(() => {
-    const rowSize = grid?.layout.rowSizes?.[0];
-    const intrinsicHeight = typeof rowSize === 'number' ? rowSize : null;
-    return userCellHeight ?? intrinsicHeight;
-  }, [grid?.layout.rowSizes, userCellHeight]);
+  const currentRowHeight = userCellHeight ?? layoutCalcs?.calculatedRowHeightPx ?? null;
 
   const decreaseColumnWidth = useCallback(() => {
     if (currentColumnWidth === null) return;
@@ -98,38 +95,6 @@ export function useHeatmapSizeToolbar({
     });
   }, [currentRowHeight, handleRowResize]);
 
-  const fitToView = useCallback(() => {
-    if (!layoutCalcs || !grid || currentColumnWidth === null || currentRowHeight === null) return;
-    if (layoutCalcs.columns <= 0 || layoutCalcs.rows <= 0) return;
-
-    const bottomAxisBandPx = layoutCalcs.dynamicXAxisPx + layoutCalcs.xLabelRowPx + HORIZONTAL_SCROLLBAR_GUTTER_PX;
-    const plotBottomBoundaryPx = containerDimensions.height - bottomAxisBandPx;
-    const availableContentWidth = Math.max(
-      1,
-      containerDimensions.width - layoutCalcs.leftFixedWidthPx - VERTICAL_SCROLLBAR_GUTTER_PX,
-    );
-    const availableContentHeight = Math.max(
-      1,
-      plotBottomBoundaryPx - (layoutCalcs.topHeaderHeight > 0 ? layoutCalcs.topHeaderHeight : 0),
-    );
-
-    const fitColumnWidth = Math.floor(availableContentWidth / layoutCalcs.columns);
-    const fitRowHeight = Math.floor(availableContentHeight / layoutCalcs.rows);
-
-    handleSizeResize(
-      { currentSize: currentColumnWidth, delta: fitColumnWidth - currentColumnWidth },
-      { currentSize: currentRowHeight, delta: fitRowHeight - currentRowHeight },
-    );
-  }, [
-    containerDimensions.height,
-    containerDimensions.width,
-    currentColumnWidth,
-    currentRowHeight,
-    grid,
-    layoutCalcs,
-    handleSizeResize,
-  ]);
-
   return useMemo(() => {
     if (!enabled || !layoutCalcs) return null;
 
@@ -142,8 +107,7 @@ export function useHeatmapSizeToolbar({
       increaseColumnWidth,
       decreaseRowHeight,
       increaseRowHeight,
-      fitToView,
-      reset: handleReset,
+      fitToView: handleReset,
     };
   }, [
     enabled,
@@ -155,7 +119,6 @@ export function useHeatmapSizeToolbar({
     increaseColumnWidth,
     decreaseRowHeight,
     increaseRowHeight,
-    fitToView,
     handleReset,
   ]);
 }

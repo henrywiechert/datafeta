@@ -38,8 +38,8 @@ import type {
 /**
  * Everything a sheet's chart needs to query, generate and interact, without
  * the editor's chrome: the props for `ChartRenderer` (minus the editor's
- * cell-size overrides), the legend data, the toolbar inputs, the facet-limit
- * warning, the heatmap size-bar state and the debug data.
+ * cell-size overrides), the legend data, the toolbar inputs (heatmap cell size
+ * included), the facet-limit warning and the debug data.
  *
  * All context reads sit at the top of the hook. `containerRef` is the element
  * whose marks series highlight dims. `forceRemote` sends every query to the
@@ -519,6 +519,7 @@ export function useChartPipeline(
       canRebaseSeries,
       rebaseSeries,
       onToggleRebaseSeries: setRebaseSeries,
+      heatmapSize: globalChartType === 'heatmap' && !showTableRows ? heatmapSizeToolbarState : null,
       tableRowsData,
     },
     facetLimit: {
@@ -526,8 +527,6 @@ export function useChartPipeline(
       onProceed: onFacetLimitProceed,
       onCancel: onFacetLimitCancel,
     },
-    showHeatmapSizeBar: globalChartType === 'heatmap' && !showTableRows,
-    heatmapSizeToolbarState,
     debugData,
   };
 }

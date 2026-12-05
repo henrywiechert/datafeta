@@ -11,7 +11,8 @@ export function useRowHeightCalculation(
   rowsForSizing: number,
   containerRef: RefObject<HTMLDivElement>,
   pendingRowHeightRef: MutableRefObject<number | null>,
-  isStabilizing: boolean
+  isStabilizing: boolean,
+  minRowPx: number = MIN_GRID_ROW_PX
 ): number {
   const [rowHeightPx, setRowHeightPx] = useState<number>(MIN_GRID_ROW_PX);
 
@@ -32,7 +33,7 @@ export function useRowHeightCalculation(
       const available = scroller.clientHeight;
       const r = Math.max(1, rowsForSizing);
       if (available > 0) {
-        const h = Math.max(MIN_GRID_ROW_PX, Math.floor(available / r));
+        const h = Math.max(minRowPx, Math.floor(available / r));
 
         // CRITICAL: During stabilization, store pending height instead of updating state
         // This prevents intermediate renders when faceting changes
@@ -105,7 +106,7 @@ export function useRowHeightCalculation(
       if (ro) ro.disconnect();
       window.removeEventListener('resize', scheduleUpdate);
     };
-  }, [rowsForSizing, vScrollRef, containerRef, pendingRowHeightRef]); // Only rowsForSizing, not spec - avoids teardown on every spec change
+  }, [rowsForSizing, minRowPx, vScrollRef, containerRef, pendingRowHeightRef]); // Only rowsForSizing, not spec - avoids teardown on every spec change
 
   // Apply any pending height updates after stabilization completes.
   // Triggered by isStabilizing going from true → false.

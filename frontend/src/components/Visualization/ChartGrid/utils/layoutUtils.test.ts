@@ -1,6 +1,6 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 
-import { GridResultModel } from '../../../../observable-plot-generator/gridModel';
+import { GridLayoutModel, GridResultModel } from '../../../../observable-plot-generator/gridModel';
 import {
   buildPlotGridSizingStyle,
   computeAutoFacetLeftHeaderWidth,
@@ -17,6 +17,7 @@ import {
   generateRowTemplate,
   getActualRowHeights,
   getEffectiveFacetLabelStyles,
+  getFillTrackFloors,
   inferRowSizes,
   resolveFacetLeftValueWidths,
   resolveFacetTopValueHeights,
@@ -438,5 +439,26 @@ describe('computeDynamicXLabelRowPx', () => {
       layout: { type: 'grid', columns: 1, rows: 1, columnSizes: ['fr'], rowSizes: ['fr'] },
     });
     expect(computeDynamicXLabelRowPx(grid, { ...horizontalStyle, heightPx: 8 })).toBe(20);
+  });
+});
+
+describe('getFillTrackFloors', () => {
+  const layout: GridLayoutModel = {
+    type: 'grid',
+    columns: 1,
+    rows: 1,
+    columnSizes: ['fr'],
+    rowSizes: ['fr'],
+    minColumnSizes: [400],
+    minRowSizes: [60],
+  };
+
+  it('uses the per-category floor a heatmap emits', () => {
+    expect(getFillTrackFloors(layout, 'heatmap')).toEqual({ minColumnPx: 400, minRowPx: 60 });
+  });
+
+  it('keeps the generic floor for other chart types', () => {
+    expect(getFillTrackFloors(layout, 'bar')).toEqual({ minColumnPx: 120, minRowPx: 120 });
+    expect(getFillTrackFloors(layout, null)).toEqual({ minColumnPx: 120, minRowPx: 120 });
   });
 });

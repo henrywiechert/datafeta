@@ -15,6 +15,7 @@ import { useUndoRedo } from '../../../../hooks/useUndoRedo';
 import { useChartActions } from './useChartActions';
 import { useTableRowsToggle } from './useTableRowsToggle';
 import type { ChartControlsProps } from '../components/ChartControls';
+import type { HeatmapSizeToolbarState } from '../../ChartGrid/hooks/useHeatmapSizeToolbar';
 import type { useTableRowsQuery } from './useTableRowsQuery';
 
 interface UseChartControlsPropsParams {
@@ -31,6 +32,7 @@ interface UseChartControlsPropsParams {
   canRebaseSeries: boolean;
   rebaseSeries: boolean;
   onToggleRebaseSeries: (rebase: boolean) => void;
+  heatmapSize: HeatmapSizeToolbarState | null;
   tableRowsData: Pick<ReturnType<typeof useTableRowsQuery>, 'totalRows' | 'columns'>;
   sidePanelsVisible?: boolean;
   onToggleSidePanels?: () => void;
@@ -49,6 +51,7 @@ export function useChartControlsProps({
   canRebaseSeries,
   rebaseSeries,
   onToggleRebaseSeries,
+  heatmapSize,
   tableRowsData,
   sidePanelsVisible,
   onToggleSidePanels,
@@ -133,6 +136,7 @@ export function useChartControlsProps({
     canRebaseSeries,
     rebaseSeries,
     onToggleRebaseSeries,
+    heatmapSize,
     showTableRows,
     onToggleTableRows: handleToggleTableRows,
     showChartCaption,

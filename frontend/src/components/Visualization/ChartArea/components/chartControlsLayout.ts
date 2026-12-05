@@ -12,6 +12,7 @@ export type CollapsibleChartControl =
   | 'zoomReset'
   | 'caption'
   | 'rebase'
+  | 'heatmapSize'
   | 'refresh'
   | 'independentX'
   | 'independentY'
@@ -32,6 +33,7 @@ export const CHART_CONTROL_PRIORITY: readonly CollapsibleChartControl[] = [
   'zoomReset',
   'caption',
   'rebase',
+  'heatmapSize',
   'refresh',
   'independentX',
   'independentY',

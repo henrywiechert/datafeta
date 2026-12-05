@@ -148,11 +148,6 @@ jest.mock('../FacetLimitDialog', () => ({
   default: ({ open }: { open: boolean }) => open ? <div data-testid="facet-limit-dialog" /> : null,
 }));
 
-jest.mock('./components/HeatmapSizeBar', () => ({
-  __esModule: true,
-  default: () => <div data-testid="heatmap-size-bar" />,
-}));
-
 jest.mock('./components', () => ({
   ChartRenderer: () => <div data-testid="chart-renderer" />,
   ChartControls: () => <div data-testid="chart-controls" />,
@@ -319,12 +314,11 @@ describe('ChartArea', () => {
     mockUseFullscreen.mockReturnValue({ isFullscreen: false, toggleFullscreen: jest.fn(), isSupported: true } as any);
   });
 
-  test('renders heatmap toolbar, all legends, and facet warning dialog when chart state requires them', () => {
+  test('renders all legends and the facet warning dialog when chart state requires them', () => {
     render(<ChartArea />);
 
     expect(screen.getByTestId('chart-renderer')).toBeInTheDocument();
     expect(screen.getByTestId('chart-controls')).toBeInTheDocument();
-    expect(screen.getByTestId('heatmap-size-bar')).toBeInTheDocument();
     expect(screen.getByTestId('legend-stack')).toBeInTheDocument();
     expect(screen.getByTestId('color-legend')).toBeInTheDocument();
     expect(screen.getByTestId('background-legend')).toBeInTheDocument();
@@ -333,7 +327,7 @@ describe('ChartArea', () => {
     expect(screen.getByTestId('facet-limit-dialog')).toBeInTheDocument();
   });
 
-  test('suppresses heatmap toolbar and legends when rows are absent or table view is active', () => {
+  test('suppresses legends when rows are absent or table view is active', () => {
     mockUseVisualizationContext.mockReturnValue({
       sheetId: 'sheet-1',
       state: {
@@ -358,7 +352,6 @@ describe('ChartArea', () => {
 
     render(<ChartArea />);
 
-    expect(screen.queryByTestId('heatmap-size-bar')).not.toBeInTheDocument();
     expect(screen.queryByTestId('legend-stack')).not.toBeInTheDocument();
     expect(screen.queryByTestId('color-legend')).not.toBeInTheDocument();
     expect(screen.queryByTestId('background-legend')).not.toBeInTheDocument();

@@ -1,5 +1,6 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import {
+  GridLayoutModel,
   GridResultModel,
   getPlotGridCellAtCol,
   getPlotGridCellAtRow,
@@ -8,7 +9,12 @@ import {
   gridHasPieAxisLabels,
   usesOnlyAxislessRenderers,
 } from '../../../../observable-plot-generator/gridModel';
-import { MAX_FACET_LEFT_VALUE_AUTO_WIDTH_PX, MIN_GRID_ROW_PX, X_LABEL_ROW_PX } from '../../../../config/chartLayoutConfig';
+import {
+  MAX_FACET_LEFT_VALUE_AUTO_WIDTH_PX,
+  MIN_GRID_COLUMN_PX,
+  MIN_GRID_ROW_PX,
+  X_LABEL_ROW_PX,
+} from '../../../../config/chartLayoutConfig';
 import {
   FacetHeaderLabelStyle,
   FacetLabelStyles,
@@ -19,6 +25,7 @@ import {
 } from '../../../../contexts/VisualizationContext/types';
 import { UserChartType } from '../../../../types';
 import { formatFacetValue } from './facetLabelUtils';
+import { getUniformCellSizeConstraints } from './uniformCellSizing';
 import { formatNumericTick } from '../../../../observable-plot-generator/utils/numericTickFormat';
 import type { CSSProperties } from 'react';
 
@@ -480,6 +487,21 @@ export function calculateRowHeight(available: number, rowsForSizing: number): nu
     return Math.max(MIN_GRID_ROW_PX, Math.floor(available / r));
   }
   return MIN_GRID_ROW_PX;
+}
+
+/**
+ * Smallest size of a flexible ('fr') track. Heatmaps fill their space down to
+ * the per-category floor they emit instead of the generic facet floor.
+ */
+export function getFillTrackFloors(
+  layout: GridLayoutModel | undefined,
+  globalChartType?: UserChartType | null,
+): { minColumnPx: number; minRowPx: number } {
+  if (globalChartType !== 'heatmap') {
+    return { minColumnPx: MIN_GRID_COLUMN_PX, minRowPx: MIN_GRID_ROW_PX };
+  }
+  const { minWidth, minHeight } = getUniformCellSizeConstraints(layout);
+  return { minColumnPx: minWidth, minRowPx: minHeight };
 }
 
 /**
