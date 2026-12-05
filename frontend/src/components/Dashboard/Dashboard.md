@@ -78,9 +78,11 @@ a 1.1.0 build still loads a 1.2.0 file and shows the panel as an empty tile.
 - **Tiles always query the backend** (`SheetView` sets `forceRemote`), because
   the browser-side caches are not safe with several live sheets.
 - **Pan and zoom of the viewport belong to the tile** and are not saved.
-- **The tile header** has Undo and Redo (of the tile's own changes), Reset zoom
-  and Open in editor, plus a menu: change sheet, split right, split below,
-  remove. The view passes its controls to the header through its `header`
+- **The tile header** has Undo and Redo (of the tile's own changes), Reset zoom,
+  Fullscreen and Open in editor, plus a menu: change sheet, split right, split
+  below, remove. Fullscreen covers the view with its header; while it is on,
+  the tile cannot be dragged and the menu is hidden, because the drag feedback
+  and the menu render on `document.body`, which is not painted then. The view passes its controls to the header through its `header`
   render prop. There is no keyboard undo on a dashboard, and layout changes are
   not undoable.
 - **Moving tiles.** The header is also the drag handle (`useTileDrag`, pointer

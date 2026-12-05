@@ -16,6 +16,8 @@ import {
 import UndoIcon from '@mui/icons-material/Undo';
 import RedoIcon from '@mui/icons-material/Redo';
 import CenterFocusStrongIcon from '@mui/icons-material/CenterFocusStrong';
+import FullscreenIcon from '@mui/icons-material/Fullscreen';
+import FullscreenExitIcon from '@mui/icons-material/FullscreenExit';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import PublicIcon from '@mui/icons-material/Public';
@@ -123,32 +125,48 @@ interface TileHeaderProps {
   controls?: SheetViewControls;
 }
 
-const TileHeader: React.FC<TileHeaderProps> = ({ title, tile, actions, controls }) => (
-  <div className={styles.header} onPointerDown={(event) => actions.startTileDrag(event, tile.id)}>
-    <span className={styles.title} title={title}>
-      {title}
-    </span>
-    <div className={styles.tools}>
-      {controls && tile.sheetId && (
-        <>
-          <ToolButton label="Undo" disabled={!controls.canUndo} onClick={controls.onUndo}>
-            <UndoIcon fontSize="small" />
-          </ToolButton>
-          <ToolButton label="Redo" disabled={!controls.canRedo} onClick={controls.onRedo}>
-            <RedoIcon fontSize="small" />
-          </ToolButton>
-          <ToolButton label="Reset zoom" disabled={!controls.hasActiveZoomFilters} onClick={controls.onZoomReset}>
-            <CenterFocusStrongIcon fontSize="small" />
-          </ToolButton>
-          <ToolButton label="Open in editor" onClick={() => actions.openInEditor(tile.sheetId!)}>
-            <EditOutlinedIcon fontSize="small" />
-          </ToolButton>
-        </>
-      )}
-      <TileMenu title={title} tile={tile} actions={actions} />
+const TileHeader: React.FC<TileHeaderProps> = ({ title, tile, actions, controls }) => {
+  // The drag feedback and the menu render on document.body, which is not
+  // painted while the tile is fullscreen.
+  const isFullscreen = !!controls?.isFullscreen;
+  return (
+    <div
+      className={isFullscreen ? `${styles.header} ${styles.headerFixed}` : styles.header}
+      onPointerDown={isFullscreen ? undefined : (event) => actions.startTileDrag(event, tile.id)}
+    >
+      <span className={styles.title} title={title}>
+        {title}
+      </span>
+      <div className={styles.tools}>
+        {controls && tile.sheetId && (
+          <>
+            <ToolButton label="Undo" disabled={!controls.canUndo} onClick={controls.onUndo}>
+              <UndoIcon fontSize="small" />
+            </ToolButton>
+            <ToolButton label="Redo" disabled={!controls.canRedo} onClick={controls.onRedo}>
+              <RedoIcon fontSize="small" />
+            </ToolButton>
+            <ToolButton label="Reset zoom" disabled={!controls.hasActiveZoomFilters} onClick={controls.onZoomReset}>
+              <CenterFocusStrongIcon fontSize="small" />
+            </ToolButton>
+            {controls.onToggleFullscreen && (
+              <ToolButton
+                label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+                onClick={controls.onToggleFullscreen}
+              >
+                {isFullscreen ? <FullscreenExitIcon fontSize="small" /> : <FullscreenIcon fontSize="small" />}
+              </ToolButton>
+            )}
+            <ToolButton label="Open in editor" onClick={() => actions.openInEditor(tile.sheetId!)}>
+              <EditOutlinedIcon fontSize="small" />
+            </ToolButton>
+          </>
+        )}
+        {!isFullscreen && <TileMenu title={title} tile={tile} actions={actions} />}
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 interface ToolButtonProps {
   label: string;

@@ -36,6 +36,11 @@
   touch-action: none;
 }
 
+/* A fullscreen tile cannot be moved. */
+.headerFixed {
+  cursor: default;
+}
+
 .title {
   flex: 1;
   min-width: 0;

@@ -2,6 +2,11 @@
 import React, { useMemo, useRef } from 'react';
 import { CircularProgress } from '@mui/material';
 import styles from './SheetView.module.css';
+// The editor reaches this stylesheet through the fields panel, before any chart
+// CSS. This view has no fields panel, so the import has to come before the chart
+// components below: the production build shares the stylesheets and rejects the
+// two orders.
+import '../ContextMenu.module.css';
 import { useSheetContext } from '../../../contexts/SheetContext';
 import { useConnection } from '../../../contexts/ConnectionContext';
 import { useDataSource } from '../../../contexts/DataSourceContext';
@@ -17,6 +22,7 @@ import { useInitialQuery } from '../../../hooks/useInitialQuery';
 import { useSessionFilterRefresh } from '../../../hooks/useSessionFilterRefresh';
 import { useChartPipeline } from '../ChartArea/useChartPipeline';
 import { useChartActions } from '../ChartArea/hooks/useChartActions';
+import { useFullscreen } from '../ChartArea/hooks/useFullscreen';
 import { Panel, Group as PanelGroup } from 'react-resizable-panels';
 import { ChartRenderer } from '../ChartArea/components';
 import { useCellSizeOverrides } from '../ChartGrid/hooks/useCellSizeOverrides';
@@ -32,6 +38,10 @@ export interface SheetViewControls {
   onRedo: () => void;
   hasActiveZoomFilters: boolean;
   onZoomReset: () => void;
+  /** The view, header included, fills the screen. */
+  isFullscreen: boolean;
+  /** Absent when the browser has no Fullscreen API. */
+  onToggleFullscreen?: () => void;
 }
 
 interface SheetViewProps {
@@ -98,6 +108,7 @@ const SheetViewBody: React.FC<Pick<SheetViewProps, 'header'>> = ({ header }) => 
 
   const { renderer, showLegend, legends, facetLimit, toolbar } = useChartPipeline(containerRef, { forceRemote: true });
   const cellSizeOverrides = useCellSizeOverrides(renderer.grid);
+  const { isFullscreen, toggleFullscreen, isSupported: isFullscreenSupported } = useFullscreen(containerRef);
   const loading = useLoadingState((s) => s.isLoadingQuery || s.isLoadingRendering);
 
   const { handleUndo, handleRedo } = useChartActions({
@@ -123,6 +134,8 @@ const SheetViewBody: React.FC<Pick<SheetViewProps, 'header'>> = ({ header }) => 
         onRedo: handleRedo,
         hasActiveZoomFilters: toolbar.hasActiveZoomFilters,
         onZoomReset: toolbar.onZoomReset,
+        isFullscreen,
+        onToggleFullscreen: isFullscreenSupported ? toggleFullscreen : undefined,
       })}
       <div className={styles.content}>
         <PanelGroup orientation="horizontal">
