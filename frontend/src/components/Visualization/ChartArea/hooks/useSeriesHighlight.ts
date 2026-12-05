@@ -1,5 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { useEffect, useRef, RefObject } from 'react';
+import { useEffect, useId, useRef, RefObject } from 'react';
 import { SERIES_END_LABEL_CLASS } from '../../../../observable-plot-generator/utils/seriesEndLabels';
 import { encodeCatValue } from '../../stampColorCategories';
 import { OVERLAY_NO_HIGHLIGHT_CLASS } from '../../../../observable-plot-generator/overlays/types';
@@ -16,8 +16,10 @@ import { OVERLAY_NO_HIGHLIGHT_CLASS } from '../../../../observable-plot-generato
 // categories can share the same colour.
 // ---------------------------------------------------------------------------
 
+// The attribute's value is the hook instance's id: the stylesheet lives in
+// <head>, so its rules must match only this instance's container when several
+// charts are on the page.
 const HL_ATTR = 'data-series-hl';
-const HL_SEL = `[${HL_ATTR}]`;
 
 // ---------------------------------------------------------------------------
 // CSS generation
@@ -36,16 +38,18 @@ function cssEscapeAttrValue(s: string): string {
   return out;
 }
 
-function buildHighlightCSS(values: any[]): string {
+function buildHighlightCSS(values: any[], instanceId: string): string {
+  const hlSel = `[${HL_ATTR}="${cssEscapeAttrValue(instanceId)}"]`;
+
   // 1. Dim every data mark inside the container
   const dimSelectors = [
-    `${HL_SEL} svg circle[fill]`,
-    `${HL_SEL} svg rect[fill]`,
-    `${HL_SEL} svg path[fill]:not([fill="none"])`,
-    `${HL_SEL} svg path[stroke]:not([stroke="none"])`,
-    `${HL_SEL} svg line[stroke]:not([stroke="none"])`,
+    `${hlSel} svg circle[fill]`,
+    `${hlSel} svg rect[fill]`,
+    `${hlSel} svg path[fill]:not([fill="none"])`,
+    `${hlSel} svg path[stroke]:not([stroke="none"])`,
+    `${hlSel} svg line[stroke]:not([stroke="none"])`,
     // Series-end labels are per-series too, so they must dim with their line.
-    `${HL_SEL} svg g.${SERIES_END_LABEL_CLASS} text`,
+    `${hlSel} svg g.${SERIES_END_LABEL_CLASS} text`,
   ];
 
   // 2. Restore marks that match one of the selected category values
@@ -53,29 +57,29 @@ function buildHighlightCSS(values: any[]): string {
   for (const v of values) {
     const encoded = cssEscapeAttrValue(encodeCatValue(v));
     restoreSelectors.push(
-      `${HL_SEL} svg circle[data-cat="${encoded}"]`,
-      `${HL_SEL} svg rect[data-cat="${encoded}"]`,
-      `${HL_SEL} svg path[data-cat="${encoded}"]`,
-      `${HL_SEL} svg line[data-cat="${encoded}"]`,
-      `${HL_SEL} svg text[data-cat="${encoded}"]`,
+      `${hlSel} svg circle[data-cat="${encoded}"]`,
+      `${hlSel} svg rect[data-cat="${encoded}"]`,
+      `${hlSel} svg path[data-cat="${encoded}"]`,
+      `${hlSel} svg line[data-cat="${encoded}"]`,
+      `${hlSel} svg text[data-cat="${encoded}"]`,
     );
   }
 
   // 3. Slightly un-dim a mark when the tooltip highlight class is present
   const hoverSelectors = [
-    `${HL_SEL} svg circle[fill].chart-mark--highlighted`,
-    `${HL_SEL} svg rect[fill].chart-mark--highlighted`,
-    `${HL_SEL} svg path.chart-mark--highlighted`,
-    `${HL_SEL} svg line.chart-mark--highlighted`,
+    `${hlSel} svg circle[fill].chart-mark--highlighted`,
+    `${hlSel} svg rect[fill].chart-mark--highlighted`,
+    `${hlSel} svg path.chart-mark--highlighted`,
+    `${hlSel} svg line.chart-mark--highlighted`,
   ];
 
   // 4. Never dim grid / axis / frame decoration
   const protectSelectors = [
-    `${HL_SEL} svg [aria-label*="grid" i] *`,
-    `${HL_SEL} svg [aria-label*="axis" i] *`,
-    `${HL_SEL} svg [aria-label*="frame" i] *`,
+    `${hlSel} svg [aria-label*="grid" i] *`,
+    `${hlSel} svg [aria-label*="axis" i] *`,
+    `${hlSel} svg [aria-label*="frame" i] *`,
     // Overlays that summarise the cell or aggregate rows (reference lines, hexbin).
-    `${HL_SEL} svg g.${OVERLAY_NO_HIGHLIGHT_CLASS} *`,
+    `${hlSel} svg g.${OVERLAY_NO_HIGHLIGHT_CLASS} *`,
   ];
 
   const rules: string[] = [
@@ -111,6 +115,7 @@ export function useSeriesHighlight(
   onClear?: () => void,
 ): void {
   const styleElRef = useRef<HTMLStyleElement | null>(null);
+  const instanceId = useId();
   const active = !!(highlightedValues && highlightedValues.length > 0 && colorFieldName);
 
   // --- Apply / clear the highlight stylesheet ----------------------------
@@ -131,9 +136,9 @@ export function useSeriesHighlight(
       document.head.appendChild(styleElRef.current);
     }
 
-    styleElRef.current.textContent = buildHighlightCSS(highlightedValues!);
-    container.setAttribute(HL_ATTR, '');
-  }, [containerRef, highlightedValues, colorFieldName, active]);
+    styleElRef.current.textContent = buildHighlightCSS(highlightedValues!, instanceId);
+    container.setAttribute(HL_ATTR, instanceId);
+  }, [containerRef, highlightedValues, colorFieldName, active, instanceId]);
 
   // --- Remove <style> on unmount -----------------------------------------
   useEffect(() => {

@@ -1,11 +1,12 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React, { createContext, useContext, useReducer, useCallback, useEffect, useMemo } from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { Sheet, SheetManagerState, SheetAction, VisualizationStateSnapshot, SheetPanelLayout, Field, FilterConfig } from '../types';
+import { Sheet, SheetManagerState, SheetAction, VisualizationStateSnapshot, SheetPanelLayout, Field, FilterConfig, Dashboard, DashboardLayoutOp } from '../types';
 import { initialState as initialVisualizationState } from './VisualizationContext/initialState';
 import { buildSheetSnapshot } from './VisualizationContext/sheetSnapshot';
 import { createMeasureGroup } from '../utils/syntheticFields';
 import { refreshRelativeDateTimeFilters } from '../services/relativeDateTimeFilters';
+import { applyLayoutOp, clearSheet, createEmptyTile, isDashboard, sanitizeLayout } from '../utils/dashboardLayout';
 
 const STORAGE_KEY = 'data-slicer-sheets';
 
@@ -49,11 +50,33 @@ function createNewSheet(name: string, state?: Partial<VisualizationStateSnapshot
   };
 }
 
+function createNewDashboard(name: string): Dashboard {
+  return {
+    id: uuidv4(),
+    name,
+    root: createEmptyTile(),
+    createdAt: Date.now(),
+    lastModified: Date.now(),
+  };
+}
+
+// Highest N among names of the form "<prefix> N", so new names continue the count.
+function maxNameNumber(items: Array<{ name: string }>, prefix: string): number {
+  const pattern = new RegExp(`^${prefix} (\\d+)$`);
+  return items.reduce((max, item) => {
+    const match = item.name.match(pattern);
+    return match ? Math.max(max, parseInt(match[1], 10)) : max;
+  }, 0);
+}
+
 // Initial state with one default sheet
 const initialState: SheetManagerState = {
   sheets: [createNewSheet('Sheet 1')],
   activeSheetId: '',
   nextSheetNumber: 2,
+  dashboards: [],
+  activeDashboardId: null,
+  nextDashboardNumber: 1,
 };
 initialState.activeSheetId = initialState.sheets[0].id;
 
@@ -69,6 +92,7 @@ function sheetReducer(state: SheetManagerState, action: SheetAction): SheetManag
         ...state,
         sheets: [...state.sheets, newSheet],
         activeSheetId: newSheet.id,
+        activeDashboardId: null,
         nextSheetNumber: state.nextSheetNumber + 1,
       };
     }
@@ -85,6 +109,10 @@ function sheetReducer(state: SheetManagerState, action: SheetAction): SheetManag
         ...state,
         sheets: remainingSheets,
         activeSheetId: wasActive ? remainingSheets[0].id : state.activeSheetId,
+        dashboards: state.dashboards.map((dashboard) => {
+          const root = clearSheet(dashboard.root, action.payload);
+          return root === dashboard.root ? dashboard : { ...dashboard, root, lastModified: Date.now() };
+        }),
       };
     }
 
@@ -103,6 +131,7 @@ function sheetReducer(state: SheetManagerState, action: SheetAction): SheetManag
       return {
         ...state,
         activeSheetId: action.payload,
+        activeDashboardId: null,
       };
     }
 
@@ -157,28 +186,26 @@ function sheetReducer(state: SheetManagerState, action: SheetAction): SheetManag
         ...state,
         sheets: [...state.sheets, duplicatedSheet],
         activeSheetId: duplicatedSheet.id,
+        activeDashboardId: null,
         nextSheetNumber: state.nextSheetNumber + 1,
       };
     }
 
     case 'LOAD_SHEETS': {
       if (action.payload.length === 0) return state;
-      
-      // Find the highest sheet number to continue numbering correctly
-      const maxSheetNumber = action.payload.reduce((max, sheet) => {
-        const match = sheet.name.match(/^Sheet (\d+)$/);
-        if (match) {
-          const num = parseInt(match[1], 10);
-          return Math.max(max, num);
-        }
-        return max;
-      }, 0);
 
+      // Dashboards may only point at the loaded sheets.
+      const sheetIds = new Set(action.payload.map((sheet) => sheet.id));
       return {
         ...state,
         sheets: action.payload,
         activeSheetId: action.payload[0].id,
-        nextSheetNumber: maxSheetNumber + 1,
+        activeDashboardId: null,
+        nextSheetNumber: maxNameNumber(action.payload, 'Sheet') + 1,
+        dashboards: state.dashboards.map((dashboard) => ({
+          ...dashboard,
+          root: sanitizeLayout(dashboard.root, sheetIds),
+        })),
       };
     }
 
@@ -189,6 +216,73 @@ function sheetReducer(state: SheetManagerState, action: SheetAction): SheetManag
         sheets: [freshSheet],
         activeSheetId: freshSheet.id,
         nextSheetNumber: 2,
+        dashboards: [],
+        activeDashboardId: null,
+        nextDashboardNumber: 1,
+      };
+    }
+
+    case 'ADD_DASHBOARD': {
+      const dashboard = createNewDashboard(`Dashboard ${state.nextDashboardNumber}`);
+      return {
+        ...state,
+        dashboards: [...state.dashboards, dashboard],
+        activeDashboardId: dashboard.id,
+        nextDashboardNumber: state.nextDashboardNumber + 1,
+      };
+    }
+
+    case 'REMOVE_DASHBOARD': {
+      return {
+        ...state,
+        dashboards: state.dashboards.filter((dashboard) => dashboard.id !== action.payload),
+        activeDashboardId: state.activeDashboardId === action.payload ? null : state.activeDashboardId,
+      };
+    }
+
+    case 'RENAME_DASHBOARD': {
+      return {
+        ...state,
+        dashboards: state.dashboards.map((dashboard) =>
+          dashboard.id === action.payload.id
+            ? { ...dashboard, name: action.payload.name, lastModified: Date.now() }
+            : dashboard
+        ),
+      };
+    }
+
+    case 'SET_ACTIVE_DASHBOARD': {
+      if (!state.dashboards.some((dashboard) => dashboard.id === action.payload)) return state;
+      return { ...state, activeDashboardId: action.payload };
+    }
+
+    case 'UPDATE_DASHBOARD_LAYOUT': {
+      const { id, op } = action.payload;
+      let changed = false;
+      const dashboards = state.dashboards.map((dashboard) => {
+        if (dashboard.id !== id) return dashboard;
+        const root = applyLayoutOp(dashboard.root, op);
+        if (root === dashboard.root) return dashboard;
+        changed = true;
+        return { ...dashboard, root, lastModified: Date.now() };
+      });
+      return changed ? { ...state, dashboards } : state;
+    }
+
+    case 'LOAD_DASHBOARDS': {
+      const sheetIds = new Set(state.sheets.map((sheet) => sheet.id));
+      const dashboards = action.payload.dashboards.map((dashboard) => ({
+        ...dashboard,
+        root: sanitizeLayout(dashboard.root, sheetIds),
+      }));
+      const { activeDashboardId } = action.payload;
+      return {
+        ...state,
+        dashboards,
+        activeDashboardId: dashboards.some((dashboard) => dashboard.id === activeDashboardId)
+          ? activeDashboardId!
+          : null,
+        nextDashboardNumber: maxNameNumber(dashboards, 'Dashboard') + 1,
       };
     }
 
@@ -275,13 +369,19 @@ interface SheetContextType {
   removeSheet: (id: string) => void;
   renameSheet: (id: string, name: string) => void;
   setActiveSheet: (id: string) => void;
-  updateActiveSheetState: (state: Partial<VisualizationStateSnapshot>) => void;
-  updateActiveSheetPanelLayout: (layout: Partial<SheetPanelLayout>) => void;
+  updateSheetState: (id: string, state: Partial<VisualizationStateSnapshot>) => void;
+  updateSheetPanelLayout: (id: string, layout: Partial<SheetPanelLayout>) => void;
   duplicateSheet: (id: string) => void;
   resetWorkspace: () => void;
   // Global filter operations
   addFilterToAllSheets: (field: Field, config: FilterConfig) => void;
   removeFilterFromAllSheets: (fieldId: string) => void;
+  // Dashboard operations
+  addDashboard: () => void;
+  removeDashboard: (id: string) => void;
+  renameDashboard: (id: string, name: string) => void;
+  setActiveDashboard: (id: string) => void;
+  updateDashboardLayout: (id: string, op: DashboardLayoutOp) => void;
 }
 
 const SheetContext = createContext<SheetContextType | undefined>(undefined);
@@ -301,6 +401,9 @@ export function SheetProvider({ children }: { children: React.ReactNode }) {
           // against now, exactly as loading a snapshot does.
           refreshRelativeDateTimeFilters({ sheets: parsed.sheets });
           dispatch({ type: 'LOAD_SHEETS', payload: parsed.sheets });
+          if (Array.isArray(parsed.dashboards)) {
+            dispatch({ type: 'LOAD_DASHBOARDS', payload: { dashboards: parsed.dashboards.filter(isDashboard) } });
+          }
         }
       }
     } catch (error) {
@@ -316,7 +419,7 @@ export function SheetProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const persist = () => {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ sheets: state.sheets }));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ sheets: state.sheets, dashboards: state.dashboards }));
       } catch (error) {
         console.error('Failed to save sheets to localStorage:', error);
       }
@@ -340,7 +443,7 @@ export function SheetProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener('beforeunload', flush);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [state.sheets, isTestEnv]);
+  }, [state.sheets, state.dashboards, isTestEnv]);
 
   const activeSheet = state.sheets.find(s => s.id === state.activeSheetId);
 
@@ -361,21 +464,19 @@ export function SheetProvider({ children }: { children: React.ReactNode }) {
     dispatch({ type: 'SET_ACTIVE_SHEET', payload: id });
   }, []);
 
-  const updateActiveSheetState = useCallback((stateUpdate: Partial<VisualizationStateSnapshot>) => {
-    if (!state.activeSheetId) return;
+  const updateSheetState = useCallback((id: string, stateUpdate: Partial<VisualizationStateSnapshot>) => {
     dispatch({
       type: 'UPDATE_SHEET_STATE',
-      payload: { id: state.activeSheetId, state: stateUpdate },
+      payload: { id, state: stateUpdate },
     });
-  }, [state.activeSheetId]);
+  }, []);
 
-  const updateActiveSheetPanelLayout = useCallback((layout: Partial<SheetPanelLayout>) => {
-    if (!state.activeSheetId) return;
+  const updateSheetPanelLayout = useCallback((id: string, layout: Partial<SheetPanelLayout>) => {
     dispatch({
       type: 'UPDATE_SHEET_PANEL_LAYOUT',
-      payload: { id: state.activeSheetId, layout },
+      payload: { id, layout },
     });
-  }, [state.activeSheetId]);
+  }, []);
 
   const duplicateSheet = useCallback((id: string) => {
     dispatch({ type: 'DUPLICATE_SHEET', payload: id });
@@ -397,6 +498,27 @@ export function SheetProvider({ children }: { children: React.ReactNode }) {
     dispatch({ type: 'REMOVE_FILTER_FROM_ALL_SHEETS', payload: { fieldId } });
   }, []);
 
+  // Dashboard operations
+  const addDashboard = useCallback(() => {
+    dispatch({ type: 'ADD_DASHBOARD' });
+  }, []);
+
+  const removeDashboard = useCallback((id: string) => {
+    dispatch({ type: 'REMOVE_DASHBOARD', payload: id });
+  }, []);
+
+  const renameDashboard = useCallback((id: string, name: string) => {
+    dispatch({ type: 'RENAME_DASHBOARD', payload: { id, name } });
+  }, []);
+
+  const setActiveDashboard = useCallback((id: string) => {
+    dispatch({ type: 'SET_ACTIVE_DASHBOARD', payload: id });
+  }, []);
+
+  const updateDashboardLayout = useCallback((id: string, op: DashboardLayoutOp) => {
+    dispatch({ type: 'UPDATE_DASHBOARD_LAYOUT', payload: { id, op } });
+  }, []);
+
   const value = useMemo(() => ({
     state,
     dispatch,
@@ -405,13 +527,18 @@ export function SheetProvider({ children }: { children: React.ReactNode }) {
     removeSheet,
     renameSheet,
     setActiveSheet,
-    updateActiveSheetState,
-    updateActiveSheetPanelLayout,
+    updateSheetState,
+    updateSheetPanelLayout,
     duplicateSheet,
     resetWorkspace,
     addFilterToAllSheets,
     removeFilterFromAllSheets,
-  }), [state, activeSheet, addSheet, removeSheet, renameSheet, setActiveSheet, updateActiveSheetState, updateActiveSheetPanelLayout, duplicateSheet, resetWorkspace, addFilterToAllSheets, removeFilterFromAllSheets]);
+    addDashboard,
+    removeDashboard,
+    renameDashboard,
+    setActiveDashboard,
+    updateDashboardLayout,
+  }), [state, activeSheet, addSheet, removeSheet, renameSheet, setActiveSheet, updateSheetState, updateSheetPanelLayout, duplicateSheet, resetWorkspace, addFilterToAllSheets, removeFilterFromAllSheets, addDashboard, removeDashboard, renameDashboard, setActiveDashboard, updateDashboardLayout]);
 
   return (
     <SheetContext.Provider value={value}>

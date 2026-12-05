@@ -59,6 +59,8 @@ export function resolveChartTypeParams(
 
 // Context interface
 export interface VisualizationContextType {
+  /** The sheet this provider reads from and writes to; undefined when detached. */
+  sheetId: string | undefined;
   state: VisualizationState;
   dispatch: React.Dispatch<VisualizationAction>;
   startOperation: (operationType: LoadingOperationType, canCancel?: boolean) => void;
@@ -75,6 +77,8 @@ export const VisualizationContext = createContext<VisualizationContextType | und
 // Provider component props
 interface VisualizationProviderProps {
   children: ReactNode;
+  /** Sheet whose stored state and panel layout this provider writes. Without it, nothing is written. */
+  sheetId?: string;
   initialState?: Partial<VisualizationState>;
 }
 
@@ -120,7 +124,7 @@ function normalizeFilterConfigKeys(
   return normalized;
 }
 
-export function VisualizationProvider({ children, initialState: initialStateProp }: VisualizationProviderProps) {
+export function VisualizationProvider({ children, sheetId, initialState: initialStateProp }: VisualizationProviderProps) {
   // Merge the default initial state with any provided initial state
   const mergedInitialState = React.useMemo(() => {
     const merged = {
@@ -303,6 +307,7 @@ export function VisualizationProvider({ children, initialState: initialStateProp
 
   return (
     <VisualizationContext.Provider value={useMemo(() => ({
+      sheetId,
       state, 
       dispatch, 
       startOperation, 
@@ -311,7 +316,7 @@ export function VisualizationProvider({ children, initialState: initialStateProp
       cancelOperation, 
       timeoutRefs,
       getUndoableSnapshot
-    }), [state, startOperation, completeOperation, showOperationModal, cancelOperation, getUndoableSnapshot])}>
+    }), [sheetId, state, startOperation, completeOperation, showOperationModal, cancelOperation, getUndoableSnapshot])}>
       <LoadingStoreContext.Provider value={loadingStore}>
         {children}
       </LoadingStoreContext.Provider>

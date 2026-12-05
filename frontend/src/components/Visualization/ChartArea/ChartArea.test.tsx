@@ -224,6 +224,7 @@ describe('ChartArea', () => {
     jest.clearAllMocks();
 
     mockUseVisualizationContext.mockReturnValue({
+      sheetId: 'sheet-1',
       state: {
         ...initialState,
         globalChartType: 'heatmap',
@@ -271,7 +272,9 @@ describe('ChartArea', () => {
 
     mockUseSheetContext.mockReturnValue({
       resetWorkspace: jest.fn(),
-      activeSheet: { id: 'sheet-1' },
+      state: { sheets: [{ id: 'sheet-1' }] },
+      updateSheetState: jest.fn(),
+      updateSheetPanelLayout: jest.fn(),
     } as any);
 
     mockUseUndoRedo.mockReturnValue({
@@ -332,6 +335,7 @@ describe('ChartArea', () => {
 
   test('suppresses heatmap toolbar and legends when rows are absent or table view is active', () => {
     mockUseVisualizationContext.mockReturnValue({
+      sheetId: 'sheet-1',
       state: {
         ...initialState,
         globalChartType: 'bar',
@@ -365,6 +369,7 @@ describe('ChartArea', () => {
 
   test('suppresses legends in the raw-rows table view even with rows and channels set', () => {
     mockUseVisualizationContext.mockReturnValue({
+      sheetId: 'sheet-1',
       state: {
         ...initialState,
         globalChartType: 'heatmap',

@@ -179,6 +179,16 @@ export type {
   SheetAction,
 } from './sheet';
 
+// Dashboard types
+export type {
+  Dashboard,
+  DashboardDropSide,
+  DashboardLayoutOp,
+  DashboardNode,
+  DashboardSplitNode,
+  DashboardTileNode,
+} from './dashboard';
+
 // Tooltip types
 export type {
   TooltipField,

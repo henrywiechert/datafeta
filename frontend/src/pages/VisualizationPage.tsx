@@ -8,6 +8,7 @@ import { useVisualizationState } from '../hooks/useVisualizationState';
 import { useVisualizationContext, useLoadingState, VisualizationProvider } from '../contexts/VisualizationContext';
 import { UndoRedoProvider } from '../contexts/UndoRedoContext';
 import { useSheetContext } from '../contexts/SheetContext';
+import { useBoundSheet } from '../hooks/useBoundSheet';
 import { useDragDrop } from '../hooks/useDragDrop';
 import { useConnection } from '../contexts/ConnectionContext';
 import { useDataSource } from '../contexts/DataSourceContext';
@@ -154,8 +155,8 @@ const VisualizationPageContent = ({ fileMenu }: VisualizationPageProps) => {
     // Collapse state is kept in local state as well as persisted, so toggling a
     // panel doesn't re-render ChartArea and its 160+ facet children through a
     // context update.
-    const { activeSheet, updateActiveSheetPanelLayout } = useSheetContext();
-    const savedPanelLayout = activeSheet?.panelLayout;
+    const { sheet, updatePanelLayout } = useBoundSheet();
+    const savedPanelLayout = sheet?.panelLayout;
     const [initialLeftSize] = React.useState(() => savedPanelLayout?.leftPanelSize ?? DEFAULT_LEFT_PANEL_PERCENT);
     const [initialMiddleSize] = React.useState(() => savedPanelLayout?.middlePanelSize ?? DEFAULT_MIDDLE_PANEL_PERCENT);
     const [initialLeftCollapsed] = React.useState(() => savedPanelLayout?.leftPanelCollapsed ?? false);
@@ -191,9 +192,9 @@ const VisualizationPageContent = ({ fileMenu }: VisualizationPageProps) => {
             layout.leftPanelSize = rounded;
         }
         if (Object.keys(layout).length > 0) {
-            updateActiveSheetPanelLayout(layout);
+            updatePanelLayout(layout);
         }
-    }, [updateActiveSheetPanelLayout]);
+    }, [updatePanelLayout]);
     const persistMiddlePanelLayout = React.useCallback((collapsed: boolean, sizePercent: number) => {
         const rounded = Math.round(sizePercent);
         const layout: Partial<SheetPanelLayout> = {};
@@ -206,9 +207,9 @@ const VisualizationPageContent = ({ fileMenu }: VisualizationPageProps) => {
             layout.middlePanelSize = rounded;
         }
         if (Object.keys(layout).length > 0) {
-            updateActiveSheetPanelLayout(layout);
+            updatePanelLayout(layout);
         }
-    }, [updateActiveSheetPanelLayout]);
+    }, [updatePanelLayout]);
 
     const {
         xAxisFields,
@@ -967,6 +968,7 @@ const VisualizationPage = ({ fileMenu }: VisualizationPageProps) => {
         <UndoRedoProvider sheetId={activeSheet?.id || ''}>
             <VisualizationProvider 
                 key={activeSheet?.id} 
+                sheetId={activeSheet?.id}
                 initialState={activeSheet?.visualizationState}
             >
                 <VisualizationPageContent fileMenu={fileMenu} />

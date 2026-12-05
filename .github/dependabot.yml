@@ -180,3 +180,11 @@ updates:
       - dependency-name: "@types/node"
         update-types:
           - "version-update:semver-major"
+      # react-resizable-panels >= 4.16 references React.Activity (React 19.2+),
+      # which fails the webpack build on React 18 ('Activity' is not exported
+      # from 'react'). Pinned to 4.14.5 in frontend/package.json. Unpin only
+      # together with a React 19 upgrade.
+      - dependency-name: "react-resizable-panels"
+        update-types:
+          - "version-update:semver-minor"
+          - "version-update:semver-major"

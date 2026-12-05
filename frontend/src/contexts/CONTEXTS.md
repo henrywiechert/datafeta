@@ -19,12 +19,16 @@ index.tsx
 │               │
 │               └── SheetProvider       ← Multi-sheet workspace management
 │                   │
-│                   └── VisualizationPage.tsx
+│                   ├── VisualizationPage.tsx          (while a sheet is shown)
+│                   │   │
+│                   │   └── VisualizationProvider key={activeSheet.id} sheetId={activeSheet.id}
+│                   │       │             ← Per-sheet chart configuration
+│                   │       │                (remounts on sheet switch)
+│                   │       └── UndoRedoProvider
+│                   │
+│                   └── DashboardPage.tsx              (while a dashboard is shown)
 │                       │
-│                       └── VisualizationProvider key={activeSheet.id}
-│                           │             ← Per-sheet chart configuration
-│                           │                (remounts on sheet switch)
-│                           └── UndoRedoProvider
+│                       └── one SheetView per tile     ← see "Sheet views" below
 ```
 
 `VisualizationProvider` now exists at a single level: the keyed provider inside
@@ -38,12 +42,12 @@ dispatches into visualization state directly — it emits `'connection:reset'` o
 
 | Context | Scope | Persistence | Purpose |
 |---------|-------|-------------|---------|
-| `SheetContext` | App-wide | localStorage | Multi-sheet workspace tabs |
+| `SheetContext` | App-wide | localStorage | Workspace tabs: sheets and dashboards |
 | `ConnectionContext` | App-wide | None | Database connection lifecycle |
 | `DataSourceContext` | App-wide | None | DB/table selection, available fields |
 | `VisualizationContext` | Per-sheet | Via SheetContext | Chart axes, filters, encodings, query/render state |
 | `UndoRedoContext` | Per-sheet | Memory only | Action history for undo/redo |
-| `FilterControlsContext` | Per-sheet | None (view over the filter stores) | Filter state and operations for filter controls rendered outside the Properties panel |
+| `FilterControlsContext` | Per-sheet; per dashboard filter panel | None (view over the filter stores) | Filter state and operations for filter controls rendered outside the Properties panel |
 
 ---
 
@@ -69,6 +73,17 @@ interface Sheet {
   lastModified: number;
 }
 ```
+
+**Dashboards** live next to the sheets in the same state and storage entry:
+`dashboards`, `activeDashboardId` and `nextDashboardNumber`. While
+`activeDashboardId` is set, `App.tsx` shows `DashboardPage` instead of the
+active sheet's editor; selecting or adding a sheet clears it. A dashboard's
+layout is a split tree of tiles (`types/dashboard.ts`). It changes only through
+`updateDashboardLayout(id, op)`, which the reducer applies to the latest tree
+(`applyLayoutOp` in `utils/dashboardLayout.ts`), so several changes made before
+a re-render all land. Removing a sheet empties its tiles; loading sheets or
+dashboards sanitizes the layouts against the loaded sheets. See
+`components/Dashboard/Dashboard.md`.
 
 ---
 
@@ -154,6 +169,45 @@ VisualizationContext/
 
 **Key pattern:** Uses `useReducer` with combined reducers for organized state management.
 
+**Bound sheet:** The provider takes a `sheetId` prop and exposes it in the
+context value. Code inside a live sheet reaches its stored `Sheet` through
+`useBoundSheet()` (`hooks/useBoundSheet.ts`), which returns that sheet and
+`updateState` / `updatePanelLayout` bound to the id. It never goes through
+`activeSheet`, so two live providers would each write their own sheet. A
+provider without `sheetId` is detached: `sheet` is undefined and the updaters
+write nothing. Only tests render it that way. `activeSheet` stays for code
+where "active" means the selected tab (tab bar, sheet menu, export, choosing
+which sheet to mount, undo/redo).
+
+**Sheet views:** Besides the editor's keyed provider, a sheet can be shown
+outside the editor by `SheetView`
+(`components/Visualization/SheetView/SheetView.tsx`). Each view mounts its own
+tree, so several can be live at once:
+
+```
+SheetView sheetId
+└── UndoRedoProvider sheetId        ← the view's own undo stack
+    └── VisualizationProvider key={sheetId} sheetId={sheetId}
+        └── useSheetStateSync + useInitialQuery + useChartPipeline({ forceRemote: true })
+```
+
+While a sheet is live (in the editor or in a view), its provider's reducer is
+the authoritative copy of the sheet. `useSheetStateSync` writes it into the
+stored snapshot, overwriting the snapshot's copy, so anything outside that
+changes the sheet has to dispatch into the live provider as well (as
+`useGlobalFilters` does for the editor). A sheet must not be live in two
+providers at the same time.
+
+A view takes an optional `header` render prop, rendered inside its providers.
+It receives the view's controls (undo and redo on the view's own stack, and
+reset zoom), which is how a dashboard tile's header reaches them. The view's
+undo history ends when the view unmounts.
+
+A view re-queries when an applied global filter that its sheet does not
+disable changes (`useSessionFilterRefresh`), for example from a dashboard's
+filter panel. The editor does not need this: it moves `queryVersion` itself
+when it applies a filter.
+
 ---
 
 ### 5. UndoRedoContext
@@ -182,6 +236,10 @@ The consumer is `ShownFilters`, the filter cards a sheet shows next to its chart
 (see `components/Visualization/Filters/Filters.md`). They read the context
 instead of taking props through `ChartPanel` and `ChartArea`, so a draft edit
 re-renders the cards and not the chart area.
+
+A dashboard's global filter panel (`DashboardFilterPanel`) is a second
+provider: it builds the value from the session store alone, shows every global
+filter and leaves out `toggleFilterShown`, so its cards have no hide button.
 
 `useFilterControls()` returns `null` when no provider is mounted.
 
@@ -227,10 +285,14 @@ VisualizationContext state changes
     ↓
 useVisualizationState detects change
     ↓
-SheetContext.updateActiveSheetState({ ...snapshot })
+useBoundSheet().updateState({ ...snapshot })
+    → SheetContext.updateSheetState(sheetId, snapshot)
     ↓
 Persisted to localStorage
 ```
+The sync is debounced and flushed on unmount. The flush writes to the
+provider's own `sheetId`, so on a sheet switch it lands in the sheet being left
+regardless of render order.
 
 ### UndoRedo ↔ Visualization
 ```

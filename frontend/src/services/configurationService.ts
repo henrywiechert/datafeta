@@ -3,6 +3,7 @@ import {
   SavedConfiguration, 
   SavedConnectionMetadata, 
   ConnectionDetails,
+  Dashboard,
   Field,
   FilterConfig,
   Sheet,
@@ -14,8 +15,9 @@ import {
 import { CONNECTION_TYPES } from '../types/connection';
 import type { ClickHouseOverrides, InfluxDbOverrides } from '../components/ConnectionRestoreDialog';
 import { refreshRelativeDateTimeFilters } from './relativeDateTimeFilters';
+import { isDashboard } from '../utils/dashboardLayout';
 
-const CURRENT_VERSION = '1.0.0';
+const CURRENT_VERSION = '1.2.0';
 const APP_NAME = 'data-slicer';
 
 type VirtualColumnFieldPreferences = Record<
@@ -162,6 +164,8 @@ export function exportConfiguration(
   sessionFilterFields?: Field[],
   sessionFilterConfigurations?: Record<string, FilterConfig>,
   customRelationships?: ForeignKeyRelationship[] | null,
+  dashboards?: Dashboard[],
+  activeDashboardId?: string | null,
 ): SavedConfiguration {
   const normalizedSheets = sheets.map((sheet) => ({
     ...sheet,
@@ -253,6 +257,13 @@ export function exportConfiguration(
     };
   }
 
+  if (dashboards && dashboards.length > 0) {
+    config.dashboards = dashboards;
+    if (activeDashboardId) {
+      config.activeDashboardId = activeDashboardId;
+    }
+  }
+
   return config;
 }
 
@@ -304,6 +315,18 @@ export function validateConfiguration(config: any): SavedConfiguration {
       sheet.visualizationState.globalChartType = null;
     }
   });
+
+  // Dashboards (1.1.0 and later). Tiles of missing sheets are emptied on load.
+  if (config.dashboards !== undefined) {
+    if (!Array.isArray(config.dashboards)) {
+      throw new Error('Invalid configuration: dashboards must be an array');
+    }
+    config.dashboards.forEach((dashboard: unknown, index: number) => {
+      if (!isDashboard(dashboard)) {
+        throw new Error(`Invalid dashboard at index ${index}: missing or malformed fields`);
+      }
+    });
+  }
 
   // Validate connection metadata if present
   if (config.connection) {

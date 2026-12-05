@@ -2,13 +2,21 @@
 
 The `ChartArea` module is the **main visualization container** that orchestrates data querying, chart generation, and rendering. It follows a **hook-based composition pattern** where the main component acts as a thin orchestrator delegating to specialized hooks.
 
+It is split in two:
+
+- **`useChartPipeline`** (`useChartPipeline.ts`) is everything a sheet's chart needs, without the editor around it: effective filters, query, chart generation, and the chart's own interactions (tooltips, legend and tooltip filter actions, brush zoom, series highlight, the table pager), plus the render-cache save. It returns grouped outputs: `renderer` (props for `ChartRenderer` except cell sizes), `legends` (for `Legend/ChartLegends`), `toolbar` (zoom, rebase and table-rows inputs for `useChartControlsProps`), `facetLimit`, the heatmap size-bar state and `debugData`.
+- **`ChartArea`** is the editor's chrome around it: the resizable legend column with the shown filters, the per-sheet panel sizes (legend width, debug height, cell sizes), the toolbar, the debug drawer, fullscreen, the heatmap size bar, and the facet-limit dialog with the undo of a cancelled axis drop.
+
+A dashboard tile is meant to use the pipeline without the chrome; `SheetView` (`../SheetView/SheetView.tsx`) does that. It calls `useChartPipeline(containerRef, { forceRemote: true })`: every query goes to the backend whatever the sheet's "Force remote query" setting says, and the setting itself is not changed, because the browser-side caches are not safe with several live sheets. The editor passes no option. The pipeline still reads contexts; they all sit at the top of the hook: `VisualizationContext` (state, dispatch, start/complete/show operation), `useChannels`, `DataSourceContext`, `useBoundSheet` (render cache; also inside `useQueryExecution`, with `ConnectionContext`), `useRenderingCoordinator`, the loading store, `useTablePageSize`, and undo points through `useRecordUndoPoint` in the filter actions and brush zoom.
+
 ---
 
 ### **Module Structure**
 
 ```
 ChartArea/
-├── ChartArea.tsx          # Main orchestrator component
+├── ChartArea.tsx          # Editor chrome around the chart pipeline
+├── useChartPipeline.ts    # Query, chart generation and chart interactions
 ├── index.ts               # Barrel exports
 ├── types.ts               # Shared type definitions
 ├── hooks/                 # State/logic hooks
@@ -112,9 +120,9 @@ ChartArea/
 |------|--------|---------|---------|
 | `useQueryBuilder` | fields, filters, virtualTable, virtualColumns | `queryDescription`, `optimizationHints` | `useQueryExecution` |
 | `useQueryExecutor` | queryDescription, filters, fields, hints | `executeQuery()`, `lastQueryDecision` | `useQueryExecution` |
-| `useQueryExecution` | table, fields, filters, dispatch | `queryDescription`, `optimizationHints`, `lastQueryDecision` | `ChartArea` |
-| `useDataProcessing` | fields, queryResult | `useTableView`, `tableData` | `ChartArea` |
-| `useChartGeneration` | fields, colors, sizes, queryResult, overrides | `grid`, `chartInfo`, `facetLimitWarning` | `ChartArea` |
+| `useQueryExecution` | table, fields, filters, dispatch | `queryDescription`, `optimizationHints`, `lastQueryDecision` | `useChartPipeline` |
+| `useDataProcessing` | fields, queryResult | `useTableView`, `tableData` | `useChartPipeline` |
+| `useChartGeneration` | fields, colors, sizes, queryResult, overrides | `grid`, `chartInfo`, `facetLimitWarning` | `useChartPipeline` |
 | `useDebugView` | (none) | `isDebugOpen`, `debugHeight`, `toggleDebugView` | `ChartArea` |
 | `useFullscreen` | elementRef | `isFullscreen`, `toggleFullscreen` | `ChartArea` |
 | `useChartActions` | dispatch, undo/redo fns, resetWorkspace, table selection | toolbar handlers (undo/redo, swap, domain toggles, refresh, optimization settings, band thickness, caption) | `useChartControlsProps` |

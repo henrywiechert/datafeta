@@ -12,6 +12,7 @@ import { VirtualColumnDefinition } from './virtualColumn';
 import { Field } from './field';
 import { FilterConfig } from './filter';
 import { Sheet } from './sheet';
+import { Dashboard } from './dashboard';
 
 /**
  * Connection metadata for saved configurations.
@@ -101,6 +102,10 @@ export interface SavedConfiguration {
   activeSheetId?: string;
   nextSheetNumber: number;
   sessionFilters?: SavedSessionFilters;
+  /** Added in 1.1.0; older files have none. Filter panel tiles since 1.2.0. */
+  dashboards?: Dashboard[];
+  /** Dashboard that was open when the configuration was saved. */
+  activeDashboardId?: string;
 }
 
 /**

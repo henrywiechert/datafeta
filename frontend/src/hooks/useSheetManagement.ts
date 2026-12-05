@@ -1,6 +1,6 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React, { useState, useCallback } from 'react';
-import { Sheet } from '../types';
+import { Dashboard, Sheet } from '../types';
 
 /** Context needed by the sheet management hook. */
 export interface SheetManagementOptions {
@@ -12,22 +12,34 @@ export interface SheetManagementOptions {
   setActiveSheet: (sheetId: string) => void;
   sheets: Sheet[];
 
+  /** Dashboard operations from SheetContext. */
+  addDashboard: () => void;
+  renameDashboard: (dashboardId: string, name: string) => void;
+  removeDashboard: (dashboardId: string) => void;
+  setActiveDashboard: (dashboardId: string) => void;
+  dashboards: Dashboard[];
+
   /** Router primitives for tab-based navigation. */
   navigate: (to: string) => void;
   isVisualizationPage: boolean;
 }
 
+/** A tab in the bottom bar: a sheet or a dashboard. */
+export type TabKind = 'sheet' | 'dashboard';
+
 /** Internal state for the context menu. */
 export interface ContextMenuState {
   mouseX: number;
   mouseY: number;
-  sheetId: string;
+  tabId: string;
+  kind: TabKind;
 }
 
 /** Internal state for the rename dialog. */
 export interface RenameDialogState {
   open: boolean;
-  sheetId: string;
+  tabId: string;
+  kind: TabKind;
   currentName: string;
 }
 
@@ -45,20 +57,22 @@ export interface UseSheetManagementReturn {
 
   // --- Handlers ---
   /** Open the context menu at absolute coordinates. Used by JSX for keyboard shortcuts. */
-  openSheetMenu: (sheetId: string, mouseX: number, mouseY: number) => void;
-  /** Switch tab (datasources or sheet) and navigate if needed. */
-  handleTabChange: (event: React.SyntheticEvent, sheetIdOrDatasources: string) => void;
+  openSheetMenu: (tabId: string, mouseX: number, mouseY: number, kind?: TabKind) => void;
+  /** Switch tab (datasources, sheet or dashboard) and navigate if needed. */
+  handleTabChange: (event: React.SyntheticEvent, tabId: string) => void;
   /** Create a new sheet and navigate to visualization page. */
   handleAddSheet: (event: React.MouseEvent) => void;
-  /** Open the context menu for a sheet. */
-  handleContextMenu: (event: React.MouseEvent, sheetId: string) => void;
+  /** Create a new dashboard and navigate to visualization page. */
+  handleAddDashboard: (event: React.MouseEvent) => void;
+  /** Open the context menu for a sheet or dashboard tab. */
+  handleContextMenu: (event: React.MouseEvent, tabId: string, kind?: TabKind) => void;
   /** Open the rename dialog from the context menu. */
   handleRenameClick: () => void;
   /** Confirm the rename operation. */
   handleRenameConfirm: () => void;
   /** Duplicate the context-menu sheet. */
   handleDuplicateClick: () => void;
-  /** Delete the context-menu sheet (protected: last sheet). */
+  /** Delete the context-menu sheet (protected: last sheet) or dashboard. */
   handleDeleteClick: () => void;
 }
 
@@ -69,8 +83,8 @@ export interface UseSheetManagementReturn {
  * Extracted responsibilities:
  * - Context menu (open, close)
  * - Rename dialog (open, confirm, close)
- * - Tab switching (datasources vs sheet)
- * - Sheet CRUD actions (add, duplicate, delete)
+ * - Tab switching (datasources, sheet or dashboard)
+ * - Sheet CRUD actions (add, duplicate, delete) and dashboard add, rename, delete
  */
 export function useSheetManagement(
   options: SheetManagementOptions,
@@ -82,6 +96,11 @@ export function useSheetManagement(
     removeSheet,
     setActiveSheet,
     sheets,
+    addDashboard,
+    renameDashboard,
+    removeDashboard,
+    setActiveDashboard,
+    dashboards,
     navigate,
     isVisualizationPage,
   } = options;
@@ -94,17 +113,17 @@ export function useSheetManagement(
   }, []);
 
   const openSheetMenu = useCallback(
-    (sheetId: string, mouseX: number, mouseY: number) => {
-      setContextMenu({ mouseX, mouseY, sheetId });
+    (tabId: string, mouseX: number, mouseY: number, kind: TabKind = 'sheet') => {
+      setContextMenu({ mouseX, mouseY, tabId, kind });
     },
     [],
   );
 
   const handleContextMenu = useCallback(
-    (event: React.MouseEvent, sheetId: string) => {
+    (event: React.MouseEvent, tabId: string, kind: TabKind = 'sheet') => {
       event.preventDefault();
       event.stopPropagation();
-      openSheetMenu(sheetId, event.clientX - 2, event.clientY - 4);
+      openSheetMenu(tabId, event.clientX - 2, event.clientY - 4, kind);
     },
     [openSheetMenu],
   );
@@ -112,65 +131,75 @@ export function useSheetManagement(
   // --- Rename dialog state ---
   const [renameDialog, setRenameDialog] = useState<RenameDialogState>({
     open: false,
-    sheetId: '',
+    tabId: '',
+    kind: 'sheet',
     currentName: '',
   });
 
   const [newName, setNewName] = useState('');
 
   const closeRenameDialog = useCallback(() => {
-    setRenameDialog({ open: false, sheetId: '', currentName: '' });
+    setRenameDialog({ open: false, tabId: '', kind: 'sheet', currentName: '' });
     setNewName('');
   }, []);
 
   const handleRenameClick = useCallback(() => {
     if (!contextMenu) return;
-    const sheet = sheets.find((s) => s.id === contextMenu.sheetId);
-    if (sheet) {
-      setNewName(sheet.name);
+    const items: Array<{ id: string; name: string }> = contextMenu.kind === 'dashboard' ? dashboards : sheets;
+    const item = items.find((candidate) => candidate.id === contextMenu.tabId);
+    if (item) {
+      setNewName(item.name);
       setRenameDialog({
         open: true,
-        sheetId: contextMenu.sheetId,
-        currentName: sheet.name,
+        tabId: contextMenu.tabId,
+        kind: contextMenu.kind,
+        currentName: item.name,
       });
     }
     closeContextMenu();
-  }, [contextMenu, sheets, closeContextMenu]);
+  }, [contextMenu, sheets, dashboards, closeContextMenu]);
 
   const handleRenameConfirm = useCallback(() => {
-    if (newName.trim() && renameDialog.sheetId) {
-      renameSheet(renameDialog.sheetId, newName.trim());
+    if (newName.trim() && renameDialog.tabId) {
+      const rename = renameDialog.kind === 'dashboard' ? renameDashboard : renameSheet;
+      rename(renameDialog.tabId, newName.trim());
     }
     closeRenameDialog();
-  }, [newName, renameDialog.sheetId, renameSheet, closeRenameDialog]);
+  }, [newName, renameDialog.tabId, renameDialog.kind, renameSheet, renameDashboard, closeRenameDialog]);
 
   const handleDuplicateClick = useCallback(() => {
-    if (contextMenu) {
-      duplicateSheet(contextMenu.sheetId);
+    if (contextMenu?.kind === 'sheet') {
+      duplicateSheet(contextMenu.tabId);
     }
     closeContextMenu();
   }, [contextMenu, duplicateSheet, closeContextMenu]);
 
   const handleDeleteClick = useCallback(() => {
-    if (contextMenu && sheets.length > 1) {
-      removeSheet(contextMenu.sheetId);
+    if (contextMenu?.kind === 'dashboard') {
+      removeDashboard(contextMenu.tabId);
+    } else if (contextMenu && sheets.length > 1) {
+      removeSheet(contextMenu.tabId);
     }
     closeContextMenu();
-  }, [contextMenu, sheets.length, removeSheet, closeContextMenu]);
+  }, [contextMenu, sheets.length, removeSheet, removeDashboard, closeContextMenu]);
 
   // --- Tab switching ---
   const handleTabChange = useCallback(
     (_event: React.SyntheticEvent, newValue: string) => {
       if (newValue === 'datasources') {
         navigate('/');
+        return;
+      }
+      if (dashboards.some((dashboard) => dashboard.id === newValue)) {
+        setActiveDashboard(newValue);
       } else {
         setActiveSheet(newValue);
-        if (!isVisualizationPage) {
-          navigate('/visualize');
-        }
+      }
+      if (!isVisualizationPage) {
+        navigate('/visualize');
       }
     },
-    [navigate, setActiveSheet, isVisualizationPage],
+    [navigate, setActiveSheet, setActiveDashboard, dashboards, isVisualizationPage],
   );
 
   const handleAddSheet = useCallback(
@@ -184,6 +213,17 @@ export function useSheetManagement(
     [addSheet, isVisualizationPage, navigate],
   );
 
+  const handleAddDashboard = useCallback(
+    (event: React.MouseEvent) => {
+      event.stopPropagation();
+      addDashboard();
+      if (!isVisualizationPage) {
+        navigate('/visualize');
+      }
+    },
+    [addDashboard, isVisualizationPage, navigate],
+  );
+
   return {
     contextMenu,
     openSheetMenu,
@@ -194,6 +234,7 @@ export function useSheetManagement(
     closeRenameDialog,
     handleTabChange,
     handleAddSheet,
+    handleAddDashboard,
     handleContextMenu,
     handleRenameClick,
     handleRenameConfirm,

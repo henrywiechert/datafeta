@@ -4,8 +4,10 @@ import {
   exportConfiguration,
   reconstructConnectionDetails,
   sanitizeConnectionDetails,
+  validateConfiguration,
 } from './configurationService';
 import { Sheet } from '../types/sheet';
+import { Dashboard } from '../types/dashboard';
 import { VirtualColumnDefinition } from '../types/virtualColumn';
 
 // exportConfiguration only reads `sheet.visualizationState.globalChartType`, so
@@ -60,6 +62,67 @@ describe('exportConfiguration virtual columns', () => {
 
     expect(config.dataSource?.selectedTable).toBe('tbl');
     expect(config.dataSource?.virtualColumns).toEqual(virtualColumns);
+  });
+});
+
+describe('dashboards in saved configurations', () => {
+  const dashboard: Dashboard = {
+    id: 'd1',
+    name: 'Dashboard 1',
+    root: { type: 'tile', id: 't1', sheetId: 'sheet-1' },
+    createdAt: 1,
+    lastModified: 1,
+  };
+  const exportWith = (dashboards?: Dashboard[], activeDashboardId?: string | null) =>
+    exportConfiguration(
+      [makeSheet()], 'sheet-1', 2, null, '', '',
+      undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined,
+      dashboards, activeDashboardId,
+    );
+
+  test('writes the dashboards and the open one', () => {
+    const config = exportWith([dashboard], 'd1');
+    expect(config.dashboards).toEqual([dashboard]);
+    expect(config.activeDashboardId).toBe('d1');
+  });
+
+  test('leaves both out when there are no dashboards', () => {
+    const config = exportWith([], null);
+    expect(config).not.toHaveProperty('dashboards');
+    expect(config).not.toHaveProperty('activeDashboardId');
+  });
+
+  test('a saved configuration with dashboards validates', () => {
+    const config = JSON.parse(JSON.stringify(exportWith([dashboard], 'd1')));
+    expect(validateConfiguration(config).dashboards).toEqual([dashboard]);
+  });
+
+  test('a dashboard with a filter panel round-trips as version 1.2.0', () => {
+    const withPanel: Dashboard = {
+      ...dashboard,
+      root: {
+        type: 'split',
+        id: 's',
+        orientation: 'horizontal',
+        children: [dashboard.root, { type: 'tile', id: 't2', sheetId: null, globalFilters: true }],
+        sizes: [70, 30],
+      },
+    };
+    const config = JSON.parse(JSON.stringify(exportWith([withPanel], 'd1')));
+    expect(config.version).toBe('1.2.0');
+    expect(validateConfiguration(config).dashboards).toEqual([withPanel]);
+  });
+
+  test('a 1.0.0 file without dashboards still validates', () => {
+    const config = JSON.parse(JSON.stringify(exportWith()));
+    config.version = '1.0.0';
+    expect(validateConfiguration(config).dashboards).toBeUndefined();
+  });
+
+  test('rejects a malformed dashboard', () => {
+    const config = JSON.parse(JSON.stringify(exportWith([dashboard])));
+    config.dashboards[0].root = { type: 'tile' };
+    expect(() => validateConfiguration(config)).toThrow('Invalid dashboard at index 0');
   });
 });
 

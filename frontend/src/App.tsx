@@ -5,6 +5,7 @@ import { Tabs, Tab, Box, IconButton, Tooltip, Menu, MenuItem, Dialog, DialogTitl
 import AddIcon from '@mui/icons-material/Add';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import ShareIcon from '@mui/icons-material/Share';
+import SpaceDashboardIcon from '@mui/icons-material/SpaceDashboard';
 import { SheetProvider, useSheetContext } from './contexts/SheetContext';
 import { useDataSource } from './contexts/DataSourceContext';
 import { useConnection } from './contexts/ConnectionContext';
@@ -37,6 +38,7 @@ import './App.css';
 
 const DataSourceSelectionPage = lazy(() => import('./pages/DataSourceSelectionPage'));
 const VisualizationPage = lazy(() => import('./pages/VisualizationPage'));
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 
 function AppContent() {
   const location = useLocation();
@@ -47,7 +49,20 @@ function AppContent() {
   const isDataSourcePage = location.pathname === '/';
   const isVisualizationPage = location.pathname.startsWith('/visualize');
   
-  const { state, setActiveSheet, addSheet, renameSheet, duplicateSheet, removeSheet, resetWorkspace, dispatch: sheetDispatch } = useSheetContext();
+  const {
+    state,
+    setActiveSheet,
+    addSheet,
+    renameSheet,
+    duplicateSheet,
+    removeSheet,
+    resetWorkspace,
+    addDashboard,
+    renameDashboard,
+    removeDashboard,
+    setActiveDashboard,
+    dispatch: sheetDispatch,
+  } = useSheetContext();
   const {
     dataSource,
     setSelectedDatabase,
@@ -93,6 +108,11 @@ function AppContent() {
     removeSheet,
     setActiveSheet,
     sheets: state.sheets,
+    addDashboard,
+    renameDashboard,
+    removeDashboard,
+    setActiveDashboard,
+    dashboards: state.dashboards,
     navigate,
     isVisualizationPage,
   });
@@ -108,6 +128,7 @@ function AppContent() {
     closeRenameDialog,
     handleTabChange,
     handleAddSheet,
+    handleAddDashboard,
     handleContextMenu,
     handleRenameClick,
     handleRenameConfirm,
@@ -125,6 +146,7 @@ function AppContent() {
   const [showSnapshotGallery, setShowSnapshotGallery] = useState(false);
   const [showSaveAs, setShowSaveAs] = useState(false);
   const [showShare, setShowShare] = useState(false);
+  const [addMenuAnchor, setAddMenuAnchor] = useState<HTMLElement | null>(null);
 
   // Identity of the snapshot open in the workspace, so "Save" can update it in
   // place instead of making the user re-pick it in the gallery.
@@ -240,6 +262,8 @@ function AppContent() {
       dataSource.sessionFilterFields,
       dataSource.sessionAppliedFilterConfigurations,
       dataSource.customRelationships,
+      state.dashboards,
+      state.activeDashboardId,
     );
   };
 
@@ -263,6 +287,8 @@ function AppContent() {
     state.sheets,
     state.activeSheetId,
     state.nextSheetNumber,
+    state.dashboards,
+    state.activeDashboardId,
     connectionDetails,
     dataSource.selectedDatabase,
     dataSource.selectedTable,
@@ -564,6 +590,12 @@ function AppContent() {
         setActiveSheet(config.activeSheetId);
       }
 
+      // Restore dashboards (none in files before 1.1.0); opens the saved one if it was active
+      sheetDispatch({
+        type: 'LOAD_DASHBOARDS',
+        payload: { dashboards: config.dashboards ?? [], activeDashboardId: config.activeDashboardId },
+      });
+
       // Restore session (global) filters if present
       if (config.sessionFilters && config.sessionFilters.fields.length > 0) {
         restoreSessionFilters(config.sessionFilters.fields, config.sessionFilters.configurations);
@@ -696,9 +728,35 @@ function AppContent() {
     }
   };
 
-  // Determine current tab value
-  const currentTab = isDataSourcePage ? 'datasources' : state.activeSheetId;
+  // Determine current tab value: an open dashboard is shown instead of the active sheet
+  const currentTab = isDataSourcePage ? 'datasources' : (state.activeDashboardId ?? state.activeSheetId);
   const activeSheet = state.sheets.find((sheet) => sheet.id === state.activeSheetId) ?? null;
+  const activeDashboard = state.dashboards.find((dashboard) => dashboard.id === state.activeDashboardId) ?? null;
+  const activeTab = activeDashboard
+    ? { id: activeDashboard.id, name: activeDashboard.name, kind: 'dashboard' as const }
+    : activeSheet && { id: activeSheet.id, name: activeSheet.name, kind: 'sheet' as const };
+  // Kept while the menu fades out, after contextMenu is already null.
+  const contextMenuKindRef = React.useRef<'sheet' | 'dashboard'>('sheet');
+  if (contextMenu) contextMenuKindRef.current = contextMenu.kind;
+  const contextMenuKind = contextMenuKindRef.current;
+
+  const tabMenuProps = (tabId: string, kind: 'sheet' | 'dashboard') => ({
+    onContextMenu: (event: React.MouseEvent) => handleContextMenu(event, tabId, kind),
+    onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => {
+      if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+        event.preventDefault();
+        event.stopPropagation();
+        const rect = event.currentTarget.getBoundingClientRect();
+        openSheetMenu(tabId, rect.left, rect.bottom, kind);
+      }
+    },
+  });
+  const tabSx = {
+    '&.Mui-selected': {
+      fontWeight: 600,
+    },
+    textTransform: 'none',
+  } as const;
 
   const fileMenu = (
     <SaveLoadMenu
@@ -724,9 +782,11 @@ function AppContent() {
             <Route
               path="/visualize"
               element={
-                isConnected
-                  ? <VisualizationPage fileMenu={fileMenu} />
-                  : <Navigate to="/" replace />
+                !isConnected
+                  ? <Navigate to="/" replace />
+                  : activeDashboard
+                    ? <DashboardPage dashboard={activeDashboard} fileMenu={fileMenu} />
+                    : <VisualizationPage fileMenu={fileMenu} />
               }
             />
             <Route path="*" element={<Navigate to="/" replace />} />
@@ -762,31 +822,29 @@ function AppContent() {
               key={sheet.id}
               value={sheet.id}
               label={sheet.name}
-              onContextMenu={(event) => handleContextMenu(event, sheet.id)}
-              onKeyDown={(event) => {
-                if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  const rect = event.currentTarget.getBoundingClientRect();
-                  openSheetMenu(sheet.id, rect.left, rect.bottom);
-                }
-              }}
-              sx={{
-                '&.Mui-selected': {
-                  fontWeight: 600,
-                },
-                textTransform: 'none',
-              }}
+              {...tabMenuProps(sheet.id, 'sheet')}
+              sx={tabSx}
+            />
+          ))}
+          {state.dashboards.map((dashboard) => (
+            <Tab
+              key={dashboard.id}
+              value={dashboard.id}
+              label={dashboard.name}
+              icon={<SpaceDashboardIcon fontSize="small" />}
+              iconPosition="start"
+              {...tabMenuProps(dashboard.id, 'dashboard')}
+              sx={tabSx}
             />
           ))}
         </Tabs>
-        {activeSheet && currentTab !== 'datasources' && (
-          <Tooltip title={`Sheet actions for ${activeSheet.name}`}>
+        {activeTab && currentTab !== 'datasources' && (
+          <Tooltip title={`${activeTab.kind === 'dashboard' ? 'Dashboard' : 'Sheet'} actions for ${activeTab.name}`}>
             <IconButton
-              aria-label={`Sheet actions for ${activeSheet.name}`}
+              aria-label={`${activeTab.kind === 'dashboard' ? 'Dashboard' : 'Sheet'} actions for ${activeTab.name}`}
               onClick={(event) => {
                 const rect = event.currentTarget.getBoundingClientRect();
-                openSheetMenu(activeSheet.id, rect.left, rect.bottom);
+                openSheetMenu(activeTab.id, rect.left, rect.bottom, activeTab.kind);
               }}
               size="small"
               sx={{ ml: 0.5 }}
@@ -795,9 +853,10 @@ function AppContent() {
             </IconButton>
           </Tooltip>
         )}
-        <Tooltip title="Add new sheet">
+        <Tooltip title="Add sheet or dashboard">
           <IconButton 
-            onClick={handleAddSheet} 
+            aria-label="Add sheet or dashboard"
+            onClick={(event) => setAddMenuAnchor(event.currentTarget)}
             size="small" 
             sx={{ 
               ml: 0.5,
@@ -848,12 +907,42 @@ function AppContent() {
         }
       >
         <MenuItem onClick={handleRenameClick}>Rename</MenuItem>
-        <MenuItem onClick={handleDuplicateClick}>Duplicate</MenuItem>
+        {contextMenuKind === 'sheet' && (
+          <MenuItem onClick={handleDuplicateClick}>Duplicate</MenuItem>
+        )}
+        {contextMenuKind === 'sheet' ? (
+          <MenuItem
+            onClick={handleDeleteClick}
+            disabled={state.sheets.length === 1}
+          >
+            Delete {state.sheets.length === 1 && '(Last sheet)'}
+          </MenuItem>
+        ) : (
+          <MenuItem onClick={handleDeleteClick}>Delete</MenuItem>
+        )}
+      </Menu>
+
+      {/* Add menu */}
+      <Menu
+        open={addMenuAnchor !== null}
+        anchorEl={addMenuAnchor}
+        onClose={() => setAddMenuAnchor(null)}
+      >
         <MenuItem
-          onClick={handleDeleteClick}
-          disabled={state.sheets.length === 1}
+          onClick={(event) => {
+            setAddMenuAnchor(null);
+            handleAddSheet(event);
+          }}
         >
-          Delete {state.sheets.length === 1 && '(Last sheet)'}
+          New sheet
+        </MenuItem>
+        <MenuItem
+          onClick={(event) => {
+            setAddMenuAnchor(null);
+            handleAddDashboard(event);
+          }}
+        >
+          New dashboard
         </MenuItem>
       </Menu>
 
@@ -864,12 +953,12 @@ function AppContent() {
         maxWidth="sm"
         fullWidth
       >
-        <DialogTitle>Rename Sheet</DialogTitle>
+        <DialogTitle>{renameDialog.kind === 'dashboard' ? 'Rename Dashboard' : 'Rename Sheet'}</DialogTitle>
         <DialogContent>
           <TextField
             autoFocus
             margin="dense"
-            label="Sheet Name"
+            label={renameDialog.kind === 'dashboard' ? 'Dashboard Name' : 'Sheet Name'}
             fullWidth
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
@@ -879,7 +968,7 @@ function AppContent() {
                 handleRenameConfirm();
               }
             }}
-            placeholder="Enter sheet name"
+            placeholder={renameDialog.kind === 'dashboard' ? 'Enter dashboard name' : 'Enter sheet name'}
             sx={{ mt: 1 }}
           />
         </DialogContent>

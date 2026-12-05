@@ -18,7 +18,8 @@ export interface FilterControlsApi {
   updateFilterConfig: (fieldId: string, config: FilterConfig) => void;
   /** Commit one filter's config to the chart and re-query. */
   applyFilterConfig: (fieldId: string, config: FilterConfig) => void;
-  toggleFilterShown: (fieldId: string) => void;
+  /** Without it the cards have no hide button (a dashboard's panel shows every global filter). */
+  toggleFilterShown?: (fieldId: string) => void;
 }
 
 const FilterControlsContext = createContext<FilterControlsApi | null>(null);

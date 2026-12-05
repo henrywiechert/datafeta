@@ -87,6 +87,7 @@ const ShownFilterCard: React.FC<ShownFilterCardProps> = ({
 
   const displayName = getDisplayName(field);
   const title = isDisabled ? `${displayName} (disabled)` : displayName;
+  const { toggleFilterShown } = api;
 
   return (
     <div
@@ -104,15 +105,17 @@ const ShownFilterCard: React.FC<ShownFilterCardProps> = ({
         <span className={`${legendStyles.title} ${styles.title}`} title={title}>
           {title}
         </span>
-        <IconButton
-          size="small"
-          className={styles.hideButton}
-          aria-label={`Hide filter ${displayName}`}
-          title="Hide filter"
-          onClick={() => api.toggleFilterShown(fieldId)}
-        >
-          <CloseIcon sx={{ fontSize: 14 }} />
-        </IconButton>
+        {toggleFilterShown && (
+          <IconButton
+            size="small"
+            className={styles.hideButton}
+            aria-label={`Hide filter ${displayName}`}
+            title="Hide filter"
+            onClick={() => toggleFilterShown(fieldId)}
+          >
+            <CloseIcon sx={{ fontSize: 14 }} />
+          </IconButton>
+        )}
       </div>
       <div className={styles.body}>
         <FilterControl
