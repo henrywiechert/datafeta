@@ -29,7 +29,7 @@
     "apache-arrow": "^21.2.0",
     "dompurify": "^3.5.0",
     "marked": "^18.3.0",
-    "playwright": "^1.65.1",
+    "playwright": "^1.65.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-resizable-panels": "4.14.5",
