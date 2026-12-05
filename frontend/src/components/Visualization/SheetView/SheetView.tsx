@@ -17,11 +17,11 @@ import { useInitialQuery } from '../../../hooks/useInitialQuery';
 import { useSessionFilterRefresh } from '../../../hooks/useSessionFilterRefresh';
 import { useChartPipeline } from '../ChartArea/useChartPipeline';
 import { useChartActions } from '../ChartArea/hooks/useChartActions';
+import { Panel, Group as PanelGroup } from 'react-resizable-panels';
 import { ChartRenderer } from '../ChartArea/components';
-import { DEFAULT_LEGEND_WIDTH_PX } from '../ChartArea/chartColumnLayout';
 import { useCellSizeOverrides } from '../ChartGrid/hooks/useCellSizeOverrides';
 import ChartLegends from '../Legend/ChartLegends';
-import LegendStack from '../Legend/LegendStack';
+import LegendColumn from '../Legend/LegendColumn';
 import FacetLimitDialog from '../FacetLimitDialog';
 
 /** What a view offers to the header around it (e.g. a dashboard tile's). */
@@ -125,21 +125,23 @@ const SheetViewBody: React.FC<Pick<SheetViewProps, 'header'>> = ({ header }) => 
         onZoomReset: toolbar.onZoomReset,
       })}
       <div className={styles.content}>
-        <div className={styles.chart}>
-          <ChartRenderer {...renderer} cellSizeOverrides={cellSizeOverrides} />
-          {loading && (
-            <div className={styles.loading}>
-              <CircularProgress size={20} />
+        <PanelGroup orientation="horizontal">
+          <Panel style={{ overflow: 'hidden' }}>
+            <div className={styles.chart}>
+              <ChartRenderer {...renderer} cellSizeOverrides={cellSizeOverrides} />
+              {loading && (
+                <div className={styles.loading}>
+                  <CircularProgress size={20} />
+                </div>
+              )}
             </div>
-          )}
-        </div>
-        {showLegend && (
-          <div className={styles.legends} style={{ width: DEFAULT_LEGEND_WIDTH_PX }}>
-            <LegendStack>
+          </Panel>
+          {showLegend && (
+            <LegendColumn>
               <ChartLegends {...legends} />
-            </LegendStack>
-          </div>
-        )}
+            </LegendColumn>
+          )}
+        </PanelGroup>
       </div>
       <FacetLimitDialog
         open={facetLimit.warning !== null}

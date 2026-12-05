@@ -12,7 +12,7 @@ import { ChartRenderer, ChartControls, DebugPanel } from './components';
 import { useAppConfig } from '../../../contexts/AppConfigContext';
 import HeatmapSizeBar from './components/HeatmapSizeBar';
 import ChartLegends from '../Legend/ChartLegends';
-import LegendStack from '../Legend/LegendStack';
+import LegendColumn from '../Legend/LegendColumn';
 import ShownFilters from '../Filters/ShownFilters';
 import { Panel, Group as PanelGroup } from 'react-resizable-panels';
 import type { PanelImperativeHandle } from 'react-resizable-panels';
@@ -21,7 +21,6 @@ import { usePanelSplit } from '../../Layout/usePanelSplit';
 import {
   CHART_COLUMN_PANELS,
   DEFAULT_DEBUG_HEIGHT_PX,
-  DEFAULT_LEGEND_WIDTH_PX,
   PLOT_MIN_PX,
 } from './chartColumnLayout';
 import FacetLimitDialog from '../FacetLimitDialog';
@@ -128,22 +127,11 @@ const ChartArea: React.FC<ChartAreaProps> = ({
   const [initialDebugHeight] = useState(
     () => sheet?.panelLayout?.debugHeight ?? DEFAULT_DEBUG_HEIGHT_PX,
   );
-  const [initialLegendWidth] = useState(
-    () => sheet?.panelLayout?.legendWidth ?? DEFAULT_LEGEND_WIDTH_PX,
-  );
 
-  // The legend and debug drawer are Panels, so the group reports their size on
-  // every commit. Persist in pixels (matching the existing per-sheet fields)
-  // and guard against redundant dispatches.
-  const lastLegendWidthRef = useRef(initialLegendWidth);
+  // The debug drawer is a Panel, so the group reports its size on every
+  // commit. Persist in pixels (matching the existing per-sheet fields) and
+  // guard against redundant dispatches. The legend column persists its own.
   const lastDebugHeightRef = useRef(initialDebugHeight);
-  const persistLegendWidth = useCallback((width: number) => {
-    const rounded = Math.round(width);
-    if (rounded > 0 && rounded !== lastLegendWidthRef.current) {
-      lastLegendWidthRef.current = rounded;
-      updatePanelLayout({ legendWidth: rounded });
-    }
-  }, [updatePanelLayout]);
   const persistDebugHeight = useCallback((height: number) => {
     const rounded = Math.round(height);
     if (rounded > 0 && rounded !== lastDebugHeightRef.current) {
@@ -153,9 +141,7 @@ const ChartArea: React.FC<ChartAreaProps> = ({
   }, [updatePanelLayout]);
 
   const { isDebugOpen, toggleDebugView } = useDebugView();
-  const legendPanelRef = useRef<PanelImperativeHandle>(null);
   const debugPanelRef = useRef<PanelImperativeHandle>(null);
-  const legendSplit = usePanelSplit(legendPanelRef, CHART_COLUMN_PANELS.legend);
   const debugSplit = usePanelSplit(debugPanelRef, CHART_COLUMN_PANELS.debug);
   const { appConfig } = useAppConfig();
   const debugUiEnabled = appConfig.debugUiEnabled;
@@ -210,29 +196,10 @@ const ChartArea: React.FC<ChartAreaProps> = ({
                   </Panel>
 
                   {showSidePanel && (
-                    <SplitHandle
-                      inGroup
-                      orientation="vertical"
-                      panelSide="after"
-                      ariaLabel="Resize legend"
-                      getBounds={legendSplit.getBounds}
-                      onCommitPx={legendSplit.onCommitPx}
-                    />
-                  )}
-                  {showSidePanel && (
-                    <Panel
-                      panelRef={legendPanelRef}
-                      defaultSize={`${initialLegendWidth}px`}
-                      minSize={`${CHART_COLUMN_PANELS.legend.minPx}px`}
-                      maxSize={`${CHART_COLUMN_PANELS.legend.maxPercent}%`}
-                      style={{ overflow: 'hidden' }}
-                      onResize={(size) => persistLegendWidth(size.inPixels)}
-                    >
-                      <LegendStack>
-                        <ShownFilters />
-                        <ChartLegends {...legends} />
-                      </LegendStack>
-                    </Panel>
+                    <LegendColumn>
+                      <ShownFilters />
+                      <ChartLegends {...legends} />
+                    </LegendColumn>
                   )}
                 </PanelGroup>
               </div>

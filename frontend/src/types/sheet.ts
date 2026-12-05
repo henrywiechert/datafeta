@@ -170,8 +170,13 @@ export interface SheetPanelLayout {
   leftPanelCollapsed?: boolean;
   /** Middle (Properties) panel collapsed to its rail. */
   middlePanelCollapsed?: boolean;
-  /** Legend stack width in pixels. */
+  /**
+   * Legend stack width in pixels. Holds the last *expanded* width, so
+   * collapsing and expanding round-trips.
+   */
   legendWidth?: number;
+  /** Legend column collapsed to its rail. Shared by the editor and dashboard tiles. */
+  legendCollapsed?: boolean;
   /** Debug view height in pixels. */
   debugHeight?: number;
   /** User-dragged uniform facet cell size; only applies while the grid layout signature matches. */

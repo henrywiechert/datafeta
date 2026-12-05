@@ -11,7 +11,8 @@ Legend/
 ├── ChartLegends.tsx          # The legends of one chart (color, background, shape, line style)
 ├── LegendPanel.tsx           # Main legend component (with filter-from-legend support)
 ├── BackgroundLegendPanel.tsx  # Facet background colour legend
-├── LegendStack.tsx           # Resizable container for stacked legend panels
+├── LegendColumn.tsx          # Resizable, collapsible legend Panel + SplitHandle (editor and dashboard)
+├── LegendStack.tsx           # Scroll container for stacked legend panels
 │                             # (also holds the shown-filter cards, see Filters/ShownFilters.tsx)
 └── LegendPanel.module.css    # Scoped styles
 ```
@@ -132,7 +133,8 @@ colorField + queryResult + colorScheme + colorBias
 | Connection | Direction | Description |
 |------------|-----------|-------------|
 | `ChartLegends` | ← | Renders `LegendPanel` when the chart has a color field and rows; passes `onFilterAction` and `onHighlightChange` for discrete fields only. Its data comes from `useChartPipeline().legends` |
-| `ChartArea` | ← | Renders `ChartLegends` below the shown-filter cards inside the resizable `LegendStack` column |
+| `ChartArea` | ← | Renders `ChartLegends` below the shown-filter cards inside `LegendColumn` |
+| `SheetView` | ← | Renders `ChartLegends` inside `LegendColumn` (dashboard tiles) |
 | `colorSchemeUtils` | → | Uses `deriveColorScaleInfo()` to compute scale |
 | `colorSchemes.ts` | → | Imports `DEFAULT_CATEGORICAL_SCHEME` |
 | `fieldUtils` | → | Uses `getFieldDisplayName()` for header label |
@@ -166,11 +168,18 @@ colorField + queryResult + colorScheme + colorBias
 // In ChartArea.tsx
 const { legends } = useChartPipeline(fullscreenWrapperRef);
 ...
-<LegendStack>
+<LegendColumn>
   <ShownFilters />
   <ChartLegends {...legends} />
-</LegendStack>
+</LegendColumn>
 ```
+
+`LegendColumn` goes after the plot's `Panel` in a horizontal panel group. It
+can be resized with the handle and collapsed to a "Legend" rail (double-click
+the handle, its hover button, or the rail to expand). Width
+(`panelLayout.legendWidth`) and collapsed state (`panelLayout.legendCollapsed`)
+are stored per sheet, so the editor and a dashboard tile showing the same sheet
+share them.
 
 `ChartLegends` renders each legend only when its channel has a field and the
 query returned rows, and never in the raw-rows table view. The

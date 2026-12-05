@@ -108,7 +108,7 @@ The value rules both controls share live in `utils/filterValueKey.ts`: `sortFilt
 |--------|-------------|
 | Role | Cards for the filters a sheet shows next to its chart ("Show filter" in the chip menu) |
 | Data | `useFilterControls()` (`FilterControlsContext`), not props |
-| Placement | First child of `LegendStack` in `ChartArea`, above the legends |
+| Placement | First child of `LegendColumn` in `ChartArea`, above the legends |
 | State | Per-sheet `shownFilterIds` in `VisualizationState` (`TOGGLE_FILTER_SHOWN`), saved with the sheet, not undoable |
 
 A change in a card applies to the chart without the Apply button:
