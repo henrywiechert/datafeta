@@ -30,6 +30,10 @@
   box-sizing: border-box;
   border-bottom: 1px solid var(--df-border-subtle);
   background-color: var(--df-surface-panel);
+  /* The header is the drag handle that moves the tile; no panning on touch. */
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
 }
 
 .title {
@@ -55,6 +59,33 @@
   overflow: auto;
   padding: 12px;
   text-align: left;
+}
+
+/* Moving a tile: a layer over the page holds the cursor and keeps the charts
+   below from reacting; the boxes are placed in client coordinates. */
+.dragLayer {
+  position: fixed;
+  inset: 0;
+  z-index: 1600;
+  cursor: grabbing;
+}
+
+.dragSource,
+.dropLanding {
+  position: fixed;
+  box-sizing: border-box;
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.dragSource {
+  background-color: var(--df-surface-raised-scrim);
+}
+
+.dropLanding {
+  background-color: var(--df-accent-tint-strong);
+  border: 2px solid var(--df-border-accent-strong);
+  transition: left 80ms ease-out, top 80ms ease-out, width 80ms ease-out, height 80ms ease-out;
 }
 
 /* The filter panel's cards; columns are set inline from the legend width.

@@ -1,8 +1,8 @@
 # Dashboard feature — working log and plan
 
-**Status:** stage 1 ("Show filter") done and committed (`c0fa94b0`); stage 2 (explicit sheet identity) done and committed (`bc540d44`); stage 3 decided (option C, no code); stage 4 done and committed (`a09fb5a0`); stage 5 done and committed (`4ca102b4`); stage 6 split into 6a (done and committed, `6caf3d65`) and 6b (implemented 2026-12-05, not committed); stage 7 not planned in detail
+**Status:** stage 1 ("Show filter") done and committed (`c0fa94b0`); stage 2 (explicit sheet identity) done and committed (`bc540d44`); stage 3 decided (option C, no code); stage 4 done and committed (`a09fb5a0`); stage 5 done and committed (`4ca102b4`); stage 6 split into 6a (done and committed, `6caf3d65`) and 6b (done and committed, `1d5f4e50`); stage 6c (moving tiles by drag) implemented 2026-12-05, not committed; stage 7 not planned in detail
 **Last updated:** 2026-12-05
-**Branch:** `dashboard`, in step with `origin/dashboard` at `2ba61f9c` (a build fix after 6a, 2026-12-04). Henry does the commits and pushes.
+**Branch:** `dashboard`, in step with `origin/dashboard` at `1d5f4e50` (stage 6b, 2026-12-05). Henry does the commits and pushes.
 
 This file is the single place to track the dashboard effort across sessions:
 findings, options, decisions, open questions and, later, the plan. A new session
@@ -22,10 +22,11 @@ should read it top to bottom before doing anything, and update it before ending.
 
 ## Resume here
 
-**Where things stand (2026-12-05):** stages 1 to 6a are done, committed and
-pushed. Henry tried stage 6a after committing it: "it seems to work". Stage
-6b ([plan](#stage-6b-plan-global-filter-panels)) is implemented and verified
-in the working tree, not committed. A first 6b attempt by another model is
+**Where things stand (2026-12-05):** stages 1 to 6b are done, committed and
+pushed (6b: `1d5f4e50`). Henry tried stage 6a after committing it: "it seems
+to work". Stage 6c ([plan](#stage-6c-plan-rearranging-tiles-by-drag)), moving
+tiles by drag, is implemented and verified in the working tree, not
+committed. A first 6b attempt by another model is
 parked on the branch `dashboard-6b-astra-272k`; Henry restarted from
 `2ba61f9c`, and this effort does not build on that branch.
 
@@ -37,7 +38,8 @@ parked on the branch `dashboard-6b-astra-272k`; Henry restarted from
 | 4 Pipeline and chrome | `a09fb5a0` | `useChartPipeline`, `ChartLegends`; `ChartArea` is the editor chrome |
 | 5 Headless sheet view | `4ca102b4` | `SheetView`: one sheet's live chart outside the editor, own provider, remote-only |
 | 6a Dashboards with sheet tiles | `6caf3d65` | Dashboard tabs, split layout of live tiles, tile header controls, saved with the sheets |
-| 6b Global filter panel | not committed | One panel per dashboard with a card for every global filter; tiles re-query when an applied global filter they use changes |
+| 6b Global filter panel | `1d5f4e50` | One panel per dashboard with a card for every global filter; tiles re-query when an applied global filter they use changes |
+| 6c Moving tiles | not committed | Drag a tile by its header onto another tile (beside it or swap) or an outer edge (full width or height) |
 
 Stage 5 was first committed as `0c771eec` and then amended to `4ca102b4`; the
 amendment adds only this file's handoff edits. Stage 6 is split into 6a
@@ -50,8 +52,8 @@ slices.
 
 **Next steps, in order**
 
-1. Henry reviews stage 6b and commits it when ready. Then plan stage 7 (the
-   user manual, including the filter panel).
+1. Henry reviews stage 6c and commits it when ready. Then plan stage 7 (the
+   user manual, including the filter panel and moving tiles).
 2. The CI build failure found during 6b (CSS order, since 6a) is left alone:
    Henry thinks it is fixed upstream (2026-12-05). See
    [Found during stage 6b](#found-during-stage-6b-not-fixed).
@@ -278,6 +280,8 @@ Costs are rough guesses made before any detailed planning.
 | 2026-12-05 | A dashboard shows no cards for a sheet's own (local) filters: their controls stay in the sheet editor, and they still apply on the tile. Filter panels hold global filters only. Settles the open point of the [stage 6b outline](#stage-6b-outline-shown-filter-panels). |
 | 2026-12-05 | The half-cut top tick label (6a) and the exclusion gap in `filtersToHashKey` (found planning 6b) go to `todo.md`, outside the dashboard effort. |
 | 2026-12-05 | A dashboard filter panel always shows all global filters; there is no choice of cards. Supersedes "the user picks which, and a new panel starts with all of them" (2026-12-04). |
+| 2026-12-05 | Tiles can be rearranged by dragging a tile onto another tile (docking with drop zones), not free floating. No menu or keyboard moves for now. Becomes stage 6c. |
+| 2026-12-05 | Stage 6c plan agreed: dropping on a tile's center swaps the two tiles; bands along the dashboard's outer edges make a tile span the full width or height. |
 
 ### Consequences of these decisions
 
@@ -307,7 +311,7 @@ Costs are rough guesses made before any detailed planning.
 The three stage 6 questions (dashboard editing, viewport per tile, view-only)
 were answered on 2026-12-04; see [Decisions](#decisions).
 
-- None.
+- None. The stage 6c questions were answered on 2026-12-05.
 
 ---
 
@@ -324,7 +328,8 @@ detail yet. Each stage should be mergeable on its own and leave the app working.
 | 4 | Split `ChartArea` into pipeline (query and chart generation) and chrome (toolbar, legend split, debug, fullscreen) | Removes block 3 | done, committed 2026-12-03 as `a09fb5a0`; see plan below |
 | 5 | Headless sheet view: one stored sheet's chart outside the editor, with its own provider (decided 2026-12-04; originally "context-free pipeline"). Tiles query with `forceRemote` on (stage 3 decision) | The core of option B; removes blocks 5 and 8 | done, committed 2026-12-04 as `4ca102b4` (amended from `0c771eec`); see plan below |
 | 6a | Dashboards with sheet tiles: data model and saving, tab entry, split-panel layout, tiles with header controls (split from stage 6 on 2026-12-04) | The feature itself, without filter panels | done, committed 2026-12-04 as `6caf3d65`; see plan below |
-| 6b | Shown-filter panels on dashboards; tiles re-query when global filters change | Filtering across tiles | implemented and verified 2026-12-05, not committed; see plan below |
+| 6b | Shown-filter panels on dashboards; tiles re-query when global filters change | Filtering across tiles | done, committed 2026-12-05 as `1d5f4e50`; see plan below |
+| 6c | Rearranging tiles by dragging a tile onto another (docking), added 2026-12-05 | More layout freedom without free floating | implemented and verified 2026-12-05, not committed; see plan below |
 | – | View-only mode for shared dashboard links | Left out of stage 6 on 2026-12-04 | later, not planned |
 | 7 | User manual pages under `docs/` and updates to the frontend architecture docs | Keep docs current | agreed |
 
@@ -1405,7 +1410,7 @@ All under `frontend/src/` unless a full path is given.
 
 ## Stage 6b plan: global filter panels
 
-**Status:** implemented and verified 2026-12-05, not committed. Agreed by
+**Status:** done; committed by Henry on 2026-12-05 as `1d5f4e50`. Agreed by
 Henry the same day, including at most one panel per dashboard. Written from
 the outline above and the code at `2ba61f9c`. A first attempt by another model
 is parked on the branch `dashboard-6b-astra-272k` (Henry, 2026-12-05); this
@@ -1632,6 +1637,173 @@ All under `frontend/src/` unless a full path is given.
 
 ---
 
+## Stage 6c plan: rearranging tiles by drag
+
+**Status:** implemented and verified 2026-12-05 on top of `1d5f4e50`, not
+committed. Agreed the same day with both recommended answers (center drop
+swaps; outer edge bands). Henry asked for more freedom to reorder a
+dashboard, not free floating. Of the ideas offered (drag and dock, menu moves,
+swap through "Change sheet", layout templates) he chose drag and dock, without
+a menu fallback. Deviations from the design below:
+
+- The op's dashboard target is `targetId: null`, not the string
+  `'dashboard'`, so it cannot collide with a tile id.
+- `dropZoneAt` and `landingBox` live in `useTileDrag.ts` with the gesture,
+  not in `utils/dashboardLayout.ts`.
+- `DashboardLayout` keys each split's panel group by the split's id. A move
+  can put the same tiles into a new split (two tiles side by side dropped one
+  above the other); reusing the old group would keep its sizes and
+  orientation out of step with the stored layout. So reordering two tiles
+  remounts both, not only the moved one (browser step 2 below).
+- `moveTile` returns the layout unchanged when the tile already sits on that
+  side of the target, so such a drop does not rebuild the split.
+- The drag reads tile boxes as plain values: a `DOMRect`'s fields are
+  prototype getters that a spread drops. The first browser run drew the
+  landing area at the page corner for edge drops; the hook test's stub now
+  behaves like a `DOMRect` and failed against the old code.
+
+### Goal
+
+A tile is moved by dragging its header onto another tile, like docking in an
+IDE. While dragging, the tile under the pointer shows where the dragged tile
+would land: its left, right, top or bottom half (move there and split), or the
+whole tile (swap the two). Thin bands along the dashboard's outer edges move
+the tile to span the full width or height, for example a filter strip across
+the top. The layout stays a split tree; nothing floats.
+
+### Findings (checked 2026-12-05)
+
+- **The tree operations are almost there.** `splitTile` already inserts a new
+  empty tile beside a tile: it joins the parent split when that runs the same
+  way and halves the tile's share, and nests a new split otherwise.
+  `removeTile` (through `withoutTile`) already takes a tile out and collapses
+  a split left with one child. A move is "take out here, insert beside
+  there", with the moved node instead of a new empty tile.
+- **The app's drag gestures use pointer events.** `useSplitDrag` (behind
+  `SplitHandle`) listens on `window` for `pointermove`, `pointerup`,
+  `pointercancel` and `keydown` (Escape cancels), and keeps the cursor on an
+  overlay. Pointer events also work with touch, which HTML5 drag and drop
+  (used for field chips) does not; `SplitHandle` widens its hit area in tablet
+  mode for the same reason.
+- **Moving remounts.** A tile that changes its parent split is a new React
+  subtree, so it queries again and loses its undo history and viewport (the
+  6a known limit). A swap changes the sheet each of the two tiles shows, so
+  both remount too.
+- **Layout changes are not undoable** (6a decision); moves would not be
+  either.
+
+### Design
+
+| Piece | Change |
+|---|---|
+| Operation | New op `{ kind: 'move', tileId, target, side }`. `target` is a tile id or `'dashboard'`; `side` is `left`, `right`, `top`, `bottom` or `center`. Edge: take the tile out (as `removeTile`, without leaving an empty tile), then insert it beside the target: into the target's split when that runs the same way, else in a new split with the target; the moved tile takes half of the target's space. For `'dashboard'` the target is the whole layout, so the tile spans the full width or height. Center: the two tiles exchange what they show (sheet, filter panel or nothing); their places and sizes stay. Dropping a tile on itself, or moving the only tile, changes nothing. |
+| Tree helpers | `splitTile` becomes a call to a new `insertBeside(root, targetId, node, orientation, before)`, so splitting and moving share one insertion rule. New `moveTile` and `swapTiles` in `utils/dashboardLayout.ts`, plus a pure `dropZoneAt(rect, x, y)` that picks the side from the pointer position: an edge when the pointer is in the outer 30 % of the tile on that axis, else the center. |
+| Gesture | New `components/Dashboard/useTileDrag.ts`, modelled on `useSplitDrag`: a pointer-down on a tile header (not on its buttons) starts a drag after the pointer moves 5 px. During the drag, `window` listeners find the tile under the pointer (`data-tile-id` on each tile, `elementFromPoint`) or an outer band of the layout, and work out the side. Pointer-up applies the move; Escape, `pointercancel` or a drop elsewhere cancels. |
+| Feedback | `DashboardLayout` renders one overlay: a translucent highlight of the area the tile would take (half of the target tile, the whole tile for a swap, or half of the dashboard for an outer band), the dragged tile dimmed, and a grabbing cursor on a full-page layer, as the split drag does. The tile header shows a grab cursor on hover. |
+| Tiles | `DashboardTile` passes the header's pointer-down to the gesture and puts `data-tile-id` on the tile. Every kind of tile can be dragged: sheet tiles, the filter panel and empty tiles. |
+| Docs | `Dashboard.md` (moving tiles), the plan. The user manual: stage 7. |
+
+Decided here, for review with the plan:
+
+- **No keyboard way to move a tile** (Henry chose drag only). Menu moves can
+  follow later.
+- **No undo for moves**, like the other layout changes.
+- **Remount on move** stays a known limit, as in 6a.
+
+### Expected blast radius
+
+One new source file (`useTileDrag.ts`) and its test. Changed:
+`types/dashboard.ts`, `utils/dashboardLayout.ts` (and its test),
+`DashboardLayout.tsx`, `DashboardTile.tsx`, `Dashboard.module.css`,
+`Dashboard.md`. No change outside `components/Dashboard`, the layout helpers
+and the dashboard types. No backend change.
+
+### Verification
+
+- Type-check, lint, the full frontend suite.
+- Kept tests: `moveTile` for each side into a split running the same way and
+  across (nesting), a move that collapses its old split, the outer bands, a
+  swap, the no-ops; `splitTile` unchanged through `insertBeside` (existing
+  tests); `dropZoneAt` at the edges and in the center.
+- Browser check with Playwright (real mouse, so real pointer events) on the
+  6b setup (sheet 1, sheet 2, filter panel):
+  1. Drag the filter panel onto the top band: it spans the full width above
+     the two sheets; the stored layout matches.
+  2. Drag sheet 2 onto the left half of sheet 1: sheet 2 is left of sheet 1;
+     only sheet 2 queries.
+  3. Drag sheet 1 onto the center of the filter panel: they swap places.
+  4. Escape during a drag, and a drop on the dragged tile itself: nothing
+     changes, no query.
+  5. A click on a header button (Undo, menu) does not start a drag.
+  6. Reload the stored layout (browser storage test) and export: the moved
+     layout is kept.
+- Editor regression: the stage 4 comparison script (the editor is not
+  touched, so this only guards the shared CSS order).
+
+### Questions for Henry (stage 6c)
+
+1. **Dropping on the center of a tile.** *Answered 2026-12-05: swap the two
+   tiles.*
+2. **The dashboard's outer edges.** *Answered 2026-12-05: thin bands along the
+   outer edges make the tile span the full width or height.*
+
+### Not in this stage
+
+- Menu or keyboard moves, dragging sheet tabs from the bottom bar onto a
+  dashboard, keeping a moved tile mounted, undo for layout changes.
+
+### Verification of stage 6c (2026-12-05)
+
+- `npx tsc --noEmit -p tsconfig.json`: exit 0. ESLint on every changed and
+  new TypeScript file: clean.
+- Full frontend suite: 186 suites, 1902 tests pass (before: 185 and 1869).
+  New and kept: `components/Dashboard/useTileDrag.test.ts` (drop zones, the
+  landing area, a drop beside a tile, an outer band, the 5 px threshold, a
+  press on a header button, a drop on the tile itself, Escape). Extended:
+  `utils/dashboardLayout.test.ts` (moves into a split running the same way
+  and across, a move that collapses its old split, every side of a lone
+  neighbour, outer edges, a swap, seven no-ops, the op; the existing
+  `splitTile` tests pass through `insertBeside`).
+- `CI=true npm run build`: the same five pre-existing CSS order conflicts
+  around `ContextMenu.module.css` as at `2ba61f9c`; 6c adds none.
+- Browser check with Playwright and the real mouse
+  (`/tmp/stage2-check/s6c/check.js`) against a dev server of this tree.
+  Start: sheet 1 | (sheet 2 over the filter panel), `region` global.
+  1. Filter panel onto the top band: the landing area was the top half of
+     the dashboard and the dragged panel was dimmed under a grabbing cursor.
+     The panel then spanned the full width (1592 px) above sheet 1 | sheet 2;
+     stored `v[FILTERS, h[Sheet 1, Sheet 2]]`. Both sheet tiles queried once
+     (remount).
+  2. Sheet 2 onto the left 12 % of sheet 1: landing area sheet 1's left half;
+     stored `v[FILTERS, h[Sheet 2, Sheet 1]]`; both tiles queried once (the
+     new split remounts both, see above).
+  3. Sheet 1 onto the center of the filter panel: landing area the whole
+     panel; they swapped (`v[Sheet 1, h[Sheet 2, FILTERS]]`); sheet 1 queried
+     once.
+  4. Escape during a drag: the layer went away, no change, no request. A drop
+     on the dragged tile itself: no landing area, no change, no request.
+  5. A click on a header's menu button opened the menu (Split right, Split
+     below, Remove tile) and started no drag.
+  6. Export and load: the moved layout came back, both tiles queried.
+  - Console: only the known kinds (the Tooltip ref warning and 404s).
+- Editor regression: `stage4check6.js` on this tree against the run on the
+  6b tree (`1d5f4e50`'s code): all 14 steps and the stored sheets identical,
+  8 console errors on both.
+
+### Files of stage 6c
+
+All under `frontend/src/` unless a full path is given.
+
+| Area | Files |
+|---|---|
+| New | `components/Dashboard/useTileDrag.ts` |
+| Types and tree | `types/dashboard.ts`, `types/index.ts`, `utils/dashboardLayout.ts` |
+| Dashboard | `components/Dashboard/DashboardLayout.tsx`, `DashboardTile.tsx`, `Dashboard.module.css` |
+| Tests (kept) | `components/Dashboard/useTileDrag.test.ts`, `utils/dashboardLayout.test.ts` |
+| Docs | `components/Dashboard/Dashboard.md`, `doc/plans/dashboard.md` (repository root) |
+
+---
+
 ## Session log
 
 | Date | Summary |
@@ -1650,4 +1822,5 @@ All under `frontend/src/` unless a full path is given.
 | 2026-12-04 | Found stage 5 amended to `4ca102b4` (adds only this file's handoff edits; still not pushed) and updated the status lines. Henry answered the three stage 6 questions and three more: tile header menu for editing, viewport owned by the tile, no view-only in stage 6, global-only filter panels with local filters always applying, Undo/Redo, Reset zoom and Open in editor on tiles, and stage 6 split into 6a and 6b. Recorded them as decisions. Explored what a dashboard needs (metadata loading outside the editor, global-filter re-query, undo, saving, the panel library's `Workspace`) and wrote the stage 6a plan with four questions, plus an outline of 6b. Nothing implemented. Next: see [Resume here](#resume-here). |
 | 2026-12-04 | Henry agreed to stage 6a (own split tree, stored in `SheetContext`, one step) and said frontend tests are wanted and kept; the old backend-only rule is outdated. Implemented 6a; deviations: layout changes are operations applied to the latest tree, sizes saved by comparison, 8 px padding in the view. Verified by type-check, lint, the full suite with three kept test files (183 suites, 1853 tests), a 9-step Playwright check run twice plus a control run for the dashboard's metadata loading, and the stage 4 editor comparison against `4ca102b4`, identical. The two-thirds tile height of stage 5 did not occur. Found a half-cut top tick label that the editor shows too. Not committed. Next: see [Resume here](#resume-here). |
 | 2026-12-04 | Handoff before a chat switch. Found stage 6a committed and pushed (`6caf3d65`, branch in step with `origin/dashboard`); Henry reports it seems to work. Updated the status lines and "Resume here" (next: plan 6b; two small questions still open). No code change. Next: see [Resume here](#resume-here). |
-| 2026-12-05 | Henry parked a 6b attempt by another model on the branch `dashboard-6b-astra-272k` and restarted from `2ba61f9c` (6a plus a build fix, pushed); this session ignores that branch. Found the backend-only test rule removed in the working tree. Explored how tiles re-query, how the stage 1 cards are wired and where global filter value lists come from, and wrote the stage 6b plan with three questions. Found a likely pre-existing gap in `filtersToHashKey` (exclusions not in the key). Henry answered two: local filter cards stay in the editor; the tick label and the exclusion gap went to `todo.md`. He asked why a new global filter would appear "in every panel" when all panels share the same global filters; they do, and Henry chose the simpler variant: a panel shows all global filters, with no choice of cards. Reworked the design for it (a `globalFilters` flag on the tile, at most one panel per dashboard, the card's hide button made optional). Henry approved the plan ("+"). Implemented 6b as designed; deviations: the panel component is only the body, and `DashboardTile`'s import order keeps the CSS order the editor uses. Verified by type-check, lint, the full suite with two new and two extended test files (185 suites, 1869 tests), a 10-step Playwright check of the panel and live tiles, and the stage 4 editor comparison against `2ba61f9c`, identical. Found that `CI=true npm run build` fails at `2ba61f9c` already (CSS order, since 6a); 6b adds no conflict. Henry thinks it is fixed upstream and leaves it. Not committed. Next: see [Resume here](#resume-here). |
+| 2026-12-05 | Henry parked a 6b attempt by another model on the branch `dashboard-6b-astra-272k` and restarted from `2ba61f9c` (6a plus a build fix, pushed); this session ignores that branch. Found the backend-only test rule removed in the working tree. Explored how tiles re-query, how the stage 1 cards are wired and where global filter value lists come from, and wrote the stage 6b plan with three questions. Found a likely pre-existing gap in `filtersToHashKey` (exclusions not in the key). Henry answered two: local filter cards stay in the editor; the tick label and the exclusion gap went to `todo.md`. He asked why a new global filter would appear "in every panel" when all panels share the same global filters; they do, and Henry chose the simpler variant: a panel shows all global filters, with no choice of cards. Reworked the design for it (a `globalFilters` flag on the tile, at most one panel per dashboard, the card's hide button made optional). Henry approved the plan ("+"). Implemented 6b as designed; deviations: the panel component is only the body, and `DashboardTile`'s import order keeps the CSS order the editor uses. Verified by type-check, lint, the full suite with two new and two extended test files (185 suites, 1869 tests), a 10-step Playwright check of the panel and live tiles, and the stage 4 editor comparison against `2ba61f9c`, identical. Found that `CI=true npm run build` fails at `2ba61f9c` already (CSS order, since 6a); 6b adds no conflict. Henry thinks it is fixed upstream and leaves it. Not committed. Later Henry asked for more freedom to reorder tiles, not free floating; of four ideas he chose drag and dock. Wrote the stage 6c plan with two questions (center drop swaps; outer edge bands). Nothing of 6c implemented. Next: see [Resume here](#resume-here). |
+| 2026-12-05 | Found 6b committed and pushed (`1d5f4e50`, including the rule edit). Henry took the recommended 6c answers. Implemented 6c: the `move` op with `insertBeside` shared with splitting, `swapTiles`, `useTileDrag` with drop zones and outer bands, the drag feedback layer, the header as drag handle. Deviations: `targetId: null` for the dashboard, zone helpers in the hook, split groups keyed by split id, no-op detection. The first browser run drew edge landing areas at the page corner (a spread `DOMRect`); fixed, with a test stub that fails against the old code. Verified by type-check, lint, the full suite (186 suites, 1902 tests), the CI build (no new conflict), a 6-step Playwright drag check and the stage 4 editor comparison, identical. Not committed. Next: see [Resume here](#resume-here). |

@@ -35,6 +35,8 @@ export interface DashboardTileActions {
   canShowGlobalFilters: boolean;
   apply: (op: DashboardLayoutOp) => void;
   openInEditor: (sheetId: string) => void;
+  /** The header's pointer-down: dragging a tile onto another moves it. */
+  startTileDrag: (event: React.PointerEvent, tileId: string) => void;
 }
 
 interface DashboardTileProps {
@@ -53,7 +55,7 @@ const DashboardTile: React.FC<DashboardTileProps> = ({ tile, actions }) => {
 
   if (tile.globalFilters) {
     return (
-      <div className={styles.tile}>
+      <div className={styles.tile} data-tile-id={tile.id}>
         <TileHeader title={GLOBAL_FILTERS_TITLE} tile={tile} actions={actions} />
         <DashboardFilterPanel />
       </div>
@@ -62,7 +64,7 @@ const DashboardTile: React.FC<DashboardTileProps> = ({ tile, actions }) => {
 
   if (!sheet) {
     return (
-      <div className={styles.tile}>
+      <div className={styles.tile} data-tile-id={tile.id}>
         <TileHeader title="Empty tile" tile={tile} actions={actions} />
         <div className={styles.picker}>
           {actions.availableSheets.length > 0 ? (
@@ -102,7 +104,7 @@ const DashboardTile: React.FC<DashboardTileProps> = ({ tile, actions }) => {
   }
 
   return (
-    <div className={styles.tile}>
+    <div className={styles.tile} data-tile-id={tile.id}>
       <SheetView
         sheetId={sheet.id}
         header={(controls) => (
@@ -122,7 +124,7 @@ interface TileHeaderProps {
 }
 
 const TileHeader: React.FC<TileHeaderProps> = ({ title, tile, actions, controls }) => (
-  <div className={styles.header}>
+  <div className={styles.header} onPointerDown={(event) => actions.startTileDrag(event, tile.id)}>
     <span className={styles.title} title={title}>
       {title}
     </span>

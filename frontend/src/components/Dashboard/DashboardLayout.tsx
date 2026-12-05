@@ -1,11 +1,13 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React, { useCallback, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Panel, Group as PanelGroup } from 'react-resizable-panels';
 import type { Layout, LayoutChangedMeta, PanelImperativeHandle } from 'react-resizable-panels';
 import styles from './Dashboard.module.css';
 import SplitHandle from '../Layout/SplitHandle';
 import { PanelConstraints, usePanelSplit } from '../Layout/usePanelSplit';
 import DashboardTile, { DashboardTileActions } from './DashboardTile';
+import { Box, TileDragState, TileDropTarget, useTileDrag } from './useTileDrag';
 import { useSheetContext } from '../../contexts/SheetContext';
 import { Dashboard, DashboardLayoutOp, DashboardNode, DashboardSplitNode } from '../../types';
 import { hasGlobalFilterPanel, layoutSheetIds } from '../../utils/dashboardLayout';
@@ -20,10 +22,20 @@ interface DashboardLayoutProps {
   dashboard: Dashboard;
 }
 
-/** Renders a dashboard's split tree as nested panel groups of tiles. */
+/**
+ * Renders a dashboard's split tree as nested panel groups of tiles. A tile is
+ * moved by dragging its header onto another tile or an outer edge
+ * (`useTileDrag`).
+ */
 const DashboardLayout: React.FC<DashboardLayoutProps> = ({ dashboard }) => {
   const { state, updateDashboardLayout, setActiveSheet } = useSheetContext();
   const dashboardId = dashboard.id;
+  const layoutRef = useRef<HTMLDivElement>(null);
+
+  const handleDrop = useCallback((tileId: string, { targetId, side }: TileDropTarget) => {
+    updateDashboardLayout(dashboardId, { kind: 'move', tileId, targetId, side });
+  }, [updateDashboardLayout, dashboardId]);
+  const { drag, startDrag } = useTileDrag(layoutRef, handleDrop);
 
   const usedSheetIds = useMemo(() => new Set(layoutSheetIds(dashboard.root)), [dashboard.root]);
   const canShowGlobalFilters = !hasGlobalFilterPanel(dashboard.root);
@@ -33,24 +45,46 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ dashboard }) => {
     canShowGlobalFilters,
     apply: (op: DashboardLayoutOp) => updateDashboardLayout(dashboardId, op),
     openInEditor: setActiveSheet,
-  }), [state.sheets, usedSheetIds, canShowGlobalFilters, updateDashboardLayout, dashboardId, setActiveSheet]);
+    startTileDrag: startDrag,
+  }), [state.sheets, usedSheetIds, canShowGlobalFilters, updateDashboardLayout, dashboardId, setActiveSheet, startDrag]);
+
+  // Drag feedback re-renders this component on every target change; the tiles must not re-render with it.
+  const tree = useMemo(() => <LayoutNode node={dashboard.root} actions={actions} />, [dashboard.root, actions]);
 
   return (
-    <div className={styles.layout}>
-      <LayoutNode node={dashboard.root} actions={actions} />
+    <div ref={layoutRef} className={styles.layout}>
+      {tree}
+      {drag && createPortal(<TileDragFeedback drag={drag} />, document.body)}
     </div>
   );
 };
+
+const boxStyle = (box: Box): React.CSSProperties => ({
+  left: box.left,
+  top: box.top,
+  width: box.width,
+  height: box.height,
+});
+
+/** A layer over the page while a tile is dragged: the dragged tile dimmed, and where it would land. */
+const TileDragFeedback: React.FC<{ drag: TileDragState }> = ({ drag }) => (
+  <div className={styles.dragLayer}>
+    <div className={styles.dragSource} style={boxStyle(drag.source)} />
+    {drag.landing && <div className={styles.dropLanding} style={boxStyle(drag.landing)} />}
+  </div>
+);
 
 interface LayoutNodeProps {
   node: DashboardNode;
   actions: DashboardTileActions;
 }
 
+// Keyed by split id: a move can put the same tiles into a new split, which
+// must not inherit the old panel group's sizes or orientation.
 const LayoutNode: React.FC<LayoutNodeProps> = ({ node, actions }) =>
   node.type === 'tile'
     ? <DashboardTile tile={node} actions={actions} />
-    : <LayoutSplit split={node} actions={actions} />;
+    : <LayoutSplit key={node.id} split={node} actions={actions} />;
 
 const LayoutSplit: React.FC<{ split: DashboardSplitNode; actions: DashboardTileActions }> = ({ split, actions }) => {
   const { apply } = actions;

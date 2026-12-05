@@ -182,6 +182,7 @@ export type {
 // Dashboard types
 export type {
   Dashboard,
+  DashboardDropSide,
   DashboardLayoutOp,
   DashboardNode,
   DashboardSplitNode,

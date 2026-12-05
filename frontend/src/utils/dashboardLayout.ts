@@ -5,7 +5,14 @@
  * mounted.
  */
 import { v4 as uuidv4 } from 'uuid';
-import { Dashboard, DashboardLayoutOp, DashboardNode, DashboardSplitNode, DashboardTileNode } from '../types/dashboard';
+import {
+  Dashboard,
+  DashboardDropSide,
+  DashboardLayoutOp,
+  DashboardNode,
+  DashboardSplitNode,
+  DashboardTileNode,
+} from '../types/dashboard';
 
 type Orientation = DashboardSplitNode['orientation'];
 
@@ -76,32 +83,146 @@ export function clearSheet(root: DashboardNode, sheetId: string): DashboardNode 
   return mapTiles(root, (tile) => (tile.sheetId === sheetId ? { ...tile, sheetId: null } : tile));
 }
 
+function findTile(node: DashboardNode, tileId: string): DashboardTileNode | null {
+  if (node.type === 'tile') return node.id === tileId ? node : null;
+  for (const child of node.children) {
+    const found = findTile(child, tileId);
+    if (found) return found;
+  }
+  return null;
+}
+
+function parentSplit(node: DashboardNode, childId: string): DashboardSplitNode | null {
+  if (node.type === 'tile') return null;
+  if (node.children.some((child) => child.id === childId)) return node;
+  for (const child of node.children) {
+    const found = parentSplit(child, childId);
+    if (found) return found;
+  }
+  return null;
+}
+
 /**
- * Adds an empty tile after a tile: beside it (`horizontal`) or below it
- * (`vertical`). When the tile's split already runs that way, the new tile
- * joins it and takes half of the tile's share, so the tree stays flat.
+ * Puts a node beside a tile: before or after it, side by side (`horizontal`)
+ * or stacked (`vertical`). When the tile's split already runs that way, the
+ * node joins it and takes half of the tile's share, so the tree stays flat.
  */
-export function splitTile(root: DashboardNode, tileId: string, orientation: Orientation): DashboardNode {
+function insertBeside(
+  root: DashboardNode,
+  tileId: string,
+  node: DashboardNode,
+  orientation: Orientation,
+  before: boolean,
+): DashboardNode {
   if (root.type === 'tile') {
     if (root.id !== tileId) return root;
     return {
       type: 'split',
       id: uuidv4(),
       orientation,
-      children: [root, createEmptyTile()],
+      children: before ? [node, root] : [root, node],
       sizes: [50, 50],
     };
   }
   const index = root.children.findIndex((child) => child.type === 'tile' && child.id === tileId);
   if (index >= 0 && root.orientation === orientation) {
     const half = root.sizes[index] / 2;
+    const at = before ? index : index + 1;
     return {
       ...root,
-      children: [...root.children.slice(0, index + 1), createEmptyTile(), ...root.children.slice(index + 1)],
+      children: [...root.children.slice(0, at), node, ...root.children.slice(at)],
       sizes: [...root.sizes.slice(0, index), half, half, ...root.sizes.slice(index + 1)],
     };
   }
-  return mapChildren(root, (child) => splitTile(child, tileId, orientation));
+  return mapChildren(root, (child) => insertBeside(child, tileId, node, orientation, before));
+}
+
+/** Puts a node along one edge of the whole layout, taking half of it. */
+function insertAtEdge(root: DashboardNode, node: DashboardNode, orientation: Orientation, before: boolean): DashboardNode {
+  if (root.type === 'split' && root.orientation === orientation) {
+    const sizes = root.sizes.map((size) => size / 2);
+    return {
+      ...root,
+      children: before ? [node, ...root.children] : [...root.children, node],
+      sizes: before ? [50, ...sizes] : [...sizes, 50],
+    };
+  }
+  return {
+    type: 'split',
+    id: uuidv4(),
+    orientation,
+    children: before ? [node, root] : [root, node],
+    sizes: [50, 50],
+  };
+}
+
+/**
+ * Adds an empty tile after a tile: beside it (`horizontal`) or below it
+ * (`vertical`). When the tile's split already runs that way, the new tile
+ * joins it and takes half of the tile's share, so the tree stays flat.
+ */
+export function splitTile(root: DashboardNode, tileId: string, orientation: Orientation): DashboardNode {
+  return insertBeside(root, tileId, createEmptyTile(), orientation, false);
+}
+
+/** Two tiles exchange what they show (a sheet, the filter panel or nothing); places and sizes stay. */
+export function swapTiles(root: DashboardNode, firstId: string, secondId: string): DashboardNode {
+  const first = findTile(root, firstId);
+  const second = findTile(root, secondId);
+  if (!first || !second || first === second) return root;
+  const withContent = (id: string, from: DashboardTileNode): DashboardTileNode => (
+    from.globalFilters ? { type: 'tile', id, sheetId: null, globalFilters: true } : { type: 'tile', id, sheetId: from.sheetId }
+  );
+  return mapTiles(root, (tile) => {
+    if (tile.id === firstId) return withContent(firstId, second);
+    if (tile.id === secondId) return withContent(secondId, first);
+    return tile;
+  });
+}
+
+/** Whether the tile already sits on that side of the target, in a split running that way. */
+function isAlreadyThere(
+  root: DashboardNode,
+  tileId: string,
+  targetId: string | null,
+  orientation: Orientation,
+  before: boolean,
+): boolean {
+  if (targetId === null) {
+    if (root.type !== 'split' || root.orientation !== orientation) return false;
+    const edge = before ? root.children[0] : root.children[root.children.length - 1];
+    return edge.id === tileId;
+  }
+  const parent = parentSplit(root, tileId);
+  if (!parent || parent.orientation !== orientation) return false;
+  const index = parent.children.findIndex((child) => child.id === tileId);
+  return parent.children[before ? index + 1 : index - 1]?.id === targetId;
+}
+
+/**
+ * Moves a tile beside a target tile, or along an edge of the whole dashboard
+ * (`targetId` null); it takes half of the target's space and keeps its id.
+ * `center` swaps the two tiles instead. Dropping a tile on itself or where it
+ * already is, or moving the only tile, changes nothing.
+ */
+export function moveTile(
+  root: DashboardNode,
+  tileId: string,
+  targetId: string | null,
+  side: DashboardDropSide,
+): DashboardNode {
+  const tile = findTile(root, tileId);
+  if (!tile || tileId === targetId) return root;
+  if (side === 'center') return targetId === null ? root : swapTiles(root, tileId, targetId);
+
+  const orientation: Orientation = side === 'left' || side === 'right' ? 'horizontal' : 'vertical';
+  const before = side === 'left' || side === 'top';
+  if (isAlreadyThere(root, tileId, targetId, orientation, before)) return root;
+
+  const rest = withoutTile(root, tileId);
+  if (!rest) return root;
+  if (targetId === null) return insertAtEdge(rest, tile, orientation, before);
+  return findTile(rest, targetId) ? insertBeside(rest, targetId, tile, orientation, before) : root;
 }
 
 function withoutTile(node: DashboardNode, tileId: string): DashboardNode | null {
@@ -155,6 +276,8 @@ export function applyLayoutOp(root: DashboardNode, op: DashboardLayoutOp): Dashb
       return setTileSheet(root, op.tileId, op.sheetId);
     case 'showGlobalFilters':
       return showGlobalFilters(root, op.tileId);
+    case 'move':
+      return moveTile(root, op.tileId, op.targetId, op.side);
     case 'setSizes':
       return setSplitSizes(root, op.splitId, op.sizes);
   }

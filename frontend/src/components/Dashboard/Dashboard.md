@@ -9,11 +9,12 @@ offers "New sheet" and "New dashboard". The plan and its decisions are in
 
 | File | Role |
 |---|---|
-| `types/dashboard.ts` | `Dashboard`, the split-tree nodes and `DashboardLayoutOp` |
-| `utils/dashboardLayout.ts` | Pure tree operations: split, remove, set a tile's sheet, make the filter panel, set sizes, sanitize a loaded layout |
+| `types/dashboard.ts` | `Dashboard`, the split-tree nodes, `DashboardLayoutOp` and `DashboardDropSide` |
+| `utils/dashboardLayout.ts` | Pure tree operations: split, remove, move, swap, set a tile's sheet, make the filter panel, set sizes, sanitize a loaded layout |
 | `contexts/SheetContext.tsx` | Stores the dashboards next to the sheets; `updateDashboardLayout(id, op)` |
 | `pages/DashboardPage.tsx` | The page: brand header with the file menu, metadata and filter value loading, the layout |
-| `DashboardLayout.tsx` | Renders the tree as nested `react-resizable-panels` groups with `SplitHandle`s |
+| `DashboardLayout.tsx` | Renders the tree as nested `react-resizable-panels` groups with `SplitHandle`s, and the feedback while a tile is dragged |
+| `useTileDrag.ts` | The drag that moves a tile: drop zones, outer bands, the landing area |
 | `DashboardTile.tsx` | One tile with its header: a `SheetView`, the filter panel, or the picker of an empty tile |
 | `DashboardFilterPanel.tsx` | The filter panel's body: a card for every global filter |
 | `hooks/useSessionFilterRefresh.ts` | Lets a tile re-query when an applied global filter it uses changes |
@@ -32,7 +33,11 @@ type DashboardNode =
 Splitting a tile adds an empty tile after it; when the tile's split already
 runs that way the new tile joins it, so the tree stays flat. Removing a tile
 lets its siblings share its space, a split left with one child is replaced by
-it, and removing the last tile leaves one empty tile.
+it, and removing the last tile leaves one empty tile. Moving a tile is both:
+it is taken out (as when removed) and put beside the target with the same rule
+as a split, taking half of the target's space and keeping its id. A move along
+an outer edge puts it beside the whole layout. A swap (`swapTiles`) exchanges
+what two tiles show and leaves the tree as it is.
 
 Layout changes go through `updateDashboardLayout(id, op)`. The reducer applies
 the operation to the latest tree, so several changes made before a re-render
@@ -78,6 +83,15 @@ a 1.1.0 build still loads a 1.2.0 file and shows the panel as an empty tile.
   remove. The view passes its controls to the header through its `header`
   render prop. There is no keyboard undo on a dashboard, and layout changes are
   not undoable.
+- **Moving tiles.** The header is also the drag handle (`useTileDrag`, pointer
+  events, so touch works too); a press on one of its buttons does not drag,
+  and the drag starts after 5 px. Over another tile, the outer 30 % on each
+  side drops the tile beside it on that side and the middle swaps the two;
+  16 px bands along the dashboard's outer edges make it span the full width or
+  height. A layer over the page shows where the tile would land and dims the
+  dragged tile. Escape, or a release over no target, changes nothing. Moves
+  are applied as the layout op `move`; dropping a tile where it already is
+  changes nothing. There is no keyboard way to move a tile.
 - **Metadata.** The editor normally loads the table's columns. `DashboardPage`
   runs `useMetadataOperations` itself, with no axis fields and a dispatch that
   drops sheet actions, so a dashboard opened first still gets the columns its
@@ -90,7 +104,9 @@ a 1.1.0 build still loads a 1.2.0 file and shows the panel as an empty tile.
 
 - A tile remounts, and so queries again and loses its undo history and
   viewport, when splitting or removing a neighbour moves it to another level
-  of the tree, and whenever the dashboard tab is shown again.
+  of the tree, when it is moved or swapped, when a move puts its split into a
+  new one (each split's panel group is keyed by the split's id), and whenever
+  the dashboard tab is shown again.
 - A card shows the global filter's draft, like a sheet's cards. A draft left
   pending in a sheet's Properties panel therefore shows in the panel although
   the tiles use the applied value.

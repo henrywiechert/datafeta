@@ -5,10 +5,12 @@ import {
   hasGlobalFilterPanel,
   isDashboard,
   layoutSheetIds,
+  moveTile,
   removeTile,
   sanitizeLayout,
   setSplitSizes,
   splitTile,
+  swapTiles,
 } from './dashboardLayout';
 import { DashboardNode, DashboardSplitNode, DashboardTileNode } from '../types/dashboard';
 
@@ -148,6 +150,96 @@ describe('applyLayoutOp showGlobalFilters', () => {
     const splitRoot = applyLayoutOp(root, { kind: 'split', tileId: 'a', orientation: 'vertical' });
     expect(hasGlobalFilterPanel(splitRoot)).toBe(true);
     expect(applyLayoutOp(root, { kind: 'remove', tileId: 'a' })).toEqual(panel('p'));
+  });
+});
+
+/** The tree without ids of splits, with tiles as their ids: `{ h: [...] }` or `{ v: [...] }`. */
+type Shape = string | { h: Shape[] } | { v: Shape[] };
+const shape = (node: DashboardNode): Shape => (node.type === 'tile'
+  ? node.id
+  : { [node.orientation === 'horizontal' ? 'h' : 'v']: node.children.map(shape) } as Shape);
+
+describe('moveTile', () => {
+  // a | (b over c)
+  const root = () => split('r', 'horizontal', [tile('a', 's1'), split('i', 'vertical', [tile('b', 's2'), tile('c')], [50, 50])], [40, 60]);
+
+  it('joins a split running the same way and takes half of the target\'s share', () => {
+    const next = asSplit(moveTile(root(), 'c', 'a', 'left'));
+    expect(shape(next)).toEqual({ h: ['c', 'a', 'b'] });
+    expect(next.sizes).toEqual([20, 20, 60]);
+  });
+
+  it('nests a new split across the target and collapses the split it left', () => {
+    const next = moveTile(root(), 'c', 'a', 'bottom');
+    expect(shape(next)).toEqual({ h: [{ v: ['a', 'c'] }, 'b'] });
+    expect(asSplit(next).sizes).toEqual([40, 60]);
+  });
+
+  it.each([
+    ['left', { h: ['b', 'a'] }],
+    ['right', { h: ['a', 'b'] }],
+    ['top', { v: ['b', 'a'] }],
+    ['bottom', { v: ['a', 'b'] }],
+  ] as const)('puts a tile on the %s of a lone neighbour', (side, expected) => {
+    const two = split('r', 'vertical', [tile('a'), tile('b')], [50, 50]);
+    const next = moveTile(two, 'b', 'a', side);
+    expect(shape(next)).toEqual(expected);
+    expect(asSplit(next).sizes).toEqual([50, 50]);
+  });
+
+  it('keeps the moved tile, with its id and what it shows', () => {
+    const next = moveTile(root(), 'a', 'c', 'right');
+    expect(shape(next)).toEqual({ v: ['b', { h: ['c', 'a'] }] });
+    const moved = asSplit(asSplit(next).children[1]).children[1];
+    expect(moved).toEqual({ type: 'tile', id: 'a', sheetId: 's1' });
+  });
+
+  it('spans the whole dashboard along an outer edge', () => {
+    const top = asSplit(moveTile(root(), 'c', null, 'top'));
+    expect(shape(top)).toEqual({ v: ['c', { h: ['a', 'b'] }] });
+    expect(top.sizes).toEqual([50, 50]);
+
+    const right = asSplit(moveTile(root(), 'b', null, 'right'));
+    expect(shape(right)).toEqual({ h: ['a', 'c', 'b'] });
+    expect(right.sizes).toEqual([20, 30, 50]);
+  });
+
+  it('swaps two tiles on a center drop', () => {
+    const next = moveTile(root(), 'a', 'b', 'center');
+    expect(shape(next)).toEqual(shape(root()));
+    expect(layoutSheetIds(next)).toEqual(['s2', 's1']);
+  });
+
+  it.each([
+    ['onto itself', 'a', 'a', 'left'],
+    ['onto the neighbour it already precedes', 'b', 'c', 'top'],
+    ['onto the neighbour it already follows', 'c', 'b', 'bottom'],
+    ['along the edge it already spans', 'a', null, 'left'],
+    ['an unknown tile', 'x', 'a', 'left'],
+    ['onto an unknown target', 'a', 'x', 'left'],
+    ['to the dashboard center', 'a', null, 'center'],
+  ] as const)('changes nothing when moving %s', (_label, tileId, targetId, side) => {
+    const before = root();
+    expect(moveTile(before, tileId, targetId, side)).toBe(before);
+  });
+
+  it('changes nothing for the only tile', () => {
+    const only = tile('a', 's1');
+    expect(moveTile(only, 'a', null, 'top')).toBe(only);
+  });
+
+  it('is the layout op "move"', () => {
+    expect(shape(applyLayoutOp(root(), { kind: 'move', tileId: 'c', targetId: 'a', side: 'left' }))).toEqual({ h: ['c', 'a', 'b'] });
+  });
+});
+
+describe('swapTiles', () => {
+  it('exchanges a sheet and the filter panel and keeps places and sizes', () => {
+    const root = split('r', 'horizontal', [tile('a', 's1'), panel('p')], [70, 30]);
+    const next = asSplit(swapTiles(root, 'a', 'p'));
+
+    expect(next.children).toEqual([panel('a'), tile('p', 's1')]);
+    expect(next.sizes).toEqual([70, 30]);
   });
 });
 

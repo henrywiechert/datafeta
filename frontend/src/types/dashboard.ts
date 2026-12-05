@@ -29,12 +29,17 @@ export interface DashboardSplitNode {
 
 export type DashboardNode = DashboardTileNode | DashboardSplitNode;
 
+/** Where a dragged tile lands: beside the target, or on it (`center`, a swap). */
+export type DashboardDropSide = 'left' | 'right' | 'top' | 'bottom' | 'center';
+
 /** A change to a dashboard's layout, applied by the sheet reducer to the latest tree. */
 export type DashboardLayoutOp =
   | { kind: 'split'; tileId: string; orientation: DashboardSplitNode['orientation'] }
   | { kind: 'remove'; tileId: string }
   | { kind: 'setSheet'; tileId: string; sheetId: string | null }
   | { kind: 'showGlobalFilters'; tileId: string }
+  /** `targetId` null: the whole dashboard, so the tile spans its full width or height. */
+  | { kind: 'move'; tileId: string; targetId: string | null; side: DashboardDropSide }
   | { kind: 'setSizes'; splitId: string; sizes: number[] };
 
 export interface Dashboard {
