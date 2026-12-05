@@ -33,6 +33,7 @@ jest.mock('../../../../utils/filterActions', () => ({
 const emptySessionFilters = () => ({
   sessionFilterFields: [] as Field[],
   sessionFilterConfigurations: {},
+  sessionAppliedFilterConfigurations: {},
   addSessionFilterField: mockAddSessionFilterField,
   setAndApplySessionFilterConfiguration: mockSetAndApplySessionFilterConfiguration,
 });
@@ -326,7 +327,7 @@ describe('useFilterActions tooltip session scope', () => {
 
   beforeEach(() => jest.clearAllMocks());
 
-  it('creates a session filter for keep and does not record a sheet undo point', () => {
+  it('creates a session filter for keep and records that the filter was new', () => {
     mockUseVisualizationContext.mockReturnValue(sheetState());
 
     const action = onFilterAction();
@@ -334,10 +335,14 @@ describe('useFilterActions tooltip session scope', () => {
       action('keep', { label: 'Species', value: 'Adelie', rawValue: 'Adelie', sourceField: species }, 'session');
     });
 
-    expect(mockRecordUndoPoint).not.toHaveBeenCalled();
     expect(mockAddFieldAsDiscreteFilter).not.toHaveBeenCalled();
     expect(mockAddSessionFilterField).toHaveBeenCalledTimes(1);
     const created = mockAddSessionFilterField.mock.calls[0][0];
+    expect(mockRecordUndoPoint).toHaveBeenCalledWith({
+      fieldId: created.id,
+      field: null,
+      config: null,
+    });
     expect(created.columnName).toBe('species');
     expect(created.flavour).toBe('discrete');
     expect(created.id).not.toBe(species.id);
@@ -397,7 +402,10 @@ describe('useFilterActions tooltip session scope', () => {
     expect(mockSetAndApplySessionFilterConfiguration.mock.calls[0][1].excludedValues).toBeUndefined();
     expect(dispatch).toHaveBeenCalledWith({ type: 'SET_FILTER_FIELDS', payload: [] });
     expect(dispatch).toHaveBeenCalledWith({ type: 'REMOVE_FILTER_CONFIGURATION', payload: 'sheet-species' });
-    expect(mockRecordUndoPoint).not.toHaveBeenCalled();
+    expect(mockRecordUndoPoint).toHaveBeenCalledWith(expect.objectContaining({
+      fieldId: 'session-species',
+      config: expect.objectContaining({ selectedValues: ['Chinstrap'], excludedValues: ['Gentoo'] }),
+    }));
   });
 
   it('excludes one value on a new session filter', () => {

@@ -12,6 +12,7 @@ import { useBoundSheet } from '../hooks/useBoundSheet';
 import { useDragDrop } from '../hooks/useDragDrop';
 import { useConnection } from '../contexts/ConnectionContext';
 import { useDataSource } from '../contexts/DataSourceContext';
+import { moveUndoStack, useSessionFilterUndoApi } from '../contexts/sessionFilterUndo';
 import { useUndoRedo } from '../hooks/useUndoRedo';
 import { useFilterController } from '../hooks/useFilterController';
 import FieldsPanel, { CompactMetadataSelector } from '../components/Visualization/FieldsPanel';
@@ -260,6 +261,7 @@ const VisualizationPageContent = ({ fileMenu }: VisualizationPageProps) => {
     // Access the enhanced context with loading states and cancellation
     const { state, dispatch, cancelOperation, getUndoableSnapshot } = useVisualizationContext();
     const { undo, completeUndo, redo, completeRedo } = useUndoRedo();
+    const sessionFilterUndo = useSessionFilterUndoApi();
     const axisDropFieldIdsRef = React.useRef<string[] | null>(null);
     
     // Panel refs for imperative control
@@ -344,48 +346,28 @@ const VisualizationPageContent = ({ fileMenu }: VisualizationPageProps) => {
     const assignToShelf = useAssignToShelf(dragDropHandlers);
     const fieldAssignApi = React.useMemo(() => ({ assignToShelf }), [assignToShelf]);
 
-    // Undo/Redo handlers
+    // Undo/Redo handlers. A global-filter delta on the entry is restored with the sheet.
     const handleUndo = React.useCallback(() => {
-        const previousState = undo();
-        if (previousState) {
-            // Save current state before undoing
-            const currentState = getUndoableSnapshot();
-            
-            // Restore previous state
-            dispatch({
-                type: 'RESTORE_UNDOABLE_STATE',
-                payload: {
-                    ...previousState,
-                    fieldOverrides: previousState.fieldOverrides || {},
-                    bandThicknessScale: previousState.bandThicknessScale ?? state.bandThicknessScale,
-                }
-            });
-            
-            // Complete the undo operation
-            completeUndo(currentState);
-        }
-    }, [undo, completeUndo, dispatch, getUndoableSnapshot, state.bandThicknessScale]);
+        moveUndoStack({
+            pop: undo,
+            push: completeUndo,
+            getUndoableSnapshot,
+            dispatch,
+            bandThicknessScale: state.bandThicknessScale,
+            sessionFilterUndo,
+        });
+    }, [undo, completeUndo, dispatch, getUndoableSnapshot, state.bandThicknessScale, sessionFilterUndo]);
 
     const handleRedo = React.useCallback(() => {
-        const nextState = redo();
-        if (nextState) {
-            // Save current state before redoing
-            const currentState = getUndoableSnapshot();
-            
-            // Restore next state
-            dispatch({
-                type: 'RESTORE_UNDOABLE_STATE',
-                payload: {
-                    ...nextState,
-                    fieldOverrides: nextState.fieldOverrides || {},
-                    bandThicknessScale: nextState.bandThicknessScale ?? state.bandThicknessScale,
-                }
-            });
-            
-            // Complete the redo operation
-            completeRedo(currentState);
-        }
-    }, [redo, completeRedo, dispatch, getUndoableSnapshot, state.bandThicknessScale]);
+        moveUndoStack({
+            pop: redo,
+            push: completeRedo,
+            getUndoableSnapshot,
+            dispatch,
+            bandThicknessScale: state.bandThicknessScale,
+            sessionFilterUndo,
+        });
+    }, [redo, completeRedo, dispatch, getUndoableSnapshot, state.bandThicknessScale, sessionFilterUndo]);
 
     // Simplified axis-specific handlers that use the generic handler
     const handleXAxisDrop = (field: Field | Field[], source: DragSource, index?: number) => {

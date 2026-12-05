@@ -1,6 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { useCallback } from 'react';
 import { useVisualizationContext } from '../contexts/VisualizationContext';
+import type { SessionFilterUndo } from '../contexts/sessionFilterUndo';
 import { useUndoRedo } from './useUndoRedo';
 
 /**
@@ -13,11 +14,12 @@ import { useUndoRedo } from './useUndoRedo';
  * on every state change — a hook that threads the pair through props instead has no
  * way to guarantee that for its callers.
  */
-export function useRecordUndoPoint(): () => void {
+export function useRecordUndoPoint(): (sessionFilterUndo?: SessionFilterUndo) => void {
   const { getUndoableSnapshot } = useVisualizationContext();
   const { recordAction } = useUndoRedo();
 
-  return useCallback(() => {
-    recordAction(getUndoableSnapshot());
+  return useCallback((sessionFilterUndo?: SessionFilterUndo) => {
+    const snapshot = getUndoableSnapshot();
+    recordAction(sessionFilterUndo ? { ...snapshot, sessionFilterUndo } : snapshot);
   }, [recordAction, getUndoableSnapshot]);
 }

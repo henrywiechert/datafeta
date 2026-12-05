@@ -12,6 +12,7 @@ import { useVisualizationContext, useChannels } from '../../../../contexts/Visua
 import { useDataSource } from '../../../../contexts/DataSourceContext';
 import { useSheetContext } from '../../../../contexts/SheetContext';
 import { useUndoRedo } from '../../../../hooks/useUndoRedo';
+import { useSessionFilterUndoApi } from '../../../../contexts/sessionFilterUndo';
 import { useChartActions } from './useChartActions';
 import { useTableRowsToggle } from './useTableRowsToggle';
 import type { ChartControlsProps } from '../components/ChartControls';
@@ -61,6 +62,7 @@ export function useChartControlsProps({
   const { undo, completeUndo, redo, completeRedo, canUndo, canRedo } = useUndoRedo();
   const { resetWorkspace } = useSheetContext();
   const { dataSource, clearSessionFilters } = useDataSource();
+  const sessionFilterUndo = useSessionFilterUndoApi();
 
   const {
     handleResetWorkspace,
@@ -85,6 +87,7 @@ export function useChartControlsProps({
     bandThicknessScale: channels.size.bandThicknessScale,
     selectedTable: dataSource.selectedTable,
     selectedDatabase: dataSource.selectedDatabase,
+    sessionFilterUndo,
   });
 
   const handleToggleTableRows = useTableRowsToggle();

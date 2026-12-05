@@ -1,20 +1,20 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React, { createContext, useContext, useState, useCallback, useRef, useMemo } from 'react';
-import { VisualizationStateSnapshot } from '../types';
+import type { UndoableState } from './sessionFilterUndo';
 
 const MAX_HISTORY_SIZE = 50;
 
 interface UndoRedoStacks {
-  undoStack: VisualizationStateSnapshot[];
-  redoStack: VisualizationStateSnapshot[];
+  undoStack: UndoableState[];
+  redoStack: UndoableState[];
 }
 
 interface UndoRedoContextType {
-  recordAction: (currentState: VisualizationStateSnapshot) => void;
-  undo: () => VisualizationStateSnapshot | null;
-  completeUndo: (currentState: VisualizationStateSnapshot) => void;
-  redo: () => VisualizationStateSnapshot | null;
-  completeRedo: (currentState: VisualizationStateSnapshot) => void;
+  recordAction: (currentState: UndoableState) => void;
+  undo: () => UndoableState | null;
+  completeUndo: (currentState: UndoableState) => void;
+  redo: () => UndoableState | null;
+  completeRedo: (currentState: UndoableState) => void;
   discardLastAction: () => void;
   clearHistory: () => void;
   canUndo: boolean;
@@ -46,23 +46,23 @@ export function UndoRedoProvider({ sheetId, children }: UndoRedoProviderProps) {
 
   const isPerformingUndoRedo = useRef(false);
 
-  const cloneSnapshot = useCallback((snapshot: VisualizationStateSnapshot): VisualizationStateSnapshot => {
+  const cloneSnapshot = useCallback((snapshot: UndoableState): UndoableState => {
     return JSON.parse(JSON.stringify(snapshot));
   }, []);
 
-  const recordAction = useCallback((currentState: VisualizationStateSnapshot) => {
+  const recordAction = useCallback((currentState: UndoableState) => {
     if (isPerformingUndoRedo.current) {
       return;
     }
 
-    const clonedState = JSON.parse(JSON.stringify(currentState)) as VisualizationStateSnapshot;
+    const clonedState = JSON.parse(JSON.stringify(currentState)) as UndoableState;
     setAllStacks(prev => updateSheetStacks(prev, sheetId, stacks => ({
       undoStack: [...stacks.undoStack, clonedState].slice(-MAX_HISTORY_SIZE),
       redoStack: [],
     })));
   }, [sheetId]);
 
-  const undo = useCallback((): VisualizationStateSnapshot | null => {
+  const undo = useCallback((): UndoableState | null => {
     const stacks = allStacks[sheetId] || EMPTY_STACKS;
     if (stacks.undoStack.length === 0) {
       return null;
@@ -73,8 +73,8 @@ export function UndoRedoProvider({ sheetId, children }: UndoRedoProviderProps) {
     return cloneSnapshot(previousState);
   }, [allStacks, sheetId, cloneSnapshot]);
 
-  const completeUndo = useCallback((currentState: VisualizationStateSnapshot) => {
-    const clonedCurrent = JSON.parse(JSON.stringify(currentState)) as VisualizationStateSnapshot;
+  const completeUndo = useCallback((currentState: UndoableState) => {
+    const clonedCurrent = JSON.parse(JSON.stringify(currentState)) as UndoableState;
     setAllStacks(prev => {
       const current = prev[sheetId] || EMPTY_STACKS;
       if (current.undoStack.length === 0) {
@@ -89,7 +89,7 @@ export function UndoRedoProvider({ sheetId, children }: UndoRedoProviderProps) {
     });
   }, [sheetId]);
 
-  const redo = useCallback((): VisualizationStateSnapshot | null => {
+  const redo = useCallback((): UndoableState | null => {
     const stacks = allStacks[sheetId] || EMPTY_STACKS;
     if (stacks.redoStack.length === 0) {
       return null;
@@ -100,8 +100,8 @@ export function UndoRedoProvider({ sheetId, children }: UndoRedoProviderProps) {
     return cloneSnapshot(nextState);
   }, [allStacks, sheetId, cloneSnapshot]);
 
-  const completeRedo = useCallback((currentState: VisualizationStateSnapshot) => {
-    const clonedCurrent = JSON.parse(JSON.stringify(currentState)) as VisualizationStateSnapshot;
+  const completeRedo = useCallback((currentState: UndoableState) => {
+    const clonedCurrent = JSON.parse(JSON.stringify(currentState)) as UndoableState;
     setAllStacks(prev => {
       const current = prev[sheetId] || EMPTY_STACKS;
       if (current.redoStack.length === 0) {

@@ -12,6 +12,7 @@
 import { useCallback, useMemo, useRef } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { useDataSourceSessionFilters } from '../../../../contexts/DataSourceContext';
+import { captureSessionFilterUndo } from '../../../../contexts/sessionFilterUndo';
 import { useVisualizationContext } from '../../../../contexts/VisualizationContext';
 import { useRecordUndoPoint } from '../../../../hooks/useRecordUndoPoint';
 import { toDatePartInteger } from '../utils/dateTimeConversion';
@@ -111,6 +112,7 @@ export function useFilterActions({
   const {
     sessionFilterFields,
     sessionFilterConfigurations,
+    sessionAppliedFilterConfigurations,
     addSessionFilterField,
     setAndApplySessionFilterConfiguration,
   } = useDataSourceSessionFilters();
@@ -146,12 +148,14 @@ export function useFilterActions({
   const sessionLatest = useRef({
     sessionFilterFields,
     sessionFilterConfigurations,
+    sessionAppliedFilterConfigurations,
     addSessionFilterField,
     setAndApplySessionFilterConfiguration,
   });
   sessionLatest.current = {
     sessionFilterFields,
     sessionFilterConfigurations,
+    sessionAppliedFilterConfigurations,
     addSessionFilterField,
     setAndApplySessionFilterConfiguration,
   };
@@ -233,6 +237,7 @@ export function useFilterActions({
         const {
           sessionFilterFields: sessionFields,
           sessionFilterConfigurations: sessionConfigs,
+          sessionAppliedFilterConfigurations: sessionApplied,
           addSessionFilterField: addSessionField,
           setAndApplySessionFilterConfiguration: applySessionConfig,
         } = sessionLatest.current;
@@ -240,6 +245,10 @@ export function useFilterActions({
         // A session filter on this column wins. The sheet's own filter on the same
         // column and part is removed afterwards so the two do not AND.
         const sessionMatch = findDiscreteFilterFor(sourceField, sessionFields, sessionConfigs);
+        const fieldId = sessionMatch?.id ?? uuidv4();
+        // Sheet snapshot plus the previous state of this one global filter.
+        // Undo on this tile restores both; other global filters are left alone.
+        recordUndoPoint(captureSessionFilterUndo(fieldId, sessionFields, sessionApplied, sessionConfigs));
         const sheetMatch = findDiscreteFilterFor(sourceField, filterFields, filterConfigurations);
         const partField = sessionMatch ?? sourceField;
         const filterDateTimePart = partField.dateTimePart;
@@ -265,14 +274,13 @@ export function useFilterActions({
           ? undefined
           : {
               ...sourceField,
-              id: uuidv4(),
+              id: fieldId,
               flavour: 'discrete',
               dateTimePart: filterDateTimePart,
               dateTimeMode: effectiveDateTimeMode,
             };
         if (created) addSessionField(created);
 
-        const fieldId = sessionMatch?.id ?? created!.id;
         const columnName = sessionMatch?.columnName ?? created!.columnName;
         applySessionConfig(
           fieldId,

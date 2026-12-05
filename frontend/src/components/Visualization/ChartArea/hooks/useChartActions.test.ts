@@ -66,6 +66,68 @@ describe('useChartActions toolbar handlers', () => {
     expect(dispatch).toHaveBeenCalledWith({ type: 'SET_BAND_THICKNESS_SCALE', payload: 1.5 });
   });
 
+  it('restores a global filter delta and hands the state being left to redo', () => {
+    const dispatch = jest.fn();
+    const undo = jest.fn(() => ({
+      xAxisFields: [],
+      sessionFilterUndo: { fieldId: 'region', field: null, config: null },
+    }));
+    const completeUndo = jest.fn();
+    const getUndoableSnapshot = jest.fn(() => ({ xAxisFields: ['species'] }));
+    const sessionFilterUndo = {
+      capture: jest.fn(() => ({
+        fieldId: 'region',
+        field: {
+          id: 'region',
+          columnName: 'region',
+          type: 'dimension' as const,
+          flavour: 'discrete' as const,
+          dataType: 'string' as const,
+        },
+        config: {
+          fieldId: 'region',
+          columnName: 'region',
+          type: 'discrete' as const,
+          selectedValues: ['North'],
+        },
+      })),
+      apply: jest.fn(),
+    };
+    const { result } = renderHook(() =>
+      useChartActions({
+        dispatch,
+        getUndoableSnapshot,
+        undo,
+        completeUndo,
+        redo: jest.fn(),
+        completeRedo: jest.fn(),
+        resetWorkspace: jest.fn(),
+        clearSessionFilters: jest.fn(),
+        bandThicknessScale: 1,
+        selectedTable: 'orders',
+        selectedDatabase: 'analytics',
+        sessionFilterUndo,
+      }),
+    );
+
+    act(() => result.current.handleUndo());
+
+    expect(sessionFilterUndo.capture).toHaveBeenCalledWith('region');
+    expect(sessionFilterUndo.apply).toHaveBeenCalledWith({ fieldId: 'region', field: null, config: null });
+    expect(sessionFilterUndo.capture.mock.invocationCallOrder[0]).toBeLessThan(
+      sessionFilterUndo.apply.mock.invocationCallOrder[0],
+    );
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'RESTORE_UNDOABLE_STATE',
+      payload: expect.objectContaining({ xAxisFields: [] }),
+    }));
+    expect(dispatch.mock.calls[0][0].payload.sessionFilterUndo).toBeUndefined();
+    expect(completeUndo).toHaveBeenCalledWith(expect.objectContaining({
+      xAxisFields: ['species'],
+      sessionFilterUndo: expect.objectContaining({ fieldId: 'region' }),
+    }));
+  });
+
   it('records an undo point before toggling the chart caption', () => {
     const result = setup();
 

@@ -19,6 +19,7 @@ import {
 } from '../../../contexts/VisualizationContext';
 import { useSheetStateSync } from '../../../hooks/useSheetStateSync';
 import { useInitialQuery } from '../../../hooks/useInitialQuery';
+import { useSessionFilterUndoApi } from '../../../contexts/sessionFilterUndo';
 import { useSessionFilterRefresh } from '../../../hooks/useSessionFilterRefresh';
 import { useChartPipeline } from '../ChartArea/useChartPipeline';
 import { useChartActions } from '../ChartArea/hooks/useChartActions';
@@ -87,6 +88,7 @@ const SheetViewBody: React.FC<Pick<SheetViewProps, 'header'>> = ({ header }) => 
   const channels = useChannels();
   const { connectionDetails } = useConnection();
   const { dataSource, clearSessionFilters } = useDataSource();
+  const sessionFilterUndo = useSessionFilterUndoApi();
   const { resetWorkspace } = useSheetContext();
   const { undo, completeUndo, redo, completeRedo, canUndo, canRedo } = useUndoRedo();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -123,6 +125,7 @@ const SheetViewBody: React.FC<Pick<SheetViewProps, 'header'>> = ({ header }) => 
     bandThicknessScale: channels.size.bandThicknessScale,
     selectedTable: dataSource.selectedTable,
     selectedDatabase: dataSource.selectedDatabase,
+    sessionFilterUndo,
   });
 
   return (

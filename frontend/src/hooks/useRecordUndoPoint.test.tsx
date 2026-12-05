@@ -51,3 +51,14 @@ test('records the state as it was before the change it precedes', () => {
   expect(result.current.undoRedo.canUndo).toBe(true);
   expect(result.current.undoRedo.undo()).toMatchObject({ independentDomains: { x: false } });
 });
+
+test('keeps a global-filter delta on the undo entry', () => {
+  const { result } = renderRecordUndoPoint();
+  const delta = { fieldId: 'region', field: null, config: null };
+
+  act(() => {
+    result.current.recordUndoPoint(delta);
+  });
+
+  expect(result.current.undoRedo.undo()?.sessionFilterUndo).toEqual(delta);
+});

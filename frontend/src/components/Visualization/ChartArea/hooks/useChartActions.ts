@@ -6,6 +6,7 @@
  */
 
 import { useCallback } from 'react';
+import { moveUndoStack, type SessionFilterUndoApi } from '../../../../contexts/sessionFilterUndo';
 import { columnCacheManager } from '../../../../services/columnCacheManager';
 import { filterTierManager } from '../../../../services/filterTierManager';
 import { useRecordUndoPoint } from '../../../../hooks/useRecordUndoPoint';
@@ -24,6 +25,8 @@ interface UseChartActionsProps {
   bandThicknessScale: number;
   selectedTable: string | null;
   selectedDatabase: string | null;
+  /** Restores the one global filter hung on an undo entry. Absent in tests. */
+  sessionFilterUndo?: SessionFilterUndoApi;
 }
 
 export function useChartActions({
@@ -38,6 +41,7 @@ export function useChartActions({
   bandThicknessScale,
   selectedTable,
   selectedDatabase,
+  sessionFilterUndo,
 }: UseChartActionsProps) {
   const recordUndoPoint = useRecordUndoPoint();
 
@@ -53,36 +57,26 @@ export function useChartActions({
   }, [recordUndoPoint, dispatch]);
 
   const handleUndo = useCallback(() => {
-    const previousState = undo();
-    if (previousState) {
-      const currentState = getUndoableSnapshot();
-      dispatch({
-        type: 'RESTORE_UNDOABLE_STATE',
-        payload: {
-          ...previousState,
-          fieldOverrides: previousState.fieldOverrides || {},
-          bandThicknessScale: previousState.bandThicknessScale ?? bandThicknessScale,
-        },
-      });
-      completeUndo(currentState);
-    }
-  }, [undo, completeUndo, dispatch, getUndoableSnapshot, bandThicknessScale]);
+    moveUndoStack({
+      pop: undo,
+      push: completeUndo,
+      getUndoableSnapshot,
+      dispatch,
+      bandThicknessScale,
+      sessionFilterUndo,
+    });
+  }, [undo, completeUndo, dispatch, getUndoableSnapshot, bandThicknessScale, sessionFilterUndo]);
 
   const handleRedo = useCallback(() => {
-    const nextState = redo();
-    if (nextState) {
-      const currentState = getUndoableSnapshot();
-      dispatch({
-        type: 'RESTORE_UNDOABLE_STATE',
-        payload: {
-          ...nextState,
-          fieldOverrides: nextState.fieldOverrides || {},
-          bandThicknessScale: nextState.bandThicknessScale ?? bandThicknessScale,
-        },
-      });
-      completeRedo(currentState);
-    }
-  }, [redo, completeRedo, dispatch, getUndoableSnapshot, bandThicknessScale]);
+    moveUndoStack({
+      pop: redo,
+      push: completeRedo,
+      getUndoableSnapshot,
+      dispatch,
+      bandThicknessScale,
+      sessionFilterUndo,
+    });
+  }, [redo, completeRedo, dispatch, getUndoableSnapshot, bandThicknessScale, sessionFilterUndo]);
 
   const handleIndependentXAxisToggle = useCallback(
     (independent: boolean) => {
