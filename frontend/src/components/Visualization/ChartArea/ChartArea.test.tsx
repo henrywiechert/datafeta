@@ -51,6 +51,14 @@ jest.mock('../../../contexts/VisualizationContext', () => ({
 
 jest.mock('../../../contexts/DataSourceContext', () => ({
   useDataSource: jest.fn(),
+  useDataSourceSessionFilters: () => ({
+    sessionFilterFields: [],
+    sessionFilterConfigurations: {},
+    sessionAppliedFilterConfigurations: {},
+    addSessionFilterField: jest.fn(),
+    removeSessionFilterField: jest.fn(),
+    setAndApplySessionFilterConfiguration: jest.fn(),
+  }),
 }));
 
 jest.mock('../../../contexts/SheetContext', () => ({
