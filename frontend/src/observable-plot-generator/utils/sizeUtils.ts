@@ -1,6 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { Field } from '../../types';
+import { Field, UserChartType } from '../../types';
 import { getResultColumnName } from '../../utils/fieldUtils';
+import type { DiscretePaletteScale } from './discretePaletteScale';
 
 /**
  * Maps field values to size scale
@@ -10,22 +11,12 @@ export interface SizeScale {
   getDefaultSize: () => number;
 }
 
-/**
- * Creates a size scale for mapping field values to sizes
- */
-export function createSizeScale(
-  data: any[],
-  field: Field | null,
-  sizeRange: [number, number],
-  manualSize: number
-): SizeScale {
-  if (!field) {
-    return {
-      getSizeForValue: () => manualSize,
-      getDefaultSize: () => manualSize,
-    };
-  }
+/** The values a size scale maps from: distinct discrete values, or the numeric extent. */
+type SizeDomain =
+  | { kind: 'discrete'; values: any[]; hasNull: boolean }
+  | { kind: 'continuous'; min: number; max: number };
 
+function deriveSizeDomain(data: any[], field: Field): SizeDomain | null {
   // Determine the column name present in the result set.
   // If this is a measure without an explicit aggregation (user dropped a raw measure as size)
   // and the query was aggregated due to other measures, the backend will have applied a default
@@ -38,20 +29,38 @@ export function createSizeScale(
       columnName = sumAlias; // Use aggregated alias actually returned
     }
   }
-  const [minSize, maxSize] = sizeRange;
 
   if (field.flavour === 'discrete') {
     // Get unique values and sort alphabetically
-    const uniqueValues = Array.from(new Set(data.map(row => row[columnName])))
+    const distinctValues = Array.from(new Set(data.map(row => row[columnName])));
+    const values = distinctValues
       .filter(val => val !== null && val !== undefined)
       .sort((a, b) => String(a).localeCompare(String(b)));
+    return { kind: 'discrete', values, hasNull: values.length < distinctValues.length };
+  }
 
-    if (uniqueValues.length === 0) {
-      return {
-        getSizeForValue: () => manualSize,
-        getDefaultSize: () => manualSize,
-      };
-    }
+  const values = data
+    .map(row => row[columnName])
+    .filter(val => typeof val === 'number' && isFinite(val));
+  if (values.length === 0) return null;
+  return { kind: 'continuous', min: Math.min(...values), max: Math.max(...values) };
+}
+
+function buildSizeScale(
+  domain: SizeDomain | null,
+  sizeRange: [number, number],
+  manualSize: number
+): SizeScale {
+  if (!domain || (domain.kind === 'discrete' && domain.values.length === 0)) {
+    return {
+      getSizeForValue: () => manualSize,
+      getDefaultSize: () => manualSize,
+    };
+  }
+  const [minSize, maxSize] = sizeRange;
+
+  if (domain.kind === 'discrete') {
+    const uniqueValues = domain.values;
 
     if (uniqueValues.length === 1) {
       return {
@@ -74,19 +83,7 @@ export function createSizeScale(
     };
   } else {
     // Continuous field - linear mapping
-    const values = data
-      .map(row => row[columnName])
-      .filter(val => typeof val === 'number' && isFinite(val));
-
-    if (values.length === 0) {
-      return {
-        getSizeForValue: () => manualSize,
-        getDefaultSize: () => manualSize,
-      };
-    }
-
-    const minValue = Math.min(...values);
-    const maxValue = Math.max(...values);
+    const { min: minValue, max: maxValue } = domain;
 
     if (minValue === maxValue) {
       return {
@@ -107,4 +104,105 @@ export function createSizeScale(
       getDefaultSize: () => manualSize,
     };
   }
+}
+
+/**
+ * Creates a size scale for mapping field values to sizes
+ */
+export function createSizeScale(
+  data: any[],
+  field: Field | null,
+  sizeRange: [number, number],
+  manualSize: number
+): SizeScale {
+  return buildSizeScale(field ? deriveSizeDomain(data, field) : null, sizeRange, manualSize);
+}
+
+/** Size at which a heatmap square fills its whole cell. */
+export const HEATMAP_MANUAL_SIZE_MAX = 50;
+
+/** Side of a heatmap square as a share of its cell side. */
+export function normalizeHeatmapCellScale(size: number, fullCellSize: number): number {
+  if (!Number.isFinite(size) || fullCellSize <= 0) return 1;
+  return Math.max(0.05, Math.min(1, size / fullCellSize));
+}
+
+/** How a size legend draws one size: circle radius, stroke width, or square share of a heatmap cell. */
+export type SizeLegendGlyph = 'circle' | 'stroke' | 'square';
+
+/**
+ * Size legend glyph per chart type; null where the size field does not size
+ * individual marks: bar turns it into one band padding, tick ignores it,
+ * gantt reads it as duration, pie has its own radius metric, and cdf and
+ * density only use the manual thickness.
+ */
+const SIZE_LEGEND_GLYPH_BY_CHART_TYPE: Record<UserChartType, SizeLegendGlyph | null> = {
+  scatter: 'circle',
+  'table-refactor': 'circle',
+  line: 'stroke',
+  heatmap: 'square',
+  bar: null,
+  tick: null,
+  gantt: null,
+  pie: null,
+  cdf: null,
+  density: null,
+};
+
+export function getSizeLegendGlyph(chartType: UserChartType | null): SizeLegendGlyph | null {
+  return chartType ? SIZE_LEGEND_GLYPH_BY_CHART_TYPE[chartType] : null;
+}
+
+/** Number of glyphs a continuous size legend samples from the data minimum to maximum. */
+export const SIZE_LEGEND_SAMPLE_COUNT = 5;
+
+export type SizeLegendInfo =
+  | ({ kind: 'discrete' } & Pick<DiscretePaletteScale<number>, 'legendEntries' | 'allValues' | 'otherValues'>)
+  | { kind: 'continuous'; min: number; max: number; sizes: number[] };
+
+/**
+ * Legend for the scale `createSizeScale` builds from the same arguments.
+ * Discrete: one entry per value, plus a NULL entry when nulls are present.
+ * Continuous: sizes sampled at even steps from min to max (a single sample
+ * when they are equal). Null when no value gets a size from the field.
+ */
+export function deriveSizeLegendInfo(
+  data: any[],
+  field: Field,
+  sizeRange: [number, number],
+  manualSize: number
+): SizeLegendInfo | null {
+  const domain = deriveSizeDomain(data, field);
+  if (!domain || (domain.kind === 'discrete' && domain.values.length === 0)) return null;
+  const scale = buildSizeScale(domain, sizeRange, manualSize);
+
+  if (domain.kind === 'discrete') {
+    const nullValues = domain.hasNull ? [null] : [];
+    return {
+      kind: 'discrete',
+      legendEntries: [
+        ...domain.values.map(value => ({
+          value,
+          label: String(value),
+          item: scale.getSizeForValue(value),
+          isOther: false,
+        })),
+        ...nullValues.map(value => ({
+          value,
+          label: 'NULL',
+          item: scale.getSizeForValue(value),
+          isOther: true,
+        })),
+      ],
+      allValues: [...domain.values, ...nullValues],
+      otherValues: nullValues,
+    };
+  }
+
+  const { min, max } = domain;
+  const count = min === max ? 1 : SIZE_LEGEND_SAMPLE_COUNT;
+  const sizes = Array.from({ length: count }, (_, i) =>
+    scale.getSizeForValue(count === 1 ? min : min + ((max - min) * i) / (count - 1)),
+  );
+  return { kind: 'continuous', min, max, sizes };
 }

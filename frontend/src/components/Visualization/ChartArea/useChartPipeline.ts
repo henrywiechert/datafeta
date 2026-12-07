@@ -27,6 +27,7 @@ import { buildEffectiveFilterConfigurations } from '../../../utils/effectiveFilt
 import { isTablePresentation } from '../../../observable-plot-generator/chartTypes/chartTypePresentation';
 import { detectDefaultUserChartType } from '../../../observable-plot-generator/helpers/chartTypeResolver';
 import { canRebaseLineSeries } from '../../../observable-plot-generator/chartTypes/lineChart/seriesRebase';
+import { getSizeLegendGlyph } from '../../../observable-plot-generator/utils/sizeUtils';
 import { HeatmapSizeToolbarState } from '../ChartGrid/hooks/useHeatmapSizeToolbar';
 import type {
   ChartGridGanttProps,
@@ -252,6 +253,7 @@ export function useChartPipeline(
     handleLegendFilterAction,
     handleShapeLegendFilterAction,
     handleLineStyleLegendFilterAction,
+    handleSizeLegendFilterAction,
     gridWithTooltipAction,
   } = useFilterActions({ grid, virtualColumns });
 
@@ -459,7 +461,11 @@ export function useChartPipeline(
     Boolean(channels.facetBackground.field && queryResult?.rows?.length) && !showTableRows;
   const showShapeLegend = Boolean(channels.shape.field && queryResult?.rows?.length) && !showTableRows;
   const showLineStyleLegend = Boolean(channels.lineStyle.field && queryResult?.rows?.length) && !showTableRows;
-  const showLegend = showColorLegend || showBackgroundLegend || showShapeLegend || showLineStyleLegend;
+  const sizeLegendGlyph = getSizeLegendGlyph(effectiveChartType);
+  const showSizeLegend =
+    Boolean(channels.size.field && sizeLegendGlyph && queryResult?.rows?.length) && !showTableRows;
+  const showLegend =
+    showColorLegend || showBackgroundLegend || showShapeLegend || showLineStyleLegend || showSizeLegend;
 
   // Grouped prop bags forwarded to ChartRenderer (and on to ChartGrid). Memoized
   // so ChartRenderer's React.memo isn't defeated by fresh object identities.
@@ -506,9 +512,12 @@ export function useChartPipeline(
       showBackgroundLegend,
       showShapeLegend,
       showLineStyleLegend,
+      showSizeLegend,
+      sizeLegendGlyph,
       onColorFilterAction: handleLegendFilterAction,
       onShapeFilterAction: handleShapeLegendFilterAction,
       onLineStyleFilterAction: handleLineStyleLegendFilterAction,
+      onSizeFilterAction: handleSizeLegendFilterAction,
       onHighlightChange: setHighlightedCategoryValues,
       clearSelectionRef: clearLegendSelectionRef,
     },

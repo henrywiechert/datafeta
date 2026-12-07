@@ -8,9 +8,10 @@ The **Legend** module displays a color legend for the visualization when a color
 
 ```
 Legend/
-├── ChartLegends.tsx          # The legends of one chart (color, background, shape, line style)
+├── ChartLegends.tsx          # The legends of one chart (color, background, shape, line style, size)
 ├── LegendPanel.tsx           # Main legend component (with filter-from-legend support)
 ├── BackgroundLegendPanel.tsx  # Facet background colour legend
+├── SizeLegendPanel.tsx       # Size legend (discrete list or continuous sample strip)
 ├── LegendColumn.tsx          # Resizable, collapsible legend Panel + SplitHandle (editor and dashboard)
 ├── LegendStack.tsx           # Scroll container for stacked legend panels
 │                             # (also holds the shown-filter cards, see Filters/ShownFilters.tsx)
@@ -80,6 +81,43 @@ Legend/
 
 - CSS gradient generated from color scheme range
 - Shows actual min/max values from data (via `colorScale.rawMin`/`rawMax`)
+
+### Size Legend
+
+`SizeLegendPanel` draws each size at the pixel size the chart uses. Its data
+comes from `deriveSizeLegendInfo()` (`sizeUtils.ts`), which shares the domain
+derivation with `createSizeScale()`, so legend and marks cannot drift apart.
+
+The glyph follows the chart type (`getSizeLegendGlyph()`):
+
+| Chart type | Glyph |
+|------------|-------|
+| scatter, table | circle with the mark's radius |
+| line | line segment with the mark's stroke width |
+| heatmap | square as its share of a reference cell |
+| bar, tick, gantt, pie, cdf, density | no size legend (size does not scale individual marks there) |
+
+```
+Discrete                        Continuous
+┌─────────────────────────┐     ┌─────────────────────────┐
+│ Size: Region            │     │ Size: SUM(Sales)        │
+├─────────────────────────┤     ├─────────────────────────┤
+│   ·    East             │     │ · ∘ ○ ◯ ⬤               │  ← 5 samples, min → max
+│   ○    North            │     │ 1,204          98,530   │  ← min/max labels
+│   ◯    West             │     └─────────────────────────┘
+│   ·    NULL             │
+└─────────────────────────┘
+```
+
+- **Discrete:** one entry per value in scale order (alphabetical), plus a
+  NULL entry when nulls are present (drawn at the size nulls get). Rendered by
+  `DiscreteEncodingLegendPanel`, so Keep only / Exclude work as on the shape
+  legend.
+- **Continuous:** five glyphs sampled at even steps from the data minimum to
+  maximum (one when they are equal); non-interactive.
+- Glyphs are drawn at true size; a wide size range scrolls horizontally.
+- Per-measure size overrides are not reflected; the legend shows the sheet's
+  size field.
 
 ---
 
@@ -182,7 +220,8 @@ are stored per sheet, so the editor and a dashboard tile showing the same sheet
 share them.
 
 `ChartLegends` renders each legend only when its channel has a field and the
-query returned rows, and never in the raw-rows table view. The
+query returned rows, and never in the raw-rows table view. The size legend
+additionally needs a chart type that sizes individual marks. The
 `onFilterAction` callback is only provided for discrete color fields, keeping
 continuous legends non-interactive. Shown filters are not part of
 `ChartLegends`: the editor stacks them above it, and a dashboard gives them

@@ -13,7 +13,7 @@ export interface DiscreteEncodingLegendPanelProps<T> {
   /** Channel name shown before the field name, e.g. "Shape". */
   title: string;
   field: Field | null;
-  scale: DiscretePaletteScale<T> | null;
+  scale: Pick<DiscretePaletteScale<T>, 'legendEntries' | 'allValues' | 'otherValues'> | null;
   renderSwatch: (item: T) => React.ReactNode;
   onFilterAction?: (action: LegendFilterAction, values: any[], allDomainValues: any[]) => void;
   onHighlightChange?: (values: any[] | null) => void;

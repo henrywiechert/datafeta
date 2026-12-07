@@ -35,7 +35,7 @@ import {
 import { Field } from '../../types';
 import { getResultColumnName, getFieldDisplayName } from '../../utils/fieldUtils';
 import { deriveColorScaleInfo, ColorScaleInfo, getContrastTextColor, resolveColorForRow, resolveContextColorChannel } from '../utils/colorSchemeUtils';
-import { createSizeScale } from '../utils/sizeUtils';
+import { createSizeScale, HEATMAP_MANUAL_SIZE_MAX, normalizeHeatmapCellScale } from '../utils/sizeUtils';
 import { createTooltipFieldsGetter } from '../utils/tooltipUtils';
 import { ChartGenerationContext, PlotResult, SharedDomains } from '../types';
 import { FacetPlan, planFacets } from '../faceting/facetPlanner';
@@ -86,7 +86,6 @@ export interface HeatmapOptionsInput {
 const HEATMAP_X_INDEX_COL = '__heatmapXIndex';
 const HEATMAP_Y_INDEX_COL = '__heatmapYIndex';
 const HEATMAP_SCALE_COL = '__heatmapCellScale';
-const HEATMAP_MANUAL_SIZE_MAX = 50;
 
 function domainValueKey(value: any): string {
   if (value instanceof Date) return `date:${value.getTime()}`;
@@ -119,11 +118,6 @@ function getOrderedDistinctValues(data: any[], column: string): any[] {
     }
     return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
   });
-}
-
-function normalizeHeatmapCellScale(size: number, fullCellSize: number): number {
-  if (!Number.isFinite(size) || fullCellSize <= 0) return 1;
-  return Math.max(0.05, Math.min(1, size / fullCellSize));
 }
 
 function computeHeatmapCellSizing(data: any[], xField: Field, yField: Field): {

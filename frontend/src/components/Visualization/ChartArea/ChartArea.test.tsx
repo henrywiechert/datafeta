@@ -151,6 +151,11 @@ jest.mock('../Legend/LineStyleLegendPanel', () => ({
   default: () => <div data-testid="line-style-legend" />,
 }));
 
+jest.mock('../Legend/SizeLegendPanel', () => ({
+  __esModule: true,
+  default: ({ glyph }: { glyph: string }) => <div data-testid="size-legend" data-glyph={glyph} />,
+}));
+
 jest.mock('../FacetLimitDialog', () => ({
   __esModule: true,
   default: ({ open }: { open: boolean }) => open ? <div data-testid="facet-limit-dialog" /> : null,
@@ -260,6 +265,12 @@ describe('ChartArea', () => {
         field: buildField({ id: 'line-style-field', columnName: 'line_style_field' }),
         manual: 'solid',
       },
+      size: {
+        field: buildField({ id: 'size-field', columnName: 'size_field' }),
+        range: [4, 20],
+        manual: 10,
+        bandThicknessScale: 1,
+      },
     }));
 
     mockUseDataSource.mockReturnValue({
@@ -332,7 +343,28 @@ describe('ChartArea', () => {
     expect(screen.getByTestId('background-legend')).toBeInTheDocument();
     expect(screen.getByTestId('shape-legend')).toBeInTheDocument();
     expect(screen.getByTestId('line-style-legend')).toBeInTheDocument();
+    expect(screen.getByTestId('size-legend')).toHaveAttribute('data-glyph', 'square');
     expect(screen.getByTestId('facet-limit-dialog')).toBeInTheDocument();
+  });
+
+  test('hides the size legend for chart types that do not size individual marks', () => {
+    mockUseVisualizationContext.mockReturnValue({
+      sheetId: 'sheet-1',
+      state: {
+        ...initialState,
+        globalChartType: 'bar',
+        queryResult: { rows: [{ category: 'A' }], columns: [] },
+      } as any,
+      dispatch: jest.fn(),
+      startOperation: jest.fn(),
+      completeOperation: jest.fn(),
+      getUndoableSnapshot: jest.fn(() => ({ snapshot: true })),
+    } as any);
+
+    render(<ChartArea />);
+
+    expect(screen.getByTestId('color-legend')).toBeInTheDocument();
+    expect(screen.queryByTestId('size-legend')).not.toBeInTheDocument();
   });
 
   test('suppresses legends when rows are absent or table view is active', () => {
@@ -365,6 +397,7 @@ describe('ChartArea', () => {
     expect(screen.queryByTestId('background-legend')).not.toBeInTheDocument();
     expect(screen.queryByTestId('shape-legend')).not.toBeInTheDocument();
     expect(screen.queryByTestId('line-style-legend')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('size-legend')).not.toBeInTheDocument();
     expect(screen.queryByTestId('facet-limit-dialog')).not.toBeInTheDocument();
   });
 
@@ -391,5 +424,6 @@ describe('ChartArea', () => {
     expect(screen.queryByTestId('background-legend')).not.toBeInTheDocument();
     expect(screen.queryByTestId('shape-legend')).not.toBeInTheDocument();
     expect(screen.queryByTestId('line-style-legend')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('size-legend')).not.toBeInTheDocument();
   });
 });

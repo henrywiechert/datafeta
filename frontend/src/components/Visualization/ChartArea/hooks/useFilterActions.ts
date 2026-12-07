@@ -108,7 +108,7 @@ export function useFilterActions({
   virtualColumns,
 }: UseFilterActionsProps) {
   const { state, dispatch } = useVisualizationContext();
-  const { colorField, filterFields, filterConfigurations, queryResult, shapeField, lineStyleField } = state;
+  const { colorField, filterFields, filterConfigurations, queryResult, shapeField, lineStyleField, sizeField } = state;
   const {
     sessionFilterFields,
     sessionFilterConfigurations,
@@ -221,6 +221,14 @@ export function useFilterActions({
       applyDiscreteLegendFilterAction(lineStyleField, action, values, allDomainValues);
     },
     [applyDiscreteLegendFilterAction, lineStyleField],
+  );
+
+  // ── Size Legend → Filter bridge ──────────────────────────────────────
+  const handleSizeLegendFilterAction = useCallback(
+    (action: LegendFilterAction, values: any[], allDomainValues: any[]) => {
+      applyDiscreteLegendFilterAction(sizeField, action, values, allDomainValues);
+    },
+    [applyDiscreteLegendFilterAction, sizeField],
   );
 
   // ── Tooltip → Filter bridge ──────────────────────────────────────────
@@ -409,5 +417,11 @@ export function useFilterActions({
     return mutated ? { ...grid, cells } : grid;
   }, [grid, handleTooltipFilterAction, linkColumns]);
 
-  return { handleLegendFilterAction, handleShapeLegendFilterAction, handleLineStyleLegendFilterAction, gridWithTooltipAction };
+  return {
+    handleLegendFilterAction,
+    handleShapeLegendFilterAction,
+    handleLineStyleLegendFilterAction,
+    handleSizeLegendFilterAction,
+    gridWithTooltipAction,
+  };
 }

@@ -129,3 +129,28 @@
   white-space: nowrap;
 }
 
+.sizeGlyph {
+  display: block;
+  flex-shrink: 0;
+  color: var(--df-text-dim);
+}
+
+.sizeGlyphCell {
+  display: flex;
+  justify-content: center;
+}
+
+/* Continuous size legend: glyph strip with min/max labels under its ends */
+.sizeStrip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+  width: max-content;
+}
+
+.sizeStripGlyphs {
+  display: flex;
+  gap: 6px;
+}
+

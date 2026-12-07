@@ -133,6 +133,30 @@ describe('useFilterActions discrete legend bridge', () => {
     expect(mockUpdateExistingDiscreteFilter).not.toHaveBeenCalled();
   });
 
+  it('creates a new discrete size filter for exclude actions using the complement set', () => {
+    const sizeField = makeField('region');
+
+    mockUseVisualizationContext.mockReturnValue({
+      dispatch,
+      state: {
+        colorField: null,
+        shapeField: null,
+        sizeField,
+        filterFields: [],
+        filterConfigurations: {},
+        queryResult: null,
+      },
+    });
+
+    const { result } = renderHook(() => useFilterActions({ grid: null }));
+
+    act(() => {
+      result.current.handleSizeLegendFilterAction('exclude', ['East'], ['East', 'West', null]);
+    });
+
+    expect(mockAddFieldAsDiscreteFilter).toHaveBeenCalledWith(sizeField, ['West', null], [], dispatch);
+  });
+
   it('does nothing when the relevant legend field is not configured', () => {
     mockUseVisualizationContext.mockReturnValue({
       dispatch,

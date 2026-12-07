@@ -6,6 +6,8 @@ import type { LegendFilterAction } from './LegendPanel';
 import BackgroundLegendPanel from './BackgroundLegendPanel';
 import ShapeLegendPanel from './ShapeLegendPanel';
 import LineStyleLegendPanel from './LineStyleLegendPanel';
+import SizeLegendPanel from './SizeLegendPanel';
+import type { SizeLegendGlyph } from '../../../observable-plot-generator/utils/sizeUtils';
 
 type LegendFilterHandler = (action: LegendFilterAction, values: any[], allDomainValues: any[]) => void;
 
@@ -16,15 +18,19 @@ export interface ChartLegendsProps {
   showBackgroundLegend: boolean;
   showShapeLegend: boolean;
   showLineStyleLegend: boolean;
+  showSizeLegend: boolean;
+  /** How the chart draws size; null when it does not size individual marks. */
+  sizeLegendGlyph: SizeLegendGlyph | null;
   onColorFilterAction: LegendFilterHandler;
   onShapeFilterAction: LegendFilterHandler;
   onLineStyleFilterAction: LegendFilterHandler;
+  onSizeFilterAction: LegendFilterHandler;
   onHighlightChange: (values: any[] | null) => void;
   clearSelectionRef: React.MutableRefObject<(() => void) | null>;
 }
 
 /**
- * The legends of one chart: color, facet background, shape and line style.
+ * The legends of one chart: color, facet background, shape, line style and size.
  * Shown filters are not part of it; the editor stacks them above these
  * legends, and a dashboard gives them their own panel.
  */
@@ -35,9 +41,12 @@ const ChartLegends: React.FC<ChartLegendsProps> = ({
   showBackgroundLegend,
   showShapeLegend,
   showLineStyleLegend,
+  showSizeLegend,
+  sizeLegendGlyph,
   onColorFilterAction,
   onShapeFilterAction,
   onLineStyleFilterAction,
+  onSizeFilterAction,
   onHighlightChange,
   clearSelectionRef,
 }) => (
@@ -78,6 +87,16 @@ const ChartLegends: React.FC<ChartLegendsProps> = ({
         lineStyleField={channels.lineStyle.field}
         queryResult={queryResult}
         onFilterAction={onLineStyleFilterAction}
+      />
+    )}
+    {showSizeLegend && sizeLegendGlyph && (
+      <SizeLegendPanel
+        sizeField={channels.size.field}
+        queryResult={queryResult}
+        glyph={sizeLegendGlyph}
+        sizeRange={channels.size.range}
+        manualSize={channels.size.manual}
+        onFilterAction={onSizeFilterAction}
       />
     )}
   </>
