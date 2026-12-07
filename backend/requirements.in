@@ -1,7 +1,7 @@
 fastapi>=0.165.0
 uvicorn[standard]>=0.54.0
-pandas>=3.1.1
-clickhouse-connect>=1.13.0
+pandas>=3.1.2
+clickhouse-connect>=1.14.0
 python-multipart
 pypika==0.51.1
 duckdb>=1.5.6
