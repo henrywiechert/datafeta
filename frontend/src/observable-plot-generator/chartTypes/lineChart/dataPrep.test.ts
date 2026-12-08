@@ -107,3 +107,50 @@ describe('prepareLineData with microsecond timestamps', () => {
     expect(budgetedSorted.map((r) => r.y)).toEqual([1, 0, 3, 2]);
   });
 });
+
+describe('prepareLineData ordering', () => {
+  const prepareRows = (data: any[]) =>
+    prepareLineData({ data, independentColumn: 'x', dependentColumn: 'y', seriesColumns: [], orientation: 'horizontal' });
+
+  test('sorts by the independent column and keeps tied rows in input order', () => {
+    const data = [
+      { x: 3, y: 1 },
+      { x: 1, y: 2 },
+      { x: 2, y: 3 },
+      { x: 1, y: 4 },
+      { x: 3, y: 5 },
+    ];
+    expect(prepareRows(data).budgetedSorted.map((r) => r.y)).toEqual([2, 4, 3, 1, 5]);
+  });
+
+  test('orders dates numerically and puts rows without a usable x last', () => {
+    const data = [
+      { x: new Date(3000), y: 1 },
+      { x: null, y: 2 },
+      { x: new Date(1000), y: 3 },
+      { x: new Date(2000), y: 4 },
+    ];
+    expect(prepareRows(data).budgetedSorted.map((r) => r.y)).toEqual([3, 4, 1, 2]);
+  });
+
+  test('does not reorder the caller\'s rows', () => {
+    const data = [{ x: 2, y: 1 }, { x: 1, y: 2 }];
+    prepareRows(data);
+    expect(data.map((r) => r.y)).toEqual([1, 2]);
+  });
+});
+
+describe('prepareLineData sharing', () => {
+  const data = makeRows(2, 50);
+  const params = { data, independentColumn: 'x', dependentColumn: 'y', seriesColumns: ['series'], orientation: 'horizontal' as const };
+
+  test('same rows and parameters give the same result without recomputing', () => {
+    expect(prepareLineData({ ...params })).toBe(prepareLineData({ ...params, seriesColumns: ['series'] }));
+  });
+
+  test('a different viewport or series split gives a fresh result', () => {
+    const base = prepareLineData(params);
+    expect(prepareLineData({ ...params, viewport: { min: 0, max: 10 } })).not.toBe(base);
+    expect(prepareLineData({ ...params, seriesColumns: [] })).not.toBe(base);
+  });
+});

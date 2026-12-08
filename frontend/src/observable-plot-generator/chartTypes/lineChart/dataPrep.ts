@@ -289,19 +289,25 @@ export function groupRowsBySeries(rows: any[], seriesColumns: readonly string[])
   return groups;
 }
 
+/** Orders two toComparable keys: numbers by value, strings lexically, nulls last. */
+function compareComparable(av: number | string | null, bv: number | string | null): number {
+  if (av == null && bv == null) return 0;
+  if (av == null) return 1;
+  if (bv == null) return -1;
+  if (typeof av === 'string' || typeof bv === 'string') return String(av).localeCompare(String(bv));
+  return av - bv;
+}
+
 /**
- * Sort comparator using toComparable for a given column.
+ * Rows ordered by `column` (stable). Each row's key is computed once up front:
+ * converting inside the comparator ran toComparable (and a PreciseDate's
+ * valueOf) O(n log n) times, which dominated line charts with many rows.
  */
-function compareByColumn(column: string) {
-  return (a: any, b: any): number => {
-    const av = toComparable(a[column]);
-    const bv = toComparable(b[column]);
-    if (av == null && bv == null) return 0;
-    if (av == null) return 1;
-    if (bv == null) return -1;
-    if (typeof av === 'string' || typeof bv === 'string') return String(av).localeCompare(String(bv));
-    return (av as number) - (bv as number);
-  };
+function sortByColumn(rows: any[], column: string): any[] {
+  const keys = rows.map((row) => toComparable(row[column]));
+  const order = rows.map((_, i) => i);
+  order.sort((i, j) => compareComparable(keys[i], keys[j]));
+  return order.map((i) => rows[i]);
 }
 
 /** Assumes each group is ordered by the independent column, as produced by prepareLineData. */
@@ -342,7 +348,7 @@ function cullSortedToWindow(
   return { inside, edges: [...Array.from(before.values()), ...Array.from(after.values())] };
 }
 
-export function prepareLineData(params: {
+interface PrepareLineDataParams {
   data: any[];
   independentColumn: string;
   dependentColumn: string;
@@ -351,7 +357,31 @@ export function prepareLineData(params: {
   orientation: LineOrientation;
   /** Pan/zoom window on the independent axis; rows far outside it are dropped before binning. */
   viewport?: ViewportRange;
-}): PreparedLineData {
+}
+
+// The faceted grid builds its sample cell and its first real cell from the same
+// rows array, so the second call would redo the whole sort/bin pass. The last
+// result per rows array is kept (weakly: it goes with the rows).
+const preparedByRows = new WeakMap<any[], { key: string; prepared: PreparedLineData }>();
+
+/**
+ * The result is shared between callers with the same rows and parameters:
+ * treat it as read-only.
+ */
+export function prepareLineData(params: PrepareLineDataParams): PreparedLineData {
+  const { data, independentColumn, dependentColumn, seriesColumns, orientation, viewport } = params;
+  if (!Array.isArray(data)) return computeLineData(params);
+
+  const key = JSON.stringify([independentColumn, dependentColumn, seriesColumns, orientation, viewport?.min, viewport?.max]);
+  const cached = preparedByRows.get(data);
+  if (cached?.key === key) return cached.prepared;
+
+  const prepared = computeLineData(params);
+  preparedByRows.set(data, { key, prepared });
+  return prepared;
+}
+
+function computeLineData(params: PrepareLineDataParams): PreparedLineData {
   const { data, independentColumn, dependentColumn, seriesColumns, orientation, viewport } = params;
 
   // Filter to finite numeric values for the dependent axis
@@ -360,7 +390,7 @@ export function prepareLineData(params: {
     : [];
 
   // Sort by the independent axis so the line flows correctly
-  const cleanSorted = clean.slice().sort(compareByColumn(independentColumn));
+  const cleanSorted = sortByColumn(clean, independentColumn);
 
   // ---- Auto bin-aggregation (line-specific) --------------------------------
   const splitsSeries = seriesColumns.length > 0;
@@ -394,7 +424,7 @@ export function prepareLineData(params: {
         if (dense.has(key)) reduced.push(...binOnGrid(arr, independentColumn, dependentColumn, axisKind, width));
         else reduced.push(...arr);
       }
-      budgetedSorted = reduced.sort(compareByColumn(independentColumn));
+      budgetedSorted = sortByColumn(reduced, independentColumn);
     }
   } else if (windowSorted.length > maxBins) {
     if (splitsSeries) {
@@ -402,10 +432,10 @@ export function prepareLineData(params: {
       const groups = groupRowsBySeries(windowSorted, seriesColumns);
       const reduced: any[] = [];
       for (const [, arr] of Array.from(groups.entries())) {
-        const arrSorted = arr.slice().sort(compareByColumn(independentColumn));
-        reduced.push(...binAggregateLine(arrSorted, independentColumn, dependentColumn, { maxBins, xKind: axisKind }));
+        // windowSorted is sorted, and grouping keeps each group's row order.
+        reduced.push(...binAggregateLine(arr, independentColumn, dependentColumn, { maxBins, xKind: axisKind }));
       }
-      budgetedSorted = reduced.slice().sort(compareByColumn(independentColumn));
+      budgetedSorted = sortByColumn(reduced, independentColumn);
     } else {
       budgetedSorted = binAggregateLine(windowSorted, independentColumn, dependentColumn, { maxBins, xKind: axisKind });
     }
@@ -413,7 +443,7 @@ export function prepareLineData(params: {
     console.warn(`⚠️ ${chartLabel} bin-aggregate applied: ${windowSorted.length} → ${budgetedSorted.length} points (axisKind=${axisKind})`);
   }
   if (edgeRows.length > 0) {
-    budgetedSorted = [...budgetedSorted, ...edgeRows].sort(compareByColumn(independentColumn));
+    budgetedSorted = sortByColumn([...budgetedSorted, ...edgeRows], independentColumn);
   }
 
   // Series grouping is derived once from the (globally sorted) budgeted rows, so

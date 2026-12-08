@@ -12,6 +12,7 @@ import {
   useTableRowsQuery,
 } from './hooks';
 import { useAdditionalFields } from './hooks/useAdditionalFields';
+import { useResultPairedViewSpec } from './hooks/useResultPairedViewSpec';
 import { useTablePageSize } from '../../../hooks/useTablePageSize';
 import { useViewportController } from './hooks/useViewportController';
 import { useFilterActions } from './hooks/useFilterActions';
@@ -219,6 +220,10 @@ export function useChartPipeline(
     distributionVariant,
   }), [plannedX, plannedY, globalChartType, channels.color.field, fieldOverrides, measureValuesSourceFields, distributionVariant]);
 
+  // A filter change moves the view spec before the re-query returns; keep
+  // drawing the old result with its own spec until the new result arrives.
+  const chartViewSpec = useResultPairedViewSpec(viewSpec, queryResult, effectiveFilterHash);
+
   const { grid, chartInfo, renderingError, facetLimitWarning, onFacetLimitProceed, onFacetLimitCancel } =
     useChartGeneration({
       xAxisFields,
@@ -244,7 +249,7 @@ export function useChartPipeline(
       rebaseSeries,
       overlays,
       densityParams: chartTypeParams?.density,
-      viewSpec,
+      viewSpec: chartViewSpec,
       xAxisTickHeightPx: categoryTickStyles.xHeightPx ?? autoCategoryTickStyles.xHeightPx,
       yAxisTickWidthPx: categoryTickStyles.yWidthPx ?? autoCategoryTickStyles.yWidthPx,
     });
