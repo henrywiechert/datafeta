@@ -130,10 +130,22 @@
   border: 0 !important;
 }
 
+/* The pattern is the one input that defines the filter in this mode, so it gets
+ * its own visible box (raised fill + border) inside the tinted panel; the border
+ * turns accent on hover/focus. */
 .patternField :global(.MuiOutlinedInput-root) {
   border-radius: 4px;
-  background: transparent;
+  background: var(--df-surface-raised);
+  border: 1px solid var(--df-border-strong);
   min-height: 0;
+}
+
+.patternField :global(.MuiOutlinedInput-root:hover) {
+  border-color: var(--df-border-neutral-mid);
+}
+
+.patternField :global(.MuiOutlinedInput-root.Mui-focused) {
+  border-color: var(--df-border-accent);
 }
 
 .patternField :global(.MuiOutlinedInput-input) {

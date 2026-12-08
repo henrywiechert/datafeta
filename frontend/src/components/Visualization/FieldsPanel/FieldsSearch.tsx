@@ -1,7 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React from 'react';
 import { TextField, Box, IconButton, InputAdornment } from '@mui/material';
-import { Close as CloseIcon } from '@mui/icons-material';
+import { Close as CloseIcon, Search as SearchIcon } from '@mui/icons-material';
 
 interface FieldsSearchProps {
   value: string;
@@ -36,6 +36,11 @@ const FieldsSearch: React.FC<FieldsSearchProps> = ({ value, onChange, error = fa
         }}
         InputProps={{
           disableUnderline: true,
+          startAdornment: (
+            <InputAdornment position="start" sx={{ mr: 0.5 }}>
+              <SearchIcon sx={{ fontSize: 16, color: 'var(--df-text-secondary)' }} />
+            </InputAdornment>
+          ),
           endAdornment: value ? (
             <InputAdornment position="end" sx={{ mr: -0.5 }}>
               <IconButton
@@ -52,8 +57,14 @@ const FieldsSearch: React.FC<FieldsSearchProps> = ({ value, onChange, error = fa
             fontSize: '10px',
             height: 28,
             minHeight: 28,
-            padding: 0,
-            background: 'none',
+            padding: '0 6px',
+            // A visible box (sunken fill + border) so the field reads as an input;
+            // the border turns accent on hover/focus.
+            background: 'var(--df-surface-sunken)',
+            border: '1px solid var(--df-border-strong)',
+            borderRadius: '4px',
+            '&:hover': { borderColor: 'var(--df-border-neutral-mid)' },
+            '&.Mui-focused': { borderColor: 'var(--df-border-accent)' },
           }
         }}
         FormHelperTextProps={{
