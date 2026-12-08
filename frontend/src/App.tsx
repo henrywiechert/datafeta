@@ -1,7 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React, { lazy, Suspense, useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Tabs, Tab, Box, IconButton, Tooltip, Menu, MenuItem, Dialog, DialogTitle, DialogContent, DialogActions, TextField, Button, Typography, Snackbar, Alert } from '@mui/material';
+import { Tabs, Tab, Box, IconButton, Tooltip, Menu, MenuItem, Dialog, DialogTitle, DialogContent, DialogActions, TextField, Button, Typography, Snackbar, Alert, type Theme } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import ShareIcon from '@mui/icons-material/Share';
@@ -56,6 +56,7 @@ function AppContent() {
     renameSheet,
     duplicateSheet,
     removeSheet,
+    reorderTab,
     resetWorkspace,
     addDashboard,
     renameDashboard,
@@ -107,6 +108,7 @@ function AppContent() {
     duplicateSheet,
     removeSheet,
     setActiveSheet,
+    reorderTab,
     sheets: state.sheets,
     addDashboard,
     renameDashboard,
@@ -134,6 +136,8 @@ function AppContent() {
     handleRenameConfirm,
     handleDuplicateClick,
     handleDeleteClick,
+    getTabDragProps,
+    getTabDragState,
   } = sheetManagement;
   
   // State for configuration restore
@@ -757,6 +761,22 @@ function AppContent() {
     },
     textTransform: 'none',
   } as const;
+  // Reorderable tab: drag handlers plus dim-while-dragging and a drop-edge marker.
+  const reorderableTabProps = (tabId: string, kind: 'sheet' | 'dashboard') => {
+    const { dragging, dropSide } = getTabDragState(tabId, kind);
+    return {
+      ...tabMenuProps(tabId, kind),
+      ...getTabDragProps(tabId, kind),
+      sx: {
+        ...tabSx,
+        opacity: dragging ? 0.4 : 1,
+        ...(dropSide && {
+          boxShadow: (theme: Theme) =>
+            `inset ${dropSide === 'left' ? '' : '-'}3px 0 0 ${theme.palette.secondary.main}`,
+        }),
+      },
+    };
+  };
 
   const fileMenu = (
     <SaveLoadMenu
@@ -822,8 +842,7 @@ function AppContent() {
               key={sheet.id}
               value={sheet.id}
               label={sheet.name}
-              {...tabMenuProps(sheet.id, 'sheet')}
-              sx={tabSx}
+              {...reorderableTabProps(sheet.id, 'sheet')}
             />
           ))}
           {state.dashboards.map((dashboard) => (
@@ -833,8 +852,7 @@ function AppContent() {
               label={dashboard.name}
               icon={<SpaceDashboardIcon fontSize="small" />}
               iconPosition="start"
-              {...tabMenuProps(dashboard.id, 'dashboard')}
-              sx={tabSx}
+              {...reorderableTabProps(dashboard.id, 'dashboard')}
             />
           ))}
         </Tabs>

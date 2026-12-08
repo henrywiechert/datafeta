@@ -217,6 +217,7 @@ export type SheetAction =
   | { type: 'UPDATE_SHEET_STATE'; payload: { id: string; state: Partial<VisualizationStateSnapshot> } }
   | { type: 'UPDATE_SHEET_PANEL_LAYOUT'; payload: { id: string; layout: Partial<SheetPanelLayout> } }
   | { type: 'DUPLICATE_SHEET'; payload: string }
+  | { type: 'REORDER_TAB'; payload: { kind: 'sheet' | 'dashboard'; id: string; targetId: string } }
   | { type: 'LOAD_SHEETS'; payload: Sheet[] }
   | { type: 'RESET_WORKSPACE' }
   | { type: 'ADD_FILTER_TO_ALL_SHEETS'; payload: { field: Field; config: FilterConfig } }

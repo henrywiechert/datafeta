@@ -69,6 +69,18 @@ function maxNameNumber(items: Array<{ name: string }>, prefix: string): number {
   }, 0);
 }
 
+// Moves the item `id` to the position currently held by `targetId`.
+// Returns the same array when nothing moves.
+function moveToTarget<T extends { id: string }>(items: T[], id: string, targetId: string): T[] {
+  const from = items.findIndex((item) => item.id === id);
+  const to = items.findIndex((item) => item.id === targetId);
+  if (from === -1 || to === -1 || from === to) return items;
+  const next = [...items];
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved);
+  return next;
+}
+
 // Initial state with one default sheet
 const initialState: SheetManagerState = {
   sheets: [createNewSheet('Sheet 1')],
@@ -189,6 +201,16 @@ function sheetReducer(state: SheetManagerState, action: SheetAction): SheetManag
         activeDashboardId: null,
         nextSheetNumber: state.nextSheetNumber + 1,
       };
+    }
+
+    case 'REORDER_TAB': {
+      const { kind, id, targetId } = action.payload;
+      if (kind === 'dashboard') {
+        const dashboards = moveToTarget(state.dashboards, id, targetId);
+        return dashboards === state.dashboards ? state : { ...state, dashboards };
+      }
+      const sheets = moveToTarget(state.sheets, id, targetId);
+      return sheets === state.sheets ? state : { ...state, sheets };
     }
 
     case 'LOAD_SHEETS': {
@@ -372,6 +394,8 @@ interface SheetContextType {
   updateSheetState: (id: string, state: Partial<VisualizationStateSnapshot>) => void;
   updateSheetPanelLayout: (id: string, layout: Partial<SheetPanelLayout>) => void;
   duplicateSheet: (id: string) => void;
+  /** Move a sheet or dashboard tab to the position of another tab of the same kind. */
+  reorderTab: (kind: 'sheet' | 'dashboard', id: string, targetId: string) => void;
   resetWorkspace: () => void;
   // Global filter operations
   addFilterToAllSheets: (field: Field, config: FilterConfig) => void;
@@ -482,6 +506,10 @@ export function SheetProvider({ children }: { children: React.ReactNode }) {
     dispatch({ type: 'DUPLICATE_SHEET', payload: id });
   }, []);
 
+  const reorderTab = useCallback((kind: 'sheet' | 'dashboard', id: string, targetId: string) => {
+    dispatch({ type: 'REORDER_TAB', payload: { kind, id, targetId } });
+  }, []);
+
   const resetWorkspace = useCallback(() => {
     // Clear localStorage first
     clearSheetStorage();
@@ -530,6 +558,7 @@ export function SheetProvider({ children }: { children: React.ReactNode }) {
     updateSheetState,
     updateSheetPanelLayout,
     duplicateSheet,
+    reorderTab,
     resetWorkspace,
     addFilterToAllSheets,
     removeFilterFromAllSheets,
@@ -538,7 +567,7 @@ export function SheetProvider({ children }: { children: React.ReactNode }) {
     renameDashboard,
     setActiveDashboard,
     updateDashboardLayout,
-  }), [state, activeSheet, addSheet, removeSheet, renameSheet, setActiveSheet, updateSheetState, updateSheetPanelLayout, duplicateSheet, resetWorkspace, addFilterToAllSheets, removeFilterFromAllSheets, addDashboard, removeDashboard, renameDashboard, setActiveDashboard, updateDashboardLayout]);
+  }), [state, activeSheet, addSheet, removeSheet, renameSheet, setActiveSheet, updateSheetState, updateSheetPanelLayout, duplicateSheet, reorderTab, resetWorkspace, addFilterToAllSheets, removeFilterFromAllSheets, addDashboard, removeDashboard, renameDashboard, setActiveDashboard, updateDashboardLayout]);
 
   return (
     <SheetContext.Provider value={value}>
