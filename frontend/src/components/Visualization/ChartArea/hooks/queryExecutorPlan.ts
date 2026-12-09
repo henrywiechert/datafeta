@@ -8,7 +8,17 @@ export interface SamplingBudget {
   maxPoints: number;
   shouldAttachBudget: boolean;
   lineBudgetMaxRows?: number;
+  /**
+   * Rows preserve_extremes reserves for min/max rows (2 per preserved field).
+   * The sample is capped at `max - reserve`, and extremes that already landed
+   * in the sample add nothing, so a capped result holds anywhere from
+   * `max - reserve` to `max` rows -- not necessarily `max`.
+   */
+  pointReservedRows?: number;
+  lineReservedRows?: number;
 }
+
+const EXTREMES_ROWS_PER_FIELD = 2;
 
 export function prepareBudgetedQuery(args: {
   queryDesc: QueryDescription;
@@ -67,6 +77,10 @@ export function prepareBudgetedQuery(args: {
     maxPoints: pointBudget.maxPoints,
     shouldAttachBudget,
     lineBudgetMaxRows: pointBudget.lineBudgetMaxRows,
+    pointReservedRows: pointBudget.strategy === 'preserve_extremes'
+      ? (pointBudget.preserveFields?.length ?? 0) * EXTREMES_ROWS_PER_FIELD
+      : 0,
+    lineReservedRows: (pointBudget.continuousFields?.length ?? 0) * EXTREMES_ROWS_PER_FIELD,
   };
 
   return {
@@ -118,10 +132,10 @@ export function postProcessQueryResult(args: {
   const cleanedResult = validateAndCleanData(remappedResult);
 
   if (samplingBudget) {
-    const { maxPoints, shouldAttachBudget, lineBudgetMaxRows } = samplingBudget;
-    if (shouldAttachBudget && Number.isFinite(maxPoints) && result.row_count >= maxPoints) {
+    const { maxPoints, shouldAttachBudget, lineBudgetMaxRows, pointReservedRows = 0, lineReservedRows = 0 } = samplingBudget;
+    if (shouldAttachBudget && Number.isFinite(maxPoints) && result.row_count >= maxPoints - pointReservedRows) {
       cleanedResult.sampled = { limit: maxPoints, type: 'point' };
-    } else if (lineBudgetMaxRows && Number.isFinite(lineBudgetMaxRows) && result.row_count >= lineBudgetMaxRows) {
+    } else if (lineBudgetMaxRows && Number.isFinite(lineBudgetMaxRows) && result.row_count >= lineBudgetMaxRows - lineReservedRows) {
       cleanedResult.sampled = { limit: lineBudgetMaxRows, type: 'line' };
     }
   }
