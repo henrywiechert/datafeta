@@ -5,10 +5,11 @@
  * becomes queryable and declared foreign keys are used for joins.
  */
 
-import React, { ChangeEvent } from 'react';
+import React from 'react';
 import { SqliteFormState } from './types';
 import styles from '../../pages/DataSourceSelectionPage.module.css';
 import { SQLITE_FILE_ACCEPT } from '../../utils/uploadFileTypes';
+import { FileDropZone } from './FileDropZone';
 
 interface SqliteConnectionFormProps {
   state: SqliteFormState;
@@ -21,21 +22,14 @@ export function SqliteConnectionForm({
   onFileChange,
   disabled,
 }: SqliteConnectionFormProps) {
-  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-    onFileChange(event.target.files?.[0] ?? null);
-  };
-
   return (
     <div className={styles.formGroup}>
-      <div className={styles.fileUpload}>
-        <label className={styles.label}>SQLite Database File (.sqlite, .sqlite3, .db)</label>
-        <input
-          type="file"
-          accept={SQLITE_FILE_ACCEPT}
-          onChange={handleFileChange}
-          disabled={disabled}
-          className={styles.input}
-        />
+      <FileDropZone
+        label="SQLite Database File (.sqlite, .sqlite3, .db)"
+        accept={SQLITE_FILE_ACCEPT}
+        disabled={disabled}
+        onFiles={(files) => onFileChange(files?.[0] ?? null)}
+      >
         {state.fileName && (
           <div className={styles.selectedFile}>Selected: {state.fileName}</div>
         )}
@@ -44,7 +38,7 @@ export function SqliteConnectionForm({
           read-only and is never modified. It may be compressed (e.g. shop.db.gz,
           or a .zip containing a single database).
         </div>
-      </div>
+      </FileDropZone>
     </div>
   );
 }

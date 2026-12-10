@@ -6,9 +6,10 @@
  * follows the option groups the selected formats declare.
  */
 
-import React, { ChangeEvent, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { CsvFormState } from './types';
 import { CsvParsingOptionsSection } from './CsvParsingOptionsSection';
+import { FileDropZone } from './FileDropZone';
 import styles from '../../pages/DataSourceSelectionPage.module.css';
 import { useFileFormats } from '../../contexts/AppConfigContext';
 import {
@@ -33,15 +34,6 @@ export function CsvConnectionForm({
   disabled,
 }: CsvConnectionFormProps) {
   const formats = useFileFormats();
-  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-    if (event.target.files && event.target.files.length > 0) {
-      // Convert FileList to array
-      onFileChange(Array.from(event.target.files));
-    } else {
-      onFileChange(null);
-    }
-  };
-
   // Option groups the selection may use (a zip may hold any format, so it counts too).
   const showCsvOptions = useMemo(
     () => selectionUsesOption(state.selectedFiles, formats, 'csv'),
@@ -83,18 +75,13 @@ export function CsvConnectionForm({
 
   return (
     <div className={styles.formGroup}>
-      <div className={styles.fileUpload}>
-        <label className={styles.label}>
-          Data Files ({formatsText ? `${formatsText}; ` : ''}may be compressed)
-        </label>
-        <input
-          type="file"
-          accept={dataFileAccept(formats)}
-          multiple
-          onChange={handleFileChange}
-          disabled={disabled}
-          className={styles.input}
-        />
+      <FileDropZone
+        label={`Data Files (${formatsText ? `${formatsText}; ` : ''}may be compressed)`}
+        accept={dataFileAccept(formats)}
+        multiple
+        disabled={disabled}
+        onFiles={onFileChange}
+      >
         {fileSummary && (
           <div className={styles.selectedFile}>Selected: {fileSummary}</div>
         )}
@@ -111,7 +98,7 @@ export function CsvConnectionForm({
             ))}
           </div>
         )}
-      </div>
+      </FileDropZone>
 
       {/* Parsing options the selected formats declare */}
       {(showCsvOptions || dateFormatTargets.length > 0) && (

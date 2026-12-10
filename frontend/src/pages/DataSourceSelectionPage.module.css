@@ -397,6 +397,17 @@
   margin-bottom: 8px;
 }
 
+.fileDropZone {
+  padding: 8px;
+  border: 1px dashed var(--df-border-hairline);
+  border-radius: 6px;
+}
+
+.fileDropZoneActive {
+  border-color: var(--df-text-accent);
+  background: var(--df-border-subtle);
+}
+
 .selectedFile {
   font-size: 0.8rem;
   color: var(--df-text-muted);
