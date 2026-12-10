@@ -12,7 +12,7 @@
  */
 
 import React, { useMemo, useState, useEffect } from 'react';
-import { Box, Switch, Slider, Typography, TextField, ToggleButton, ToggleButtonGroup } from '@mui/material';
+import { Box, Switch, Slider, SliderProps, Typography, TextField, ToggleButton, ToggleButtonGroup } from '@mui/material';
 import TimelineIcon from '@mui/icons-material/Timeline';
 import TrendingUpIcon from '@mui/icons-material/TrendingUp';
 import ShowChartIcon from '@mui/icons-material/ShowChart';
@@ -56,6 +56,25 @@ const InlineColorPicker: React.FC<{ value: string; onChange: (c: string) => void
   </Box>
 );
 
+/**
+ * Slider that follows the pointer locally and commits on release (or per key
+ * step): every committed value redraws the chart, which lags on complex charts.
+ */
+const CommitSlider: React.FC<
+  Omit<SliderProps, 'value' | 'onChange' | 'onChangeCommitted'> & { value: number; onCommit: (v: number) => void }
+> = ({ value, onCommit, ...sliderProps }) => {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => { setDraft(value); }, [value]);
+  return (
+    <Slider
+      {...sliderProps}
+      value={draft}
+      onChange={(_, v) => setDraft(v as number)}
+      onChangeCommitted={(_, v) => { if (v !== value) onCommit(v as number); }}
+    />
+  );
+};
+
 // --- Per-overlay inline controls --------------------------------------------
 
 const RegressionControls: React.FC<{
@@ -77,13 +96,13 @@ const RegressionControls: React.FC<{
           sx={{ flexShrink: 0 }}
         />
         {showCI && (
-          <Slider
+          <CommitSlider
             size="small"
             min={0.8}
             max={0.99}
             step={0.01}
             value={params.ci ?? 0.95}
-            onChange={(_, v) => onUpdate({ ci: v as number })}
+            onCommit={v => onUpdate({ ci: v })}
             valueLabelDisplay="auto"
             valueLabelFormat={v => `${Math.round(v * 100)}%`}
             sx={{ flex: 1, minWidth: 60 }}
@@ -96,13 +115,13 @@ const RegressionControls: React.FC<{
       {/* Line thickness */}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Typography variant="caption" sx={{ minWidth: 18 }}>Px</Typography>
-        <Slider
+        <CommitSlider
           size="small"
           min={0.5}
           max={5}
           step={0.5}
           value={params.strokeWidth ?? 1.5}
-          onChange={(_, v) => onUpdate({ strokeWidth: v as number })}
+          onCommit={v => onUpdate({ strokeWidth: v })}
           valueLabelDisplay="auto"
           sx={{ flex: 1, minWidth: 60 }}
         />
@@ -135,13 +154,13 @@ const MovingAverageControls: React.FC<{
   <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}>
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
       <Typography variant="caption" sx={{ minWidth: 64 }}>Smoothing</Typography>
-      <Slider
+      <CommitSlider
         size="small"
         min={MA_SMOOTHING_MIN}
         max={MA_SMOOTHING_MAX}
         step={1}
         value={normalizeSmoothing(params.smoothing)}
-        onChange={(_, v) => onUpdate({ smoothing: v as number })}
+        onCommit={v => onUpdate({ smoothing: v })}
         valueLabelDisplay="auto"
         valueLabelFormat={v => `${v}% of points`}
         sx={{ flex: 1, minWidth: 60 }}
@@ -164,13 +183,13 @@ const MovingAverageControls: React.FC<{
     </Box>
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
       <Typography variant="caption" sx={{ minWidth: 64 }}>Px</Typography>
-      <Slider
+      <CommitSlider
         size="small"
         min={0.5}
         max={5}
         step={0.5}
         value={params.strokeWidth ?? 2}
-        onChange={(_, v) => onUpdate({ strokeWidth: v as number })}
+        onCommit={v => onUpdate({ strokeWidth: v })}
         valueLabelDisplay="auto"
         sx={{ flex: 1, minWidth: 60 }}
       />
@@ -213,13 +232,13 @@ const DensityControls: React.FC<{
       {/* Bandwidth */}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Typography variant="caption" sx={{ minWidth: 64 }}>Bandwidth</Typography>
-        <Slider
+        <CommitSlider
           size="small"
           min={5}
           max={100}
           step={5}
           value={params.bandwidth ?? 30}
-          onChange={(_, v) => onUpdate({ bandwidth: v as number })}
+          onCommit={v => onUpdate({ bandwidth: v })}
           valueLabelDisplay="auto"
           sx={{ flex: 1, minWidth: 60 }}
         />
@@ -227,13 +246,13 @@ const DensityControls: React.FC<{
       {/* Thresholds */}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Typography variant="caption" sx={{ minWidth: 64 }}>Levels</Typography>
-        <Slider
+        <CommitSlider
           size="small"
           min={3}
           max={30}
           step={1}
           value={params.thresholds ?? 10}
-          onChange={(_, v) => onUpdate({ thresholds: v as number })}
+          onCommit={v => onUpdate({ thresholds: v })}
           valueLabelDisplay="auto"
           sx={{ flex: 1, minWidth: 60 }}
         />
@@ -241,13 +260,13 @@ const DensityControls: React.FC<{
       {/* Stroke width */}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Typography variant="caption" sx={{ minWidth: 64 }}>Px</Typography>
-        <Slider
+        <CommitSlider
           size="small"
           min={0.5}
           max={4}
           step={0.5}
           value={params.strokeWidth ?? 1.5}
-          onChange={(_, v) => onUpdate({ strokeWidth: v as number })}
+          onCommit={v => onUpdate({ strokeWidth: v })}
           valueLabelDisplay="auto"
           sx={{ flex: 1, minWidth: 60 }}
         />
@@ -267,13 +286,13 @@ const DensityControls: React.FC<{
       {filled && (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <Typography variant="caption" sx={{ minWidth: 64 }}>Opacity</Typography>
-          <Slider
+          <CommitSlider
             size="small"
             min={0.05}
             max={0.8}
             step={0.05}
             value={params.opacity ?? 0.2}
-            onChange={(_, v) => onUpdate({ opacity: v as number })}
+            onCommit={v => onUpdate({ opacity: v })}
             valueLabelDisplay="auto"
             valueLabelFormat={v => `${Math.round(v * 100)}%`}
             sx={{ flex: 1, minWidth: 60 }}
@@ -403,13 +422,13 @@ const ReferenceLineControls: React.FC<{
       {/* Line thickness + colour (colour also drives the fixed line when per group) */}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Typography variant="caption" sx={{ minWidth: 18 }}>Px</Typography>
-        <Slider
+        <CommitSlider
           size="small"
           min={0.5}
           max={4}
           step={0.5}
           value={params.strokeWidth ?? 1.5}
-          onChange={(_, v) => onUpdate({ strokeWidth: v as number })}
+          onCommit={v => onUpdate({ strokeWidth: v })}
           valueLabelDisplay="auto"
           sx={{ flex: 1, minWidth: 60 }}
         />
@@ -467,13 +486,13 @@ const MarginalRugControls: React.FC<{
       {/* Tick length */}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Typography variant="caption" sx={{ minWidth: 46 }}>Length</Typography>
-        <Slider
+        <CommitSlider
           size="small"
           min={3}
           max={20}
           step={1}
           value={params.rugLength ?? 8}
-          onChange={(_, v) => onUpdate({ rugLength: v as number })}
+          onCommit={v => onUpdate({ rugLength: v })}
           valueLabelDisplay="auto"
           sx={{ flex: 1, minWidth: 60 }}
         />
@@ -481,13 +500,13 @@ const MarginalRugControls: React.FC<{
       {/* Tick opacity */}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Typography variant="caption" sx={{ minWidth: 46 }}>Opacity</Typography>
-        <Slider
+        <CommitSlider
           size="small"
           min={0.05}
           max={1}
           step={0.05}
           value={params.opacity ?? 0.35}
-          onChange={(_, v) => onUpdate({ opacity: v as number })}
+          onCommit={v => onUpdate({ opacity: v })}
           valueLabelDisplay="auto"
           valueLabelFormat={v => `${Math.round(v * 100)}%`}
           sx={{ flex: 1, minWidth: 60 }}
@@ -521,13 +540,13 @@ const HexbinControls: React.FC<{
       {/* Hexagon size + colour */}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Typography variant="caption" sx={{ minWidth: 46 }}>Size</Typography>
-        <Slider
+        <CommitSlider
           size="small"
           min={6}
           max={60}
           step={2}
           value={params.binWidth ?? 20}
-          onChange={(_, v) => onUpdate({ binWidth: v as number })}
+          onCommit={v => onUpdate({ binWidth: v })}
           valueLabelDisplay="auto"
           valueLabelFormat={v => `${v}px`}
           sx={{ flex: 1, minWidth: 60 }}
