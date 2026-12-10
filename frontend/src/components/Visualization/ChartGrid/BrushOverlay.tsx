@@ -95,7 +95,7 @@ function resolveGestureKind(e: PointerEvent | React.PointerEvent, measureEnabled
  * Wraps chart content and captures modifier+drag to produce a 1D brush selection.
  *
  * Requires Ctrl (Win/Linux) or Cmd (Mac) to be held when starting the drag;
- * Shift held at release marks the zoom as global (all sheets).
+ * Shift held at release marks the zoom as global (all sheets). Escape cancels.
  * Uses document-level listeners for move/up to guarantee reliable event capture
  * regardless of which child element the pointer is over, and claims the
  * pointerdown in the capture phase so chart content cannot swallow it.
@@ -124,6 +124,7 @@ const BrushOverlay: React.FC<BrushOverlayProps> = ({ disabled, onBrushEnd, onBru
     if (!b.active) return;
 
     const handleMove = (e: PointerEvent) => {
+      if (!brushRef.current.gesture) return; // cancelled with Escape
       const coords = getLocalCoords(e);
       if (!coords) return;
 
@@ -200,15 +201,34 @@ const BrushOverlay: React.FC<BrushOverlayProps> = ({ disabled, onBrushEnd, onBru
       setBrush(next);
     };
 
+    // Escape cancels the gesture. The drag stays claimed (no gesture) until
+    // pointerup, so the rest of it can't hover marks or start a pan.
+    const handleEscape = (e: KeyboardEvent) => {
+      const { gesture } = brushRef.current;
+      if (e.key !== 'Escape' || !gesture) return;
+      if (gesture === 'measure') {
+        // Left to propagate: the measurement's own Escape handler clears the live preview.
+        setMeasuringActive(false);
+      } else {
+        // Only the brush is cancelled; a pinned tooltip or highlight stays.
+        e.stopPropagation();
+      }
+      const next: BrushState = { ...brushRef.current, gesture: null, locked: null };
+      brushRef.current = next;
+      setBrush(next);
+    };
+
     document.addEventListener('pointermove', handleMove);
     document.addEventListener('pointerup', handleUp);
     window.addEventListener('keydown', handleShiftKey);
     window.addEventListener('keyup', handleShiftKey);
+    window.addEventListener('keydown', handleEscape, { capture: true });
     return () => {
       document.removeEventListener('pointermove', handleMove);
       document.removeEventListener('pointerup', handleUp);
       window.removeEventListener('keydown', handleShiftKey);
       window.removeEventListener('keyup', handleShiftKey);
+      window.removeEventListener('keydown', handleEscape, { capture: true });
       // Unmounted mid-drag: don't leave hover suppressed page-wide.
       if (brushRef.current.gesture === 'measure') setMeasuringActive(false);
     };

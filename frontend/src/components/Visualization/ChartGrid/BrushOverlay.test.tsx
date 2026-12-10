@@ -166,6 +166,68 @@ describe('BrushOverlay', () => {
     expect(onBrushEnd.mock.calls[0][0]).not.toHaveProperty('global');
   });
 
+  test('Escape cancels a zoom brush without reaching other Escape handlers', () => {
+    const { plot, onBrushEnd, getByTestId, queryByTestId } = setup();
+    const otherEscapeHandler = jest.fn();
+    document.addEventListener('keydown', otherEscapeHandler);
+
+    fireEvent.pointerDown(plot, { button: 0, clientX: 100, clientY: 50, ctrlKey: true });
+    fireEvent.pointerMove(document, { clientX: 150, clientY: 52 });
+    expect(getByTestId('brush-band')).toBeInTheDocument();
+
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(queryByTestId('brush-band')).toBeNull();
+
+    // The rest of the drag is ignored.
+    fireEvent.pointerMove(document, { clientX: 200, clientY: 52 });
+    expect(queryByTestId('brush-band')).toBeNull();
+    fireEvent.pointerUp(document, { clientX: 200, clientY: 52 });
+
+    expect(onBrushEnd).not.toHaveBeenCalled();
+    expect(otherEscapeHandler).not.toHaveBeenCalled();
+    document.removeEventListener('keydown', otherEscapeHandler);
+
+    // The next brush works normally.
+    drag(plot, 100, 200, { ctrlKey: true });
+    expect(onBrushEnd).toHaveBeenCalledTimes(1);
+  });
+
+  test('Escape cancels a measure drag and lets the measurement clear its preview', () => {
+    const onBrushMove = jest.fn();
+    const onBrushEnd = jest.fn();
+    const { getByTestId } = render(
+      <BrushOverlay onBrushEnd={onBrushEnd} onBrushMove={onBrushMove} measureEnabled>
+        <div data-testid="plot" />
+      </BrushOverlay>,
+    );
+    const measurementEscapeHandler = jest.fn();
+    document.addEventListener('keydown', measurementEscapeHandler);
+    const measuring = () => document.documentElement.hasAttribute('data-chart-measuring');
+
+    fireEvent.pointerDown(getByTestId('plot'), { button: 0, clientX: 100, clientY: 50, altKey: true });
+    fireEvent.pointerMove(document, { clientX: 150, clientY: 52 });
+    expect(onBrushMove).toHaveBeenCalledTimes(1);
+
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(measuring()).toBe(false);
+    expect(measurementEscapeHandler).toHaveBeenCalledTimes(1);
+
+    fireEvent.pointerMove(document, { clientX: 200, clientY: 52 });
+    fireEvent.pointerUp(document, { clientX: 200, clientY: 52 });
+    expect(onBrushMove).toHaveBeenCalledTimes(1);
+    expect(onBrushEnd).not.toHaveBeenCalled();
+    document.removeEventListener('keydown', measurementEscapeHandler);
+  });
+
+  test('Escape outside a drag is left to other handlers', () => {
+    setup();
+    const otherEscapeHandler = jest.fn();
+    document.addEventListener('keydown', otherEscapeHandler);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(otherEscapeHandler).toHaveBeenCalledTimes(1);
+    document.removeEventListener('keydown', otherEscapeHandler);
+  });
+
   test('suppresses chart hover page-wide only while a measure drag is active', () => {
     const { plot } = setup({ measureEnabled: true, measureAxis: 'x' });
     const flag = () => document.documentElement.hasAttribute('data-chart-measuring');
