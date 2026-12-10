@@ -55,6 +55,7 @@ describe('BrushOverlay', () => {
     expect(onBrushEnd).toHaveBeenCalledWith({
       axis: 'x', startPx: 100, endPx: 200, gesture: 'zoom',
       originAxisPx: 100, currentAxisPx: 200, originCrossAxisPx: 50, currentCrossAxisPx: 52,
+      global: false,
     });
     // The brush claims the gesture, so the crosshair does not toggle sticky.
     expect(onPlotPointerDown).not.toHaveBeenCalled();
@@ -118,6 +119,51 @@ describe('BrushOverlay', () => {
     fireEvent.pointerMove(document, { clientX: 110, clientY: 150 });
     fireEvent.pointerUp(document, { clientX: 110, clientY: 150 });
     expect(onBrushEnd).toHaveBeenCalledWith(expect.objectContaining({ axis: 'y', gesture: 'zoom' }));
+  });
+
+  test('Ctrl+Shift+drag reports a global zoom', () => {
+    const { plot, onBrushEnd } = setup();
+    fireEvent.pointerDown(plot, { button: 0, clientX: 100, clientY: 50, ctrlKey: true, shiftKey: true });
+    fireEvent.pointerMove(document, { clientX: 200, clientY: 52, ctrlKey: true, shiftKey: true });
+    fireEvent.pointerUp(document, { clientX: 200, clientY: 52, ctrlKey: true, shiftKey: true });
+    expect(onBrushEnd).toHaveBeenCalledWith(expect.objectContaining({ gesture: 'zoom', global: true }));
+  });
+
+  test('Shift is read at release, so it can be pressed or let go mid-drag', () => {
+    const { plot, onBrushEnd } = setup();
+
+    fireEvent.pointerDown(plot, { button: 0, clientX: 100, clientY: 50, ctrlKey: true });
+    fireEvent.pointerMove(document, { clientX: 200, clientY: 52 });
+    fireEvent.pointerUp(document, { clientX: 200, clientY: 52, shiftKey: true });
+    expect(onBrushEnd).toHaveBeenLastCalledWith(expect.objectContaining({ global: true }));
+
+    fireEvent.pointerDown(plot, { button: 0, clientX: 100, clientY: 50, ctrlKey: true, shiftKey: true });
+    fireEvent.pointerMove(document, { clientX: 200, clientY: 52, shiftKey: true });
+    fireEvent.pointerUp(document, { clientX: 200, clientY: 52 });
+    expect(onBrushEnd).toHaveBeenLastCalledWith(expect.objectContaining({ global: false }));
+  });
+
+  test('the zoom band is labelled "All sheets" while Shift is held', () => {
+    const { plot, getByTestId, getByText, queryByText } = setup();
+    fireEvent.pointerDown(plot, { button: 0, clientX: 100, clientY: 50, ctrlKey: true });
+    fireEvent.pointerMove(document, { clientX: 200, clientY: 52 });
+    expect(getByTestId('brush-band')).toBeInTheDocument();
+    expect(queryByText('All sheets')).toBeNull();
+
+    fireEvent.keyDown(window, { key: 'Shift', shiftKey: true });
+    expect(getByText('All sheets')).toBeInTheDocument();
+
+    fireEvent.keyUp(window, { key: 'Shift', shiftKey: false });
+    expect(queryByText('All sheets')).toBeNull();
+    fireEvent.pointerUp(document, { clientX: 200, clientY: 52 });
+  });
+
+  test('a measure drag reports no global flag', () => {
+    const { plot, onBrushEnd } = setup({ measureEnabled: true });
+    fireEvent.pointerDown(plot, { button: 0, clientX: 100, clientY: 50, altKey: true, shiftKey: true });
+    fireEvent.pointerMove(document, { clientX: 200, clientY: 52, shiftKey: true });
+    fireEvent.pointerUp(document, { clientX: 200, clientY: 52, shiftKey: true });
+    expect(onBrushEnd.mock.calls[0][0]).not.toHaveProperty('global');
   });
 
   test('suppresses chart hover page-wide only while a measure drag is active', () => {

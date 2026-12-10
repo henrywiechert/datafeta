@@ -6,6 +6,15 @@ import { setMeasuringActive } from './utils/ganttMeasure';
 
 const LOCK_THRESHOLD_PX = 5;
 
+const globalLabelStyle: React.CSSProperties = {
+  position: 'absolute',
+  top: 2,
+  left: 4,
+  fontSize: 11,
+  whiteSpace: 'nowrap',
+  color: T.textSecondary,
+};
+
 /** 'zoom' creates/updates a filter (existing behavior); 'measure' is reserved for span measurement. */
 export type BrushGesture = 'zoom' | 'measure';
 
@@ -24,6 +33,8 @@ export interface BrushResult {
   originCrossAxisPx: number;
   /** Position along the OTHER axis right now — the row currently under the pointer. */
   currentCrossAxisPx: number;
+  /** Zoom only: Shift was held at release, so the zoom applies to all sheets. */
+  global?: boolean;
 }
 
 interface BrushOverlayProps {
@@ -52,6 +63,7 @@ interface BrushState {
   originY: number;
   currentX: number;
   currentY: number;
+  shiftHeld: boolean;
 }
 
 const initialBrushState: BrushState = {
@@ -62,6 +74,7 @@ const initialBrushState: BrushState = {
   originY: 0,
   currentX: 0,
   currentY: 0,
+  shiftHeld: false,
 };
 
 /**
@@ -81,7 +94,8 @@ function resolveGestureKind(e: PointerEvent | React.PointerEvent, measureEnabled
 /**
  * Wraps chart content and captures modifier+drag to produce a 1D brush selection.
  *
- * Requires Ctrl (Win/Linux) or Cmd (Mac) to be held when starting the drag.
+ * Requires Ctrl (Win/Linux) or Cmd (Mac) to be held when starting the drag;
+ * Shift held at release marks the zoom as global (all sheets).
  * Uses document-level listeners for move/up to guarantee reliable event capture
  * regardless of which child element the pointer is over, and claims the
  * pointerdown in the capture phase so chart content cannot swallow it.
@@ -124,7 +138,7 @@ const BrushOverlay: React.FC<BrushOverlayProps> = ({ disabled, onBrushEnd, onBru
         }
       }
 
-      const next: BrushState = { ...brushRef.current, locked, currentX: coords.x, currentY: coords.y };
+      const next: BrushState = { ...brushRef.current, locked, currentX: coords.x, currentY: coords.y, shiftHeld: e.shiftKey };
       brushRef.current = next;
       setBrush(next);
 
@@ -168,6 +182,7 @@ const BrushOverlay: React.FC<BrushOverlayProps> = ({ disabled, onBrushEnd, onBru
             currentAxisPx: end,
             originCrossAxisPx,
             currentCrossAxisPx,
+            ...(b.gesture === 'zoom' && { global: e.shiftKey }),
           });
         }
       }
@@ -177,11 +192,23 @@ const BrushOverlay: React.FC<BrushOverlayProps> = ({ disabled, onBrushEnd, onBru
       setBrush(initialBrushState);
     };
 
+    // Shift pressed or released without moving the pointer still restyles the band.
+    const handleShiftKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Shift' || brushRef.current.shiftHeld === e.shiftKey) return;
+      const next: BrushState = { ...brushRef.current, shiftHeld: e.shiftKey };
+      brushRef.current = next;
+      setBrush(next);
+    };
+
     document.addEventListener('pointermove', handleMove);
     document.addEventListener('pointerup', handleUp);
+    window.addEventListener('keydown', handleShiftKey);
+    window.addEventListener('keyup', handleShiftKey);
     return () => {
       document.removeEventListener('pointermove', handleMove);
       document.removeEventListener('pointerup', handleUp);
+      window.removeEventListener('keydown', handleShiftKey);
+      window.removeEventListener('keyup', handleShiftKey);
       // Unmounted mid-drag: don't leave hover suppressed page-wide.
       if (brushRef.current.gesture === 'measure') setMeasuringActive(false);
     };
@@ -216,6 +243,7 @@ const BrushOverlay: React.FC<BrushOverlayProps> = ({ disabled, onBrushEnd, onBru
       originY: y,
       currentX: x,
       currentY: y,
+      shiftHeld: e.shiftKey,
     };
     brushRef.current = next;
     setBrush(next);
@@ -231,6 +259,7 @@ const BrushOverlay: React.FC<BrushOverlayProps> = ({ disabled, onBrushEnd, onBru
     const maxX = Math.max(brush.originX, brush.currentX);
     const minY = Math.min(brush.originY, brush.currentY);
     const maxY = Math.max(brush.originY, brush.currentY);
+    const edge = `1px ${brush.shiftHeld ? 'dashed' : 'solid'} ${T.chartBrushEdge}`;
 
     if (brush.locked === 'x') {
       bandStyle = {
@@ -240,8 +269,8 @@ const BrushOverlay: React.FC<BrushOverlayProps> = ({ disabled, onBrushEnd, onBru
         width: maxX - minX,
         height: '100%',
         backgroundColor: T.chartBrushFill,
-        borderLeft: `1px solid ${T.chartBrushEdge}`,
-        borderRight: `1px solid ${T.chartBrushEdge}`,
+        borderLeft: edge,
+        borderRight: edge,
         pointerEvents: 'none',
         zIndex: 3,
       };
@@ -253,8 +282,8 @@ const BrushOverlay: React.FC<BrushOverlayProps> = ({ disabled, onBrushEnd, onBru
         width: '100%',
         height: maxY - minY,
         backgroundColor: T.chartBrushFill,
-        borderTop: `1px solid ${T.chartBrushEdge}`,
-        borderBottom: `1px solid ${T.chartBrushEdge}`,
+        borderTop: edge,
+        borderBottom: edge,
         pointerEvents: 'none',
         zIndex: 3,
       };
@@ -282,7 +311,11 @@ const BrushOverlay: React.FC<BrushOverlayProps> = ({ disabled, onBrushEnd, onBru
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', pointerEvents: brush.active ? 'none' : undefined }}>
         {children}
       </div>
-      {bandStyle && <div style={bandStyle} />}
+      {bandStyle && (
+        <div style={bandStyle} data-testid="brush-band">
+          {brush.shiftHeld && <span style={globalLabelStyle}>All sheets</span>}
+        </div>
+      )}
     </div>
   );
 };

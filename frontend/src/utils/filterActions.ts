@@ -8,11 +8,60 @@
  */
 
 import { v4 as uuidv4 } from 'uuid';
-import { Field, FilterConfig, DiscreteFilterConfig, ContinuousFilterConfig, DateTimeFilterConfig } from '../types';
+import { Field, FilterConfig, DiscreteFilterConfig } from '../types';
 import { VisualizationAction } from '../contexts/VisualizationContext';
 
 // Re-export for convenience so callers don't need an extra import
 export type Dispatch = React.Dispatch<VisualizationAction>;
+
+/** The range or values a zoom brush (or zoom-out) selects on one axis. */
+export type ZoomSelection =
+  | { type: 'discrete'; selectedValues: any[] }
+  | { type: 'continuous'; min: number; max: number }
+  | { type: 'datetime'; startDate: string; endDate: string };
+
+/** Zoom filter config for a selection; datetime ranges carry no date part. */
+export function buildZoomFilterConfig(
+  fieldId: string,
+  columnName: string,
+  selection: ZoomSelection,
+  dateTimePart?: Field['dateTimePart'],
+  dateTimeMode?: Field['dateTimeMode'],
+): FilterConfig {
+  switch (selection.type) {
+    case 'discrete':
+      return {
+        fieldId,
+        columnName,
+        type: 'discrete',
+        selectedValues: selection.selectedValues,
+        matchMode: 'selection',
+        isZoomFilter: true,
+        dateTimePart,
+        dateTimeMode,
+      };
+    case 'continuous':
+      return {
+        fieldId,
+        columnName,
+        type: 'continuous',
+        min: selection.min,
+        max: selection.max,
+        isZoomFilter: true,
+        dateTimePart,
+        dateTimeMode,
+      };
+    case 'datetime':
+      return {
+        fieldId,
+        columnName,
+        type: 'datetime',
+        startDate: selection.startDate,
+        endDate: selection.endDate,
+        isZoomFilter: true,
+      };
+  }
+}
 
 /**
  * Find the discrete filter that a keep/exclude action on `sourceField` should
@@ -142,16 +191,13 @@ export function addFieldAsContinuousFilter(
     payload: [...currentFilterFields, filterField],
   });
 
-  const config: ContinuousFilterConfig = {
-    fieldId: filterField.id,
-    columnName: filterField.columnName,
-    type: 'continuous',
-    min,
-    max,
-    isZoomFilter: true,
-    dateTimePart: sourceField.dateTimePart,
-    dateTimeMode: sourceField.dateTimeMode,
-  };
+  const config = buildZoomFilterConfig(
+    filterField.id,
+    filterField.columnName,
+    { type: 'continuous', min, max },
+    sourceField.dateTimePart,
+    sourceField.dateTimeMode,
+  );
 
   dispatch({
     type: 'SET_FILTER_CONFIGURATION',
@@ -176,16 +222,13 @@ export function updateExistingContinuousFilter(
   dateTimePart?: Field['dateTimePart'],
   dateTimeMode?: Field['dateTimeMode'],
 ): void {
-  const config: ContinuousFilterConfig = {
-    fieldId: existingFilterFieldId,
+  const config = buildZoomFilterConfig(
+    existingFilterFieldId,
     columnName,
-    type: 'continuous',
-    min,
-    max,
-    isZoomFilter: true,
+    { type: 'continuous', min, max },
     dateTimePart,
     dateTimeMode,
-  };
+  );
 
   dispatch({
     type: 'SET_FILTER_CONFIGURATION',
@@ -218,16 +261,13 @@ export function addFieldAsDiscreteZoomFilter(
     payload: [...currentFilterFields, filterField],
   });
 
-  const config: DiscreteFilterConfig = {
-    fieldId: filterField.id,
-    columnName: filterField.columnName,
-    type: 'discrete',
-    selectedValues,
-    matchMode: 'selection',
-    isZoomFilter: true,
-    dateTimePart: sourceField.dateTimePart,
-    dateTimeMode: sourceField.dateTimeMode,
-  };
+  const config = buildZoomFilterConfig(
+    filterField.id,
+    filterField.columnName,
+    { type: 'discrete', selectedValues },
+    sourceField.dateTimePart,
+    sourceField.dateTimeMode,
+  );
 
   dispatch({
     type: 'SET_FILTER_CONFIGURATION',
@@ -263,14 +303,11 @@ export function addFieldAsDateTimeZoomFilter(
     payload: [...currentFilterFields, filterField],
   });
 
-  const config: DateTimeFilterConfig = {
-    fieldId: filterField.id,
-    columnName: filterField.columnName,
-    type: 'datetime',
-    startDate,
-    endDate,
-    isZoomFilter: true,
-  };
+  const config = buildZoomFilterConfig(
+    filterField.id,
+    filterField.columnName,
+    { type: 'datetime', startDate, endDate },
+  );
 
   dispatch({
     type: 'SET_FILTER_CONFIGURATION',
@@ -293,14 +330,11 @@ export function updateExistingDateTimeFilter(
   endDate: string,
   dispatch: Dispatch,
 ): void {
-  const config: DateTimeFilterConfig = {
-    fieldId: existingFilterFieldId,
+  const config = buildZoomFilterConfig(
+    existingFilterFieldId,
     columnName,
-    type: 'datetime',
-    startDate,
-    endDate,
-    isZoomFilter: true,
-  };
+    { type: 'datetime', startDate, endDate },
+  );
 
   dispatch({
     type: 'SET_FILTER_CONFIGURATION',

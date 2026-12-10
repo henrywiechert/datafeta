@@ -121,7 +121,8 @@ slices.
     `[class*="ContextMenu_menu__"]`); toolbar buttons wrapped in a `<span>`
     carry the name on the span (`span[aria-label="Undo (Ctrl+Z)"] > button`,
     same for "Reset zoom", "Zoom out (2x)"); "Show Data Table" / "Show Chart"
-    need `exact: true`; brush zoom is Ctrl+drag; a pinned tooltip (click a
+    need `exact: true`; brush zoom is Ctrl+drag (Ctrl+Shift+drag zooms all
+    sheets through a global filter); a pinned tooltip (click a
     mark) has `button[title="Exclude"]`; the debug toggle is
     `[data-testid="query-status-indicator"]`; bars are
     `svg g[aria-label="bar"] > rect`.
