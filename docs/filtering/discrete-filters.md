@@ -45,6 +45,19 @@ therefore constrained only by siblings from its own table.
 - **Uncheck** a value to exclude it.
 - Use **Select All** / **Clear All** buttons to toggle everything at once.
 
+### Include or exclude
+
+The **Exclude ticked** switch decides what the ticked values mean:
+
+| Switch | Ticked values | Values not in the list |
+|--------|---------------|------------------------|
+| Off (default) | Kept — everything else is filtered out | Dropped |
+| On | Removed — everything else is kept | Kept, including values that only appear later |
+
+Turning the switch on or off keeps the ticked values and only changes their meaning. The filter chip reads
+`(N selected)` when including and `(excluding N)` when excluding. In exclude mode the **All** checkbox
+excludes every value shown, so the chart comes back empty. Query Regex ticks the matching values in either mode.
+
 Changes are staged (no query runs yet). Click **Apply** to execute the filter and refresh the chart.
 
 ---

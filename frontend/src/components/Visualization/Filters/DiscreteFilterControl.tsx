@@ -13,7 +13,13 @@ import {
 } from '@mui/material';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import { DiscreteFilterMatchMode, DiscreteFilterMetadata, DiscretePatternOperator, DiscreteValueListMode } from '../../../types';
+import {
+  DiscreteFilterMatchMode,
+  DiscreteFilterMetadata,
+  DiscretePatternOperator,
+  DiscreteSelectionMode,
+  DiscreteValueListMode,
+} from '../../../types';
 import {
   displayFilterValue,
   filterValueKey,
@@ -34,6 +40,8 @@ interface DiscreteFilterControlProps {
   patternOperator?: DiscretePatternOperator;
   isInversePattern?: boolean;
   valueListMode?: DiscreteValueListMode;
+  /** What the ticked values mean; `selectedValues` holds the ticked values in either mode. */
+  selectionMode?: DiscreteSelectionMode;
   onChange: (selectedValues: any[]) => void;
   onPatternChange: (config: {
     matchMode: DiscreteFilterMatchMode;
@@ -42,6 +50,7 @@ interface DiscreteFilterControlProps {
     isInversePattern: boolean;
   }) => void;
   onValueListModeChange?: (mode: DiscreteValueListMode) => void;
+  onSelectionModeChange?: (mode: DiscreteSelectionMode) => void;
   onRefetchValues: (
     regexPattern?: string,
     options?: FilterValueListFetchOptions,
@@ -83,9 +92,11 @@ const DiscreteFilterControl: React.FC<DiscreteFilterControlProps> = ({
   patternOperator = 'like',
   isInversePattern = false,
   valueListMode = 'all',
+  selectionMode = 'include',
   onChange,
   onPatternChange,
   onValueListModeChange,
+  onSelectionModeChange,
   onRefetchValues,
 }) => {
   const [listFilterTerm, setListFilterTerm] = useState('');
@@ -95,6 +106,7 @@ const DiscreteFilterControl: React.FC<DiscreteFilterControlProps> = ({
   const [isUpdating, setIsUpdating] = useState(false);
   const [showDelayedLoading, setShowDelayedLoading] = useState(false);
   const isPatternMode = matchMode === 'pattern';
+  const isExcludeMode = selectionMode === 'exclude';
   const hasCachedValues = metadata.availableValues.length > 0;
 
   // Keep the list visible during All/Relevant refetch; only show overlay if slow.
@@ -346,6 +358,31 @@ const DiscreteFilterControl: React.FC<DiscreteFilterControlProps> = ({
         </Tooltip>
 
         {/* Only affects the checkbox list, which pattern mode hides. */}
+        {onSelectionModeChange && !isPatternMode && (
+          <Tooltip
+            title="When on, the ticked values are removed and every other value is kept, including values that appear later. When off, only the ticked values are kept."
+            placement="top"
+            enterDelay={400}
+          >
+            <span className={styles.toggleWrap}>
+              <FormControlLabel
+                className={styles.compactToggle}
+                control={
+                  <Switch
+                    size="small"
+                    checked={isExcludeMode}
+                    onChange={(e) =>
+                      onSelectionModeChange(e.target.checked ? 'exclude' : 'include')
+                    }
+                  />
+                }
+                label="Exclude ticked"
+              />
+            </span>
+          </Tooltip>
+        )}
+
+        {/* Only affects the checkbox list, which pattern mode hides. */}
         {onValueListModeChange && !isPatternMode && (
           <Tooltip
             title="When on, only list values still possible given other discrete filters. When off, show the full value list."
@@ -547,7 +584,7 @@ const DiscreteFilterControl: React.FC<DiscreteFilterControlProps> = ({
             {pinnedCollapsed
               ? <ChevronRightIcon className={styles.pinnedHeaderIcon} />
               : <ExpandMoreIcon className={styles.pinnedHeaderIcon} />}
-            Selected ({pinnedValues.length})
+            {isExcludeMode ? 'Excluded' : 'Selected'} ({pinnedValues.length})
           </button>
           {!pinnedCollapsed && (
             <Box className={styles.pinnedList}>
@@ -565,7 +602,7 @@ const DiscreteFilterControl: React.FC<DiscreteFilterControlProps> = ({
 
       {/* Selection summary */}
       <Typography variant="caption" color="textSecondary" sx={{ mt: 1 }}>
-        {selectedValues.length} of {metadata.availableValues.length} selected
+        {selectedValues.length} of {metadata.availableValues.length} {isExcludeMode ? 'excluded' : 'selected'}
       </Typography>
       </Box>
       )}

@@ -484,6 +484,7 @@ export function useFilterMetadata({
                     // Only valid against the full value list, never a Relevant-constrained one.
                     if (
                         existing.type === 'discrete'
+                        && existing.selectionMode !== 'exclude'
                         && !constrained
                         && existing.selectedValues.length === 0
                         && existing.excludedValues
@@ -509,6 +510,8 @@ export function useFilterMetadata({
                         options?.reconcileToValueUniverse
                         && existing.type === 'discrete'
                         && existing.matchMode !== 'pattern'
+                        // An exclusion list names values to drop, not a universe snapshot.
+                        && existing.selectionMode !== 'exclude'
                         && !constrained
                         && !sampled
                     ) {
@@ -747,7 +750,10 @@ export function useFilterMetadata({
                                 fieldId: field.id,
                                 columnName: field.columnName,
                                 type: 'discrete',
-                                selectedValues: values,
+                                // In exclude mode the matches are the values to drop.
+                                ...(currentConfig?.type === 'discrete' && currentConfig.selectionMode === 'exclude'
+                                    ? { selectedValues: [], excludedValues: values, selectionMode: 'exclude' as const }
+                                    : { selectedValues: values }),
                                 matchMode: 'selection',
                                 dateTimePart: field.dateTimePart,
                                 dateTimeMode: field.dateTimeMode,

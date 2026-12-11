@@ -1,7 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import React, { useCallback } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { Box, TextField } from '@mui/material';
-import { Field, FilterConfig, FilterMetadata, DiscreteValueListMode } from '../../../types';
+import { Field, FilterConfig, FilterMetadata, DiscreteValueListMode, DiscreteSelectionMode } from '../../../types';
 import DiscreteFilterControl from './DiscreteFilterControl';
 import DiscreteValueList from './DiscreteValueList';
 import ContinuousFilterControl from './ContinuousFilterControl';
@@ -68,8 +68,43 @@ const FilterControl: React.FC<FilterControlProps> = (props) => {
   const discretePatternOperator = filterConfig?.type === 'discrete' ? filterConfig.patternOperator : undefined;
   const discreteInversePattern = filterConfig?.type === 'discrete' ? filterConfig.isInversePattern : undefined;
 
+  const discreteSelectionMode: DiscreteSelectionMode = filterConfig?.type === 'discrete'
+    ? filterConfig.selectionMode ?? 'include'
+    : 'include';
+  const discreteExcludedValues = filterConfig?.type === 'discrete' ? filterConfig.excludedValues : undefined;
+  // The ticked values: the selection when including, the exclusion list when excluding.
+  const discreteCheckedValues = useMemo<any[]>(
+    () => (filterConfig?.type === 'discrete'
+      ? (discreteSelectionMode === 'exclude' ? discreteExcludedValues ?? [] : filterConfig.selectedValues)
+      : []),
+    [filterConfig, discreteSelectionMode, discreteExcludedValues],
+  );
+
   // Memoize these handlers to keep callbacks stable for child components (CheckboxItem memoization)
-  const handleDiscreteChange = useCallback((values: any[]) => {
+  const emitDiscreteSelection = useCallback((values: any[], selectionMode: DiscreteSelectionMode) => {
+    // Exclude mode keeps the ticked values as the exclusion list and no selection, so a
+    // value that appears later still passes. The query builders already turn an empty
+    // selection with an exclusion list into NOT IN.
+    if (selectionMode === 'exclude') {
+      onConfigChange({
+        fieldId: field.id,
+        columnName: field.columnName,
+        type: 'discrete',
+        selectedValues: [],
+        excludedValues: values,
+        selectionMode: 'exclude',
+        matchMode: 'selection',
+        pattern: discretePattern,
+        patternOperator: discretePatternOperator,
+        isInversePattern: discreteInversePattern,
+        dateTimePart: field.dateTimePart,
+        dateTimeMode: field.dateTimeMode,
+        isZoomFilter: filterConfig?.isZoomFilter,
+        valueListMode: filterConfig?.type === 'discrete' ? filterConfig.valueListMode : undefined,
+      });
+      return;
+    }
+
     // Compute excludedValues for query optimization (NOT IN when shorter than IN).
     // Both fields describe the column's full value universe, so they may only be
     // derived from a complete list: a Relevant (sibling-constrained) list would make
@@ -121,6 +156,17 @@ const FilterControl: React.FC<FilterControlProps> = (props) => {
     filterConfig,
   ]);
 
+  const handleDiscreteChange = useCallback(
+    (values: any[]) => emitDiscreteSelection(values, discreteSelectionMode),
+    [emitDiscreteSelection, discreteSelectionMode],
+  );
+
+  // Switching the mode keeps the ticked values and changes what they mean.
+  const handleSelectionModeChange = useCallback(
+    (mode: DiscreteSelectionMode) => emitDiscreteSelection(discreteCheckedValues, mode),
+    [emitDiscreteSelection, discreteCheckedValues],
+  );
+
   const handleDiscretePatternChange = useCallback((patternConfig: {
     matchMode: 'selection' | 'pattern';
     pattern: string;
@@ -132,6 +178,10 @@ const FilterControl: React.FC<FilterControlProps> = (props) => {
       columnName: field.columnName,
       type: 'discrete',
       selectedValues: filterConfig && filterConfig.type === 'discrete' ? filterConfig.selectedValues : [],
+      // Remembered so toggling pattern mode does not lose an exclusion list.
+      ...(discreteSelectionMode === 'exclude'
+        ? { selectionMode: 'exclude' as const, excludedValues: discreteExcludedValues }
+        : {}),
       matchMode: patternConfig.matchMode,
       pattern: patternConfig.pattern,
       patternOperator: patternConfig.patternOperator,
@@ -141,7 +191,16 @@ const FilterControl: React.FC<FilterControlProps> = (props) => {
       isZoomFilter: filterConfig?.isZoomFilter,
       valueListMode: filterConfig?.type === 'discrete' ? filterConfig.valueListMode : undefined,
     });
-  }, [field.id, field.columnName, field.dateTimePart, field.dateTimeMode, onConfigChange, filterConfig]);
+  }, [
+    field.id,
+    field.columnName,
+    field.dateTimePart,
+    field.dateTimeMode,
+    onConfigChange,
+    filterConfig,
+    discreteSelectionMode,
+    discreteExcludedValues,
+  ]);
 
   const handleContinuousChange = useCallback((
     newMin: number | null,
@@ -263,9 +322,7 @@ const FilterControl: React.FC<FilterControlProps> = (props) => {
   }
 
   if (filterType === 'discrete' && filterMetadata.type === 'discrete') {
-    const selectedValues = filterConfig && filterConfig.type === 'discrete' 
-      ? filterConfig.selectedValues 
-      : [];
+    const selectedValues = discreteCheckedValues;
 
     if (props.variant === 'list') {
       // A pattern cannot be shown as ticked values, and ticking one would
@@ -296,6 +353,8 @@ const FilterControl: React.FC<FilterControlProps> = (props) => {
         patternOperator={filterConfig && filterConfig.type === 'discrete' ? filterConfig.patternOperator : 'like'}
         isInversePattern={filterConfig && filterConfig.type === 'discrete' ? filterConfig.isInversePattern : false}
         valueListMode={resolveValueListMode(filterConfig)}
+        selectionMode={discreteSelectionMode}
+        onSelectionModeChange={handleSelectionModeChange}
         onChange={handleDiscreteChange}
         onPatternChange={handleDiscretePatternChange}
         onValueListModeChange={props.onValueListModeChange}

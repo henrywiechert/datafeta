@@ -65,6 +65,9 @@ export function filtersToHashKey(filters: Record<string, FilterConfig>): string 
       return {
         ...base,
         selectedValues: config.selectedValues ? [...config.selectedValues].sort() : undefined,
+        // Exclude mode keeps selectedValues empty, so the exclusion list is what changes.
+        excludedValues: config.excludedValues ? [...config.excludedValues].sort() : undefined,
+        selectionMode: config.selectionMode,
         // Pattern mode replaces the value list in the generated SQL, so it must
         // invalidate the hash even when selectedValues is untouched.
         matchMode: config.matchMode,

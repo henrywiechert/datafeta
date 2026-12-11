@@ -11,6 +11,12 @@ export type DiscreteFilterMatchMode = 'selection' | 'pattern';
 export type DiscretePatternOperator = 'like' | 'ilike';
 /** How a discrete filter's checkbox list is loaded. Missing ⇒ 'all'. */
 export type DiscreteValueListMode = 'all' | 'relevant';
+/**
+ * What the ticked values of a discrete filter mean. Missing ⇒ 'include'.
+ * 'exclude' stores the ticked values in `excludedValues` (with an empty `selectedValues`),
+ * so values that appear later are kept instead of dropped.
+ */
+export type DiscreteSelectionMode = 'include' | 'exclude';
 
 // Filter scope: sheet (per-sheet, persisted) or session (global, ephemeral)
 export type FilterScope = 'sheet' | 'session';
@@ -39,6 +45,8 @@ export interface DiscreteFilterConfig extends BaseFilterConfig {
   // Optimization: when excluding fewer values than including, store the exclusion list
   // so the query builder can use NOT IN instead of IN for a smaller query payload.
   excludedValues?: any[];
+  /** Missing ⇒ 'include'. See DiscreteSelectionMode. */
+  selectionMode?: DiscreteSelectionMode;
   totalAvailableCount?: number;
   /**
    * Value-list mode for the discrete picker.

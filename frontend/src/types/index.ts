@@ -151,6 +151,7 @@ export type {
   DiscreteFilterMatchMode,
   DiscretePatternOperator,
   DiscreteValueListMode,
+  DiscreteSelectionMode,
   DiscreteFilterConfig,
   ContinuousFilterConfig,
   DateTimeFilterConfig,

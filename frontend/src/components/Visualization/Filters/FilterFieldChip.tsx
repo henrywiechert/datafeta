@@ -125,13 +125,16 @@ const FilterFieldChip: React.FC<FilterFieldChipProps> = ({
         return `${field.columnName} (${patternSummary}${caseSummary})`;
       }
 
-      // Pure exclusion mode: selectedValues empty but excludedValues set
+      // Exclude mode, or pure exclusion: selectedValues empty but excludedValues set
       if (
-        filterConfig.selectedValues.length === 0
-        && filterConfig.excludedValues
-        && filterConfig.excludedValues.length > 0
+        filterConfig.selectionMode === 'exclude'
+        || (
+          filterConfig.selectedValues.length === 0
+          && filterConfig.excludedValues
+          && filterConfig.excludedValues.length > 0
+        )
       ) {
-        return `${field.columnName} (excluding ${filterConfig.excludedValues.length})`;
+        return `${field.columnName} (excluding ${filterConfig.excludedValues?.length ?? 0})`;
       }
       const count = filterConfig.selectedValues.length;
       return `${field.columnName} (${count} selected)`;

@@ -111,5 +111,22 @@ describe('sheetConfigHash', () => {
       expect(patternConfig({ pattern: 'Mrs.%' })).not.toBe(keep);
       expect(patternConfig({ matchMode: 'selection' })).not.toBe(keep);
     });
+
+    it('distinguishes exclusion lists that leave the selection empty', () => {
+      const excludeConfig = (excludedValues: string[]) =>
+        filtersToHashKey({
+          region: {
+            fieldId: 'region',
+            columnName: 'region',
+            type: 'discrete',
+            selectedValues: [],
+            excludedValues,
+            selectionMode: 'exclude',
+          },
+        });
+
+      expect(excludeConfig(['West', 'East'])).not.toBe(excludeConfig(['West']));
+      expect(excludeConfig(['East', 'West'])).toBe(excludeConfig(['West', 'East']));
+    });
   });
 });

@@ -63,6 +63,10 @@ export function useQueryFingerprint({
         if (cfg.matchMode === 'pattern') {
           return `${k}:discrete:pattern:${cfg.pattern ?? ''}:${cfg.patternOperator ?? 'like'}:${cfg.isInversePattern ? 'not' : ''}`;
         }
+        // Exclude mode keeps selectedValues empty; the exclusion list is what changes.
+        if (cfg.selectionMode === 'exclude') {
+          return `${k}:discrete:exclude:${(cfg.excludedValues || []).map(String).sort().join('|')}`;
+        }
         return `${k}:discrete:${(cfg.selectedValues || []).length}`; // length enough; values change implies length change mostly; refine if necessary
       } else if (cfg.type === 'continuous') {
         return `${k}:continuous:${cfg.min ?? ''}:${cfg.max ?? ''}`;

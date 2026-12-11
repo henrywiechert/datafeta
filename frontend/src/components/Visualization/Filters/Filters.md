@@ -92,6 +92,13 @@ the control's output into a `FilterConfig`. This is also where `excludedValues` 
 `totalAvailableCount` are derived for discrete filters. It does not decide where the config is
 written or when it reaches the chart; that is the caller's job.
 
+A discrete config has a `selectionMode` (`'include'` by default). In `'exclude'` mode the ticked
+values are stored as `excludedValues` with an empty `selectedValues`, which the query builders
+already turn into `NOT IN`. Only the full variant has the switch; the `'list'` variant follows the
+mode the filter is in. Code that rewrites a discrete config from a value list (the metadata
+reconciliation in `useFilterMetadata`) must leave an exclude-mode config alone, and the hash
+keys (`filtersToHashKey`, `useQueryFingerprint`) include the exclusion list.
+
 `variant` only changes discrete filters. `'full'` renders `DiscreteFilterControl` with every
 list option. `'list'` renders `DiscreteValueList`: one checkbox per value in a fixed sorted
 order, with no search, pattern mode, All/Relevant toggle, select-all or pinned group. Both go
