@@ -14,6 +14,7 @@ import {
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import DeleteSweepIcon from '@mui/icons-material/DeleteSweep';
 import AddLinkIcon from '@mui/icons-material/AddLink';
+import KeyOutlinedIcon from '@mui/icons-material/KeyOutlined';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import type { Field, TableJoinDefinition } from '../../../types';
@@ -38,8 +39,11 @@ interface SelectedTablesListProps {
   /**
    * The "Join table…" picker. When given, the primary row gets a join button
    * that shows it as a row right after the joined tables; `close` hides it again.
+   * `joinButton` is that button, for anchoring what the picker opens next.
    */
-  joinPicker?: (close: () => void) => React.ReactNode;
+  joinPicker?: (close: () => void, joinButton: HTMLElement | null) => React.ReactNode;
+  /** Edit a join's key. `parent` is the table the join hangs off. */
+  onEditJoin?: (table: string, parent: string, anchorEl: HTMLElement) => void;
   availableFields?: Field[];
   onRemovePrimary: () => void;
   onRemoveUnionTable: (database: string, tableName: string) => void;
@@ -251,6 +255,8 @@ function TableRow({
   removeDatabaseCount,
   onJoin,
   joinBlockedReason,
+  joinButtonRef,
+  onEdit,
 }: {
   badge: BadgeVariant;
   badgeTitle?: string;
@@ -275,9 +281,12 @@ function TableRow({
   onJoin?: () => void;
   /** Disables the join action, with this as its tooltip. */
   joinBlockedReason?: string | null;
+  joinButtonRef?: React.Ref<HTMLButtonElement>;
+  /** Edit this join's key (joined rows only). */
+  onEdit?: (anchorEl: HTMLElement) => void;
 }) {
   const hasDb = !!database;
-  const hasTwoActions = !!onRemove && (!!onRemoveDatabase || !!onJoin);
+  const hasTwoActions = !!onRemove && (!!onRemoveDatabase || !!onJoin || !!onEdit);
   const fromFields = countColumnsForTable(availableFields, table, primaryTableName, hasSecondaryTables);
   const fetched = fetchedCols[statKey];
   const colCount = fromFields ?? (typeof fetched === 'number' ? fetched : undefined);
@@ -318,12 +327,25 @@ function TableRow({
           </Box>
         }
       />
-      {(onRemove || onRemoveDatabase || onJoin) && (
+      {(onRemove || onRemoveDatabase || onJoin || onEdit) && (
         <ListItemSecondaryAction className={styles.secondaryAction}>
+          {onEdit && (
+            <Tooltip title="Edit join key">
+              <IconButton
+                size="small"
+                aria-label={`Edit join key for ${table}`}
+                onClick={(e) => onEdit(e.currentTarget)}
+                sx={{ padding: '2px' }}
+              >
+                <KeyOutlinedIcon sx={{ fontSize: '1rem' }} />
+              </IconButton>
+            </Tooltip>
+          )}
           {onJoin && (
             <Tooltip title={joinBlockedReason ?? 'Join a table'}>
               <span>
                 <IconButton
+                  ref={joinButtonRef}
                   size="small"
                   aria-label={`Join a table to ${table}`}
                   onClick={onJoin}
@@ -379,6 +401,7 @@ const SelectedTablesList: React.FC<SelectedTablesListProps> = ({
   joinedTables = [],
   joinDefinitions,
   joinPicker,
+  onEditJoin,
   availableFields,
   onRemovePrimary,
   onRemoveUnionTable,
@@ -395,16 +418,17 @@ const SelectedTablesList: React.FC<SelectedTablesListProps> = ({
     [joinedTables]
   );
 
-  const joinKeyLines = React.useMemo(() => {
-    const lines = new Map<string, string>();
+  const joinKeys = React.useMemo(() => {
+    const keys = new Map<string, { line: string; parent: string }>();
     const parents = [primaryTable, ...joinedTables];
     joinDefinitions?.forEach((def) => {
       const label = describeJoinKeys(def, parents);
       if (!label) return;
-      const via = label.parent && label.parent !== primaryTable ? ` · via ${label.parent}` : '';
-      lines.set(def.table_name, `on ${label.keys}${via}`);
+      const parent = label.parent ?? primaryTable;
+      const via = parent !== primaryTable ? ` · via ${parent}` : '';
+      keys.set(def.table_name, { line: `on ${label.keys}${via}`, parent });
     });
-    return lines;
+    return keys;
   }, [joinDefinitions, primaryTable, joinedTables]);
 
   const rowTargets = React.useMemo((): RowTarget[] => {
@@ -472,6 +496,7 @@ const SelectedTablesList: React.FC<SelectedTablesListProps> = ({
     : `Left join — every ${primaryTable} row is kept`;
 
   const [joinPickerOpen, setJoinPickerOpen] = React.useState(false);
+  const joinButtonRef = React.useRef<HTMLButtonElement>(null);
   const closeJoinPicker = React.useCallback(() => setJoinPickerOpen(false), []);
   // A picker left open must not survive into a different selection, or reopen
   // on its own once the unions that blocked it are removed.
@@ -531,6 +556,7 @@ const SelectedTablesList: React.FC<SelectedTablesListProps> = ({
               onRemove={requestRemovePrimary}
               // Opens only: pressing it blurs an open picker, which already closes it.
               onJoin={joinPicker ? () => setJoinPickerOpen(true) : undefined}
+              joinButtonRef={joinButtonRef}
               joinBlockedReason={
                 joinsInactive
                   ? 'Joins are inactive while tables are unioned. Remove the union tables to join.'
@@ -546,7 +572,12 @@ const SelectedTablesList: React.FC<SelectedTablesListProps> = ({
               badgeTitle={joinBadgeTitle}
               inactive={joinsInactive}
               nested
-              detail={joinsInactive ? undefined : joinKeyLines.get(tableName)}
+              detail={joinsInactive ? undefined : joinKeys.get(tableName)?.line}
+              onEdit={
+                onEditJoin && !joinsInactive
+                  ? (anchorEl) => onEditJoin(tableName, joinKeys.get(tableName)?.parent ?? primaryTable, anchorEl)
+                  : undefined
+              }
               database={primaryDatabase}
               table={tableName}
               primaryTableName={primaryTable}
@@ -563,7 +594,7 @@ const SelectedTablesList: React.FC<SelectedTablesListProps> = ({
             <ListItem divider className={`${styles.listItem} ${styles.pickerItem}`}>
               <Box className={styles.row}>
                 <span className={styles.connector} aria-hidden>└</span>
-                <Box sx={{ flex: 1, minWidth: 0 }}>{joinPicker(closeJoinPicker)}</Box>
+                <Box sx={{ flex: 1, minWidth: 0 }}>{joinPicker(closeJoinPicker, joinButtonRef.current)}</Box>
               </Box>
             </ListItem>
           )}

@@ -11,8 +11,8 @@ with a left-placed tooltip — add files (CSV), add tables by pattern
 (ClickHouse), manage relationships, refresh. *Add by pattern* used to be a text
 `Button` with its own type scale, which made the row's width jump between
 connection types and squeezed the collapsed hint. The relationships button is
-the only *button* for that dialog; the join picker also opens it, but as the
-result of picking a table that has no known key (see "JOIN Mode").
+the only way into that dialog; single join keys are edited in place instead,
+with `JoinKeyPopover` (see "JOIN Mode").
 
 The module fills **two cards** of the Fields well, not one. `CompactMetadataSelector` is mounted by `VisualizationPage` as the Data Source card, and `FieldsPanel` is the Fields card below it — so `FieldsPanel` does not render the selector and is not passed any of the metadata, JOIN/UNION or partition props. They are siblings separated by the canvas gap; see `src/theme/THEMING.md`, "The card layout".
 
@@ -34,7 +34,9 @@ FieldsPanel/
 ├── ConfirmActionDialog.tsx      # Shared "are you sure" dialog (PendingConfirm)
 │
 ├── JoinTableSelector.tsx        # "Join table…" picker row
+├── JoinKeyPopover.tsx           # In-place editor for one join's key
 ├── RelationshipEditor.tsx       # Manage relationships dialog (+ context-wired RelationshipEditorHost)
+├── relationshipControls.tsx     # Shared by both: key pairs, cardinality, column/uniqueness hooks, helpers
 ├── joinLabels.ts                # ON conditions → "on customer_id · via customers"
 │
 ├── FieldCategory.tsx            # Renders Dimensions or Measures list
@@ -60,7 +62,7 @@ Two cards, with the shell canvas between them:
 │  Selected Tables                    │  ← SelectedTablesList
 │  ┌─────────────────────────────┐    │
 │  │ [P] prod_us/orders   🔗 🗑️ │    │  ← 🔗 shows the join picker
-│  │ └[J] customers          🗑️ │    │  ← joins hang off the primary,
+│  │ └[J] customers       🔑 🗑️ │    │  ← joins hang off the primary; 🔑 edits the key,
 │  │      on customer_id         │    │    key line from joinLabels
 │  │ └[Join table…        ▼]    │    │  ← JoinTableSelector, only while open
 │  │ [U] prod_eu/orders   🧹 🗑️ │    │  ← 🧹 removes the whole DB
@@ -100,8 +102,9 @@ Two cards, with the shell canvas between them:
 | `CompactMetadataSelector` | The Data Source card, mounted by `VisualizationPage` rather than by `FieldsPanel`. Routes to appropriate table selection UI based on connection type; handles JOIN/UNION coordination |
 | `TableAddPicker` | Staged DB+table selection. Dropdowns only stage; the three buttons are the only things that commit. Resolves both DB-row actions from the cached table list so each button knows its outcome before the click |
 | `SelectedTablesList` | Displays primary table + union secondaries. Two remove actions per row: the table, and (for a non-primary database contributing 2+ tables) every table of that database. Owns one shared confirm dialog, used by the per-database remove and by removing the primary |
-| `JoinTableSelector` | The "Join table…" row Selected Tables shows from the primary row's join button: suggested tables join on pick, any other table opens the relationship editor with a draft relationship. Closes on pick, Escape or blur |
-| `RelationshipEditorHost` | `RelationshipEditor` wired to the DataSource context; mounted by `CompactMetadataSelector` for the header button and the join picker's "define keys" path, and joins the drafted table once a saved relationship reaches it |
+| `JoinTableSelector` | The "Join table…" row Selected Tables shows from the primary row's join button: suggested tables join on pick, any other table opens `JoinKeyPopover`. Closes on pick, Escape or blur |
+| `JoinKeyPopover` | Popover anchored to a **J** row's key button (edit) or the join button (new join). Edits the key between one table and its parent; saving writes the relationship set and joins the table if it is not joined yet |
+| `RelationshipEditorHost` | `RelationshipEditor` wired to the DataSource context; mounted by `CompactMetadataSelector` for the header button |
 | `FieldCategory` | Renders a category (Dimensions/Measures) with virtualization for large lists (>50 fields) |
 | `FieldsSearch` | Controlled text input for filtering fields by name, aggregation, or data type |
 
@@ -228,12 +231,14 @@ removed.
 Used for related tables with foreign key relationships:
 
 ```
-primary row 🔗 ──► JoinTableSelector (joinPicker(close), shown after the J rows)
+primary row 🔗 ──► JoinTableSelector (joinPicker(close, joinButton), shown after the J rows)
                        │
                        ├── suggested table ──► onToggleJoinedTable(table) ──► joinedTables[]
                        │
-                       └── other table ──► RelationshipEditorHost (draft: primary → table)
-                                               └── save reaches table ──► onToggleJoinedTable(table)
+                       └── other table ──► JoinKeyPopover (parent = primary, anchored to 🔗)
+                                               └── save ──► setCustomRelationships + onToggleJoinedTable(table)
+
+J row 🔑 ──► onEditJoin(table, parent, anchor) ──► JoinKeyPopover ──► save ──► setCustomRelationships
 ```
 
 Joins are managed entirely inside Selected Tables: **J** rows are drawn under
@@ -249,20 +254,33 @@ Tables box.
   it, so a toggle would reopen it. `joinPicker` is a render function so the
   picker can close itself; the list owns the open state and resets it when the
   primary changes or joins go inactive.
-- **The editor lives outside the picker.** `RelationshipEditorHost` is mounted
-  by `CompactMetadataSelector`, not by the picker, so it survives the picker
-  closing — which happens the moment a "define keys" table is picked.
-
+- **Editors live outside the picker.** `JoinKeyPopover` and
+  `RelationshipEditorHost` are mounted by `CompactMetadataSelector`, not by the
+  picker, so they survive the picker closing — which happens the moment a
+  "define keys" table is picked. The popover anchors to the join button, which
+  the list hands to `joinPicker` for that reason.
 - **Picker options.** Suggested tables (from `suggestedJoinableTables`) come
   first; every other table of the database follows under "Other tables —
   define keys first". The backend only joins tables it can reach through a
   relationship (`create_virtual_table` drops the rest with a warning), so an
   unsuggested table cannot simply be toggled on: picking it opens
-  `RelationshipEditor` in manual mode with a key-less draft relationship
-  `primary → table`. From auto mode the editor seeds the detected
-  relationships first, so nothing detected today is lost. Saving a
-  relationship that connects the table to the primary or a joined table
-  joins it; saving without keys drops the draft and joins nothing.
+  `JoinKeyPopover` for `primary → table`.
+- **Join key popover.** Edits the one relationship between a table and its
+  parent (from the key line's `via`, else the primary), always shown from the
+  parent's side: a relationship stored the other way round is flipped with
+  `orientFrom` (sides swapped, `one_to_many` ↔ `many_to_one`). Saving replaces
+  every relationship between those two tables with the edited one
+  (`replaceRelationship`) in the manual set. In auto mode it first fetches the
+  detected set and edits on top of it, so saving switches to manual without
+  losing a detected relationship — the popover says so. A table that is not
+  joined yet is joined on save.
+- **Key pairs, not two column lists.** Both editors enter a key as
+  `[left] = [right]` rows (`KeyPairsEditor`); `from_columns`/`to_columns` are
+  derived from the rows, so an unbalanced key cannot be entered. A row with
+  one side empty blocks Save; fully empty rows are dropped
+  (`normalizeRelationship`). An unbalanced key from an older saved config
+  shows up as a half-filled row. Table, column and cardinality pickers are the
+  compact autocompletes of the Data Source card (`CompactPicker`).
 - **Key line.** Each **J** row shows its ON condition, read back from the
   active virtual table (`joinDefinitions`, passed down from `VisualizationPage`)
   by `describeJoinKeys`: `on customer_id`, `on cust_id = id`, and

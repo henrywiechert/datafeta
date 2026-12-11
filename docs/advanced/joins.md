@@ -20,9 +20,11 @@ Fields of the joined tables now appear in the Fields panel, named `table.column`
 
 ### Defining relationships yourself
 
-If the table you need is not suggested, pick it from **Other tables — define keys first** in the same list. The relationships dialog opens in manual mode with a new relationship from your primary table to it — choose the key columns on each side and click **Save**, and the table is joined. Relationships DataSlicer had detected are kept in the list.
+If the table you need is not suggested, pick it from **Other tables — define keys first** in the same list. A small **Join key** popover opens: pick the key column of your primary table and the matching column of the new table, then click **Save** and the table is joined. For a composite key, add more pairs with **+ Key column**. **Rows** says how rows match (*many → one* means many primary rows share one row of the joined table), and DataSlicer checks whether the key is unique on the "one" side — it warns when rows with duplicate keys will be left out of the join.
 
-To change a detected key, or define several relationships at once, click **Manage relationships** in the Data Source header. Switch to **Manual** and add one relationship per table pair: the two tables, the key columns on each side (in the same order, for composite keys) and the relationship type. DataSlicer checks whether the key is unique on the "one" side and warns when rows with duplicate keys will be left out of the join. Manual relationships replace the automatic detection; switch back to **Auto** to return to it.
+To change the key of a table that is already joined, click the key icon on its **J** row; the same popover opens with the current key filled in.
+
+Saving a key switches the table relationships from automatic detection to **manual**; the relationships DataSlicer had detected are kept. To review or edit all relationships at once, click **Manage relationships** in the Data Source header: each relationship is a pair of tables, its key column pairs and its row cardinality. Switch back to **Auto** there to return to automatic detection (your manual relationships are dropped).
 
 ### Joins and unions don't combine
 

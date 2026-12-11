@@ -246,6 +246,34 @@ describe('SelectedTablesList — joined tables', () => {
     expect(screen.getByText('on region_id = id · via customers')).toBeInTheDocument();
   });
 
+  it('offers to edit a join key, naming the table it hangs off', async () => {
+    const onEditJoin = jest.fn();
+    renderList({ unionTables: [], joinedTables: ['customers', 'regions'], joinDefinitions, onEditJoin });
+    await flushStats();
+
+    const edit = screen.getByRole('button', { name: 'Edit join key for regions' });
+    fireEvent.click(edit);
+
+    expect(onEditJoin).toHaveBeenCalledWith('regions', 'customers', edit);
+  });
+
+  it('falls back to the primary as parent before the join keys are known', async () => {
+    const onEditJoin = jest.fn();
+    renderList({ unionTables: [], joinedTables: ['customers'], onEditJoin });
+    await flushStats();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit join key for customers' }));
+
+    expect(onEditJoin).toHaveBeenCalledWith('customers', 'orders', expect.any(HTMLElement));
+  });
+
+  it('hides the edit action while the joins are inactive', async () => {
+    renderList({ joinedTables: ['customers'], joinDefinitions, onEditJoin: jest.fn() });
+    await flushStats();
+
+    expect(screen.queryByRole('button', { name: 'Edit join key for customers' })).not.toBeInTheDocument();
+  });
+
   it('drops the key line while the joins are inactive', async () => {
     renderList({ joinedTables: ['customers'], joinDefinitions });
     await flushStats();

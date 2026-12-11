@@ -284,55 +284,112 @@ describe('CompactMetadataSelector', () => {
         });
       });
 
-      it('opens the editor in manual mode with the detected relationships plus a draft to it', async () => {
-        const onToggleJoinedTable = jest.fn();
-        renderJoinSelector({ tables: threeTables, suggestedJoinableTables: ['customers'], onToggleJoinedTable });
-
-        pick('products');
-
-        const dialog = screen.getByRole('dialog', { name: 'Manage Table Relationships' });
-        expect(within(dialog).getByText(/Manual — define relationships explicitly/)).toBeInTheDocument();
-        // Detected relationship first, so switching to manual loses nothing; the draft last.
-        expect(await within(dialog).findByText('Relationship 2')).toBeInTheDocument();
-        // Five selects per relationship: from/to table, from/to columns, type.
-        const selects = within(dialog).getAllByRole('combobox');
-        expect(selects[5]).toHaveTextContent('orders');
-        expect(selects[6]).toHaveTextContent('products');
-        expect(onToggleJoinedTable).not.toHaveBeenCalled();
+      beforeEach(() => {
+        (metadataApi.listColumns as jest.Mock).mockResolvedValue({
+          columns: [
+            { name: 'customer_id', data_type: 'UInt64' },
+            { name: 'product_id', data_type: 'UInt64' },
+          ],
+        });
+        (metadataApi.checkKeyUniqueness as jest.Mock).mockResolvedValue({
+          total_rows: 1, unique_keys: 1, is_unique: true, duplicate_rows: 0,
+        });
       });
 
-      it('joins it once a relationship reaching it is saved', async () => {
-        (metadataApi.listColumns as jest.Mock).mockResolvedValue({
-          columns: [{ name: 'product_id', data_type: 'UInt64' }],
-        });
-        const onToggleJoinedTable = jest.fn();
-        renderJoinSelector({ tables: threeTables, suggestedJoinableTables: ['customers'], onToggleJoinedTable });
+      const chooseColumn = async (pickerLabel: string, column: string) => {
+        fireEvent.mouseDown(await screen.findByRole('combobox', { name: pickerLabel }));
+        fireEvent.click(await screen.findByRole('option', { name: new RegExp(`^${column}`) }));
+      };
+
+      it('opens a key popover at the join button, not the relationships dialog', async () => {
+        renderJoinSelector({ tables: threeTables, suggestedJoinableTables: ['customers'] });
 
         pick('products');
-        const dialog = screen.getByRole('dialog', { name: 'Manage Table Relationships' });
-        await within(dialog).findByText('Relationship 2');
-        const pickColumn = async (selectIndex: number) => {
-          fireEvent.mouseDown(within(dialog).getAllByRole('combobox')[selectIndex]);
-          fireEvent.click(await screen.findByRole('option', { name: /product_id/ }));
-          fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
-          await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
-        };
-        await pickColumn(7);
-        await pickColumn(8);
-        fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+        const popover = screen.getByRole('dialog', { name: 'Join key for products' });
+        expect(within(popover).getByText('orders → products')).toBeInTheDocument();
+        expect(within(popover).getByText(/Saving switches relationships to manual/)).toBeInTheDocument();
+        expect(screen.queryByRole('dialog', { name: 'Manage Table Relationships' })).not.toBeInTheDocument();
+        // Auto mode: the detected set is fetched to edit on top of.
+        await waitFor(() => expect(metadataApi.getTableRelationships).toHaveBeenCalledTimes(1));
+      });
+
+      it('keeps Save disabled until every key pair is complete', async () => {
+        renderJoinSelector({ tables: threeTables, suggestedJoinableTables: ['customers'] });
+        pick('products');
+        const popover = screen.getByRole('dialog', { name: 'Join key for products' });
+        const save = () => within(popover).getByRole('button', { name: 'Save' });
+
+        await waitFor(() => expect(save()).toBeDisabled());
+        await chooseColumn('orders key column 1', 'product_id');
+
+        expect(save()).toBeDisabled();
+        expect(within(popover).getByText(/Pick both columns of each key pair/)).toBeInTheDocument();
+      });
+
+      it('joins the table on save, keeping the detected relationships', async () => {
+        const onToggleJoinedTable = jest.fn();
+        renderJoinSelector({ tables: threeTables, suggestedJoinableTables: ['customers'], onToggleJoinedTable });
+        pick('products');
+        const popover = screen.getByRole('dialog', { name: 'Join key for products' });
+
+        await chooseColumn('orders key column 1', 'product_id');
+        await chooseColumn('products key column 1', 'product_id');
+        fireEvent.click(within(popover).getByRole('button', { name: 'Save' }));
 
         expect(onToggleJoinedTable).toHaveBeenCalledTimes(1);
         expect(onToggleJoinedTable).toHaveBeenCalledWith('products');
+
+        // The relationship set is manual now: the detected one plus the new key.
+        fireEvent.click(screen.getByRole('button', { name: 'Manage relationships' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Manage Table Relationships' });
+        expect(within(dialog).getByText(/Manual — define relationships explicitly/)).toBeInTheDocument();
+        expect(within(dialog).getByRole('combobox', { name: 'Relationship 1 to table' })).toHaveValue('customers');
+        expect(within(dialog).getByRole('combobox', { name: 'Relationship 2 to table' })).toHaveValue('products');
+      });
+    });
+
+    describe('editing a join key', () => {
+      beforeEach(() => {
+        (metadataApi.getTableRelationships as jest.Mock).mockResolvedValue({
+          relationships: [
+            // Stored from the joined table's side; the popover reads it from the parent's.
+            { from_table: 'customers', from_columns: ['id'], to_table: 'orders', to_columns: ['customer_id'], relationship_type: 'one_to_many' },
+          ],
+        });
+        (metadataApi.listColumns as jest.Mock).mockResolvedValue({ columns: [] });
       });
 
-      it('does not join it when the draft is saved without keys', async () => {
-        const onToggleJoinedTable = jest.fn();
-        renderJoinSelector({ tables: threeTables, suggestedJoinableTables: ['customers'], onToggleJoinedTable });
+      const renderJoined = (onToggleJoinedTable = jest.fn()) =>
+        renderJoinSelector({
+          tables: threeTables,
+          joinedTables: ['customers'],
+          joinDefinitions: [
+            { table_name: 'customers', join_type: 'LEFT', on_conditions: ['orders.customer_id = customers.id'] },
+          ],
+          onToggleJoinedTable,
+        });
 
-        pick('products');
-        const dialog = screen.getByRole('dialog', { name: 'Manage Table Relationships' });
-        await within(dialog).findByText('Relationship 2');
-        fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+      it('opens prefilled from the joined row, read from the parent side', async () => {
+        renderJoined();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Edit join key for customers' }));
+
+        const popover = screen.getByRole('dialog', { name: 'Join key for customers' });
+        expect(await within(popover).findByRole('combobox', { name: 'orders key column 1' }))
+          .toHaveValue('customer_id');
+        expect(within(popover).getByRole('combobox', { name: 'customers key column 1' })).toHaveValue('id');
+        expect(within(popover).getByRole('combobox', { name: 'Rows per key' })).toHaveValue('many → one');
+      });
+
+      it('does not toggle a table that is already joined', async () => {
+        const onToggleJoinedTable = jest.fn();
+        renderJoined(onToggleJoinedTable);
+        fireEvent.click(screen.getByRole('button', { name: 'Edit join key for customers' }));
+        const popover = screen.getByRole('dialog', { name: 'Join key for customers' });
+        await within(popover).findByRole('combobox', { name: 'orders key column 1' });
+
+        fireEvent.click(within(popover).getByRole('button', { name: 'Save' }));
 
         expect(onToggleJoinedTable).not.toHaveBeenCalled();
       });

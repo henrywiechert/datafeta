@@ -12,6 +12,7 @@ import { DatabaseMirrorPlan, TableFanoutPlan, UnionTableRef } from '../../../uti
 import RelationshipIcon from '../../icons/RelationshipIcon';
 import JoinTableSelector from './JoinTableSelector';
 import { RelationshipEditorHost } from './RelationshipEditor';
+import JoinKeyPopover, { JoinKeyTarget } from './JoinKeyPopover';
 import ClickHousePatternDialog from './ClickHousePatternDialog';
 import TableAddPicker from './TableAddPicker';
 import SelectedTablesList from './SelectedTablesList';
@@ -233,8 +234,8 @@ const CompactMetadataSelector: React.FC<CompactMetadataSelectorProps> = ({
   );
   const [isPatternDialogOpen, setIsPatternDialogOpen] = React.useState(false);
   const [relationshipEditorOpen, setRelationshipEditorOpen] = React.useState(false);
-  /** The table the editor was opened for from the join picker, if any. */
-  const [draftJoinTable, setDraftJoinTable] = React.useState<string | null>(null);
+  /** The join whose key the popover is editing (or defining, for a new join). */
+  const [joinKeyTarget, setJoinKeyTarget] = React.useState<JoinKeyTarget | null>(null);
   const [expanded, setExpanded] = React.useState(() => {
     const stored = localStorage.getItem(DATA_SOURCE_EXPANDED_KEY);
     return stored === null ? true : stored === 'true';
@@ -747,7 +748,7 @@ const CompactMetadataSelector: React.FC<CompactMetadataSelectorProps> = ({
         joinPicker={
           // Joins are offered for ClickHouse, Kaggle, SQLite and InfluxDB.
           supportsJoins && selectedTable && onToggleJoinedTable
-            ? (close) => (
+            ? (close, joinButton) => (
                 <JoinTableSelector
                   primaryTable={selectedTable}
                   tables={tableOptions}
@@ -755,12 +756,16 @@ const CompactMetadataSelector: React.FC<CompactMetadataSelectorProps> = ({
                   joinedTables={joinedTables}
                   onJoin={onToggleJoinedTable}
                   onDefineJoin={(table) => {
-                    setDraftJoinTable(table);
-                    setRelationshipEditorOpen(true);
+                    if (joinButton) setJoinKeyTarget({ table, parent: selectedTable, anchorEl: joinButton });
                   }}
                   onClose={close}
                 />
               )
+            : undefined
+        }
+        onEditJoin={
+          supportsJoins && onToggleJoinedTable
+            ? (table, parent, anchorEl) => setJoinKeyTarget({ table, parent, anchorEl })
             : undefined
         }
         availableFields={availableFields}
@@ -790,18 +795,21 @@ const CompactMetadataSelector: React.FC<CompactMetadataSelectorProps> = ({
       )}
 
       {supportsJoins && selectedTable && onToggleJoinedTable && (
-        <RelationshipEditorHost
-          open={relationshipEditorOpen}
-          onClose={() => {
-            setRelationshipEditorOpen(false);
-            setDraftJoinTable(null);
-          }}
-          primaryTable={selectedTable}
-          joinedTables={joinedTables}
-          tables={tableOptions}
-          draftTable={draftJoinTable}
-          onToggleJoin={onToggleJoinedTable}
-        />
+        <>
+          <RelationshipEditorHost
+            open={relationshipEditorOpen}
+            onClose={() => setRelationshipEditorOpen(false)}
+            primaryTable={selectedTable}
+            joinedTables={joinedTables}
+            tables={tableOptions}
+          />
+          <JoinKeyPopover
+            target={joinKeyTarget}
+            onClose={() => setJoinKeyTarget(null)}
+            joinedTables={joinedTables}
+            onToggleJoin={onToggleJoinedTable}
+          />
+        </>
       )}
 
       <ConfirmActionDialog pending={pendingConfirm} onClose={() => setPendingConfirm(null)} />
