@@ -128,6 +128,16 @@
   background: var(--df-surface-raised);
 }
 
+.inactive .badge {
+  border-style: dashed;
+  border-color: var(--df-state-disabled-ink);
+  color: var(--df-text-placeholder);
+}
+
+.inactive .tableLine {
+  color: var(--df-text-placeholder);
+}
+
 .names {
   display: flex;
   flex-direction: column;

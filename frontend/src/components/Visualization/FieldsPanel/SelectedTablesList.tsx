@@ -2,12 +2,7 @@
 import React from 'react';
 import {
   Box,
-  Button,
   Collapse,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   IconButton,
   List,
   ListItem,
@@ -23,12 +18,10 @@ import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import type { Field } from '../../../types';
 import { formatCompactCount } from '../../../utils/compactCount';
 import { SOURCE_PROVENANCE_COLUMNS } from '../../../utils/syntheticFields';
+import ConfirmActionDialog, { PendingConfirm } from './ConfirmActionDialog';
 import styles from './SelectedTablesList.module.css';
 
 type UnionTableRef = { database: string; table_name: string };
-
-/** A destructive action held back until the user confirms it. */
-type PendingConfirm = { title: string; detail: string; onConfirm: () => void };
 
 const plural = (count: number, noun: string) =>
   `${count} ${noun}${count === 1 ? '' : 's'}`;
@@ -232,6 +225,8 @@ const badgeTooltips: Record<BadgeVariant, string> = {
 
 function TableRow({
   badge,
+  badgeTitle,
+  inactive = false,
   database,
   table,
   primaryTableName,
@@ -245,6 +240,9 @@ function TableRow({
   removeDatabaseCount,
 }: {
   badge: BadgeVariant;
+  badgeTitle?: string;
+  /** Listed but not part of the query (a join while tables are unioned). */
+  inactive?: boolean;
   database: string;
   table: string;
   primaryTableName: string;
@@ -266,14 +264,14 @@ function TableRow({
   return (
     <ListItem
       divider
-      className={`${styles.listItem} ${onRemoveDatabase ? styles.listItemTwoActions : ''}`}
+      className={`${styles.listItem} ${onRemoveDatabase ? styles.listItemTwoActions : ''} ${inactive ? styles.inactive : ''}`}
     >
       <ListItemText
         disableTypography
         className={styles.listItemText}
         primary={
           <Box className={styles.row}>
-            <Tooltip title={badgeTooltips[badge]}>
+            <Tooltip title={badgeTitle ?? badgeTooltips[badge]}>
               <span className={`${styles.badge} ${badgeClasses[badge]}`}>{badge}</span>
             </Tooltip>
             <Box className={styles.nameAndStats}>
@@ -388,12 +386,6 @@ const SelectedTablesList: React.FC<SelectedTablesListProps> = ({
     return grouped;
   }, [onRemoveDatabase, unionTables, primaryDatabase]);
 
-  const runPendingConfirm = React.useCallback(() => {
-    if (!pendingConfirm) return;
-    pendingConfirm.onConfirm();
-    setPendingConfirm(null);
-  }, [pendingConfirm]);
-
   /**
    * Clearing the primary is the most destructive action in the panel:
    * SET_SELECTED_TABLE also drops every union and join, the detected
@@ -415,6 +407,12 @@ const SelectedTablesList: React.FC<SelectedTablesListProps> = ({
   }, [unionTables.length, joinedTables.length, primaryDatabase, primaryTable, onRemovePrimary]);
 
   const hasSecondaryTables = sortedJoined.length > 0 || unionTables.length > 0;
+  // The merged-columns fetch runs in UNION mode as soon as any union table is
+  // selected and drops the joins; they come back once the unions are removed.
+  const joinsInactive = unionTables.length > 0;
+  const joinBadgeTitle = joinsInactive
+    ? 'Inactive join — joins are ignored while tables are unioned. Remove the union tables to restore it.'
+    : `Left join — every ${primaryTable} row is kept`;
   const rowStats = useTableRowStats(rowTargets);
   const fetchedCols = useColumnCounts(rowTargets, availableFields, primaryTable, hasSecondaryTables);
 
@@ -473,6 +471,8 @@ const SelectedTablesList: React.FC<SelectedTablesListProps> = ({
             <TableRow
               key={`join:${tableName}`}
               badge="J"
+              badgeTitle={joinBadgeTitle}
+              inactive={joinsInactive}
               database={primaryDatabase}
               table={tableName}
               primaryTableName={primaryTable}
@@ -518,27 +518,7 @@ const SelectedTablesList: React.FC<SelectedTablesListProps> = ({
         </List>
       </Collapse>
 
-      <Dialog
-        open={!!pendingConfirm}
-        onClose={() => setPendingConfirm(null)}
-        maxWidth="xs"
-        fullWidth
-      >
-        <DialogTitle sx={{ fontSize: '0.9rem', pb: 1 }}>{pendingConfirm?.title}</DialogTitle>
-        <DialogContent sx={{ pb: 1 }}>
-          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-            {pendingConfirm?.detail}
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button size="small" onClick={() => setPendingConfirm(null)}>
-            Cancel
-          </Button>
-          <Button size="small" color="error" onClick={runPendingConfirm}>
-            Remove
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <ConfirmActionDialog pending={pendingConfirm} onClose={() => setPendingConfirm(null)} />
     </Box>
   );
 };

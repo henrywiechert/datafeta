@@ -1,45 +1,42 @@
+/* A region of the Data Source card, laid out like Selected Tables above it —
+   not a box of its own (cards do not nest, see src/theme/THEMING.md). */
 .container {
-  background: var(--df-surface-subtle);
-  border: 1px solid var(--df-border-hairline);
-  border-radius: 6px;
-  padding: 8px 12px;
-  margin-bottom: 12px;
+  padding: 4px 8px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  cursor: pointer;
-  user-select: none;
+  gap: 4px;
+  min-height: 24px;
+}
+
+.sectionTitle {
+  font-size: 0.75rem;
+  line-height: 1.2;
+  flex: 1;
+  min-width: 0;
 }
 
 .expandButton {
-  padding: 4px;
+  padding: 2px;
+  flex-shrink: 0;
 }
 
 .tableList {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--df-border-hairline);
+  gap: 4px;
 }
 
-.tableChip {
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.tableChip:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 2px 4px var(--df-shadow-soft);
-}
-
-.joinInfo {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--df-border-hairline);
-  text-align: center;
+.inactiveNote {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.65rem;
+  line-height: 1.2;
+  color: var(--df-text-placeholder);
 }

@@ -206,6 +206,34 @@ describe('SelectedTablesList — removing the primary table', () => {
   });
 });
 
+describe('SelectedTablesList — joined tables', () => {
+  // With a secondary action MUI wraps the item in a container <li>; the item's
+  // own className lands on the inner element.
+  const isInactive = () =>
+    !!screen
+      .getByRole('button', { name: 'Remove prod_us.customers' })
+      .closest('li')
+      ?.querySelector('.inactive');
+
+  it('labels a join as a left join that keeps every primary row', async () => {
+    renderList({ unionTables: [], joinedTables: ['customers'], onRemoveJoinedTable: jest.fn() });
+    await flushStats();
+
+    expect(screen.getByLabelText('Left join — every orders row is kept')).toBeInTheDocument();
+    expect(isInactive()).toBe(false);
+  });
+
+  // UNION mode drops the joins from the merged columns; the row must not look active.
+  it('marks joins inactive while tables are unioned, and says how to restore them', async () => {
+    renderList({ joinedTables: ['customers'], onRemoveJoinedTable: jest.fn() });
+    await flushStats();
+
+    expect(isInactive()).toBe(true);
+    expect(screen.getByLabelText(/^Inactive join .* Remove the union tables to restore it\.$/))
+      .toBeInTheDocument();
+  });
+});
+
 describe('SelectedTablesList — column count', () => {
   const statOf = (name: RegExp) =>
     screen.getByRole('button', { name }).closest('li') as HTMLElement;

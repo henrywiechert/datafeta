@@ -14,6 +14,7 @@ import JoinTableSelector from './JoinTableSelector';
 import ClickHousePatternDialog from './ClickHousePatternDialog';
 import TableAddPicker from './TableAddPicker';
 import SelectedTablesList from './SelectedTablesList';
+import ConfirmActionDialog, { PendingConfirm } from './ConfirmActionDialog';
 import SectionHeader from '../Properties/SectionHeader';
 import styles from './CompactMetadataSelector.module.css';
 import { connectorTraits } from '../../../utils/connectorTraits';
@@ -257,6 +258,34 @@ const CompactMetadataSelector: React.FC<CompactMetadataSelectorProps> = ({
     [tables]
   );
 
+  const [pendingConfirm, setPendingConfirm] = React.useState<PendingConfirm | null>(null);
+
+  /**
+   * The first union switches the merged-columns fetch to UNION mode, which
+   * drops the joins and un-prefixes every column (JOIN mode names them
+   * `table.column`), so fields already placed stop resolving. Ask first.
+   */
+  const confirmJoinsInactive = React.useCallback(
+    (addUnion: () => void) => {
+      if (joinedTables.length === 0 || unionTables.length > 0) {
+        addUnion();
+        return;
+      }
+      const names = [...joinedTables].sort((a, b) => a.localeCompare(b)).join(', ');
+      const joined = joinedTables.length === 1
+        ? `The joined table ${names} stays`
+        : `The ${joinedTables.length} joined tables (${names}) stay`;
+      setPendingConfirm({
+        title: 'Add as union?',
+        detail: `Joins can't be combined with unions. ${joined} listed but inactive until the union tables are removed, and fields currently on the chart become invalid.`,
+        confirmLabel: 'Add union',
+        confirmColor: 'warning',
+        onConfirm: addUnion,
+      });
+    },
+    [joinedTables, unionTables.length]
+  );
+
   const handleAddTable = React.useCallback(
     (payload: { database: string; table: string }) => {
       // First add becomes primary (staged selection): mutate real selection only on Add.
@@ -266,9 +295,11 @@ const CompactMetadataSelector: React.FC<CompactMetadataSelectorProps> = ({
         return;
       }
       // Subsequent adds are UNION secondaries.
-      if (onAddUnionTable) onAddUnionTable(payload.database, payload.table);
+      if (onAddUnionTable) {
+        confirmJoinsInactive(() => onAddUnionTable(payload.database, payload.table));
+      }
     },
-    [selectedTable, onAddUnionTable, onDatabaseSelect, onTableSelect]
+    [selectedTable, onAddUnionTable, onDatabaseSelect, onTableSelect, confirmJoinsInactive]
   );
 
   const handleApplyPatternSelection = React.useCallback(
@@ -284,15 +315,17 @@ const CompactMetadataSelector: React.FC<CompactMetadataSelectorProps> = ({
       }
 
       if (secondaries.length === 0) return;
-      // One dispatch for the whole match set — see the ADD_UNION_TABLES note in
-      // the DataSource reducer.
-      if (onAddUnionTables) {
-        onAddUnionTables(secondaries);
-        return;
-      }
-      secondaries.forEach((ref) => onAddUnionTable?.(ref.database, ref.table_name));
+      confirmJoinsInactive(() => {
+        // One dispatch for the whole match set — see the ADD_UNION_TABLES note in
+        // the DataSource reducer.
+        if (onAddUnionTables) {
+          onAddUnionTables(secondaries);
+          return;
+        }
+        secondaries.forEach((ref) => onAddUnionTable?.(ref.database, ref.table_name));
+      });
     },
-    [selectedTable, onAddUnionTable, onAddUnionTables, onDatabaseSelect, onTableSelect]
+    [selectedTable, onAddUnionTable, onAddUnionTables, onDatabaseSelect, onTableSelect, confirmJoinsInactive]
   );
 
   /**
@@ -307,56 +340,60 @@ const CompactMetadataSelector: React.FC<CompactMetadataSelectorProps> = ({
   const handleAddDatabase = React.useCallback(
     (database: string, plan: DatabaseMirrorPlan) => {
       if (plan.toAdd.length === 0) return;
-      onAddUnionTables?.(plan.toAdd);
+      confirmJoinsInactive(() => {
+        onAddUnionTables?.(plan.toAdd);
 
-      const parts: string[] = [];
-      if (plan.missing.length > 0) {
-        parts.push(
-          `${plan.missing.length} table${plan.missing.length === 1 ? '' : 's'} not in ${database}`,
+        const parts: string[] = [];
+        if (plan.missing.length > 0) {
+          parts.push(
+            `${plan.missing.length} table${plan.missing.length === 1 ? '' : 's'} not in ${database}`,
+          );
+        }
+        if (plan.droppedOverLimit.length > 0) {
+          parts.push(`${plan.droppedOverLimit.length} over the union limit`);
+        }
+        setSkipNotice(
+          parts.length === 0
+            ? null
+            : {
+                // Re-notifying with identical text must restart the timer.
+                key: Date.now(),
+                label: parts.join(' \u00b7 '),
+                detail: [...plan.missing, ...plan.droppedOverLimit.map((t) => t.table_name)].join(', '),
+              },
         );
-      }
-      if (plan.droppedOverLimit.length > 0) {
-        parts.push(`${plan.droppedOverLimit.length} over the union limit`);
-      }
-      setSkipNotice(
-        parts.length === 0
-          ? null
-          : {
-              // Re-notifying with identical text must restart the timer.
-              key: Date.now(),
-              label: parts.join(' \u00b7 '),
-              detail: [...plan.missing, ...plan.droppedOverLimit.map((t) => t.table_name)].join(', '),
-            },
-      );
+      });
     },
-    [onAddUnionTables]
+    [onAddUnionTables, confirmJoinsInactive]
   );
 
   const handleAddTableEverywhere = React.useCallback(
     (table: string, plan: TableFanoutPlan) => {
       if (plan.toAdd.length === 0) return;
-      onAddUnionTables?.(plan.toAdd);
+      confirmJoinsInactive(() => {
+        onAddUnionTables?.(plan.toAdd);
 
-      const parts: string[] = [];
-      if (plan.missing.length > 0) {
-        parts.push(
-          `${table} not in ${plan.missing.length} database${plan.missing.length === 1 ? '' : 's'}`,
+        const parts: string[] = [];
+        if (plan.missing.length > 0) {
+          parts.push(
+            `${table} not in ${plan.missing.length} database${plan.missing.length === 1 ? '' : 's'}`,
+          );
+        }
+        if (plan.droppedOverLimit.length > 0) {
+          parts.push(`${plan.droppedOverLimit.length} over the union limit`);
+        }
+        setSkipNotice(
+          parts.length === 0
+            ? null
+            : {
+                key: Date.now(),
+                label: parts.join(' · '),
+                detail: [...plan.missing, ...plan.droppedOverLimit.map((t) => t.database)].join(', '),
+              },
         );
-      }
-      if (plan.droppedOverLimit.length > 0) {
-        parts.push(`${plan.droppedOverLimit.length} over the union limit`);
-      }
-      setSkipNotice(
-        parts.length === 0
-          ? null
-          : {
-              key: Date.now(),
-              label: parts.join(' · '),
-              detail: [...plan.missing, ...plan.droppedOverLimit.map((t) => t.database)].join(', '),
-            },
-      );
+      });
     },
-    [onAddUnionTables]
+    [onAddUnionTables, confirmJoinsInactive]
   );
 
   const handleRemoveDatabase = React.useCallback(
@@ -411,9 +448,9 @@ const CompactMetadataSelector: React.FC<CompactMetadataSelectorProps> = ({
 
   const handleCsvAdd = React.useCallback(() => {
     if (!csvStagedTable) return;
-    if (onAddUnionTable) onAddUnionTable('', csvStagedTable);
+    if (onAddUnionTable) confirmJoinsInactive(() => onAddUnionTable('', csvStagedTable));
     setCsvStagedTable('');
-  }, [csvStagedTable, onAddUnionTable]);
+  }, [csvStagedTable, onAddUnionTable, confirmJoinsInactive]);
 
   // Whether to show the UNION picker (multiple tables available)
   // For CSV: when multiple files are uploaded
@@ -716,6 +753,7 @@ const CompactMetadataSelector: React.FC<CompactMetadataSelectorProps> = ({
           onToggleJoin={onToggleJoinedTable}
           editorOpen={relationshipEditorOpen}
           onEditorOpenChange={setRelationshipEditorOpen}
+          joinsInactive={unionTables.length > 0}
         />
       )}
       
@@ -737,6 +775,8 @@ const CompactMetadataSelector: React.FC<CompactMetadataSelectorProps> = ({
           onApply={handleApplyPatternSelection}
         />
       )}
+
+      <ConfirmActionDialog pending={pendingConfirm} onClose={() => setPendingConfirm(null)} />
     </div>
   );
 };

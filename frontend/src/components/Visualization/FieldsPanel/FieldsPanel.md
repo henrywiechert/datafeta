@@ -31,6 +31,7 @@ FieldsPanel/
 ├── TableAddPicker.tsx           # Add table picker for UNION mode
 ├── SelectedTablesList.tsx       # Shows primary + union tables
 ├── SelectedTablesList.module.css
+├── ConfirmActionDialog.tsx      # Shared "are you sure" dialog (PendingConfirm)
 │
 ├── JoinTableSelector.tsx        # Related tables JOIN toggle
 ├── JoinTableSelector.module.css
@@ -182,8 +183,10 @@ keys on `unionTables` identity, so one dispatch per table would cost one
 ### Confirming destructive removals
 
 `SelectedTablesList` holds a single `PendingConfirm` (`{ title, detail,
-onConfirm }`) that backs one dialog, rather than one dialog per action. Two
-things route through it:
+onConfirm }`, plus an optional `confirmLabel`/`confirmColor`) that backs one
+`ConfirmActionDialog`, rather than one dialog per action. The same dialog
+backs the union-over-joins confirmation in `CompactMetadataSelector` (see
+"JOIN Mode"). Two things route through the list's instance:
 
 - **Removing the primary**, because `SET_SELECTED_TABLE` also drops every union
   and join, the detected relationships and the merged virtual table, and leaves
@@ -230,6 +233,29 @@ JoinTableSelector
     │
     └── onToggleJoinedTable(tableName) ──► joinedTables[]
 ```
+
+Related Tables is a region of the Data Source card laid out like Selected
+Tables (same header row and type scale), not a bordered box of its own — cards
+do not nest. It opens expanded. Joined tables are listed in Selected Tables
+with a **J** badge whose tooltip says the join is a LEFT join (the backend
+always builds `LEFT`).
+
+**JOIN and UNION do not combine.** `fetchMergedColumns` takes the UNION branch
+as soon as `unionTables` is non-empty and passes no joined tables, so joins are
+dropped from the merged columns — and the primary's columns lose their
+`table.` prefix, which invalidates fields placed in JOIN mode. The state keeps
+`joinedTables` untouched, so removing the unions brings the joins back. The UI
+makes this visible rather than changing it:
+
+- While `unionTables` is non-empty, `JoinTableSelector` gets `joinsInactive`:
+  chips are disabled and a note explains why. `SelectedTablesList` derives the
+  same condition itself and renders **J** rows inactive (dashed badge, greyed
+  name, tooltip naming the way back).
+- Adding the *first* union while joins exist goes through
+  `confirmJoinsInactive` in `CompactMetadataSelector`, which every union entry
+  point uses: the picker's add, add-database, add-everywhere, add-by-pattern
+  and the file-style Union picker. Once unions exist it adds straight away —
+  the joins are already inactive.
 
 ## Performance Optimizations
 
@@ -299,7 +325,7 @@ table's rows · columns are visible without first adding a UNION.
 | `FieldsPanel.module.css` | Container layout, fields list, drag-over styling |
 | `CompactMetadataSelector.module.css` | Metadata selector layout, field rows |
 | `CompactAutocomplete.module.css` | Shared compact autocomplete dropdown styles (global listbox) |
-| `JoinTableSelector.module.css` | Join panel container, chip hover effects |
+| `JoinTableSelector.module.css` | Related Tables region (mirrors the Selected Tables header), chip list, inactive note |
 | `SelectedTablesList.module.css` | Table list items, role chips |
 
 ### Drag-Over Visual Feedback

@@ -229,6 +229,77 @@ describe('CompactMetadataSelector', () => {
 
     expect(screen.getByRole('button', { name: 'Add tables by pattern' })).toBeEnabled();
   });
+
+  it('opens Related Tables expanded, with the suggestions in view', () => {
+    renderJoinSelector({ suggestedJoinableTables: ['customers'], joinedTables: [] });
+
+    expect(screen.getByRole('button', { name: 'Collapse related tables' }))
+      .toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Join customers to orders' })).toBeVisible();
+  });
+
+  it('disables joining while tables are unioned, and says why', () => {
+    const onToggleJoinedTable = jest.fn();
+    renderJoinSelector({
+      suggestedJoinableTables: ['customers'],
+      joinedTables: [],
+      unionTables: [{ database: 'analytics', table_name: 'orders_2025' }],
+      onToggleJoinedTable,
+    });
+
+    expect(screen.getByRole('button', { name: 'customers' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText(/Joins are inactive while tables are unioned/)).toBeInTheDocument();
+  });
+
+  describe('adding a union while tables are joined', () => {
+    const addEventsAsUnion = () => {
+      fireEvent.mouseDown(screen.getByPlaceholderText('Search table'));
+      fireEvent.click(screen.getByRole('option', { name: 'events' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Add table' }));
+    };
+
+    const renderJoined = () => {
+      const onAddUnionTable = jest.fn();
+      renderJoinSelector({
+        joinedTables: ['customers'],
+        unionTables: [],
+        tablesCache: { analytics: [{ name: 'orders' }, { name: 'customers' }, { name: 'events' }] },
+        onLoadTablesForDatabase: jest.fn(),
+        onAddUnionTable,
+      });
+      return { onAddUnionTable };
+    };
+
+    it('asks first, naming the joins that go inactive', () => {
+      const { onAddUnionTable } = renderJoined();
+
+      addEventsAsUnion();
+
+      expect(screen.getByRole('dialog', { name: 'Add as union?' })).toBeInTheDocument();
+      expect(screen.getByText(/The joined table customers stays listed but inactive/))
+        .toBeInTheDocument();
+      expect(onAddUnionTable).not.toHaveBeenCalled();
+    });
+
+    it('adds nothing on cancel', () => {
+      const { onAddUnionTable } = renderJoined();
+
+      addEventsAsUnion();
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      expect(onAddUnionTable).not.toHaveBeenCalled();
+    });
+
+    it('adds the union once on confirm', () => {
+      const { onAddUnionTable } = renderJoined();
+
+      addEventsAsUnion();
+      fireEvent.click(screen.getByRole('button', { name: 'Add union' }));
+
+      expect(onAddUnionTable).toHaveBeenCalledTimes(1);
+      expect(onAddUnionTable).toHaveBeenCalledWith('analytics', 'events');
+    });
+  });
 });
 
 describe('CompactMetadataSelector — add files', () => {
@@ -400,5 +471,32 @@ describe('CompactMetadataSelector — database mirror', () => {
     renderMirrorSelector({ onAddUnionTables: undefined });
 
     expect(screen.queryByRole('button', { name: ADD_DB_LABEL })).not.toBeInTheDocument();
+  });
+
+  it('asks before the first union makes the joins inactive, then adds on confirm', () => {
+    const { onAddUnionTables } = renderMirrorSelector({
+      joinedTables: ['customers', 'products'],
+      unionTables: [],
+    });
+
+    mirrorFromProdEu();
+
+    expect(screen.getByText(/The 2 joined tables \(customers, products\) stay/)).toBeInTheDocument();
+    expect(onAddUnionTables).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add union' }));
+
+    expect(onAddUnionTables).toHaveBeenCalledTimes(1);
+    expect(onAddUnionTables).toHaveBeenCalledWith([{ database: 'prod_eu', table_name: 'orders' }]);
+  });
+
+  // The joins are already inactive, so there is nothing left to warn about.
+  it('does not ask again once tables are unioned', () => {
+    const { onAddUnionTables } = renderMirrorSelector({ joinedTables: ['customers'] });
+
+    mirrorFromProdEu();
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(onAddUnionTables).toHaveBeenCalledTimes(1);
   });
 });

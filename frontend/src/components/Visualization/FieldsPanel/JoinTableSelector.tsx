@@ -23,6 +23,8 @@ interface JoinTableSelectorProps {
   onToggleJoin: (tableName: string) => void;
   editorOpen: boolean;
   onEditorOpenChange: (open: boolean) => void;
+  /** Union tables are selected, so joins are ignored by the merged-columns fetch. */
+  joinsInactive?: boolean;
 }
 
 const JoinTableSelector: React.FC<JoinTableSelectorProps> = ({
@@ -32,8 +34,9 @@ const JoinTableSelector: React.FC<JoinTableSelectorProps> = ({
   onToggleJoin,
   editorOpen,
   onEditorOpenChange,
+  joinsInactive = false,
 }) => {
-  const [expanded, setExpanded] = React.useState(false);
+  const [expanded, setExpanded] = React.useState(true);
   const { dataSource, setCustomRelationships } = useDataSource();
 
   // Build the list of all table names for the editor
@@ -70,10 +73,12 @@ const JoinTableSelector: React.FC<JoinTableSelectorProps> = ({
   return (
     <Box className={styles.container}>
       <Box className={styles.header}>
-        <Typography 
+        <Typography
           variant="subtitle2"
           fontWeight="bold"
-          fontSize="0.85rem"
+          align="left"
+          className={styles.sectionTitle}
+          component="span"
         >
           Related Tables
           {dataSource.customRelationships !== null && (
@@ -93,42 +98,48 @@ const JoinTableSelector: React.FC<JoinTableSelectorProps> = ({
           size="small"
           onClick={() => setExpanded(!expanded)}
           className={styles.expandButton}
+          aria-expanded={expanded}
+          aria-controls="related-tables-list"
+          aria-label={expanded ? 'Collapse related tables' : 'Expand related tables'}
         >
           {expanded ? <ExpandLessIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
         </IconButton>
       </Box>
 
-            <Collapse in={expanded}>
-        <Box className={styles.tableList}>
+      <Collapse in={expanded}>
+        <Box className={styles.tableList} id="related-tables-list">
           {suggestedJoinableTables.map((tableName) => {
             const isJoined = joinedTables.includes(tableName);
-            
+
             return (
-              <Tooltip 
+              <Tooltip
                 key={tableName}
-                title={isJoined ? `Click to remove join with ${tableName}` : `Click to join with ${tableName}`}
+                title={joinsInactive ? '' : isJoined ? `Remove join with ${tableName}` : `Join ${tableName} to ${primaryTable}`}
                 arrow
               >
                 <Chip
                   label={tableName}
                   onClick={() => onToggleJoin(tableName)}
+                  disabled={joinsInactive}
                   icon={isJoined ? <LinkOffIcon /> : <AddLinkIcon />}
                   color={isJoined ? "primary" : "default"}
                   variant={isJoined ? "filled" : "outlined"}
-                  className={styles.tableChip}
                   size="small"
+                  sx={{
+                    height: 20,
+                    '& .MuiChip-label': { px: 0.75, fontSize: '0.7rem' },
+                    '& .MuiChip-icon': { fontSize: '0.9rem', ml: 0.5 },
+                  }}
                 />
               </Tooltip>
             );
           })}
         </Box>
 
-        {joinedTables.length > 0 && (
-          <Box className={styles.joinInfo}>
-            <Typography variant="caption" color="text.secondary">
-              {joinedTables.length} {joinedTables.length === 1 ? 'table' : 'tables'} joined to {primaryTable}
-            </Typography>
-          </Box>
+        {joinsInactive && (
+          <Typography variant="caption" className={styles.inactiveNote}>
+            Joins are inactive while tables are unioned. Remove the union tables to use them.
+          </Typography>
         )}
       </Collapse>
 

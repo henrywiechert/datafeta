@@ -6,20 +6,25 @@ DataSlicer can combine data from multiple tables before visualizing it, using jo
 
 ## Table Joins
 
-A join merges two tables **horizontally** — matching rows from one table with rows from another on a common key.
+A join merges tables **horizontally** — matching rows of your primary table with rows of a related table on a common key. Joins work between tables of the same database, for ClickHouse, SQLite, Kaggle and InfluxDB sources.
 
 **Steps:**
 
-1. In the Fields panel, click the **table name** dropdown at the top to open the Data Sources panel.
-2. Click **Add Join**.
-3. Select the second table from the database browser.
-4. Choose the **join key** columns (one from each table) and the join type:
-    - **Inner** — only rows with matching keys in both tables
-    - **Left** — all rows from the primary table; nulls where the joined table has no match
-    - **Right** — all rows from the joined table
-5. Click **Apply**.
+1. Select a table in the **Data Source** card. It becomes the primary table, marked **P** in **Selected Tables**.
+2. Tables that DataSlicer recognises as related (from key naming such as `customer_id` → `customers`) appear as chips under **Related Tables**.
+3. Click a chip to join that table. It appears in **Selected Tables** with a **J** badge. Click the chip again to remove the join.
 
-Fields from both tables now appear in the Fields panel, prefixed with the table name if there are name conflicts.
+Joins are always **left joins**: every row of the primary table is kept, and the joined table's columns are empty where no row matches. Hover the **J** badge to see this.
+
+Fields of the joined tables now appear in the Fields panel, named `table.column` — the primary table's columns get the prefix too.
+
+### Defining relationships yourself
+
+If the table you need is not suggested, or the detected key is wrong, click **Manage relationships** in the Data Source header. Switch to **Manual** and add one relationship per table pair: the two tables, the key columns on each side (in the same order, for composite keys) and the relationship type. DataSlicer checks whether the key is unique on the "one" side and warns when rows with duplicate keys will be left out of the join. Manual relationships replace the automatic detection; switch back to **Auto** to return to it.
+
+### Joins and unions don't combine
+
+A selection is either joined or unioned. As soon as you add a union table, the joins become inactive: their **J** rows turn grey with a dashed badge, the Related Tables chips are disabled, and the joined columns leave the Fields panel. The primary table's columns also lose their `table.` prefix, so fields already on the chart become invalid — which is why adding the first union while tables are joined asks you to confirm. Remove the union tables again and the joins come back as they were.
 
 ---
 
@@ -89,4 +94,4 @@ pattern** in the Data Source header.
 
 ## Removing joins / unions
 
-Open the Data Sources panel and click **×** next to the joined or union source to remove it.
+In **Selected Tables**, click the bin icon on a **J** (join) or **U** (union) row. A join can also be removed by clicking its chip under **Related Tables** again.
