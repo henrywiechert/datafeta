@@ -754,6 +754,7 @@ const VisualizationPageContent = ({ fileMenu }: VisualizationPageProps) => {
                                         suggestedJoinableTables={suggestedJoinableTables}
                                         joinedTables={joinedTables}
                                         onToggleJoinedTable={toggleJoinedTable}
+                                        joinDefinitions={virtualTable?.joined_tables}
                                         unionTables={unionTables}
                                         onAddUnionTable={addUnionTable}
                                         onRemoveUnionTable={removeUnionTable}

@@ -10,9 +10,9 @@ Everything in the Data Source header's `actions` slot is a 20×20 `IconButton`
 with a left-placed tooltip — add files (CSV), add tables by pattern
 (ClickHouse), manage relationships, refresh. *Add by pattern* used to be a text
 `Button` with its own type scale, which made the row's width jump between
-connection types and squeezed the collapsed hint. Relationships is reachable
-from the header only; the Related Tables box deliberately has no second button
-for the same dialog.
+connection types and squeezed the collapsed hint. The relationships button is
+the only *button* for that dialog; the join picker also opens it, but as the
+result of picking a table that has no known key (see "JOIN Mode").
 
 The module fills **two cards** of the Fields well, not one. `CompactMetadataSelector` is mounted by `VisualizationPage` as the Data Source card, and `FieldsPanel` is the Fields card below it — so `FieldsPanel` does not render the selector and is not passed any of the metadata, JOIN/UNION or partition props. They are siblings separated by the canvas gap; see `src/theme/THEMING.md`, "The card layout".
 
@@ -33,8 +33,9 @@ FieldsPanel/
 ├── SelectedTablesList.module.css
 ├── ConfirmActionDialog.tsx      # Shared "are you sure" dialog (PendingConfirm)
 │
-├── JoinTableSelector.tsx        # Related tables JOIN toggle
-├── JoinTableSelector.module.css
+├── JoinTableSelector.tsx        # "Join table…" picker row
+├── RelationshipEditor.tsx       # Manage relationships dialog (+ context-wired RelationshipEditorHost)
+├── joinLabels.ts                # ON conditions → "on customer_id · via customers"
 │
 ├── FieldCategory.tsx            # Renders Dimensions or Measures list
 ├── FieldsSearch.tsx             # Search input for filtering fields
@@ -58,13 +59,12 @@ Two cards, with the shell canvas between them:
 │  (1 table not in prod_eu)           │  ← transient skip badge
 │  Selected Tables                    │  ← SelectedTablesList
 │  ┌─────────────────────────────┐    │
-│  │ [P] prod_us/orders      🗑️ │    │
+│  │ [P] prod_us/orders   🔗 🗑️ │    │  ← 🔗 shows the join picker
+│  │ └[J] customers          🗑️ │    │  ← joins hang off the primary,
+│  │      on customer_id         │    │    key line from joinLabels
+│  │ └[Join table…        ▼]    │    │  ← JoinTableSelector, only while open
 │  │ [U] prod_eu/orders   🧹 🗑️ │    │  ← 🧹 removes the whole DB
 │  │ [U] prod_eu/events   🧹 🗑️ │    │
-│  └─────────────────────────────┘    │
-│  Related Tables              [▼]    │  ← JoinTableSelector (collapsible)
-│  ┌─────────────────────────────┐    │
-│  │ [🔗 table1] [🔗 table2]     │    │
 │  └─────────────────────────────┘    │
 └─────────────────────────────────────┘
       (4px canvas gap)
@@ -100,7 +100,8 @@ Two cards, with the shell canvas between them:
 | `CompactMetadataSelector` | The Data Source card, mounted by `VisualizationPage` rather than by `FieldsPanel`. Routes to appropriate table selection UI based on connection type; handles JOIN/UNION coordination |
 | `TableAddPicker` | Staged DB+table selection. Dropdowns only stage; the three buttons are the only things that commit. Resolves both DB-row actions from the cached table list so each button knows its outcome before the click |
 | `SelectedTablesList` | Displays primary table + union secondaries. Two remove actions per row: the table, and (for a non-primary database contributing 2+ tables) every table of that database. Owns one shared confirm dialog, used by the per-database remove and by removing the primary |
-| `JoinTableSelector` | Collapsible panel showing related/joinable tables with toggle chips |
+| `JoinTableSelector` | The "Join table…" row Selected Tables shows from the primary row's join button: suggested tables join on pick, any other table opens the relationship editor with a draft relationship. Closes on pick, Escape or blur |
+| `RelationshipEditorHost` | `RelationshipEditor` wired to the DataSource context; mounted by `CompactMetadataSelector` for the header button and the join picker's "define keys" path, and joins the drafted table once a saved relationship reaches it |
 | `FieldCategory` | Renders a category (Dimensions/Measures) with virtualization for large lists (>50 fields) |
 | `FieldsSearch` | Controlled text input for filtering fields by name, aggregation, or data type |
 
@@ -227,18 +228,49 @@ removed.
 Used for related tables with foreign key relationships:
 
 ```
-JoinTableSelector
-    │
-    ├── suggestedJoinableTables (from backend relationship detection)
-    │
-    └── onToggleJoinedTable(tableName) ──► joinedTables[]
+primary row 🔗 ──► JoinTableSelector (joinPicker(close), shown after the J rows)
+                       │
+                       ├── suggested table ──► onToggleJoinedTable(table) ──► joinedTables[]
+                       │
+                       └── other table ──► RelationshipEditorHost (draft: primary → table)
+                                               └── save reaches table ──► onToggleJoinedTable(table)
 ```
 
-Related Tables is a region of the Data Source card laid out like Selected
-Tables (same header row and type scale), not a bordered box of its own — cards
-do not nest. It opens expanded. Joined tables are listed in Selected Tables
-with a **J** badge whose tooltip says the join is a LEFT join (the backend
-always builds `LEFT`).
+Joins are managed entirely inside Selected Tables: **J** rows are drawn under
+the primary (a `└` connector, no DB line — a joined table is always in the
+primary's database) and the bin removes a join. There is no separate Related
+Tables box.
+
+- **Join button.** Adding a join is a row action on the primary, beside its
+  bin, rather than an always-visible field: it is occasional, and it belongs
+  to the table it hangs off. It shows the picker row after the joined tables,
+  focused with the list open; picking, Escape or blur hides it again. The
+  button only opens — pressing it blurs an open picker, which already closes
+  it, so a toggle would reopen it. `joinPicker` is a render function so the
+  picker can close itself; the list owns the open state and resets it when the
+  primary changes or joins go inactive.
+- **The editor lives outside the picker.** `RelationshipEditorHost` is mounted
+  by `CompactMetadataSelector`, not by the picker, so it survives the picker
+  closing — which happens the moment a "define keys" table is picked.
+
+- **Picker options.** Suggested tables (from `suggestedJoinableTables`) come
+  first; every other table of the database follows under "Other tables —
+  define keys first". The backend only joins tables it can reach through a
+  relationship (`create_virtual_table` drops the rest with a warning), so an
+  unsuggested table cannot simply be toggled on: picking it opens
+  `RelationshipEditor` in manual mode with a key-less draft relationship
+  `primary → table`. From auto mode the editor seeds the detected
+  relationships first, so nothing detected today is lost. Saving a
+  relationship that connects the table to the primary or a joined table
+  joins it; saving without keys drops the draft and joins nothing.
+- **Key line.** Each **J** row shows its ON condition, read back from the
+  active virtual table (`joinDefinitions`, passed down from `VisualizationPage`)
+  by `describeJoinKeys`: `on customer_id`, `on cust_id = id`, and
+  `· via customers` for a join that hangs off another joined table. Table
+  prefixes are stripped by matching known table names, never by splitting on
+  `.`, because ClickHouse column names can contain dots.
+- The **J** badge tooltip says the join is a LEFT join (the backend always
+  builds `LEFT`).
 
 **JOIN and UNION do not combine.** `fetchMergedColumns` takes the UNION branch
 as soon as `unionTables` is non-empty and passes no joined tables, so joins are
@@ -247,10 +279,9 @@ dropped from the merged columns — and the primary's columns lose their
 `joinedTables` untouched, so removing the unions brings the joins back. The UI
 makes this visible rather than changing it:
 
-- While `unionTables` is non-empty, `JoinTableSelector` gets `joinsInactive`:
-  chips are disabled and a note explains why. `SelectedTablesList` derives the
-  same condition itself and renders **J** rows inactive (dashed badge, greyed
-  name, tooltip naming the way back).
+- While `unionTables` is non-empty, `SelectedTablesList` disables the join
+  button (its tooltip says why) and renders **J** rows inactive (dashed badge,
+  greyed name, no key line, tooltip naming the way back).
 - Adding the *first* union while joins exist goes through
   `confirmJoinsInactive` in `CompactMetadataSelector`, which every union entry
   point uses: the picker's add, add-database, add-everywhere, add-by-pattern
@@ -325,7 +356,6 @@ table's rows · columns are visible without first adding a UNION.
 | `FieldsPanel.module.css` | Container layout, fields list, drag-over styling |
 | `CompactMetadataSelector.module.css` | Metadata selector layout, field rows |
 | `CompactAutocomplete.module.css` | Shared compact autocomplete dropdown styles (global listbox) |
-| `JoinTableSelector.module.css` | Related Tables region (mirrors the Selected Tables header), chip list, inactive note |
 | `SelectedTablesList.module.css` | Table list items, role chips |
 
 ### Drag-Over Visual Feedback

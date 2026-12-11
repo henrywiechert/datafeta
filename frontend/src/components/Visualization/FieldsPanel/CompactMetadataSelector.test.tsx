@@ -8,7 +8,12 @@ import { metadataApi } from '../../../services/api/metadataApi';
 // Selected Tables fetches a row count and a column count per table; keep those
 // off the network.
 jest.mock('../../../services/api/metadataApi', () => ({
-  metadataApi: { getRowCount: jest.fn(), listColumns: jest.fn() },
+  metadataApi: {
+    getRowCount: jest.fn(),
+    listColumns: jest.fn(),
+    getTableRelationships: jest.fn(),
+    checkKeyUniqueness: jest.fn(),
+  },
 }));
 
 /*
@@ -184,17 +189,7 @@ describe('CompactMetadataSelector', () => {
       </DataSourceProvider>
     );
 
-  it('hides Related Tables when there are no joinable or joined tables', () => {
-    renderJoinSelector({
-      suggestedJoinableTables: [],
-      joinedTables: [],
-    });
-
-    expect(screen.queryByText('Related Tables')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Manage relationships' })).toBeInTheDocument();
-  });
-
-  it('opens the relationship editor from the Data Source header when Related Tables is hidden', () => {
+  it('opens the relationship editor from the Data Source header', () => {
     renderJoinSelector({
       suggestedJoinableTables: [],
       joinedTables: [],
@@ -206,49 +201,159 @@ describe('CompactMetadataSelector', () => {
     expect(screen.getByText(/Auto — detect relationships from schema/)).toBeInTheDocument();
   });
 
-  it('shows Related Tables when joinable tables are suggested', () => {
-    renderJoinSelector({
-      suggestedJoinableTables: ['customers'],
-      joinedTables: [],
-    });
-
-    expect(screen.getByText('Related Tables')).toBeInTheDocument();
-  });
-
-  it('shows Related Tables when tables are already joined', () => {
-    renderJoinSelector({
-      suggestedJoinableTables: [],
-      joinedTables: ['customers'],
-    });
-
-    expect(screen.getByText('Related Tables')).toBeInTheDocument();
-  });
-
   it('offers Add tables by pattern unconditionally now that there is no switch mode', () => {
     renderJoinSelector();
 
     expect(screen.getByRole('button', { name: 'Add tables by pattern' })).toBeEnabled();
   });
 
-  it('opens Related Tables expanded, with the suggestions in view', () => {
-    renderJoinSelector({ suggestedJoinableTables: ['customers'], joinedTables: [] });
+  describe('Join table picker', () => {
+    const threeTables = [{ name: 'orders' }, { name: 'customers' }, { name: 'products' }];
+    const joinButton = () => screen.getByRole('button', { name: 'Join a table to orders' });
+    const openPicker = () => fireEvent.click(joinButton());
+    const pick = (table: string) => {
+      openPicker();
+      fireEvent.click(screen.getByRole('option', { name: table }));
+    };
 
-    expect(screen.getByRole('button', { name: 'Collapse related tables' }))
-      .toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('button', { name: 'Join customers to orders' })).toBeVisible();
-  });
+    // Joins live in Selected Tables; the picker stays out of the way until asked for.
+    it('stays hidden in Selected Tables until the primary row join button is clicked', () => {
+      renderJoinSelector({ suggestedJoinableTables: ['customers'] });
 
-  it('disables joining while tables are unioned, and says why', () => {
-    const onToggleJoinedTable = jest.fn();
-    renderJoinSelector({
-      suggestedJoinableTables: ['customers'],
-      joinedTables: [],
-      unionTables: [{ database: 'analytics', table_name: 'orders_2025' }],
-      onToggleJoinedTable,
+      expect(screen.queryByText('Related Tables')).not.toBeInTheDocument();
+      expect(screen.queryByRole('combobox', { name: 'Join table' })).not.toBeInTheDocument();
+
+      openPicker();
+
+      const input = screen.getByRole('combobox', { name: 'Join table' });
+      expect(input.closest('#selected-tables-list')).not.toBeNull();
+      expect(input).toHaveFocus();
+      expect(screen.getByRole('listbox')).toBeInTheDocument();
     });
 
-    expect(screen.getByRole('button', { name: 'customers' })).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByText(/Joins are inactive while tables are unioned/)).toBeInTheDocument();
+    it('hides again on Escape', () => {
+      renderJoinSelector({ suggestedJoinableTables: ['customers'] });
+      openPicker();
+
+      fireEvent.keyDown(screen.getByRole('combobox', { name: 'Join table' }), { key: 'Escape' });
+
+      expect(screen.queryByRole('combobox', { name: 'Join table' })).not.toBeInTheDocument();
+    });
+
+    it('hides again after a pick', () => {
+      renderJoinSelector({ tables: threeTables, suggestedJoinableTables: ['customers'] });
+
+      pick('customers');
+
+      expect(screen.queryByRole('combobox', { name: 'Join table' })).not.toBeInTheDocument();
+    });
+
+    it('lists suggested tables first, then the rest under "define keys"', () => {
+      renderJoinSelector({ tables: threeTables, suggestedJoinableTables: ['products'] });
+
+      openPicker();
+
+      expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['products', 'customers']);
+      expect(screen.getByText('Suggested')).toBeInTheDocument();
+      expect(screen.getByText('Other tables — define keys first')).toBeInTheDocument();
+    });
+
+    it('leaves out the primary and tables already joined', () => {
+      renderJoinSelector({ tables: threeTables, joinedTables: ['customers'] });
+
+      openPicker();
+
+      expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['products']);
+    });
+
+    it('joins a suggested table on pick', () => {
+      const onToggleJoinedTable = jest.fn();
+      renderJoinSelector({ tables: threeTables, suggestedJoinableTables: ['customers'], onToggleJoinedTable });
+
+      pick('customers');
+
+      expect(onToggleJoinedTable).toHaveBeenCalledWith('customers');
+    });
+
+    describe('a table without known keys', () => {
+      beforeEach(() => {
+        (metadataApi.getTableRelationships as jest.Mock).mockResolvedValue({
+          relationships: [
+            { from_table: 'orders', from_columns: ['customer_id'], to_table: 'customers', to_columns: ['customer_id'], relationship_type: 'many_to_one' },
+          ],
+        });
+      });
+
+      it('opens the editor in manual mode with the detected relationships plus a draft to it', async () => {
+        const onToggleJoinedTable = jest.fn();
+        renderJoinSelector({ tables: threeTables, suggestedJoinableTables: ['customers'], onToggleJoinedTable });
+
+        pick('products');
+
+        const dialog = screen.getByRole('dialog', { name: 'Manage Table Relationships' });
+        expect(within(dialog).getByText(/Manual — define relationships explicitly/)).toBeInTheDocument();
+        // Detected relationship first, so switching to manual loses nothing; the draft last.
+        expect(await within(dialog).findByText('Relationship 2')).toBeInTheDocument();
+        // Five selects per relationship: from/to table, from/to columns, type.
+        const selects = within(dialog).getAllByRole('combobox');
+        expect(selects[5]).toHaveTextContent('orders');
+        expect(selects[6]).toHaveTextContent('products');
+        expect(onToggleJoinedTable).not.toHaveBeenCalled();
+      });
+
+      it('joins it once a relationship reaching it is saved', async () => {
+        (metadataApi.listColumns as jest.Mock).mockResolvedValue({
+          columns: [{ name: 'product_id', data_type: 'UInt64' }],
+        });
+        const onToggleJoinedTable = jest.fn();
+        renderJoinSelector({ tables: threeTables, suggestedJoinableTables: ['customers'], onToggleJoinedTable });
+
+        pick('products');
+        const dialog = screen.getByRole('dialog', { name: 'Manage Table Relationships' });
+        await within(dialog).findByText('Relationship 2');
+        const pickColumn = async (selectIndex: number) => {
+          fireEvent.mouseDown(within(dialog).getAllByRole('combobox')[selectIndex]);
+          fireEvent.click(await screen.findByRole('option', { name: /product_id/ }));
+          fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+          await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
+        };
+        await pickColumn(7);
+        await pickColumn(8);
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+        expect(onToggleJoinedTable).toHaveBeenCalledTimes(1);
+        expect(onToggleJoinedTable).toHaveBeenCalledWith('products');
+      });
+
+      it('does not join it when the draft is saved without keys', async () => {
+        const onToggleJoinedTable = jest.fn();
+        renderJoinSelector({ tables: threeTables, suggestedJoinableTables: ['customers'], onToggleJoinedTable });
+
+        pick('products');
+        const dialog = screen.getByRole('dialog', { name: 'Manage Table Relationships' });
+        await within(dialog).findByText('Relationship 2');
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+        expect(onToggleJoinedTable).not.toHaveBeenCalled();
+      });
+    });
+
+    it('disables the join button while tables are unioned, and says why', () => {
+      renderJoinSelector({
+        tables: threeTables,
+        suggestedJoinableTables: ['customers'],
+        unionTables: [{ database: 'analytics', table_name: 'orders_2025' }],
+      });
+
+      expect(joinButton()).toBeDisabled();
+      expect(screen.getByLabelText(/Joins are inactive while tables are unioned/)).toBeInTheDocument();
+    });
+
+    it('offers no join button for sources without joins', () => {
+      renderSelector();
+
+      expect(screen.queryByRole('button', { name: /^Join a table/ })).not.toBeInTheDocument();
+    });
   });
 
   describe('adding a union while tables are joined', () => {

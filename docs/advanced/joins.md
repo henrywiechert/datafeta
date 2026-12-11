@@ -11,8 +11,8 @@ A join merges tables **horizontally** — matching rows of your primary table wi
 **Steps:**
 
 1. Select a table in the **Data Source** card. It becomes the primary table, marked **P** in **Selected Tables**.
-2. Tables that DataSlicer recognises as related (from key naming such as `customer_id` → `customers`) appear as chips under **Related Tables**.
-3. Click a chip to join that table. It appears in **Selected Tables** with a **J** badge. Click the chip again to remove the join.
+2. Click the link icon on the primary table's row, next to its bin. A **Join table…** list opens below the primary. Tables that DataSlicer recognises as related (from key naming such as `customer_id` → `customers`) are listed first, under **Suggested**.
+3. Pick a suggested table to join it. It appears under the primary with a **J** badge and the key it joins on, e.g. *on customer_id*. A table joined through another joined table says so: *on region_id · via customers*.
 
 Joins are always **left joins**: every row of the primary table is kept, and the joined table's columns are empty where no row matches. Hover the **J** badge to see this.
 
@@ -20,11 +20,13 @@ Fields of the joined tables now appear in the Fields panel, named `table.column`
 
 ### Defining relationships yourself
 
-If the table you need is not suggested, or the detected key is wrong, click **Manage relationships** in the Data Source header. Switch to **Manual** and add one relationship per table pair: the two tables, the key columns on each side (in the same order, for composite keys) and the relationship type. DataSlicer checks whether the key is unique on the "one" side and warns when rows with duplicate keys will be left out of the join. Manual relationships replace the automatic detection; switch back to **Auto** to return to it.
+If the table you need is not suggested, pick it from **Other tables — define keys first** in the same list. The relationships dialog opens in manual mode with a new relationship from your primary table to it — choose the key columns on each side and click **Save**, and the table is joined. Relationships DataSlicer had detected are kept in the list.
+
+To change a detected key, or define several relationships at once, click **Manage relationships** in the Data Source header. Switch to **Manual** and add one relationship per table pair: the two tables, the key columns on each side (in the same order, for composite keys) and the relationship type. DataSlicer checks whether the key is unique on the "one" side and warns when rows with duplicate keys will be left out of the join. Manual relationships replace the automatic detection; switch back to **Auto** to return to it.
 
 ### Joins and unions don't combine
 
-A selection is either joined or unioned. As soon as you add a union table, the joins become inactive: their **J** rows turn grey with a dashed badge, the Related Tables chips are disabled, and the joined columns leave the Fields panel. The primary table's columns also lose their `table.` prefix, so fields already on the chart become invalid — which is why adding the first union while tables are joined asks you to confirm. Remove the union tables again and the joins come back as they were.
+A selection is either joined or unioned. As soon as you add a union table, the joins become inactive: their **J** rows turn grey with a dashed badge, the link icon is disabled, and the joined columns leave the Fields panel. The primary table's columns also lose their `table.` prefix, so fields already on the chart become invalid — which is why adding the first union while tables are joined asks you to confirm. Remove the union tables again and the joins come back as they were.
 
 ---
 
@@ -94,4 +96,4 @@ pattern** in the Data Source header.
 
 ## Removing joins / unions
 
-In **Selected Tables**, click the bin icon on a **J** (join) or **U** (union) row. A join can also be removed by clicking its chip under **Related Tables** again.
+In **Selected Tables**, click the bin icon on a **J** (join) or **U** (union) row.

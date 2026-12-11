@@ -232,6 +232,84 @@ describe('SelectedTablesList — joined tables', () => {
     expect(screen.getByLabelText(/^Inactive join .* Remove the union tables to restore it\.$/))
       .toBeInTheDocument();
   });
+
+  const joinDefinitions = [
+    { table_name: 'customers', join_type: 'LEFT' as const, on_conditions: ['orders.customer_id = customers.customer_id'] },
+    { table_name: 'regions', join_type: 'LEFT' as const, on_conditions: ['customers.region_id = regions.id'] },
+  ];
+
+  it('shows each join key under the table, and the table a chained join goes through', async () => {
+    renderList({ unionTables: [], joinedTables: ['customers', 'regions'], joinDefinitions });
+    await flushStats();
+
+    expect(screen.getByText('on customer_id')).toBeInTheDocument();
+    expect(screen.getByText('on region_id = id · via customers')).toBeInTheDocument();
+  });
+
+  it('drops the key line while the joins are inactive', async () => {
+    renderList({ joinedTables: ['customers'], joinDefinitions });
+    await flushStats();
+
+    expect(screen.queryByText('on customer_id')).not.toBeInTheDocument();
+  });
+
+});
+
+describe('SelectedTablesList — join button', () => {
+  const joinButton = () => screen.getByRole('button', { name: 'Join a table to orders' });
+  const picker = (close: () => void) => (
+    <button type="button" aria-label="Join table" onClick={close} />
+  );
+
+  it('keeps the picker hidden until the primary row join button is pressed', async () => {
+    renderList({ unionTables: [], joinPicker: picker });
+    await flushStats();
+
+    expect(screen.queryByLabelText('Join table')).not.toBeInTheDocument();
+    fireEvent.click(joinButton());
+    expect(screen.getByLabelText('Join table')).toBeInTheDocument();
+  });
+
+  it('lets the picker close itself', async () => {
+    renderList({ unionTables: [], joinPicker: picker });
+    await flushStats();
+
+    fireEvent.click(joinButton());
+    fireEvent.click(screen.getByLabelText('Join table'));
+
+    expect(screen.queryByLabelText('Join table')).not.toBeInTheDocument();
+  });
+
+  it('shows the picker right after the joined tables', async () => {
+    renderList({
+      unionTables: [],
+      joinedTables: ['customers'],
+      onRemoveJoinedTable: jest.fn(),
+      joinPicker: picker,
+    });
+    await flushStats();
+
+    fireEvent.click(joinButton());
+
+    const rows = screen.getAllByRole('listitem');
+    const indexOf = (el: HTMLElement) => rows.findIndex((row) => row.contains(el));
+    expect(indexOf(screen.getByLabelText('Join table')))
+      .toBe(indexOf(screen.getByRole('button', { name: 'Remove prod_us.customers' })) + 1);
+  });
+
+  it('is disabled while tables are unioned', async () => {
+    renderList({ joinPicker: picker });
+    await flushStats();
+
+    expect(joinButton()).toBeDisabled();
+  });
+
+  it('is absent without a picker', async () => {
+    renderList({ unionTables: [] });
+    await flushStats();
+
+    expect(screen.queryByRole('button', { name: /^Join a table/ })).not.toBeInTheDocument();
+  });
 });
 
 describe('SelectedTablesList — column count', () => {

@@ -7,10 +7,11 @@ import AddIcon from '@mui/icons-material/Add';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
 import DatasetIcon from '@mui/icons-material/Dataset';
-import { Database, Table, Field } from '../../../types';
+import { Database, Table, Field, TableJoinDefinition } from '../../../types';
 import { DatabaseMirrorPlan, TableFanoutPlan, UnionTableRef } from '../../../utils/schemaValidation';
 import RelationshipIcon from '../../icons/RelationshipIcon';
 import JoinTableSelector from './JoinTableSelector';
+import { RelationshipEditorHost } from './RelationshipEditor';
 import ClickHousePatternDialog from './ClickHousePatternDialog';
 import TableAddPicker from './TableAddPicker';
 import SelectedTablesList from './SelectedTablesList';
@@ -152,6 +153,8 @@ interface CompactMetadataSelectorProps {
   suggestedJoinableTables?: string[];
   joinedTables?: string[];
   onToggleJoinedTable?: (tableName: string) => void;
+  /** Joins of the active virtual table, for the key shown on each joined row. */
+  joinDefinitions?: TableJoinDefinition[];
   // Multi-table support - UNION mode (cross-database)
   unionTables?: Array<{database: string, table_name: string}>;
   onAddUnionTable?: (database: string, tableName: string) => void;
@@ -192,6 +195,7 @@ const CompactMetadataSelector: React.FC<CompactMetadataSelectorProps> = ({
   suggestedJoinableTables = [],
   joinedTables = [],
   onToggleJoinedTable,
+  joinDefinitions,
   unionTables = [],
   onAddUnionTable,
   onRemoveUnionTable,
@@ -229,6 +233,8 @@ const CompactMetadataSelector: React.FC<CompactMetadataSelectorProps> = ({
   );
   const [isPatternDialogOpen, setIsPatternDialogOpen] = React.useState(false);
   const [relationshipEditorOpen, setRelationshipEditorOpen] = React.useState(false);
+  /** The table the editor was opened for from the join picker, if any. */
+  const [draftJoinTable, setDraftJoinTable] = React.useState<string | null>(null);
   const [expanded, setExpanded] = React.useState(() => {
     const stored = localStorage.getItem(DATA_SOURCE_EXPANDED_KEY);
     return stored === null ? true : stored === 'true';
@@ -737,25 +743,32 @@ const CompactMetadataSelector: React.FC<CompactMetadataSelectorProps> = ({
         primaryTable={selectedTable}
         unionTables={unionTables}
         joinedTables={joinedTables}
+        joinDefinitions={joinDefinitions}
+        joinPicker={
+          // Joins are offered for ClickHouse, Kaggle, SQLite and InfluxDB.
+          supportsJoins && selectedTable && onToggleJoinedTable
+            ? (close) => (
+                <JoinTableSelector
+                  primaryTable={selectedTable}
+                  tables={tableOptions}
+                  suggestedJoinableTables={suggestedJoinableTables}
+                  joinedTables={joinedTables}
+                  onJoin={onToggleJoinedTable}
+                  onDefineJoin={(table) => {
+                    setDraftJoinTable(table);
+                    setRelationshipEditorOpen(true);
+                  }}
+                  onClose={close}
+                />
+              )
+            : undefined
+        }
         availableFields={availableFields}
         onRemovePrimary={handleRemovePrimary}
         onRemoveUnionTable={(db, t) => onRemoveUnionTable?.(db, t)}
         onRemoveJoinedTable={onToggleJoinedTable}
         onRemoveDatabase={hasDatabases && onRemoveUnionTables ? handleRemoveDatabase : undefined}
       />
-
-      {/* Show joinable tables selector (for ClickHouse, Kaggle and SQLite) */}
-      {supportsJoins && selectedTable && onToggleJoinedTable && (
-        <JoinTableSelector
-          primaryTable={selectedTable}
-          suggestedJoinableTables={suggestedJoinableTables}
-          joinedTables={joinedTables}
-          onToggleJoin={onToggleJoinedTable}
-          editorOpen={relationshipEditorOpen}
-          onEditorOpenChange={setRelationshipEditorOpen}
-          joinsInactive={unionTables.length > 0}
-        />
-      )}
       
       {metadataError && (
         <Typography variant="caption" className={styles.error}>
@@ -773,6 +786,21 @@ const CompactMetadataSelector: React.FC<CompactMetadataSelectorProps> = ({
           unionTables={unionTables}
           onClose={() => setIsPatternDialogOpen(false)}
           onApply={handleApplyPatternSelection}
+        />
+      )}
+
+      {supportsJoins && selectedTable && onToggleJoinedTable && (
+        <RelationshipEditorHost
+          open={relationshipEditorOpen}
+          onClose={() => {
+            setRelationshipEditorOpen(false);
+            setDraftJoinTable(null);
+          }}
+          primaryTable={selectedTable}
+          joinedTables={joinedTables}
+          tables={tableOptions}
+          draftTable={draftJoinTable}
+          onToggleJoin={onToggleJoinedTable}
         />
       )}
 

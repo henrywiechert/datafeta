@@ -29,6 +29,7 @@ import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import { ForeignKeyRelationship } from '../../../types';
 import { apiService } from '../../../apiService';
 import { metadataApi } from '../../../services/api/metadataApi';
+import { useDataSource } from '../../../contexts/DataSourceContext';
 
 interface RelationshipEditorProps {
   open: boolean;
@@ -37,6 +38,12 @@ interface RelationshipEditorProps {
   tables: string[];  // All available tables
   customRelationships: ForeignKeyRelationship[] | null;
   onSave: (relationships: ForeignKeyRelationship[] | null) => void;
+  /**
+   * Open in manual mode with an extra, key-less relationship between these
+   * tables, ready to fill in. Auto mode is seeded with the detected
+   * relationships first, so nothing that is detected today is lost.
+   */
+  draft?: { fromTable: string; toTable: string } | null;
 }
 
 interface ColumnInfo {
@@ -69,6 +76,7 @@ const RelationshipEditor: React.FC<RelationshipEditorProps> = ({
   tables,
   customRelationships,
   onSave,
+  draft = null,
 }) => {
   const isManualMode = customRelationships !== null;
   const [manualMode, setManualMode] = useState(isManualMode);
@@ -79,13 +87,50 @@ const RelationshipEditor: React.FC<RelationshipEditorProps> = ({
   const [loadingColumns, setLoadingColumns] = useState<string | null>(null);
   const [loadingHeuristic, setLoadingHeuristic] = useState(false);
 
+  const draftFrom = draft?.fromTable;
+  const draftTo = draft?.toTable;
+
   // Reset state when dialog opens
   useEffect(() => {
-    if (open) {
+    if (!open) return;
+    if (!draftFrom || !draftTo) {
       setManualMode(customRelationships !== null);
       setRelationships(customRelationships ?? []);
+      return;
     }
-  }, [open, customRelationships]);
+
+    const draftRelationship: ForeignKeyRelationship = {
+      from_table: draftFrom,
+      from_columns: [],
+      to_table: draftTo,
+      to_columns: [],
+      relationship_type: 'many_to_one',
+    };
+    fetchColumnsForTable(draftFrom);
+    fetchColumnsForTable(draftTo);
+    setManualMode(true);
+    if (customRelationships !== null) {
+      setRelationships([...customRelationships, draftRelationship]);
+      return;
+    }
+
+    let cancelled = false;
+    setRelationships([draftRelationship]);
+    setLoadingHeuristic(true);
+    apiService.getTableRelationships(database)
+      .then((response) => {
+        if (!cancelled) setRelationships([...(response.relationships || []), draftRelationship]);
+      })
+      .catch((err) => console.warn('Failed to fetch heuristic relationships:', err))
+      .finally(() => {
+        if (!cancelled) setLoadingHeuristic(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  // REASON: fetchColumnsForTable is recreated every render; the reset is keyed on opening and on what is being edited.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, customRelationships, draftFrom, draftTo, database]);
 
   // Fetch columns for a table (with caching)
   const fetchColumnsForTable = async (tableName: string): Promise<ColumnInfo[]> => {
@@ -526,6 +571,64 @@ const RelationshipRow: React.FC<RelationshipRowProps> = ({
         </Typography>
       )}
     </Box>
+  );
+};
+
+interface RelationshipEditorHostProps {
+  open: boolean;
+  onClose: () => void;
+  primaryTable: string;
+  joinedTables: string[];
+  /** Every table of the primary's database. */
+  tables: string[];
+  /** Set when the editor was opened to define keys for this table (see `draft`). */
+  draftTable: string | null;
+  onToggleJoin: (tableName: string) => void;
+}
+
+/**
+ * The editor wired to the DataSource context, for the Data Source card. When
+ * opened for `draftTable`, saving a relationship that reaches it from the
+ * primary or a joined table also joins it.
+ */
+export const RelationshipEditorHost: React.FC<RelationshipEditorHostProps> = ({
+  open,
+  onClose,
+  primaryTable,
+  joinedTables,
+  tables,
+  draftTable,
+  onToggleJoin,
+}) => {
+  const { dataSource, setCustomRelationships } = useDataSource();
+
+  const allTableNames = React.useMemo(
+    () => Array.from(new Set([primaryTable, ...joinedTables, ...tables])).sort(),
+    [primaryTable, joinedTables, tables]
+  );
+
+  const handleSave = (saved: ForeignKeyRelationship[] | null) => {
+    setCustomRelationships(saved);
+    if (!draftTable || !saved || joinedTables.includes(draftTable)) return;
+    const reachable = new Set([primaryTable, ...joinedTables]);
+    const reachesDraft = saved.some(
+      (r) =>
+        (r.from_table === draftTable && reachable.has(r.to_table)) ||
+        (r.to_table === draftTable && reachable.has(r.from_table))
+    );
+    if (reachesDraft) onToggleJoin(draftTable);
+  };
+
+  return (
+    <RelationshipEditor
+      open={open}
+      onClose={onClose}
+      database={dataSource.selectedDatabase}
+      tables={allTableNames}
+      customRelationships={dataSource.customRelationships}
+      onSave={handleSave}
+      draft={draftTable ? { fromTable: primaryTable, toTable: draftTable } : null}
+    />
   );
 };
 
