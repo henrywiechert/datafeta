@@ -52,12 +52,21 @@ const ObservablePlot: React.FC<ObservablePlotProps> = ({
   const dimensions = useElementSize(containerRef);
   // Shared across all chart cells: one set of fullscreenchange listeners total.
   const portalTarget = useFullscreenPortalTarget();
+  // Another element is fullscreen (e.g. a dashboard tile): this chart is covered, and the
+  // viewport growing re-sizes every tile. Redrawing it then is wasted work, so the effect
+  // below waits until fullscreen ends. Not a dependency for the fullscreen element's own charts.
+  const behindFullscreen =
+    portalTarget instanceof Node &&
+    portalTarget !== document.body &&
+    !!containerRef.current &&
+    !portalTarget.contains(containerRef.current);
   const { tooltip, showTooltip, hideTooltip, updatePosition, pinTooltip, unpinTooltip, pinnedRef } = useChartTooltip();
   const cleanupFunctionsRef = useRef<Array<() => void>>([]);
   const crosshairSync = useContext(CrosshairSyncContext);
 
   useEffect(() => {
     if (!containerRef.current || !layerRef.current) return;
+    if (behindFullscreen) return;
     
     // Determine final plot dimensions, prioritizing explicit options over observed dimensions.
     const observedWidth = dimensions.width;
@@ -173,7 +182,7 @@ const ObservablePlot: React.FC<ObservablePlotProps> = ({
       cleanupFunctionsRef.current.forEach(cleanup => cleanup());
       cleanupFunctionsRef.current = [];
     };
-  }, [options, dimensions, showTooltip, hideTooltip, updatePosition, pinTooltip, unpinTooltip, pinnedRef, onRenderComplete, plotId, onPlotReady, crosshairSync, referenceWidth, referenceHeight]);
+  }, [options, dimensions, showTooltip, hideTooltip, updatePosition, pinTooltip, unpinTooltip, pinnedRef, onRenderComplete, plotId, onPlotReady, crosshairSync, referenceWidth, referenceHeight, behindFullscreen]);
 
   return (
     <>
