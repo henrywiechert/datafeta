@@ -1,5 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Dialog, DialogTitle, DialogContent, IconButton } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import * as Plot from '@observablehq/plot';
@@ -22,6 +22,10 @@ function withCompactNumericTicks(axisOptions: any): any {
   if (!isContinuousNumericDomain(axisOptions.domain, axisOptions.type)) return axisOptions;
   return { ...axisOptions, tickFormat: formatNumericTick };
 }
+
+const ESC_UNLOCK_FALLBACK_MS = 1000;
+/** Cancels a scheduled Esc unlock (so a re-opened dialog keeps its lock). */
+let cancelPendingUnlock: (() => void) | null = null;
 
 interface FacetZoomDialogProps {
   grid: GridResultModel;
@@ -51,6 +55,36 @@ const FacetZoomDialog: React.FC<FacetZoomDialogProps> = ({
   // above the fullscreen layer instead of behind it (defaults to document.body).
   const portalTarget = useFullscreenPortalTarget();
   const cell = getPlotGridCellById(grid, plotId);
+
+  // In browser fullscreen, Esc is consumed by the browser (exits fullscreen) and
+  // never reaches the page, so the dialog would stay open. While the dialog is
+  // open, ask the browser (Keyboard Lock API, Chromium only) to deliver Esc to
+  // the page so it closes the dialog first; the next Esc exits fullscreen.
+  // The unlock is deferred until the Esc key is released (or a short fallback
+  // timeout): the dialog closes on keydown, and unlocking right then would let
+  // that same key press also exit fullscreen.
+  useEffect(() => {
+    const keyboard = (navigator as any).keyboard;
+    if (!document.fullscreenElement || typeof keyboard?.lock !== 'function') return undefined;
+    cancelPendingUnlock?.();
+    Promise.resolve(keyboard.lock(['Escape'])).catch(() => {});
+    return () => {
+      const unlock = () => {
+        cancelPendingUnlock?.();
+        keyboard.unlock?.();
+      };
+      const timer = window.setTimeout(unlock, ESC_UNLOCK_FALLBACK_MS);
+      const onKeyUp = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') unlock();
+      };
+      document.addEventListener('keyup', onKeyUp, true);
+      cancelPendingUnlock = () => {
+        window.clearTimeout(timer);
+        document.removeEventListener('keyup', onKeyUp, true);
+        cancelPendingUnlock = null;
+      };
+    };
+  }, []);
 
   if (!cell) return null;
 

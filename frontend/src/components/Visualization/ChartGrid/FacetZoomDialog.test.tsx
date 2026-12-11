@@ -75,4 +75,45 @@ describe('FacetZoomDialog', () => {
     expect(opts.y.tickFormat).toBe(formatNumericTick);
     expect(opts.color.domain).toEqual([0, 100]);
   });
+
+  describe('Esc in browser fullscreen', () => {
+    const lock = jest.fn().mockResolvedValue(undefined);
+    const unlock = jest.fn();
+
+    beforeEach(() => {
+      lock.mockClear();
+      unlock.mockClear();
+      Object.defineProperty(navigator, 'keyboard', { value: { lock, unlock }, configurable: true });
+    });
+
+    afterEach(() => {
+      Object.defineProperty(document, 'fullscreenElement', { value: null, configurable: true });
+      delete (navigator as any).keyboard;
+    });
+
+    it('locks Esc while open in fullscreen and unlocks only after Esc is released', () => {
+      Object.defineProperty(document, 'fullscreenElement', { value: document.body, configurable: true });
+      const { unmount } = render(<FacetZoomDialog grid={buildGrid()} plotId="facet-1" onClose={() => {}} />);
+      expect(lock).toHaveBeenCalledWith(['Escape']);
+      unmount();
+      expect(unlock).not.toHaveBeenCalled();
+      document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape' }));
+      expect(unlock).toHaveBeenCalledTimes(1);
+    });
+
+    it('unlocks via fallback timeout when closed without an Esc key press', () => {
+      jest.useFakeTimers();
+      Object.defineProperty(document, 'fullscreenElement', { value: document.body, configurable: true });
+      const { unmount } = render(<FacetZoomDialog grid={buildGrid()} plotId="facet-1" onClose={() => {}} />);
+      unmount();
+      jest.advanceTimersByTime(1000);
+      expect(unlock).toHaveBeenCalledTimes(1);
+      jest.useRealTimers();
+    });
+
+    it('does not lock Esc outside fullscreen', () => {
+      render(<FacetZoomDialog grid={buildGrid()} plotId="facet-1" onClose={() => {}} />);
+      expect(lock).not.toHaveBeenCalled();
+    });
+  });
 });
