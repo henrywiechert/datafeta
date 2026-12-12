@@ -17,7 +17,7 @@ from duckdb.sqltypes import DuckDBPyType
 
 from .base import PartInfo, quote_identifier
 from .json_flatten import expandable_fields
-from .json_source import objects_sql, sniff
+from .json_source import objects_sql
 
 # A single object with at most one top-level array is a wrapper (one table)
 # while its other values stay below this size: they repeat on every row, so
@@ -79,11 +79,20 @@ class Section:
     size: int        # entries; an empty section cannot be selected
     pos: int = 0     # position in __json_top (object / array sections)
 
+    # Entries are records; their types are inferred from all of them, as the
+    # document itself was (a single JSON record is inferred in full).
+    sample_all = True
+
     @property
     def part(self) -> PartInfo:
         return PartInfo(self.name, self.size > 0, None if self.size else "empty")
 
-    def write_entries(self, con: duckdb.DuckDBPyConnection, path: str) -> None:
+    @property
+    def entries(self) -> bool:
+        """Whether the written records are ``{key|index, value}`` entries (see entry_select_sql)."""
+        return self.kind != "summary"
+
+    def write_ndjson(self, con: duckdb.DuckDBPyConnection, path: str) -> None:
         """Write the section as NDJSON records for the JSON records reader."""
         if self.kind == "summary":
             # One record of the scalars; values are JSON text and written verbatim.
@@ -109,16 +118,12 @@ class Section:
 
 
 def document_sections(con: duckdb.DuckDBPyConnection, path: str) -> Optional[List[Section]]:
-    """The sections of a JSON document, or None when the file is one table.
+    """The sections of a single-object JSON file, or None when the file is one table.
 
     Leaves the document's top-level entries in the ``__json_top`` table
-    (pos, key, value as JSON text) for Section.write_entries.
+    (pos, key, value as JSON text) for Section.write_ndjson.
     """
-    if not sniff(path).startswith("{"):
-        return None  # an array of records
     objects = objects_sql(path, "auto")
-    if con.execute(f"SELECT count(*) FROM (SELECT 1 FROM {objects} LIMIT 2)").fetchone()[0] != 1:
-        return None  # several objects: newline-delimited records
     try:
         con.execute(
             "CREATE OR REPLACE TEMPORARY TABLE __json_top AS "

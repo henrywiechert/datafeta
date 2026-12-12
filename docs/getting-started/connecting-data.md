@@ -41,7 +41,9 @@ The result is materialised as Parquet internally, so queries are fast regardless
 
 A single JSON object holding several independent collections (e.g. a git statistics report with
 many arrays and maps) is a **document**: choose its **sections** in the **Select Sections** dialog,
-and each becomes its own table (`file_section`). See
+and each becomes its own table (`file_section`). Likewise, records that interleave different kinds
+(e.g. `{"type": "order", …}` and `{"type": "customer", …}`) can be loaded as one table per
+**record type** (`file_order`, `file_customer`). See
 [JSON / NDJSON / JSONL Files](../reference/data-sources.md#json-ndjson-jsonl-files) for the details.
 
 ### Excel / OpenDocument workbooks

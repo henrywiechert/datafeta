@@ -5,18 +5,19 @@ JSON files are materialised as Parquet once on connect so every subsequent
 query hits the fast columnar format instead of re-parsing and re-UNNESTing
 the JSON file each time.
 
-Records (an array of objects, NDJSON) become one table. So does a single
-object wrapping one array plus small metadata (Chrome Trace Format, API
-responses): the metadata repeats on each row. Any other single object is a
-document of independent sections - several arrays, or large maps such as a
-git statistics report - and each top-level key becomes its own table, chosen
-in the parts picker. Flattening such a document as one record would zip its
-unrelated arrays together and repeat every map on every row.
+Records (an array of objects, NDJSON) become one table - or one per record
+type when they interleave kinds of different shape, told apart by a field
+such as "type" (see json_records). A single object wrapping one array plus
+small metadata (Chrome Trace Format, API responses) is one table too: the
+metadata repeats on each row. Any other single object is a document of
+independent sections - several arrays, or large maps such as a git
+statistics report - and each top-level key becomes its own table (see
+json_sections). Sections and record types are chosen in the parts picker.
 """
 import logging
 import os
 import re
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence, Union
 
 import duckdb
 
@@ -33,8 +34,9 @@ from .base import (
     resolve_part_selection,
 )
 from .json_flatten import build_json_select_parts
+from .json_records import RecordType, record_types
 from .json_sections import Section, document_sections, entry_select_sql
-from .json_source import MAX_OBJECT_BYTES, sniff
+from .json_source import MAX_OBJECT_BYTES, is_single_object, sniff
 from .parquet_handler import ParquetFileHandler
 
 logger = logging.getLogger(__name__)
@@ -45,6 +47,8 @@ _DEFAULT_MAP_INFERENCE_THRESHOLD = 200
 # Below 2 keys no object can hold a case collision, so lowering further cannot help.
 _MIN_MAP_INFERENCE_THRESHOLD = 2
 _CASE_COLLISION_RE = re.compile(r'Duplicate name "(.*)" in struct auto-detected in JSON')
+
+_Part = Union[Section, RecordType]
 
 
 def build_json_handler_config(connection_details: Dict[str, Any]) -> Dict[str, Any]:
@@ -74,7 +78,7 @@ class JsonFileHandler(BaseFileHandler):
             "application/x-ndjson",
             "application/jsonl",
         }),
-        # Only documents have parts (list_parts is None for records and wrappers).
+        # Documents (sections) and records of several kinds (record types) have parts.
         part_label="section",
     )
 
@@ -89,10 +93,10 @@ class JsonFileHandler(BaseFileHandler):
     def list_parts(self, path: str) -> Optional[List[PartInfo]]:
         con = duckdb.connect(database=':memory:')
         try:
-            sections = self._document_sections(con, path)
+            file_parts = self._parts(con, path)
         finally:
             con.close()
-        return None if sections is None else [s.part for s in sections]
+        return None if file_parts is None else [p.part for p in file_parts]
 
     def open(
         self,
@@ -103,52 +107,54 @@ class JsonFileHandler(BaseFileHandler):
         """Flatten nested fields and materialise the JSON file as Parquet.
 
         A document becomes one table per selected section, each named
-        "<file>_<section>" (just "<file>" when it has a single loadable section);
-        anything else becomes one table and ``parts`` does not apply.
+        "<file>_<section>" (just "<file>" when it has a single loadable section).
+        A records file of several kinds becomes one table per selected record
+        type, "<file>_<type>", but only when ``parts`` is given: the parts
+        picker always sends it, while a workspace saved before record types
+        were split (no saved parts) restores the file as the one table it was.
+        Anything else becomes one table and ``parts`` does not apply.
         """
         con = duckdb.connect(database=':memory:')
         try:
-            sections = self._document_sections(con, path)
-            if sections is not None:
-                return self._open_sections(con, path, sections, parts, display_name or os.path.basename(path))
+            file_parts = self._parts(con, path)
+            if file_parts is not None and (parts is not None or not isinstance(file_parts[0], RecordType)):
+                return self._open_parts(con, path, file_parts, parts, display_name or os.path.basename(path))
             parquet_path = derived_path(path, "flat")
             self._materialise(con, path, parquet_path)
             return OpenedFile([TableSource(path=parquet_path, reader=ParquetFileHandler(), generated=True)])
         finally:
             con.close()
 
-    def _open_sections(
+    def _open_parts(
         self,
         con: duckdb.DuckDBPyConnection,
         path: str,
-        sections: List[Section],
+        file_parts: Sequence[_Part],
         parts: Optional[Sequence[str]],
         filename: str,
     ) -> OpenedFile:
-        available = [s.part for s in sections]
+        available = [p.part for p in file_parts]
         selected = resolve_part_selection(available, parts, filename, "section")
         if not selected:
             raise InvalidInputError(f"'{filename}' has no sections with data to load.")
         single_section = sum(1 for p in available if p.selectable) == 1
-        by_name = {s.name: s for s in sections}
-        # Entries are records; infer their types from all of them, as the
-        # document itself was (a single JSON record is inferred in full).
-        entry_reader = JsonFileHandler({**self._options, "sample_size": -1}, ".ndjson")
+        by_name = {p.name: p for p in file_parts}
+        records_reader = JsonFileHandler(self._options, ".ndjson")
+        full_reader = JsonFileHandler({**self._options, "sample_size": -1}, ".ndjson")
 
         opened = OpenedFile([])
         try:
             for index, name in enumerate(selected):
-                section = by_name[name]
-                entries_path = f"{os.path.splitext(path)[0]}__section{index}.ndjson"
+                file_part = by_name[name]
+                ndjson_path = f"{os.path.splitext(path)[0]}__section{index}.ndjson"
                 parquet_path = derived_path(path, f"section{index}")
+                reader = full_reader if file_part.sample_all else records_reader
                 try:
-                    section.write_entries(con, entries_path)
-                    rows = entry_reader._materialise(
-                        con, entries_path, parquet_path, entries=section.kind != "summary"
-                    )
+                    file_part.write_ndjson(con, ndjson_path)
+                    rows = reader._materialise(con, ndjson_path, parquet_path, entries=file_part.entries)
                 finally:
-                    if os.path.exists(entries_path):
-                        os.remove(entries_path)
+                    if os.path.exists(ndjson_path):
+                        os.remove(ndjson_path)
                 if rows == 0:
                     os.remove(parquet_path)
                     opened.skipped_parts.append(name)
@@ -206,11 +212,11 @@ class JsonFileHandler(BaseFileHandler):
                 os.remove(parquet_path)
             raise
 
-    def _document_sections(self, con: duckdb.DuckDBPyConnection, path: str) -> Optional[List[Section]]:
-        """The sections of a JSON document (see json_sections), or None when the file is one table."""
-        if self._format != "auto":
-            return None  # NDJSON
-        return document_sections(con, path)
+    def _parts(self, con: duckdb.DuckDBPyConnection, path: str) -> Optional[List[_Part]]:
+        """Sections of a document, record types of a records file, or None when the file is one table."""
+        if self._format == "auto" and is_single_object(con, path):
+            return document_sections(con, path)
+        return record_types(con, path, self._format)
 
     def _create_raw_view(self, con: duckdb.DuckDBPyConnection, path: str) -> None:
         """Create the ``__json_raw`` view, recovering from case-colliding object keys.

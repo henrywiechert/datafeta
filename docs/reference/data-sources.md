@@ -62,6 +62,10 @@ The flattened data is materialised as Parquet internally so all queries run at f
 
 Tables are named `file_section` (or just `file` when only one section has data). Empty sections are listed but cannot be selected. Saved workspaces remember which sections were loaded.
 
+**Record types:** records (NDJSON, or a JSON array of objects) that interleave kinds of record told apart by a field — such as `{"record": "session", …}`, `{"record": "interval", …}` in a trace stream — load one table per **record type**, chosen in the same dialog. Each table holds only its own kind's columns instead of one sparse table with all of them. A field qualifies when nearly every record (90%) carries it as a short text with at most 20 repeating values (`type`, `record`, `kind`, `event`, … are preferred), and the kinds really differ in shape: on average each kind uses at most three quarters of all fields. Log lines split by level, which share their fields, stay one table. Records without the field go to an `other` table. Tables are named `file_type`, e.g. `trace_interval`. Workspaces saved before record types were introduced still load such a file as one table.
+
+Within the tables of one file, keys are matched against the part names to suggest joins: `customer_id` in `shop_order` relates to `id` in `shop_customer` (see [Joins](../advanced/joins.md)).
+
 **Keys are data:** object keys that differ only in letter case (`onlineConfig/x.hpp`, `onlineconfig/x.hpp`) are kept apart — such objects load as key → value maps. They are rejected with a clear error only when their values have incompatible types.
 
 ---

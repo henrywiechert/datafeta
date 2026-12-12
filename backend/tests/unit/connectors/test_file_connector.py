@@ -995,3 +995,112 @@ class TestPartForeignKeys:
         ]})
 
         assert self._fks(connector) == []
+
+
+class TestJsonRecordTypes:
+    """Records interleaving kinds of different shape load one table per record type."""
+
+    TRACE = [
+        {"record": "session", "region": "/trace", "pid": 7},
+        {"record": "interval", "interval": 1, "startNs": 100, "lost": 0},
+        {"record": "o'clock", "interval": 1, "atNs": 150, "name": "m1"},
+        {"record": "interval", "interval": 2, "startNs": 200, "lost": 3},
+        {"note": "no record field"},
+        {"record": "interval", "interval": 3, "startNs": 300, "lost": 0},
+    ] + [{"record": "interval", "interval": i, "startNs": i * 100, "lost": 0} for i in range(4, 8)]
+
+    @staticmethod
+    def _write(tmp_path, records, name="trace.jsonl"):
+        import json
+
+        path = tmp_path / name
+        if name.endswith(".json"):
+            path.write_text(json.dumps(records))
+        else:
+            path.write_text("\n".join(json.dumps(r) for r in records) + "\n")
+        return str(path)
+
+    @staticmethod
+    def _parts(path):
+        from backend.connectors.file_handlers import handler_for
+
+        parts = handler_for(path).list_parts(path)
+        return None if parts is None else [p.name for p in parts]
+
+    @staticmethod
+    def _connect(path, parts=None, details=None):
+        connector = FileConnector()
+        connector.connect({
+            "file_paths": [{"file_path": path, "original_filename": os.path.basename(path), "parts": parts}],
+            **(details or {}),
+        })
+        return connector
+
+    def test_record_types_become_tables(self, tmp_path):
+        path = self._write(tmp_path, self.TRACE)
+        # In order of first appearance; records without a type value come last.
+        assert self._parts(path) == ["session", "interval", "o'clock", "other"]
+
+        connector = self._connect(path, parts=["session", "interval", "o'clock", "other"])
+        assert [t.name for t in connector.list_tables()] == [
+            "trace_session", "trace_interval", "trace_o_clock", "trace_other",
+        ]
+        assert [c.name for c in connector.list_columns(table="trace_interval")] == [
+            "record", "interval", "startNs", "lost",
+        ]
+        assert connector.fetch_data('SELECT "interval", "lost" FROM "trace_interval" ORDER BY "interval" LIMIT 3')[1] == [
+            {"interval": 1, "lost": 0}, {"interval": 2, "lost": 3}, {"interval": 3, "lost": 0},
+        ]
+        assert connector.fetch_data('SELECT * FROM "trace_o_clock"')[1] == [
+            {"record": "o'clock", "interval": 1, "atNs": 150, "name": "m1"},
+        ]
+        assert connector.fetch_data('SELECT * FROM "trace_other"')[1] == [{"note": "no record field"}]
+
+    def test_selected_record_types_only(self, tmp_path):
+        connector = self._connect(self._write(tmp_path, self.TRACE), parts=["interval"])
+        assert [t.name for t in connector.list_tables()] == ["trace_interval"]
+
+    def test_without_parts_the_file_stays_one_table(self, tmp_path):
+        """Workspaces saved before record types were split restore the single table."""
+        connector = self._connect(self._write(tmp_path, self.TRACE))
+        assert [t.name for t in connector.list_tables()] == ["trace"]
+        assert connector.fetch_data('SELECT count(*) AS n FROM "trace"')[1] == [{"n": 10}]
+
+    def test_saved_record_types_restore_split(self, tmp_path):
+        connector = self._connect(
+            self._write(tmp_path, self.TRACE),
+            details={"file_parts": {"trace.jsonl": ["session", "interval"]}},
+        )
+        assert [t.name for t in connector.list_tables()] == ["trace_session", "trace_interval"]
+
+    def test_array_of_records_splits_too(self, tmp_path):
+        assert self._parts(self._write(tmp_path, self.TRACE, "trace.json")) == [
+            "session", "interval", "o'clock", "other",
+        ]
+
+    def test_kinds_of_one_shape_stay_one_table(self, tmp_path):
+        """Log lines by level share their fields: not record types."""
+        logs = [
+            {"type": level, "ts": i, "msg": "m", "host": "h"}
+            for i, level in enumerate(["INFO", "WARN", "INFO", "ERROR", "INFO", "WARN"])
+        ]
+        logs[3]["error"] = "boom"
+        assert self._parts(self._write(tmp_path, logs)) is None
+
+    def test_values_that_do_not_repeat_are_no_type(self, tmp_path):
+        records = [{"name": "a", "x": 1}, {"name": "b", "y": 2}, {"name": "c", "z": 3}]
+        assert self._parts(self._write(tmp_path, records)) is None
+
+    def test_record_types_join_by_part_name(self, tmp_path):
+        records = [
+            {"type": "customer", "id": 1, "name": "ada"},
+            {"type": "order", "id": 10, "customer_id": 1, "amount": 5},
+            {"type": "order", "id": 11, "customer_id": 1, "amount": 7},
+            {"type": "customer", "id": 2, "name": "bob"},
+        ]
+        connector = self._connect(self._write(tmp_path, records, "shop.jsonl"), parts=["customer", "order"])
+
+        assert [
+            (r.from_table, r.from_columns, r.to_table, r.to_columns)
+            for r in connector.detect_foreign_keys()
+        ] == [("shop_order", ["customer_id"], "shop_customer", ["id"])]
