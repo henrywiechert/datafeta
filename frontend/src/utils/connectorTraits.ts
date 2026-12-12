@@ -21,7 +21,7 @@ export interface ConnectorTraits {
 
 const CONNECTOR_TRAITS: Record<ConnectionType, ConnectorTraits> = {
   clickhouse: { hasDatabases: true, listsTablesOnConnect: false, supportsJoins: true, supportsNameUnion: false },
-  csv: { hasDatabases: false, listsTablesOnConnect: true, supportsJoins: false, supportsNameUnion: true },
+  csv: { hasDatabases: false, listsTablesOnConnect: true, supportsJoins: true, supportsNameUnion: true },
   sqlite: { hasDatabases: false, listsTablesOnConnect: true, supportsJoins: true, supportsNameUnion: true },
   kaggle: { hasDatabases: false, listsTablesOnConnect: true, supportsJoins: true, supportsNameUnion: false },
   huggingface: { hasDatabases: false, listsTablesOnConnect: true, supportsJoins: false, supportsNameUnion: false },

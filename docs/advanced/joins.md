@@ -6,7 +6,7 @@ DataSlicer can combine data from multiple tables before visualizing it, using jo
 
 ## Table Joins
 
-A join merges tables **horizontally** — matching rows of your primary table with rows of a related table on a common key. Joins work between tables of the same database, for ClickHouse, SQLite, Kaggle and InfluxDB sources.
+A join merges tables **horizontally** — matching rows of your primary table with rows of a related table on a common key. Joins work between tables of the same database, for ClickHouse, SQLite, Kaggle and InfluxDB sources, and between uploaded files (CSV, Parquet, JSON, Excel — including the sheets, sections and record types of one file).
 
 **Steps:**
 

@@ -1104,3 +1104,45 @@ class TestJsonRecordTypes:
             (r.from_table, r.from_columns, r.to_table, r.to_columns)
             for r in connector.detect_foreign_keys()
         ] == [("shop_order", ["customer_id"], "shop_customer", ["id"])]
+
+
+class TestFileJoins:
+    """Uploaded files join like database tables, also on manually defined keys."""
+
+    def test_join_on_custom_relationship(self, tmp_path):
+        from backend.models.data_source import ForeignKeyRelationship
+        from backend.models.query import Dimension, Measure, QueryDescription
+        from backend.services.query_service import QueryService
+        from backend.services.table_merge_service import TableMergeService
+
+        (tmp_path / "marks.csv").write_text("name,slot\na,1\nb,2\nc,2\n")
+        (tmp_path / "slots.csv").write_text("slot,lost\n1,5\n2,7\n")
+        connector = FileConnector()
+        connector.connect({"file_paths": [
+            {"file_path": str(tmp_path / "marks.csv"), "original_filename": "marks.csv"},
+            {"file_path": str(tmp_path / "slots.csv"), "original_filename": "slots.csv"},
+        ]})
+        relationship = ForeignKeyRelationship(
+            from_table="marks", from_columns=["slot"], to_table="slots", to_columns=["slot"],
+            relationship_type="many_to_one",
+        )
+        merge = TableMergeService(connector)
+        assert merge.get_suggested_tables("csv", "marks", relationships=[relationship]) == ["slots"]
+
+        merged = merge.get_merged_columns_with_virtual(
+            "csv", "marks", joined_tables=["slots"], custom_relationships=[relationship]
+        )
+        sql, _ = QueryService().translate_to_sql(
+            QueryDescription(
+                target_table="marks",
+                dimensions=[Dimension(field="marks.name", flavour="discrete")],
+                measures=[Measure(field="slots.lost", aggregation="sum", alias="lost")],
+                virtual_table=merged.virtual_table,
+            ),
+            "marks", "duckdb", with_sampling=False, with_optimization=False,
+        )
+
+        _, rows = connector.fetch_data(f"SELECT * FROM ({sql}) ORDER BY 1")
+        assert rows == [
+            {"marks.name": "a", "lost": 5}, {"marks.name": "b", "lost": 7}, {"marks.name": "c", "lost": 7},
+        ]

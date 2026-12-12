@@ -11,7 +11,7 @@ describe('connectorTraits', () => {
     expect(CONNECTION_TYPES.filter((t) => connectorTraits(t).listsTablesOnConnect))
       .toEqual(['csv', 'sqlite', 'kaggle', 'huggingface', 'influxdb']);
     expect(CONNECTION_TYPES.filter((t) => connectorTraits(t).supportsJoins))
-      .toEqual(['sqlite', 'clickhouse', 'kaggle', 'influxdb']);
+      .toEqual(['csv', 'sqlite', 'clickhouse', 'kaggle', 'influxdb']);
     expect(CONNECTION_TYPES.filter((t) => connectorTraits(t).supportsNameUnion))
       .toEqual(['csv', 'sqlite', 'influxdb']);
   });
