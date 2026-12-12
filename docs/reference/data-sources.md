@@ -60,13 +60,28 @@ The flattened data is materialised as Parquet internally so all queries run at f
 | Array `{"tags": [{"name": "v1"}, …]}` | One per element: `index` (1-based), the element's fields (or `value`) |
 | Top-level scalars `{"total": 42, …}` | Collected into one `summary` row |
 
-Tables are named `file_section` (or just `file` when only one section has data). Empty sections are listed but cannot be selected. Saved workspaces remember which sections were loaded.
+Tables are named after the section, e.g. `authors` (or after the file when only one section has data), and get a `_source_file` column — see [Several files of the same kind](#several-files-of-the-same-kind). Empty sections are listed but cannot be selected. Saved workspaces remember which sections were loaded.
 
-**Record types:** records (NDJSON, or a JSON array of objects) that interleave kinds of record told apart by a field — such as `{"record": "session", …}`, `{"record": "interval", …}` in a trace stream — load one table per **record type**, chosen in the same dialog. Each table holds only its own kind's columns instead of one sparse table with all of them. A field qualifies when nearly every record (90%) carries it as a short text with at most 20 repeating values (`type`, `record`, `kind`, `event`, … are preferred), and the kinds really differ in shape: on average each kind uses at most three quarters of all fields. Log lines split by level, which share their fields, stay one table. Records without the field go to an `other` table. Tables are named `file_type`, e.g. `trace_interval`. Workspaces saved before record types were introduced still load such a file as one table.
-
-Within the tables of one file, keys are matched against the part names to suggest joins: `customer_id` in `shop_order` relates to `id` in `shop_customer` (see [Joins](../advanced/joins.md)).
+**Record types:** records (NDJSON, or a JSON array of objects) that interleave kinds of record told apart by a field — such as `{"record": "session", …}`, `{"record": "interval", …}` in a trace stream — load one table per **record type**, chosen in the same dialog. Each table holds only its own kind's columns instead of one sparse table with all of them. A field qualifies when nearly every record (90%) carries it as a short text with at most 20 repeating values (`type`, `record`, `kind`, `event`, … are preferred), and the kinds really differ in shape: on average each kind uses at most three quarters of all fields. Log lines split by level, which share their fields, stay one table. Records without the field go to an `other` table. Tables are named after the record type, e.g. `interval`, and get a `_source_file` column. Workspaces saved before record types were introduced still load such a file as one table.
 
 **Keys are data:** object keys that differ only in letter case (`onlineConfig/x.hpp`, `onlineconfig/x.hpp`) are kept apart — such objects load as key → value maps. They are rejected with a clear error only when their values have incompatible types.
+
+
+### Several files of the same kind
+
+Tables of multi-part files — workbook sheets, JSON sections and record types — are named after the part, not the file: a trace stream gives `session`, `interval` and `mark`. Load several such files (or add them later with **Add Files**) and the same part of every file goes into **one** table, with a `_source_file` column holding the file name each row came from:
+
+| `interval` | `startNs` | `_source_file` |
+|---|---|---|
+| 3616 | 361600000000 | `run1.jsonl` |
+| 3616 | 361600000000 | `run2.jsonl` |
+
+- **Compare files** by using `_source_file` like any field: on color, as facet rows or columns, or as a filter.
+- **Field names stay short** (`interval.startNs`, `mark.name`) and do not depend on file names, so a saved view works with any files of the same kind — see [Export & Import](../saving-sharing/export-import.md#swapping-the-data-source-same-schema).
+- **Joins stay within one file:** a join between such tables also matches `_source_file`, so a mark of one file never joins an interval of another. Keys need only be unique per file.
+- **Columns are matched by name;** a column missing in one file is empty for its rows.
+- Parts are only combined when they look alike: at least half of their columns in common, and no column holding nested data of different types. Otherwise the second file's part gets its own table (`sheet1_2`), so two unrelated `Sheet1` stay apart.
+- Single-table files (CSV, Parquet, a plain JSON array) keep the file name as table name and get no `_source_file` column; combine them with a [union](../advanced/joins.md) instead.
 
 ---
 
@@ -79,7 +94,7 @@ Upload Excel or OpenDocument workbooks alongside CSV, Parquet and JSON in the sa
 | Supported extensions | `.xlsx`, `.xlsm`, `.xls` (legacy), `.xlsb`, `.ods` |
 | Sheet selection | **Select Sheets** dialog when a workbook has more than one usable sheet |
 | Skipped sheets | Hidden and very-hidden sheets, chart sheets, and sheets without data |
-| Table names | `workbook_sheet`; just `workbook` when it has a single usable sheet |
+| Table names | The sheet name, e.g. `orders` (with a `_source_file` column); the workbook name when it has a single usable sheet |
 | Password-protected workbooks | Not supported |
 
 **Header detection:** The header is the first row that is at least half as wide as the widest of the first rows and is mostly text. Report-style title rows and blank lines above it are skipped. If the first wide row is numeric, the sheet has no header and columns are named `column_1`, `column_2`, …. Empty header cells become `column_N`, and duplicate names get `_2`, `_3` suffixes (case-insensitively, as column names are case-insensitive in queries).

@@ -96,7 +96,7 @@ export default function ConnectionRestoreDialog({
 }: ConnectionRestoreDialogProps) {
   const [password, setPassword] = useState('');
   const fileFormats = useFileFormats();
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [kaggleUsername, setKaggleUsername] = useState('');
   const [kaggleApiKey, setKaggleApiKey] = useState('');
   const [isConnecting, setIsConnecting] = useState(false);
@@ -129,7 +129,7 @@ export default function ConnectionRestoreDialog({
   useEffect(() => {
     if (open && connectionMetadata) {
       setPassword('');
-      setFile(null);
+      setFiles([]);
       setKaggleUsername('');
       setKaggleApiKey('');
       setError(null);
@@ -244,14 +244,14 @@ export default function ConnectionRestoreDialog({
 
     try {
       // For CSV, we need a file
-      if (isCsv && !file) {
-        setError('Please select a data file');
+      if (isCsv && files.length === 0) {
+        setError('Please select the data files');
         setIsConnecting(false);
         return;
       }
 
       // For SQLite, we need the database file
-      if (isSqlite && !file) {
+      if (isSqlite && files.length === 0) {
         setError('Please select a SQLite database file');
         setIsConnecting(false);
         return;
@@ -327,7 +327,7 @@ export default function ConnectionRestoreDialog({
       // Pass file as array for multi-file API compatibility
       await onConnect(
         password,
-        file ? [file] : undefined,
+        files.length > 0 ? files : undefined,
         kaggleUsername || undefined,
         kaggleApiKey || undefined,
         clickHouseOverrides,
@@ -356,8 +356,8 @@ export default function ConnectionRestoreDialog({
   };
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    if (event.target.files && event.target.files[0]) {
-      setFile(event.target.files[0]);
+    if (event.target.files && event.target.files.length > 0) {
+      setFiles(Array.from(event.target.files));
     }
   };
 
@@ -562,10 +562,11 @@ export default function ConnectionRestoreDialog({
                 fullWidth
                 disabled={isConnecting}
               >
-                {file ? `Selected: ${file.name}` : 'Select Data File'}
+                {files.length > 0 ? `Selected: ${files.map((f) => f.name).join(', ')}` : 'Select Data Files'}
                 <input
                   type="file"
                   accept={dataFileAccept(fileFormats)}
+                  multiple
                   hidden
                   onChange={handleFileChange}
                 />
@@ -607,9 +608,9 @@ export default function ConnectionRestoreDialog({
                 component="label"
                 fullWidth
                 disabled={isConnecting}
-                color={file ? 'success' : 'primary'}
+                color={files.length > 0 ? 'success' : 'primary'}
               >
-                {file ? `Selected: ${file.name}` : 'Select Database File (.sqlite/.sqlite3/.db)'}
+                {files.length > 0 ? `Selected: ${files[0].name}` : 'Select Database File (.sqlite/.sqlite3/.db)'}
                 <input
                   type="file"
                   accept={SQLITE_FILE_ACCEPT}
@@ -991,7 +992,7 @@ export default function ConnectionRestoreDialog({
         <Button
           onClick={handleConnect}
           variant="contained"
-          disabled={isConnecting || ((isCsv || isSqlite) && !file) || (isKaggle && (!kaggleUsername || !kaggleApiKey)) || (isHiveParquet && !allHivePartitionsHaveFiles) || influxSecretMissing || influxBusy !== null}
+          disabled={isConnecting || ((isCsv || isSqlite) && files.length === 0) || (isKaggle && (!kaggleUsername || !kaggleApiKey)) || (isHiveParquet && !allHivePartitionsHaveFiles) || influxSecretMissing || influxBusy !== null}
           startIcon={isConnecting ? <CircularProgress size={20} /> : null}
         >
           {isConnecting ? 'Connecting...' : 'Connect'}

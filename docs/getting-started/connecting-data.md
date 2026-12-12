@@ -41,9 +41,10 @@ The result is materialised as Parquet internally, so queries are fast regardless
 
 A single JSON object holding several independent collections (e.g. a git statistics report with
 many arrays and maps) is a **document**: choose its **sections** in the **Select Sections** dialog,
-and each becomes its own table (`file_section`). Likewise, records that interleave different kinds
-(e.g. `{"type": "order", …}` and `{"type": "customer", …}`) can be loaded as one table per
-**record type** (`file_order`, `file_customer`). See
+and each becomes its own table, named after the section. Likewise, records that interleave different
+kinds (e.g. `{"type": "order", …}` and `{"type": "customer", …}`) can be loaded as one table per
+**record type** (`order`, `customer`). Loading several such files puts the same part of every file in
+one table, with a `_source_file` column to tell (and compare) the files. See
 [JSON / NDJSON / JSONL Files](../reference/data-sources.md#json-ndjson-jsonl-files) for the details.
 
 ### Excel / OpenDocument workbooks
@@ -52,7 +53,8 @@ After you click **Connect** (or **Add Files**), a **Select Sheets** dialog lists
 workbook. Visible sheets are selected by default; hidden sheets and chart sheets are shown but cannot
 be loaded. Workbooks with a single usable sheet skip the dialog.
 
-- **Tables** are named `workbook_sheet` (or just `workbook` when it has a single usable sheet).
+- **Tables** are named after the sheet (or after the workbook when it has a single usable sheet);
+  the same sheet of several workbooks goes into one table with a `_source_file` column.
 - **Title rows** above the header (report titles, blank lines) are skipped automatically.
 - **Column types** come from every cell: whole numbers become integers, a column that mixes numbers
   and text stays text, and date-formatted cells become dates or timestamps.

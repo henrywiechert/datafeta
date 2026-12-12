@@ -29,15 +29,28 @@ logger = logging.getLogger(__name__)
 _duckdb_dialect = DuckDbDialect()
 
 
+SOURCE_FILE_COLUMN = "_source_file"
+# Parts of different uploads stack into one table only when at least this
+# share of the smaller column set is common (two unrelated "Sheet1" do not).
+_MIN_STACK_OVERLAP = 0.5
+
+
+def _is_nested(data_type: str) -> bool:
+    return data_type.startswith(("STRUCT", "MAP", "UNION")) or data_type.endswith("]")
+
+
 @dataclass
 class FileInfo:
-    """A queryable table backed by an uploaded or derived file."""
+    """An uploaded or derived file backing a queryable table (alone, or stacked with others)."""
     file_path: str
     table_name: str
     handler: BaseFileHandler  # reads file_path
     generated: bool = False   # derived from an upload; deleted with the table
-    source: Optional[str] = None  # the upload this table came from
-    part: Optional[str] = None    # its part of a multi-part upload (e.g. a sheet)
+    upload: Optional[str] = None  # the upload this file came from
+    # Original filename shown in the _source_file column. Set for the parts of
+    # multi-part uploads (sheets, JSON sections or record types): their tables
+    # are named after the part and stack the same part of several uploads.
+    source_file: Optional[str] = None
 
 
 class FileConnector(BaseConnector):
@@ -88,7 +101,8 @@ class FileConnector(BaseConnector):
 
         Parsing options apply to every file. Multi-part files (e.g. workbooks)
         load the parts given per file, else file_parts[original_filename]
-        (saved selections), else every selectable part.
+        (saved selections), else the saved parts they have (a saved view reused
+        with other files), else every selectable part.
         """
         self.disconnect()
         options = build_parsing_options(connection_details)
@@ -102,8 +116,10 @@ class FileConnector(BaseConnector):
             for file_info in file_paths:
                 original_filename = file_info.get("original_filename")
                 parts = file_info.get("parts")
-                if parts is None and original_filename:
-                    parts = file_parts.get(original_filename)
+                if parts is None and original_filename in file_parts:
+                    parts = file_parts[original_filename]
+                elif parts is None and file_parts and file_info.get("file_path"):
+                    parts = self._saved_parts_present(file_info["file_path"], options, file_parts)
                 self._add_file(file_info.get("file_path"), original_filename, options, parts)
         except Exception:
             self.disconnect()
@@ -112,9 +128,25 @@ class FileConnector(BaseConnector):
         if not self._files:
             raise DataSourceConnectionError("No valid files provided for connection")
 
-        table_names = [f.table_name for f in self._files]
         file_types = list(set(f.handler.file_type for f in self._files))
-        logger.info(f"FileConnector connected to {len(self._files)} file(s): {table_names} (types: {file_types})")
+        logger.info(
+            f"FileConnector connected to {len(self._files)} file(s) as tables {self._table_names()} "
+            f"(types: {file_types})"
+        )
+
+    @staticmethod
+    def _saved_parts_present(
+        file_path: str, options: Dict[str, Any], file_parts: Dict[str, List[str]]
+    ) -> Optional[List[str]]:
+        """Parts for a file the saved selection does not name (e.g. a saved view
+        reused with files of the same kind under other names): every saved part
+        the file has. Its tables are named after the parts, so the view applies."""
+        available = handler_for(file_path, options).list_parts(file_path)
+        if not available:
+            return None
+        selectable = {p.name for p in available if p.selectable}
+        saved = dict.fromkeys(part for parts in file_parts.values() for part in parts)
+        return [part for part in saved if part in selectable] or None
 
     def _add_file(
         self,
@@ -130,30 +162,89 @@ class FileConnector(BaseConnector):
         handler = handler_for(file_path, options)
         display_name = original_filename or os.path.basename(file_path)
         opened = handler.open(file_path, parts, display_name)
+        source_file = self._unique_source_file(display_name, file_path)
 
-        table_names: List[str] = []
-        for table in opened.tables:
-            if original_filename:
-                base = os.path.splitext(original_filename)[0]
-                raw_name = f"{base}_{table.part}" if table.part else base
-                table_name = self._sanitize_table_name(raw_name, strip_extension=False)
-            else:
-                table_name = os.path.splitext(os.path.basename(file_path))[0]
+        added: List[FileInfo] = []
+        try:
+            for table in opened.tables:
+                info = FileInfo(
+                    file_path=table.path,
+                    table_name="",
+                    handler=table.reader,
+                    generated=table.generated,
+                    upload=file_path,
+                )
                 if table.part:
-                    table_name = f"{table_name}_{table.part}"
-            table_name = self._ensure_unique_table_name(table_name)
-            self._files.append(FileInfo(
-                file_path=table.path,
-                table_name=table_name,
-                handler=table.reader,
-                generated=table.generated,
-                source=file_path,
-                part=table.part,
-            ))
-            table_names.append(table_name)
+                    info.source_file = source_file
+                    part_name = self._sanitize_table_name(table.part, strip_extension=False)
+                    info.table_name = self._place_part(part_name, info)
+                elif original_filename:
+                    info.table_name = self._ensure_unique_table_name(self._sanitize_table_name(original_filename))
+                else:
+                    info.table_name = self._ensure_unique_table_name(
+                        os.path.splitext(os.path.basename(file_path))[0]
+                    )
+                self._files.append(info)
+                added.append(info)
+        except Exception:
+            added_ids = {id(info) for info in added}
+            self._files = [f for f in self._files if id(f) not in added_ids]
+            self._release([FileInfo(t.path, "", t.reader, t.generated) for t in opened.tables])
+            raise
 
         self._skipped_parts.extend(f"{display_name}: {part}" for part in opened.skipped_parts)
-        return table_names
+        return list(dict.fromkeys(info.table_name for info in added))
+
+    def _unique_source_file(self, display_name: str, upload: str) -> str:
+        """The upload's _source_file value: its filename, numbered when another upload has it."""
+        taken = {f.source_file for f in self._files if f.source_file and f.upload != upload}
+        name, n = display_name, 1
+        while name in taken:
+            n += 1
+            name = f"{display_name} ({n})"
+        return name
+
+    def _place_part(self, name: str, info: FileInfo) -> str:
+        """Table for a part: ``name`` if free or stackable, else the first such ``name_2``, ``name_3``..."""
+        candidate, n = name, 1
+        while True:
+            members = self._members(candidate)
+            if not members or self._can_stack(candidate, members, info):
+                return candidate
+            n += 1
+            candidate = f"{name}_{n}"
+
+    def _can_stack(self, table_name: str, members: List[FileInfo], info: FileInfo) -> bool:
+        """Whether ``info`` can join the table of ``members``: parts of other
+        uploads, with mostly the same columns and compatible types."""
+        if any(m.source_file is None or m.upload == info.upload for m in members):
+            return False
+        con = duckdb.connect(database=':memory:')
+        try:
+            existing = self._view_columns(con, table_name, members)
+            new = self._view_columns(con, f"{table_name}__new", [info])
+            existing.pop(SOURCE_FILE_COLUMN, None)
+            new.pop(SOURCE_FILE_COLUMN, None)
+            common = existing.keys() & new.keys()
+            if len(common) < _MIN_STACK_OVERLAP * min(len(existing), len(new)):
+                return False
+            # Scalars of different types widen (e.g. to VARCHAR); nested values
+            # would only fail to cast once queried.
+            if any(existing[c] != new[c] and (_is_nested(existing[c]) or _is_nested(new[c])) for c in common):
+                return False
+            self._view_columns(con, f"{table_name}__stacked", members + [info])
+            return True
+        except duckdb.Error:
+            return False
+        finally:
+            con.close()
+
+    def _view_columns(
+        self, con: duckdb.DuckDBPyConnection, view_name: str, members: List[FileInfo]
+    ) -> Dict[str, str]:
+        """Lower-cased column name -> type of the view over ``members``."""
+        self._create_view(con, view_name, members)
+        return {row[0].lower(): row[1] for row in con.execute(f'DESCRIBE "{view_name}";').fetchall()}
 
     def add_file(
         self,
@@ -165,7 +256,8 @@ class FileConnector(BaseConnector):
         """
         Add a single file to an already-connected connector.
 
-        Returns the table names assigned to the new file (one per selected part).
+        Returns the tables the new file's data went to (one per selected part);
+        a part stacked onto an existing table returns that table.
         """
         return self._add_file(file_path, original_filename, options, parts)
 
@@ -174,11 +266,12 @@ class FileConnector(BaseConnector):
         skipped, self._skipped_parts = self._skipped_parts, []
         return skipped
 
-    def remove_tables(self, table_names: List[str]) -> None:
-        """Drop tables (e.g. of a failed add-files batch), deleting their derived files."""
-        names = set(table_names)
-        self._release([f for f in self._files if f.table_name in names])
-        self._files = [f for f in self._files if f.table_name not in names]
+    def remove_uploads(self, uploads: List[str]) -> None:
+        """Drop the data of these uploads (e.g. of a failed add-files batch), deleting
+        their derived files; tables they were stacked onto keep the other uploads."""
+        paths = set(uploads)
+        self._release([f for f in self._files if f.upload in paths])
+        self._files = [f for f in self._files if f.upload not in paths]
 
     @staticmethod
     def _release(files: List[FileInfo]) -> None:
@@ -200,12 +293,12 @@ class FileConnector(BaseConnector):
             counter += 1
         return f"{table_name}_{counter}"
 
-    def _get_file_by_table(self, table_name: str) -> Optional[FileInfo]:
-        """Get file info by table name."""
-        for f in self._files:
-            if f.table_name == table_name:
-                return f
-        return None
+    def _members(self, table_name: str) -> List[FileInfo]:
+        """The files backing a table, in upload order."""
+        return [f for f in self._files if f.table_name == table_name]
+
+    def _table_names(self) -> List[str]:
+        return list(dict.fromkeys(f.table_name for f in self._files))
 
     def disconnect(self) -> None:
         table_names = [f.table_name for f in self._files]
@@ -231,57 +324,33 @@ class FileConnector(BaseConnector):
                 except Exception as e:
                     logger.warning(f"Could not list columns for {table.name}: {e}")
                     continue
-            return (
-                detect_foreign_keys_by_naming_convention(table_columns)
-                + self._detect_part_foreign_keys(table_columns)
-            )
+            return detect_foreign_keys_by_naming_convention(table_columns)
         except Exception as e:
             logger.warning(f"Error detecting foreign keys in file connector: {e}")
             return []
 
-    def _detect_part_foreign_keys(
-        self, table_columns: Dict[str, List[Column]]
-    ) -> List[ForeignKeyRelationship]:
-        """FK relationships between the parts of each multi-part upload, matched by part name.
-
-        Such tables are named "<file>_<part>", so a column like ``customer_id``
-        never matches them by table name; within the file it matches the part
-        "Customers".
-        """
-        parts_by_source: Dict[str, Dict[str, str]] = {}
-        for f in self._files:
-            if f.part is not None and f.table_name in table_columns:
-                parts_by_source.setdefault(f.source, {})[f.part] = f.table_name
-        relationships: List[ForeignKeyRelationship] = []
-        for tables in parts_by_source.values():
-            if len(tables) < 2:
-                continue
-            part_columns = {part: table_columns[table] for part, table in tables.items()}
-            for rel in detect_foreign_keys_by_naming_convention(part_columns):
-                relationships.append(rel.model_copy(update={
-                    "from_table": tables[rel.from_table],
-                    "to_table": tables[rel.to_table],
-                }))
-        return relationships
+    def source_columns(self, table: str) -> List[str]:
+        """Tables of multi-part uploads carry the _source_file column."""
+        members = self._members(table)
+        return [SOURCE_FILE_COLUMN] if members and all(m.source_file for m in members) else []
 
     def list_tables(self, database: str = None) -> List[Table]:
         """Return all uploaded files as tables."""
-        return [Table(name=f.table_name) for f in self._files]
+        return [Table(name=name) for name in self._table_names()]
 
     def list_columns(self, database: str = None, table: str = None) -> List[Column]:
         if not self._files:
             raise DataSourceConnectionError("Not connected (no files loaded).")
 
-        file_info = self._get_file_by_table(table)
-        if not file_info:
-            available_tables = [f.table_name for f in self._files]
-            raise InvalidInputError(f"Table '{table}' not found. Available tables: {available_tables}")
+        members = self._members(table)
+        if not members:
+            raise InvalidInputError(f"Table '{table}' not found. Available tables: {self._table_names()}")
 
         con = None
         try:
             con = duckdb.connect(database=':memory:', read_only=False)
-            safe_view_name = f'"{file_info.table_name}"'
-            self._create_view(con, file_info)
+            safe_view_name = f'"{table}"'
+            self._create_view(con, table, members)
 
             describe_query = f"DESCRIBE {safe_view_name};"
             logger.debug(f"Executing describe query on view: {describe_query}")
@@ -297,35 +366,41 @@ class FileConnector(BaseConnector):
                 columns.append(col)
             return columns
         except Exception as e:
-            logger.exception(f"Error describing view {file_info.table_name} with DuckDB")
-            raise DataSourceConnectionError(f"Failed to list columns from file view {file_info.table_name}: {e}")
+            logger.exception(f"Error describing view {table} with DuckDB")
+            raise DataSourceConnectionError(f"Failed to list columns from file view {table}: {e}")
         finally:
             if con:
                 con.close()
 
     def _create_all_views(self, con: duckdb.DuckDBPyConnection) -> None:
-        """Create views for all uploaded files in the given DuckDB connection."""
-        for file_info in self._files:
-            self._create_view(con, file_info)
+        """Create views for all tables in the given DuckDB connection."""
+        for table_name in self._table_names():
+            self._create_view(con, table_name, self._members(table_name))
 
-    def _create_view(self, con: duckdb.DuckDBPyConnection, file_info: FileInfo) -> None:
-        """Create (or replace) the DuckDB view backing a single table.
+    def _create_view(self, con: duckdb.DuckDBPyConnection, table_name: str, members: List[FileInfo]) -> None:
+        """Create (or replace) the DuckDB view backing a table.
 
-        The handler's reader feeds a raw view; the handler's view_select_list
-        hook then shapes the table view (e.g. CSV numeric whitespace repair).
+        Each member's reader feeds a raw view; the handler's view_select_list
+        hook then shapes it (e.g. CSV numeric whitespace repair). Stacked
+        members are combined by column name, each tagged with its _source_file.
         """
-        safe_view_name = f'"{file_info.table_name}"'
-        raw_view_name = f'"{file_info.table_name}__raw"'
-        reader_sql = file_info.handler.build_reader_sql(file_info.file_path)
-        create_raw_view_sql = f"CREATE OR REPLACE TEMPORARY VIEW {raw_view_name} AS SELECT * FROM {reader_sql};"
-        logger.debug(f"Creating raw view with SQL: {create_raw_view_sql}")
-        con.execute(create_raw_view_sql)
+        selects = []
+        for index, member in enumerate(members):
+            raw_view_name = f'"{table_name}__raw{index or ""}"'
+            reader_sql = member.handler.build_reader_sql(member.file_path)
+            create_raw_view_sql = f"CREATE OR REPLACE TEMPORARY VIEW {raw_view_name} AS SELECT * FROM {reader_sql};"
+            logger.debug(f"Creating raw view with SQL: {create_raw_view_sql}")
+            con.execute(create_raw_view_sql)
 
-        describe = con.execute(f"DESCRIBE {raw_view_name};").fetchall()
-        select_parts = file_info.handler.view_select_list(con, raw_view_name, describe)
+            describe = con.execute(f"DESCRIBE {raw_view_name};").fetchall()
+            select_parts = member.handler.view_select_list(con, raw_view_name, describe)
+            if member.source_file and SOURCE_FILE_COLUMN not in (row[0] for row in describe):
+                literal = member.source_file.replace("'", "''")
+                select_parts.append(f'\'{literal}\' AS "{SOURCE_FILE_COLUMN}"')
+            selects.append(f"SELECT {', '.join(select_parts)} FROM {raw_view_name}")
+
         create_view_sql = (
-            f"CREATE OR REPLACE TEMPORARY VIEW {safe_view_name} AS "
-            f"SELECT {', '.join(select_parts)} FROM {raw_view_name};"
+            f'CREATE OR REPLACE TEMPORARY VIEW "{table_name}" AS ' + " UNION ALL BY NAME ".join(selects) + ";"
         )
         logger.debug(f"Creating view with SQL: {create_view_sql}")
         con.execute(create_view_sql)

@@ -18,6 +18,7 @@ def _make_service():
             relationship_type='many_to_one'
         ),
     ]
+    mock_connector.source_columns.return_value = []
     return TableMergeService(mock_connector), mock_connector
 
 

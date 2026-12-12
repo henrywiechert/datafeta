@@ -74,16 +74,19 @@ class TableMergeService:
                         # so to_table keys should already be unique — enforce it.
                         # one_to_one: both sides should be unique — enforce on target.
                         enforce = rel.relationship_type in ('one_to_one', 'many_to_one')
+                        sources = self._unpaired_source_columns(
+                            check_table, target_table, rel.from_columns, rel.to_columns
+                        )
                         join_def = TableJoinDefinition(
                             table_name=target_table,
                             join_type='LEFT',  # Default to LEFT JOIN to preserve all primary records
                             on_conditions=[
                                 f"{check_table}.{fc} = {target_table}.{tc}"
-                                for fc, tc in zip(rel.from_columns, rel.to_columns)
+                                for fc, tc in zip(rel.from_columns + sources, rel.to_columns + sources)
                             ],
                             alias=None,
                             enforce_unique_keys=enforce,
-                            dedup_key_columns=list(rel.to_columns) if enforce else None,
+                            dedup_key_columns=list(rel.to_columns) + sources if enforce else None,
                             # Only one_to_one constrains the primary (from) side;
                             # many_to_one's "many" side is expected to repeat keys.
                             enforce_unique_primary_keys=rel.relationship_type == 'one_to_one'
@@ -100,16 +103,19 @@ class TableMergeService:
                         # so from_table keys should be unique — enforce it.
                         # one_to_one: both sides unique — enforce on source.
                         enforce = rel.relationship_type in ('one_to_one', 'one_to_many')
+                        sources = self._unpaired_source_columns(
+                            source_table, check_table, rel.from_columns, rel.to_columns
+                        )
                         join_def = TableJoinDefinition(
                             table_name=source_table,
                             join_type='LEFT',
                             on_conditions=[
                                 f"{check_table}.{tc} = {source_table}.{fc}"
-                                for fc, tc in zip(rel.from_columns, rel.to_columns)
+                                for fc, tc in zip(rel.from_columns + sources, rel.to_columns + sources)
                             ],
                             alias=None,
                             enforce_unique_keys=enforce,
-                            dedup_key_columns=list(rel.from_columns) if enforce else None,
+                            dedup_key_columns=list(rel.from_columns) + sources if enforce else None,
                             # Only one_to_one constrains the primary (to) side;
                             # one_to_many's "many" side is expected to repeat keys.
                             enforce_unique_primary_keys=rel.relationship_type == 'one_to_one'
@@ -124,6 +130,15 @@ class TableMergeService:
         
         return suggested_joins
     
+    def _unpaired_source_columns(
+        self, from_table: str, to_table: str, from_columns: List[str], to_columns: List[str]
+    ) -> List[str]:
+        """Source columns of both tables (see BaseConnector.source_columns) the key does
+        not pair yet: rows of different sources (e.g. uploaded files) never join."""
+        shared = [c for c in self.connector.source_columns(from_table) if c in self.connector.source_columns(to_table)]
+        paired = set(zip(from_columns, to_columns))
+        return [c for c in shared if (c, c) not in paired]
+
     def create_virtual_table(
         self,
         database: str,

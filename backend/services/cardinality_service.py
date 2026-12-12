@@ -358,6 +358,8 @@ class CardinalityService:
         ValidationService.require_database_for_clickhouse(
             database, self.conn_details, "checking key uniqueness"
         )
+        # Joins match on source columns too (see TableMergeService), so keys need only be unique per source.
+        columns = list(columns) + [c for c in self.connector.source_columns(table) if c not in columns]
 
         quote_char = self._dialect.quote_char
 

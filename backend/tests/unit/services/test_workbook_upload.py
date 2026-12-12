@@ -104,7 +104,7 @@ class TestStageFiles:
             CSV_DETAILS, [], "s1", _staged((entry["upload_id"], ["authors", "churn"]))
         ))
         tables = [t.name for t in service.state_manager.current_connector.list_tables()]
-        assert tables == ["stats_authors", "stats_churn"]
+        assert tables == ["authors", "churn"]
         # Section entry files are intermediate: only the upload and the tables' Parquet remain.
         assert not [name for name in _session_files(tmp_path) if name.endswith(".ndjson")]
 
@@ -168,7 +168,7 @@ class TestConnectWithStagedUploads:
         run_async(service.connect_multipart(CSV_DETAILS, [], "s1", _staged((upload_id, ["Orders"]))))
 
         connector = service.state_manager.current_connector
-        assert [t.name for t in connector.list_tables()] == ["shop_orders"]
+        assert [t.name for t in connector.list_tables()] == ["orders"]
         assert service.state_manager.staged_uploads == {}
         # The session tracks the upload; the connector owns the derived sheet Parquet.
         assert len(service.state_manager.current_temp_paths) == 1
@@ -180,7 +180,7 @@ class TestConnectWithStagedUploads:
         run_async(service.connect_multipart(CSV_DETAILS, [], "s1", json.dumps([{"upload_id": upload_id}])))
 
         tables = [t.name for t in service.state_manager.current_connector.list_tables()]
-        assert tables == ["shop_orders", "shop_customers"]
+        assert tables == ["orders", "customers"]
 
     def test_staged_upload_consumed_once(self, tmp_path):
         service = _make_service(tmp_path)
@@ -214,7 +214,7 @@ class TestConnectWithStagedUploads:
         run_async(service.connect_multipart(details, [_upload("shop.xlsx", _xlsx_bytes())], "s1"))
 
         tables = [t.name for t in service.state_manager.current_connector.list_tables()]
-        assert tables == ["shop_customers"]
+        assert tables == ["customers"]
 
     def test_direct_upload_with_missing_saved_sheet_fails_cleanly(self, tmp_path):
         service = _make_service(tmp_path)
@@ -245,7 +245,7 @@ class TestAddFilesWithStagedUploads:
 
         result = run_async(service.add_files([], "s1", _staged((upload_id, ["Orders", "Customers"]))))
 
-        assert result["added_tables"] == ["shop_orders", "shop_customers"]
+        assert result["added_tables"] == ["orders", "customers"]
         assert result["skipped_parts"] == []
         # The uploads base.csv and shop.xlsx; the sheet Parquet belongs to the connector.
         assert len(service.state_manager.current_temp_paths) == 2
@@ -258,7 +258,7 @@ class TestAddFilesWithStagedUploads:
 
         result = run_async(service.add_files([], "s1", _staged((staged["uploads"][0]["upload_id"], None))))
 
-        assert result["added_tables"] == ["more_data"]
+        assert result["added_tables"] == ["data"]
         assert result["skipped_parts"] == ["more.xlsx: Blank"]
 
 

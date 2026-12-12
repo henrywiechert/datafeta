@@ -407,10 +407,10 @@ class ConnectionService:
         return {"message": f"Discarded {removed} staged upload(s)."}
 
     @staticmethod
-    def _forget_tables(connector: Optional[BaseConnector], table_names: List[str]) -> None:
-        remove = getattr(connector, "remove_tables", None)
-        if remove and table_names:
-            remove(table_names)
+    def _forget_uploads(connector: Optional[BaseConnector], uploads: List[str]) -> None:
+        remove = getattr(connector, "remove_uploads", None)
+        if remove and uploads:
+            remove(uploads)
 
     @staticmethod
     def _take_skipped_parts(connector: Optional[BaseConnector]) -> List[str]:
@@ -847,12 +847,12 @@ class ConnectionService:
 
             except (InvalidInputError, DataSourceConnectionError) as e:
                 # Tables from earlier files in this batch would point at deleted
-                # files, so drop them (and their derived files) too.
-                self._forget_tables(connector, added_tables)
+                # files, so drop their data (and derived files) too.
+                self._forget_uploads(connector, [info["file_path"] for info in file_infos])
                 self._remove_paths(temp_file_paths)
                 raise e
             except Exception:
-                self._forget_tables(connector, added_tables)
+                self._forget_uploads(connector, [info["file_path"] for info in file_infos])
                 self._remove_paths(temp_file_paths)
                 logger.exception("Unexpected error during add_files")
                 raise AppException("An unexpected server error occurred while adding files.")

@@ -28,7 +28,7 @@ This is useful for:
 When reconnecting to a saved configuration, you can keep all sheet layouts and table selections while pointing at different data:
 
 - **ClickHouse:** check **Same schema — swap database only**, change the database if needed, then connect. Table names must exist in the new database.
-- **CSV / file:** check **Same schema — swap file only**, pick the new file, then connect. Column headers must match.
+- **CSV / file:** pick the data files (several at once if the view was built on several), then connect. Joins, unions and the selected tables are restored when the files provide the saved tables. Tables of workbook sheets, JSON sections and record types are named after the part, not the file, so a saved view also works with differently named files of the same kind — the saved sheets, sections or record types are loaded from each file that has them. For a single-table file under another name, check **Same schema — swap file only**; column headers must match.
 - **InfluxDB:** change the **Database** (or click **List databases** and pick one), and optionally click **Load measurements** to change which measurements are loaded, or change the **Time range**. The saved choices are preselected. The measurements your sheets use must exist in the new database.
 
 After connecting, a **Schema check** dialog appears only if referenced columns (or joined tables) are missing in the new source.

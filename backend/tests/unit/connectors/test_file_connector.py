@@ -722,23 +722,17 @@ class TestJsonDocuments:
         ]
 
         connector = self._connect(path)
-        assert [t.name for t in connector.list_tables()] == [
-            "doc_summary", "doc_authors", "doc_tags", "doc_churn", "doc_extensions",
-        ]
-        assert connector.fetch_data('SELECT * FROM "doc_summary"')[1] == [{"project": "rt", "total": 2}]
-        assert connector.fetch_data('SELECT * FROM "doc_authors"')[1] == [
-            {"index": 1, "value": "ada"}, {"index": 2, "value": "bob"},
-        ]
-        assert connector.fetch_data('SELECT * FROM "doc_tags"')[1] == [
-            {"index": 1, "name": "v1", "commits": 3}, {"index": 2, "name": "v2", "commits": 5},
-        ]
+        assert [t.name for t in connector.list_tables()] == ["summary", "authors", "tags", "churn", "extensions"]
+
+        def rows(table):
+            return connector.fetch_data(f'SELECT * EXCLUDE ("_source_file") FROM "{table}"')[1]
+
+        assert rows("summary") == [{"project": "rt", "total": 2}]
+        assert rows("authors") == [{"index": 1, "value": "ada"}, {"index": 2, "value": "bob"}]
+        assert rows("tags") == [{"index": 1, "name": "v1", "commits": 3}, {"index": 2, "name": "v2", "commits": 5}]
         # Keys are data: case-different and empty keys are separate rows.
-        assert connector.fetch_data('SELECT * FROM "doc_churn"')[1] == [
-            {"key": "a.h", "value": 1}, {"key": "A.h", "value": 2},
-        ]
-        assert connector.fetch_data('SELECT * FROM "doc_extensions"')[1] == [
-            {"key": "md", "files": 1, "lines": 9}, {"key": "", "files": 2, "lines": 4},
-        ]
+        assert rows("churn") == [{"key": "a.h", "value": 1}, {"key": "A.h", "value": 2}]
+        assert rows("extensions") == [{"key": "md", "files": 1, "lines": 9}, {"key": "", "files": 2, "lines": 4}]
 
     def test_map_values_explode_into_long_format(self, tmp_path):
         """author -> file -> count becomes (key, key_2, value) rows; an author
@@ -752,7 +746,7 @@ class TestJsonDocuments:
 
         connector = self._connect(path, parts=["author_files"])
         _, rows = connector.fetch_data(
-            '''SELECT "key", "key_2", "value" FROM "doc_author_files"
+            '''SELECT "key", "key_2", "value" FROM "author_files"
                WHERE "key" <> 'ada' OR "key_2" = 'src/f3.cpp' ORDER BY "key"'''
         )
         assert rows == [
@@ -824,11 +818,14 @@ class TestFileConnectorWorkbooks:
     def test_one_table_per_sheet(self, tmp_path):
         connector, _ = self._connect(tmp_path)
 
-        assert [t.name for t in connector.list_tables()] == ["sales_book_alpha", "sales_book_beta_sheet"]
-        _, rows = connector.fetch_data('SELECT * FROM "sales_book_alpha" ORDER BY id')
-        assert rows == [{"id": 1, "name": "ada"}, {"id": 2, "name": "bob"}]
-        columns = connector.list_columns(None, "sales_book_beta_sheet")
-        assert [(c.name, c.data_type) for c in columns] == [("code", "VARCHAR")]
+        assert [t.name for t in connector.list_tables()] == ["alpha", "beta_sheet"]
+        _, rows = connector.fetch_data('SELECT * FROM "alpha" ORDER BY id')
+        assert rows == [
+            {"id": 1, "name": "ada", "_source_file": "Sales Book.xlsx"},
+            {"id": 2, "name": "bob", "_source_file": "Sales Book.xlsx"},
+        ]
+        columns = connector.list_columns(None, "beta_sheet")
+        assert [(c.name, c.data_type) for c in columns] == [("code", "VARCHAR"), ("_source_file", "VARCHAR")]
 
     def test_csv_timestamp_format_parses_text_dates(self, tmp_path):
         sheets = {"Data": [["start"], ["10/04/2026 22:00"], ["10/06/2026 20:45"]]}
@@ -852,7 +849,7 @@ class TestFileConnectorWorkbooks:
 
     def test_saved_file_parts_applied_by_filename(self, tmp_path):
         connector, _ = self._connect(tmp_path, details={"file_parts": {"Sales Book.xlsx": ["Beta Sheet"]}})
-        assert [t.name for t in connector.list_tables()] == ["sales_book_beta_sheet"]
+        assert [t.name for t in connector.list_tables()] == ["beta_sheet"]
 
     def test_per_file_sheets_override_saved_selection(self, tmp_path):
         path = _write_workbook(tmp_path / "upload.xlsx", self.SHEETS)
@@ -861,7 +858,7 @@ class TestFileConnectorWorkbooks:
             "file_paths": [{"file_path": path, "original_filename": "b.xlsx", "parts": ["Alpha"]}],
             "file_parts": {"b.xlsx": ["Beta Sheet"]},
         })
-        assert [t.name for t in connector.list_tables()] == ["b_alpha"]
+        assert [t.name for t in connector.list_tables()] == ["alpha"]
 
     def test_missing_saved_sheet_raises_and_cleans_up(self, tmp_path):
         with pytest.raises(InvalidInputError, match="'Gone'.*Available sheets: Alpha, Beta Sheet"):
@@ -871,7 +868,7 @@ class TestFileConnectorWorkbooks:
     def test_empty_sheet_skipped(self, tmp_path):
         connector, _ = self._connect(tmp_path, sheets={"Data": [["a"], [1]], "Blank": []})
 
-        assert [t.name for t in connector.list_tables()] == ["sales_book_data"]
+        assert [t.name for t in connector.list_tables()] == ["data"]
         assert connector.take_skipped_parts() == ["Sales Book.xlsx: Blank"]
 
     def test_workbook_without_visible_sheets_raises(self, tmp_path):
@@ -921,8 +918,8 @@ class TestFileConnectorWorkbooks:
 
         added = connector.add_file(path, "extra.xlsx", {}, ["Alpha", "Beta Sheet"])
 
-        assert added == ["extra_alpha", "extra_beta_sheet"]
-        assert [t.name for t in connector.list_tables()] == ["base", "extra_alpha", "extra_beta_sheet"]
+        assert added == ["alpha", "beta_sheet"]
+        assert [t.name for t in connector.list_tables()] == ["base", "alpha", "beta_sheet"]
 
     def test_failed_add_leaves_no_tables_or_files(self, tmp_path):
         csv_path = tmp_path / "base.csv"
@@ -937,28 +934,165 @@ class TestFileConnectorWorkbooks:
         assert [t.name for t in connector.list_tables()] == ["base"]
         assert not list(tmp_path.glob("*.parquet"))
 
-    def test_remove_tables_deletes_their_derived_files(self, tmp_path):
+    def test_remove_uploads_keeps_data_of_other_uploads(self, tmp_path):
         connector, _ = self._connect(tmp_path)
-        connector.remove_tables(["sales_book_alpha"])
-        assert [t.name for t in connector.list_tables()] == ["sales_book_beta_sheet"]
-        assert len(list(tmp_path.glob("*.parquet"))) == 1
+        other = _write_workbook(tmp_path / "upload5678.xlsx", self.SHEETS)
+        connector.add_file(other, "Other Book.xlsx", {}, ["Alpha"])
+        assert len(list(tmp_path.glob("*.parquet"))) == 3
+
+        connector.remove_uploads([other])
+
+        assert [t.name for t in connector.list_tables()] == ["alpha", "beta_sheet"]
+        assert connector.fetch_data('SELECT DISTINCT "_source_file" FROM "alpha"')[1] == [
+            {"_source_file": "Sales Book.xlsx"},
+        ]
+        assert len(list(tmp_path.glob("*.parquet"))) == 2
 
     def test_sheet_name_with_dot_keeps_full_name(self, tmp_path):
         connector, _ = self._connect(tmp_path, sheets={"v1.2": [["a"], [1]], "Other": [["b"], [2]]})
-        assert [t.name for t in connector.list_tables()] == ["sales_book_v1_2", "sales_book_other"]
+        assert [t.name for t in connector.list_tables()] == ["v1_2", "other"]
 
 
-class TestPartForeignKeys:
-    """Tables of a multi-part file are named "<file>_<part>"; FKs between them match by part name."""
+class TestStackedParts:
+    """Tables of multi-part files are named after the part; the same part of
+    several files stacks into one table, its rows tagged with _source_file."""
 
     @staticmethod
-    def _fks(connector):
-        return sorted(
-            (r.from_table, r.from_columns, r.to_table, r.to_columns)
-            for r in connector.detect_foreign_keys()
-        )
+    def _jsonl(tmp_path, name, records):
+        import json
 
-    def test_sheets_join_by_part_name(self, tmp_path):
+        path = tmp_path / f"upload_{name}"
+        path.write_text("\n".join(json.dumps(r) for r in records) + "\n")
+        return {"file_path": str(path), "original_filename": name}
+
+    @staticmethod
+    def _trace(run):
+        records = [{"record": "session", "region": run, "pid": 1}]
+        records += [{"record": "interval", "interval": i, "lost": i * 10 + len(run)} for i in range(1, 6)]
+        records += [{"record": "mark", "interval": 2, "name": f"{run}-m"}]
+        return records
+
+    def _connect(self, tmp_path, *files):
+        connector = FileConnector()
+        connector.connect({"file_paths": [
+            {**self._jsonl(tmp_path, name, records), "parts": ["session", "interval", "mark"]}
+            for name, records in files
+        ]})
+        return connector
+
+    def test_same_parts_of_several_files_stack(self, tmp_path):
+        connector = self._connect(tmp_path, ("run1.jsonl", self._trace("a")), ("run2.jsonl", self._trace("bb")))
+
+        assert [t.name for t in connector.list_tables()] == ["session", "interval", "mark"]
+        assert connector.fetch_data(
+            'SELECT "_source_file", count(*) AS n FROM "interval" GROUP BY 1 ORDER BY 1'
+        )[1] == [{"_source_file": "run1.jsonl", "n": 5}, {"_source_file": "run2.jsonl", "n": 5}]
+        assert connector.source_columns("interval") == ["_source_file"]
+
+    def test_single_table_files_keep_their_name_and_columns(self, tmp_path):
+        csv_path = tmp_path / "upload.csv"
+        csv_path.write_text("id\n1\n")
+        connector = FileConnector()
+        connector.connect({"file_path": str(csv_path), "original_filename": "data.csv"})
+
+        assert [t.name for t in connector.list_tables()] == ["data"]
+        assert [c.name for c in connector.list_columns(table="data")] == ["id"]
+        assert connector.source_columns("data") == []
+
+    def test_joins_stay_within_one_file(self, tmp_path):
+        from backend.models.data_source import ForeignKeyRelationship
+        from backend.models.query import Dimension, Measure, QueryDescription
+        from backend.services.query_service import QueryService
+        from backend.services.table_merge_service import TableMergeService
+
+        connector = self._connect(tmp_path, ("run1.jsonl", self._trace("a")), ("run2.jsonl", self._trace("bb")))
+        relationship = ForeignKeyRelationship(
+            from_table="mark", from_columns=["interval"], to_table="interval", to_columns=["interval"],
+            relationship_type="many_to_one",
+        )
+        merged = TableMergeService(connector).get_merged_columns_with_virtual(
+            "csv", "mark", joined_tables=["interval"], custom_relationships=[relationship]
+        )
+        [join] = merged.virtual_table.joined_tables
+        assert join.on_conditions == [
+            "mark.interval = interval.interval", "mark._source_file = interval._source_file",
+        ]
+        assert join.dedup_key_columns == ["interval", "_source_file"]
+
+        sql, _ = QueryService().translate_to_sql(
+            QueryDescription(
+                target_table="mark",
+                dimensions=[Dimension(field="mark.name", flavour="discrete")],
+                measures=[Measure(field="interval.lost", aggregation="sum", alias="lost")],
+                virtual_table=merged.virtual_table,
+            ),
+            "mark", "duckdb", with_sampling=False, with_optimization=False,
+        )
+        _, rows = connector.fetch_data(f"SELECT * FROM ({sql}) ORDER BY 1")
+        assert rows == [{"mark.name": "a-m", "lost": 21}, {"mark.name": "bb-m", "lost": 22}]
+
+    def test_key_uniqueness_is_checked_per_file(self, tmp_path):
+        from backend.services.cardinality_service import CardinalityService
+        from backend.models.data_source import ConnectionDetails
+
+        connector = self._connect(tmp_path, ("run1.jsonl", self._trace("a")), ("run2.jsonl", self._trace("bb")))
+        result = CardinalityService(connector, ConnectionDetails(type="csv")).check_composite_key_uniqueness(
+            "interval", ["interval"]
+        )
+        assert result["is_unique"] is True
+
+    def test_saved_parts_apply_to_files_under_other_names(self, tmp_path):
+        """A saved view reused with other files: same tables, whatever the file names."""
+        connector = FileConnector()
+        connector.connect({
+            "file_paths": [
+                self._jsonl(tmp_path, "new1.jsonl", self._trace("a")),
+                self._jsonl(tmp_path, "new2.jsonl", self._trace("bb")),
+            ],
+            "file_parts": {"old.jsonl": ["interval", "mark", "gone"]},
+        })
+        assert [t.name for t in connector.list_tables()] == ["interval", "mark"]
+        assert connector.fetch_data('SELECT DISTINCT "_source_file" FROM "mark" ORDER BY 1')[1] == [
+            {"_source_file": "new1.jsonl"}, {"_source_file": "new2.jsonl"},
+        ]
+
+    def test_same_filename_twice_is_numbered(self, tmp_path):
+        connector = FileConnector()
+        connector.connect({"file_paths": [
+            {**self._jsonl(tmp_path, "run.jsonl", self._trace("a")), "parts": ["interval", "mark"]},
+            {
+                "file_path": self._jsonl(tmp_path, "copy.jsonl", self._trace("a"))["file_path"],
+                "original_filename": "run.jsonl", "parts": ["interval", "mark"],
+            },
+        ]})
+        assert connector.fetch_data('SELECT DISTINCT "_source_file" FROM "mark" ORDER BY 1')[1] == [
+            {"_source_file": "run.jsonl"}, {"_source_file": "run.jsonl (2)"},
+        ]
+
+    def test_parts_with_different_columns_do_not_stack(self, tmp_path):
+        """Two workbooks with an unrelated "Sheet1" each."""
+        a = _write_workbook(tmp_path / "a.xlsx", {"Sheet1": [["x", "y"], [1, 2]], "Notes": [["text"], ["n"]]})
+        b = _write_workbook(tmp_path / "b.xlsx", {"Sheet1": [["p", "q"], [3, 4]], "Notes": [["text"], ["m"]]})
+        connector = FileConnector()
+        connector.connect({"file_paths": [
+            {"file_path": a, "original_filename": "a.xlsx"}, {"file_path": b, "original_filename": "b.xlsx"},
+        ]})
+
+        assert [t.name for t in connector.list_tables()] == ["sheet1", "notes", "sheet1_2"]
+
+    def test_nested_columns_of_different_types_do_not_stack(self, tmp_path):
+        # A struct with an empty key stays one nested column (it cannot be flattened).
+        first = [{"type": "a", "k": 1, "v": {"": 1, "x": 2}, "w": 1}, {"type": "b", "z": 1}] * 2
+        second = [{"type": "a", "k": 2, "v": 5, "w": 2}, {"type": "b", "z": 2}] * 2
+        connector = FileConnector()
+        connector.connect({"file_paths": [
+            {**self._jsonl(tmp_path, "one.jsonl", first), "parts": ["a", "b"]},
+            {**self._jsonl(tmp_path, "two.jsonl", second), "parts": ["a", "b"]},
+        ]})
+
+        assert [t.name for t in connector.list_tables()] == ["a", "b", "a_2"]
+
+    def test_parts_named_like_tables_join_by_naming_convention(self, tmp_path):
         path = _write_workbook(tmp_path / "upload.xlsx", {
             "Customers": [["id", "name"], [1, "ada"]],
             "Orders": [["id", "customer_id"], [10, 1]],
@@ -966,35 +1100,9 @@ class TestPartForeignKeys:
         connector = FileConnector()
         connector.connect({"file_paths": [{"file_path": path, "original_filename": "shop.xlsx"}]})
 
-        assert self._fks(connector) == [("shop_orders", ["customer_id"], "shop_customers", ["id"])]
-
-    def test_document_sections_join_by_part_name(self, tmp_path):
-        import json
-
-        path = tmp_path / "shop.json"
-        path.write_text(json.dumps({
-            "customers": [{"id": 1, "name": "ada"}],
-            "orders": [{"id": 10, "customer_id": 1}],
-        }))
-        connector = FileConnector()
-        connector.connect({"file_paths": [{"file_path": str(path), "original_filename": "shop.json"}]})
-
-        assert self._fks(connector) == [("shop_orders", ["customer_id"], "shop_customers", ["id"])]
-
-    def test_parts_of_different_files_do_not_match(self, tmp_path):
-        customers = _write_workbook(tmp_path / "a.xlsx", {
-            "Customers": [["id"], [1]], "Notes": [["text"], ["x"]],
-        })
-        orders = _write_workbook(tmp_path / "b.xlsx", {
-            "Orders": [["id", "customer_id"], [10, 1]], "Notes": [["text"], ["y"]],
-        })
-        connector = FileConnector()
-        connector.connect({"file_paths": [
-            {"file_path": customers, "original_filename": "a.xlsx"},
-            {"file_path": orders, "original_filename": "b.xlsx"},
-        ]})
-
-        assert self._fks(connector) == []
+        assert [
+            (r.from_table, r.from_columns, r.to_table, r.to_columns) for r in connector.detect_foreign_keys()
+        ] == [("orders", ["customer_id"], "customers", ["id"])]
 
 
 class TestJsonRecordTypes:
@@ -1042,23 +1150,23 @@ class TestJsonRecordTypes:
         assert self._parts(path) == ["session", "interval", "o'clock", "other"]
 
         connector = self._connect(path, parts=["session", "interval", "o'clock", "other"])
-        assert [t.name for t in connector.list_tables()] == [
-            "trace_session", "trace_interval", "trace_o_clock", "trace_other",
+        assert [t.name for t in connector.list_tables()] == ["session", "interval", "o_clock", "other"]
+        assert [c.name for c in connector.list_columns(table="interval")] == [
+            "record", "interval", "startNs", "lost", "_source_file",
         ]
-        assert [c.name for c in connector.list_columns(table="trace_interval")] == [
-            "record", "interval", "startNs", "lost",
-        ]
-        assert connector.fetch_data('SELECT "interval", "lost" FROM "trace_interval" ORDER BY "interval" LIMIT 3')[1] == [
+        assert connector.fetch_data('SELECT "interval", "lost" FROM "interval" ORDER BY "interval" LIMIT 3')[1] == [
             {"interval": 1, "lost": 0}, {"interval": 2, "lost": 3}, {"interval": 3, "lost": 0},
         ]
-        assert connector.fetch_data('SELECT * FROM "trace_o_clock"')[1] == [
-            {"record": "o'clock", "interval": 1, "atNs": 150, "name": "m1"},
+        assert connector.fetch_data('SELECT * FROM "o_clock"')[1] == [
+            {"record": "o'clock", "interval": 1, "atNs": 150, "name": "m1", "_source_file": "trace.jsonl"},
         ]
-        assert connector.fetch_data('SELECT * FROM "trace_other"')[1] == [{"note": "no record field"}]
+        assert connector.fetch_data('SELECT * EXCLUDE ("_source_file") FROM "other"')[1] == [
+            {"note": "no record field"},
+        ]
 
     def test_selected_record_types_only(self, tmp_path):
         connector = self._connect(self._write(tmp_path, self.TRACE), parts=["interval"])
-        assert [t.name for t in connector.list_tables()] == ["trace_interval"]
+        assert [t.name for t in connector.list_tables()] == ["interval"]
 
     def test_without_parts_the_file_stays_one_table(self, tmp_path):
         """Workspaces saved before record types were split restore the single table."""
@@ -1071,7 +1179,7 @@ class TestJsonRecordTypes:
             self._write(tmp_path, self.TRACE),
             details={"file_parts": {"trace.jsonl": ["session", "interval"]}},
         )
-        assert [t.name for t in connector.list_tables()] == ["trace_session", "trace_interval"]
+        assert [t.name for t in connector.list_tables()] == ["session", "interval"]
 
     def test_array_of_records_splits_too(self, tmp_path):
         assert self._parts(self._write(tmp_path, self.TRACE, "trace.json")) == [
@@ -1091,7 +1199,7 @@ class TestJsonRecordTypes:
         records = [{"name": "a", "x": 1}, {"name": "b", "y": 2}, {"name": "c", "z": 3}]
         assert self._parts(self._write(tmp_path, records)) is None
 
-    def test_record_types_join_by_part_name(self, tmp_path):
+    def test_record_types_join_by_naming_convention(self, tmp_path):
         records = [
             {"type": "customer", "id": 1, "name": "ada"},
             {"type": "order", "id": 10, "customer_id": 1, "amount": 5},
@@ -1103,7 +1211,7 @@ class TestJsonRecordTypes:
         assert [
             (r.from_table, r.from_columns, r.to_table, r.to_columns)
             for r in connector.detect_foreign_keys()
-        ] == [("shop_order", ["customer_id"], "shop_customer", ["id"])]
+        ] == [("order", ["customer_id"], "customer", ["id"])]
 
 
 class TestFileJoins:

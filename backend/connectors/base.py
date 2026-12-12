@@ -118,6 +118,14 @@ class BaseConnector(ABC):
         """
         return []  # Default: no FK detection
 
+    def source_columns(self, table: str) -> List[str]:
+        """Columns telling which source (e.g. uploaded file) each row of ``table`` came from.
+
+        Rows of different sources never relate: joins between tables sharing
+        such a column also match on it, and keys are unique per source.
+        """
+        return []
+
     def detect_similar_tables(self, database: str, primary_table: str, min_common_columns: int = 3) -> List[str]:
         """
         Detect tables with similar schemas that can be combined with UNION ALL.

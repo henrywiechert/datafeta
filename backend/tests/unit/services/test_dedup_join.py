@@ -95,6 +95,7 @@ class TestEnforceUniqueKeysInSuggestJoins:
     def _make_service(self):
         mock_connector = Mock()
         mock_connector.detect_foreign_keys.return_value = []
+        mock_connector.source_columns.return_value = []
         return TableMergeService(mock_connector)
 
     def test_many_to_one_enforces_on_target(self):
@@ -266,6 +267,7 @@ class TestCheckCompositeKeyUniqueness:
 
         mock_connector = Mock()
         mock_connector.fetch_data.return_value = (['total_rows', 'unique_keys'], rows)
+        mock_connector.source_columns.return_value = []
 
         conn_details = Mock(spec=ConnectionDetails)
         conn_details.type = conn_type
@@ -336,6 +338,7 @@ class TestPrimarySideDedup:
 
     def _make_service(self):
         mock_connector = Mock()
+        mock_connector.source_columns.return_value = []
         with patch('backend.services.table_merge_service.TableMergeService.__init__', return_value=None):
             service = TableMergeService()
         service.connector = mock_connector

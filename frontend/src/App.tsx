@@ -578,6 +578,36 @@ function AppContent() {
     }
   };
 
+  /** Restores what hangs off the saved primary table: aliases, unions, joins and relationships. */
+  const restoreTableLinks = (
+    saved: NonNullable<SavedConfiguration['dataSource']>,
+    unionTables: Array<{ database: string; table_name: string }> | undefined,
+  ) => {
+    if (saved.fieldDisplayAliases) {
+      Object.entries(saved.fieldDisplayAliases).forEach(([columnName, alias]) => {
+        setFieldAlias(columnName, alias);
+      });
+    }
+    if (unionTables && unionTables.length > 0) {
+      setUnionTables(unionTables);
+    }
+    if (saved.joinedTables && saved.joinedTables.length > 0) {
+      // Restore joinedTables string[] so useEffect sees them as joined
+      setJoinedTables(saved.joinedTables.map((jt) => jt.table_name));
+      // Recreate the virtual table with join mode
+      setVirtualTable({
+        primary_table: saved.selectedTable,
+        mode: 'join',
+        joined_tables: saved.joinedTables,
+        union_tables: [],
+      });
+    }
+    // Restore custom relationships if present (manual FK mode)
+    if (saved.customRelationships) {
+      setCustomRelationships(saved.customRelationships);
+    }
+  };
+
   const restoreConfigurationState = (
     config: SavedConfiguration,
     options?: { swapDatabase?: string; requestSchemaCheck?: boolean },
@@ -650,41 +680,13 @@ function AppContent() {
             } else {
               setVirtualColumnFieldPreferences({});
             }
-            // Restore field display aliases if present
-            if (config.dataSource!.fieldDisplayAliases) {
-              // Set aliases one by one using the context method
-              Object.entries(config.dataSource!.fieldDisplayAliases).forEach(([columnName, alias]) => {
-                setFieldAlias(columnName, alias);
-              });
-            }
-            // Restore union tables if present
-            if (config.dataSource!.unionTables && config.dataSource!.unionTables.length > 0) {
-              const unionTables = options?.swapDatabase
-                ? rewriteUnionTablesForDatabase(
-                    config.dataSource!.unionTables,
-                    savedDatabase,
-                    options.swapDatabase,
-                  )
-                : config.dataSource!.unionTables;
-              setUnionTables(unionTables);
-            }
-            // Restore joined tables if present
-            if (config.dataSource!.joinedTables && config.dataSource!.joinedTables.length > 0) {
-              // Restore joinedTables string[] so useEffect sees them as joined
-              const joinedTableNames = config.dataSource!.joinedTables.map(jt => jt.table_name);
-              setJoinedTables(joinedTableNames);
-              // Recreate the virtual table with join mode
-              setVirtualTable({
-                primary_table: config.dataSource!.selectedTable,
-                mode: 'join',
-                joined_tables: config.dataSource!.joinedTables,
-                union_tables: [],
-              });
-            }
-            // Restore custom relationships if present (manual FK mode)
-            if (config.dataSource!.customRelationships) {
-              setCustomRelationships(config.dataSource!.customRelationships);
-            }
+            const savedUnions = config.dataSource!.unionTables;
+            restoreTableLinks(
+              config.dataSource!,
+              options?.swapDatabase && savedUnions
+                ? rewriteUnionTablesForDatabase(savedUnions, savedDatabase, options.swapDatabase)
+                : savedUnions,
+            );
             // Note: measureGroupFields is now per-sheet, restored via sheet state above
           }, 0);
         });
@@ -692,16 +694,25 @@ function AppContent() {
       if (config.dataSource && connectionType === 'csv') {
         setVirtualColumns(config.dataSource.virtualColumns ?? []);
         setVirtualColumnFieldPreferences(config.dataSource.virtualColumnFieldPreferences ?? {});
-        if (options?.requestSchemaCheck && config.dataSource.selectedTable) {
-          requestAnimationFrame(() => {
-            setTimeout(() => {
-              setSelectedTable(config.dataSource!.selectedTable);
-            }, 0);
-          });
+        const saved = config.dataSource;
+        // File tables are named after the file (or its parts): restore the
+        // selection only where the uploaded files still provide the saved
+        // table. Otherwise a lone table is selected as on any connect.
+        if (saved.selectedTable) {
+          apiService
+            .listTables('')
+            .then((response: { tables?: Array<{ name: string }> }) => {
+              if ((response.tables || []).some((t) => t.name === saved.selectedTable)) {
+                setSelectedTable(saved.selectedTable);
+                restoreTableLinks(saved, saved.unionTables);
+              } else if (options?.requestSchemaCheck) {
+                setSelectedTable(saved.selectedTable);
+              }
+            })
+            .catch((err: unknown) => console.warn('Could not restore the table selection:', err));
         }
         // Note: measureGroupFields is now per-sheet, restored via sheet state above
       }
-      // For CSV without swap: Don't restore table — let the natural useEffect flow handle it
 
       if (config.dataSource && connectionType === 'hive_parquet') {
         // For Hive Parquet: partition loading in handleConnectionRestore already set
