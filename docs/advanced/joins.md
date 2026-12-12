@@ -11,7 +11,7 @@ A join merges tables **horizontally** — matching rows of your primary table wi
 **Steps:**
 
 1. Select a table in the **Data Source** card. It becomes the primary table, marked **P** in **Selected Tables**.
-2. Click the link icon on the primary table's row, next to its bin. A **Join table…** list opens below the primary. Tables that DataSlicer recognises as related (from key naming such as `customer_id` → `customers`) are listed first, under **Suggested**.
+2. Click the link icon on the primary table's row, next to its bin. A **Join table…** list opens below the primary. Tables that DataSlicer recognises as related (from key naming such as `customer_id` → `customers`) are listed first, under **Suggested**. Within one multi-part file (workbook sheets or JSON sections), keys are matched against the part names, so `customer_id` in `shop_orders` suggests `shop_customers`.
 3. Pick a suggested table to join it. It appears under the primary with a **J** badge and the key it joins on, e.g. *on customer_id*. A table joined through another joined table says so: *on region_id · via customers*.
 
 Joins are always **left joins**: every row of the primary table is kept, and the joined table's columns are empty where no row matches. Hover the **J** badge to see this.

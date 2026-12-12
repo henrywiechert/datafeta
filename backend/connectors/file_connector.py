@@ -36,6 +36,8 @@ class FileInfo:
     table_name: str
     handler: BaseFileHandler  # reads file_path
     generated: bool = False   # derived from an upload; deleted with the table
+    source: Optional[str] = None  # the upload this table came from
+    part: Optional[str] = None    # its part of a multi-part upload (e.g. a sheet)
 
 
 class FileConnector(BaseConnector):
@@ -145,6 +147,8 @@ class FileConnector(BaseConnector):
                 table_name=table_name,
                 handler=table.reader,
                 generated=table.generated,
+                source=file_path,
+                part=table.part,
             ))
             table_names.append(table_name)
 
@@ -227,10 +231,38 @@ class FileConnector(BaseConnector):
                 except Exception as e:
                     logger.warning(f"Could not list columns for {table.name}: {e}")
                     continue
-            return detect_foreign_keys_by_naming_convention(table_columns)
+            return (
+                detect_foreign_keys_by_naming_convention(table_columns)
+                + self._detect_part_foreign_keys(table_columns)
+            )
         except Exception as e:
             logger.warning(f"Error detecting foreign keys in file connector: {e}")
             return []
+
+    def _detect_part_foreign_keys(
+        self, table_columns: Dict[str, List[Column]]
+    ) -> List[ForeignKeyRelationship]:
+        """FK relationships between the parts of each multi-part upload, matched by part name.
+
+        Such tables are named "<file>_<part>", so a column like ``customer_id``
+        never matches them by table name; within the file it matches the part
+        "Customers".
+        """
+        parts_by_source: Dict[str, Dict[str, str]] = {}
+        for f in self._files:
+            if f.part is not None and f.table_name in table_columns:
+                parts_by_source.setdefault(f.source, {})[f.part] = f.table_name
+        relationships: List[ForeignKeyRelationship] = []
+        for tables in parts_by_source.values():
+            if len(tables) < 2:
+                continue
+            part_columns = {part: table_columns[table] for part, table in tables.items()}
+            for rel in detect_foreign_keys_by_naming_convention(part_columns):
+                relationships.append(rel.model_copy(update={
+                    "from_table": tables[rel.from_table],
+                    "to_table": tables[rel.to_table],
+                }))
+        return relationships
 
     def list_tables(self, database: str = None) -> List[Table]:
         """Return all uploaded files as tables."""

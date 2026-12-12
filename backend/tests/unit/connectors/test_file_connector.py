@@ -946,3 +946,52 @@ class TestFileConnectorWorkbooks:
     def test_sheet_name_with_dot_keeps_full_name(self, tmp_path):
         connector, _ = self._connect(tmp_path, sheets={"v1.2": [["a"], [1]], "Other": [["b"], [2]]})
         assert [t.name for t in connector.list_tables()] == ["sales_book_v1_2", "sales_book_other"]
+
+
+class TestPartForeignKeys:
+    """Tables of a multi-part file are named "<file>_<part>"; FKs between them match by part name."""
+
+    @staticmethod
+    def _fks(connector):
+        return sorted(
+            (r.from_table, r.from_columns, r.to_table, r.to_columns)
+            for r in connector.detect_foreign_keys()
+        )
+
+    def test_sheets_join_by_part_name(self, tmp_path):
+        path = _write_workbook(tmp_path / "upload.xlsx", {
+            "Customers": [["id", "name"], [1, "ada"]],
+            "Orders": [["id", "customer_id"], [10, 1]],
+        })
+        connector = FileConnector()
+        connector.connect({"file_paths": [{"file_path": path, "original_filename": "shop.xlsx"}]})
+
+        assert self._fks(connector) == [("shop_orders", ["customer_id"], "shop_customers", ["id"])]
+
+    def test_document_sections_join_by_part_name(self, tmp_path):
+        import json
+
+        path = tmp_path / "shop.json"
+        path.write_text(json.dumps({
+            "customers": [{"id": 1, "name": "ada"}],
+            "orders": [{"id": 10, "customer_id": 1}],
+        }))
+        connector = FileConnector()
+        connector.connect({"file_paths": [{"file_path": str(path), "original_filename": "shop.json"}]})
+
+        assert self._fks(connector) == [("shop_orders", ["customer_id"], "shop_customers", ["id"])]
+
+    def test_parts_of_different_files_do_not_match(self, tmp_path):
+        customers = _write_workbook(tmp_path / "a.xlsx", {
+            "Customers": [["id"], [1]], "Notes": [["text"], ["x"]],
+        })
+        orders = _write_workbook(tmp_path / "b.xlsx", {
+            "Orders": [["id", "customer_id"], [10, 1]], "Notes": [["text"], ["y"]],
+        })
+        connector = FileConnector()
+        connector.connect({"file_paths": [
+            {"file_path": customers, "original_filename": "a.xlsx"},
+            {"file_path": orders, "original_filename": "b.xlsx"},
+        ]})
+
+        assert self._fks(connector) == []
