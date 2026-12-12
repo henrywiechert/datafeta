@@ -290,7 +290,7 @@ export interface PlotResult {
      * Ordered tuples of facet values in iteration order, parallel to the
      * facet field arrays. Used by hierarchical header rendering to compute
      * accurate spans (including for sparse facet spaces). Optional; when
-     * absent, callers fall back to product-of-levels span math.
+     * absent, no value headers are rendered.
      */
     rowsOrderedValueTuples?: any[][];
     colsOrderedValueTuples?: any[][];

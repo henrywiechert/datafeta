@@ -2,27 +2,23 @@
 import React, { useCallback } from 'react';
 import { GridResultModel } from '../../../../observable-plot-generator/gridModel';
 import { GRID_DIVIDER_COLOR } from '../../../../config/chartLayoutConfig';
-import { buildHierarchicalHeaderSegments } from '../utils/hierarchicalHeaderUtils';
 import { renderWithBreaks } from '../utils/labelUtils';
 import { useVisualizationContext } from '../../../../contexts/VisualizationContext';
 import {
   FacetHeaderLabelStyle,
   FacetLabelAlign,
   FacetTopValuesLabelStyle,
-  FacetWrapMode,
 } from '../../../../contexts/VisualizationContext/types';
 import FacetStylePopover from './FacetStylePopover';
+import FacetValueLevel from './FacetValueLevel';
 import { useHeaderStyleState } from './useHeaderStyleState';
+import { useValuesDepthHandlers } from './useValuesDepthHandlers';
 import { useValuesStyleState } from './useValuesStyleState';
 import {
-  computeProductSegments,
   formatFacetAxisTitle,
-  formatFacetValue,
   getOrientationStyles,
-  resolveDepthValue,
   resolveFlexAlignment,
   resolveTextAlignment,
-  updateDepthOverride,
 } from '../utils/facetLabelUtils';
 
 interface TopFacetLabelsProps {
@@ -178,57 +174,13 @@ const TopFacetLabelsComponent: React.FC<TopFacetLabelsProps> = ({
     defaultWrapMode: 'wrap',
   });
 
-  const handleValuesDepthOrientationChange = useCallback((orientation: 'horizontal' | 'vertical' | 'angled') => {
-    if (!activeValuesDepth) return;
+  const {
+    handleAlignChange: handleValuesDepthAlignChange,
+    handleOrientationChange: handleValuesDepthOrientationChange,
+    handleWrapModeChange: handleValuesDepthWrapModeChange,
+  } = useValuesDepthHandlers(valuesStyle, activeValuesDepth, handleValuesStyleChange);
 
-    const nextValues = updateDepthOverride(
-      valuesStyle.orientationByDepth,
-      activeValuesDepth.depthIndex,
-      orientation,
-    );
-    if (nextValues !== valuesStyle.orientationByDepth) {
-      handleValuesStyleChange({ orientationByDepth: nextValues });
-    }
-  }, [activeValuesDepth, handleValuesStyleChange, valuesStyle.orientationByDepth]);
-
-  const handleValuesDepthAlignChange = useCallback((axis: 'horizontal' | 'vertical', alignment: FacetLabelAlign) => {
-    if (!activeValuesDepth) return;
-
-    if (axis === 'horizontal') {
-      const nextValues = updateDepthOverride(
-        valuesStyle.horizontalAlignByDepth,
-        activeValuesDepth.depthIndex,
-        alignment,
-      );
-      if (nextValues !== valuesStyle.horizontalAlignByDepth) {
-        handleValuesStyleChange({ horizontalAlignByDepth: nextValues });
-      }
-      return;
-    }
-
-    const nextValues = updateDepthOverride(
-      valuesStyle.verticalAlignByDepth,
-      activeValuesDepth.depthIndex,
-      alignment,
-    );
-    if (nextValues !== valuesStyle.verticalAlignByDepth) {
-      handleValuesStyleChange({ verticalAlignByDepth: nextValues });
-    }
-  }, [activeValuesDepth, handleValuesStyleChange, valuesStyle.horizontalAlignByDepth, valuesStyle.verticalAlignByDepth]);
-
-  const handleValuesDepthWrapModeChange = useCallback((wrapMode: FacetWrapMode) => {
-    if (!activeValuesDepth) return;
-
-    const nextValues = updateDepthOverride(
-      valuesStyle.wrapModeByDepth,
-      activeValuesDepth.depthIndex,
-      wrapMode,
-    );
-    if (nextValues !== valuesStyle.wrapModeByDepth) {
-      handleValuesStyleChange({ wrapModeByDepth: nextValues });
-    }
-  }, [activeValuesDepth, handleValuesStyleChange, valuesStyle.wrapModeByDepth]);
-
+  const colTuples = grid.headers?.cols?.orderedValueTuples ?? [];
   const measureBands = grid.measureBands?.cols ?? [];
   const bandCount = Math.min(xMeasureBandHeightsPx.length, measureBands.length);
   const bodyColCount = grid.layout?.columns || 1;
@@ -297,77 +249,23 @@ const TopFacetLabelsComponent: React.FC<TopFacetLabelsProps> = ({
           />
         )}
 
-        {colLevels.map((level, levelIdx) => {
-          const orientation = resolveDepthValue(
-            valuesStyle.orientationByDepth,
-            valuesStyle.orientation,
-            levelIdx,
-            'horizontal',
-          );
-          const horizontalAlign = resolveDepthValue(
-            valuesStyle.horizontalAlignByDepth,
-            valuesStyle.horizontalAlign,
-            levelIdx,
-            'center',
-          );
-          const verticalAlign = resolveDepthValue(
-            valuesStyle.verticalAlignByDepth,
-            valuesStyle.verticalAlign,
-            levelIdx,
-            'center',
-          );
-          const wrapMode = resolveDepthValue(
-            valuesStyle.wrapModeByDepth,
-            valuesStyle.wrapMode,
-            levelIdx,
-            'wrap',
-          );
-          const shouldWrap = wrapMode === 'wrap';
-          const isVerticalOrientation = orientation === 'vertical';
-          const orientationStyles = getOrientationStyles(orientation, valuesStyle.fontSize);
-          const orderedTuples = grid.headers?.cols?.orderedValueTuples;
-          const segments = orderedTuples && orderedTuples.length > 0
-            ? buildHierarchicalHeaderSegments(orderedTuples, levelIdx, baseCols, 1)
-            : computeProductSegments(colLevels, levelIdx, baseCols);
-          const cells = segments.map((seg) => (
-            <div
-              key={`col-level-${levelIdx}-tuple-${seg.firstTupleIndex}`}
-              onClick={(event) => handleValuesClick(event, levelIdx, formatFacetValue(seg.value))}
-              title={formatFacetValue(seg.value)}
-              style={{
-                display: 'flex',
-                alignItems: resolveFlexAlignment(verticalAlign),
-                justifyContent: resolveFlexAlignment(horizontalAlign),
-                height: `${facetTopValueHeightsPx[levelIdx]}px`,
-                gridColumn: `${seg.startIndex} / span ${seg.span}`,
-                gridRow: levelIdx + 2,
-                background: 'transparent',
-                borderBottom: `1px solid ${GRID_DIVIDER_COLOR}`,
-                borderRight: `1px solid ${GRID_DIVIDER_COLOR}`,
-                padding: shouldWrap ? '2px 4px' : 0,
-                overflow: 'hidden',
-                cursor: 'pointer',
-              }}
-            >
-              <div
-                style={{
-                  whiteSpace: shouldWrap ? 'normal' : 'nowrap',
-                  overflowWrap: shouldWrap ? 'anywhere' : undefined,
-                  wordBreak: shouldWrap ? 'break-word' : undefined,
-                  width: shouldWrap && !isVerticalOrientation ? '100%' : undefined,
-                  height: shouldWrap && isVerticalOrientation ? '100%' : undefined,
-                  maxHeight: shouldWrap && isVerticalOrientation ? '100%' : undefined,
-                  textAlign: resolveTextAlignment(horizontalAlign),
-                  padding: shouldWrap ? 0 : '2px 0',
-                  ...orientationStyles,
-                }}
-              >
-                {renderWithBreaks(formatFacetValue(seg.value))}
-              </div>
-            </div>
-          ));
-          return <React.Fragment key={`col-level-row-${levelIdx}`}>{cells}</React.Fragment>;
-        })}
+        {colLevels.map((_, levelIdx) => (
+          <FacetValueLevel
+            key={`col-level-row-${levelIdx}`}
+            axis="cols"
+            levelIdx={levelIdx}
+            orderedTuples={colTuples}
+            baseSpan={baseCols}
+            valuesStyle={valuesStyle}
+            defaultOrientation="horizontal"
+            cellStyle={{
+              height: `${facetTopValueHeightsPx[levelIdx]}px`,
+              borderBottom: `1px solid ${GRID_DIVIDER_COLOR}`,
+              borderRight: `1px solid ${GRID_DIVIDER_COLOR}`,
+            }}
+            onValueClick={handleValuesClick}
+          />
+        ))}
       </div>
 
       <FacetStylePopover
@@ -395,6 +293,7 @@ export const TopFacetLabels = React.memo(TopFacetLabelsComponent, (prevProps, ne
   return (
     prevProps.plotTemplateColumns === nextProps.plotTemplateColumns &&
     prevProps.baseCols === nextProps.baseCols &&
+    prevProps.facetTopHeaderPx === nextProps.facetTopHeaderPx &&
     prevProps.facetTopValueHeightsPx === nextProps.facetTopValueHeightsPx &&
     prevProps.xMeasureBandHeightsPx === nextProps.xMeasureBandHeightsPx &&
     prevProps.showTitle === nextProps.showTitle &&

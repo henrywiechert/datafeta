@@ -22,32 +22,6 @@ export function formatFacetAxisTitle(levels: Array<{ fieldLabel: string }> | und
 }
 
 /**
- * Fallback span computation used when ordered tuples are absent.
- * Assumes the full Cartesian product of level values is present.
- */
-export function computeProductSegments(
-  levels: Array<{ values: any[] }>,
-  levelIdx: number,
-  baseSpan: number,
-): Array<{ value: any; startIndex: number; span: number; firstTupleIndex: number }> {
-  const counts = levels.map((l) => l.values.length);
-  const innerProduct = counts.slice(levelIdx + 1).reduce((a, b) => a * b, 1) || 1;
-  const outerProduct = counts.slice(0, levelIdx).reduce((a, b) => a * b, 1) || 1;
-  const span = baseSpan * innerProduct;
-  const groupSpan = span * levels[levelIdx].values.length;
-  const segments: Array<{ value: any; startIndex: number; span: number; firstTupleIndex: number }> = [];
-  for (let r = 0; r < outerProduct; r++) {
-    const groupStart = r * groupSpan;
-    levels[levelIdx].values.forEach((val, i) => {
-      const startTrack = 1 + groupStart + i * span;
-      const firstTupleIndex = (groupStart + i * span) / Math.max(1, baseSpan);
-      segments.push({ value: val, startIndex: startTrack, span, firstTupleIndex });
-    });
-  }
-  return segments;
-}
-
-/**
  * Get CSS properties for text orientation.
  */
 export function getOrientationStyles(

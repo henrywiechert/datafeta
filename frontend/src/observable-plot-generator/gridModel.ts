@@ -40,8 +40,7 @@ export interface GridHeaderAxis {
   baseSpan: number;
   /**
    * Ordered tuples of header values used by hierarchical header rendering to
-   * compute accurate spans. Optional; FacetLabels falls back to product spans
-   * when absent.
+   * compute accurate spans. FacetLabels renders no value cells when absent.
    */
   orderedValueTuples?: any[][];
 }

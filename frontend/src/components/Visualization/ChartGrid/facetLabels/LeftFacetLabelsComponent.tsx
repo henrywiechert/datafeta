@@ -2,28 +2,24 @@
 import React, { useCallback } from 'react';
 import { GridResultModel } from '../../../../observable-plot-generator/gridModel';
 import { GRID_DIVIDER_COLOR } from '../../../../config/chartLayoutConfig';
-import { buildHierarchicalHeaderSegments } from '../utils/hierarchicalHeaderUtils';
 import { renderWithBreaks } from '../utils/labelUtils';
 import { useVisualizationContext } from '../../../../contexts/VisualizationContext';
 import {
   FacetHeaderLabelStyle,
   FacetLabelAlign,
   FacetLeftValuesLabelStyle,
-  FacetWrapMode,
 } from '../../../../contexts/VisualizationContext/types';
 import FacetStylePopover from './FacetStylePopover';
+import FacetValueLevel from './FacetValueLevel';
 import { useHeaderStyleState } from './useHeaderStyleState';
+import { useValuesDepthHandlers } from './useValuesDepthHandlers';
 import { useValuesStyleState } from './useValuesStyleState';
 import {
-  computeProductSegments,
   formatFacetAxisTitle,
-  formatFacetValue,
   getOrientationStyles,
   getEffectiveFacetLabelStyles,
-  resolveDepthValue,
   resolveFlexAlignment,
   resolveTextAlignment,
-  updateDepthOverride,
 } from '../utils/facetLabelUtils';
 
 interface LeftFacetLabelsProps {
@@ -109,58 +105,14 @@ const LeftFacetLabelsComponent: React.FC<LeftFacetLabelsProps> = ({
     handleHeaderStyleChange({ fontSize: Math.max(8, Math.min(26, fontSize)) });
   }, [handleHeaderStyleChange]);
 
-  const handleValuesDepthAlignChange = useCallback((axis: 'horizontal' | 'vertical', alignment: FacetLabelAlign) => {
-    if (!activeValuesDepth) return;
-
-    if (axis === 'horizontal') {
-      const nextValues = updateDepthOverride(
-        valuesStyle.horizontalAlignByDepth,
-        activeValuesDepth.depthIndex,
-        alignment,
-      );
-      if (nextValues !== valuesStyle.horizontalAlignByDepth) {
-        handleValuesStyleChange({ horizontalAlignByDepth: nextValues });
-      }
-      return;
-    }
-
-    const nextValues = updateDepthOverride(
-      valuesStyle.verticalAlignByDepth,
-      activeValuesDepth.depthIndex,
-      alignment,
-    );
-    if (nextValues !== valuesStyle.verticalAlignByDepth) {
-      handleValuesStyleChange({ verticalAlignByDepth: nextValues });
-    }
-  }, [activeValuesDepth, handleValuesStyleChange, valuesStyle.horizontalAlignByDepth, valuesStyle.verticalAlignByDepth]);
-
-  const handleValuesDepthOrientationChange = useCallback((orientation: 'horizontal' | 'vertical') => {
-    if (!activeValuesDepth) return;
-
-    const nextValues = updateDepthOverride(
-      valuesStyle.orientationByDepth,
-      activeValuesDepth.depthIndex,
-      orientation,
-    );
-    if (nextValues !== valuesStyle.orientationByDepth) {
-      handleValuesStyleChange({ orientationByDepth: nextValues });
-    }
-  }, [activeValuesDepth, handleValuesStyleChange, valuesStyle.orientationByDepth]);
-
-  const handleValuesDepthWrapModeChange = useCallback((wrapMode: FacetWrapMode) => {
-    if (!activeValuesDepth) return;
-
-    const nextValues = updateDepthOverride(
-      valuesStyle.wrapModeByDepth,
-      activeValuesDepth.depthIndex,
-      wrapMode,
-    );
-    if (nextValues !== valuesStyle.wrapModeByDepth) {
-      handleValuesStyleChange({ wrapModeByDepth: nextValues });
-    }
-  }, [activeValuesDepth, handleValuesStyleChange, valuesStyle.wrapModeByDepth]);
+  const {
+    handleAlignChange: handleValuesDepthAlignChange,
+    handleOrientationChange: handleValuesDepthOrientationChange,
+    handleWrapModeChange: handleValuesDepthWrapModeChange,
+  } = useValuesDepthHandlers(valuesStyle, activeValuesDepth, handleValuesStyleChange);
 
   const rowLevels = grid.headers?.rows?.levels || [];
+  const rowTuples = grid.headers?.rows?.orderedValueTuples ?? [];
   const measureBands = grid.measureBands?.rows ?? [];
   const bandCount = Math.min(yMeasureBandWidthsPx.length, measureBands.length);
   const bodyRowCount = grid.layout?.rows || 1;
@@ -269,77 +221,23 @@ const LeftFacetLabelsComponent: React.FC<LeftFacetLabelsProps> = ({
         );
       })}
 
-      {rowLevels.map((level, levelIdx) => {
-        const horizontalAlign = resolveDepthValue(
-          valuesStyle.horizontalAlignByDepth,
-          valuesStyle.horizontalAlign,
-          levelIdx,
-          'center',
-        );
-        const verticalAlign = resolveDepthValue(
-          valuesStyle.verticalAlignByDepth,
-          valuesStyle.verticalAlign,
-          levelIdx,
-          'center',
-        );
-        const wrapMode = resolveDepthValue(
-          valuesStyle.wrapModeByDepth,
-          valuesStyle.wrapMode,
-          levelIdx,
-          'wrap',
-        );
-        const orientation = resolveDepthValue(
-          valuesStyle.orientationByDepth,
-          valuesStyle.orientation,
-          levelIdx,
-          'vertical',
-        );
-        const shouldWrap = wrapMode === 'wrap';
-        const isVerticalOrientation = orientation === 'vertical';
-        const valuesOrientationStyles = getOrientationStyles(orientation, valuesStyle.fontSize);
-        const orderedTuples = grid.headers?.rows?.orderedValueTuples;
-        const segments = orderedTuples && orderedTuples.length > 0
-          ? buildHierarchicalHeaderSegments(orderedTuples, levelIdx, baseRows, 1)
-          : computeProductSegments(rowLevels, levelIdx, baseRows);
-        const cells = segments.map((seg) => (
-          <div
-            key={`yval-level-${levelIdx}-tuple-${seg.firstTupleIndex}`}
-            onClick={(event) => handleValuesClick(event, levelIdx, formatFacetValue(seg.value))}
-            title={formatFacetValue(seg.value)}
-            style={{
-              gridColumn: levelIdx + 2,
-              gridRow: `${seg.startIndex} / span ${seg.span}`,
-              display: 'flex',
-              alignItems: resolveFlexAlignment(verticalAlign),
-              justifyContent: resolveFlexAlignment(horizontalAlign),
-              borderRight: levelIdx === rowLevels.length - 1 ? `1px solid ${GRID_DIVIDER_COLOR}` : undefined,
-              borderLeft: levelIdx > 0 ? `1px solid ${GRID_DIVIDER_COLOR}` : undefined,
-              borderBottom: `1px solid ${GRID_DIVIDER_COLOR}`,
-              background: 'transparent',
-              padding: shouldWrap ? '2px 4px' : 0,
-              overflow: 'hidden',
-              cursor: 'pointer',
-            }}
-          >
-            <div
-              style={{
-                whiteSpace: shouldWrap ? 'normal' : 'nowrap',
-                overflowWrap: shouldWrap ? 'anywhere' : undefined,
-                wordBreak: shouldWrap ? 'break-word' : undefined,
-                width: shouldWrap && !isVerticalOrientation ? '100%' : undefined,
-                height: shouldWrap && isVerticalOrientation ? '100%' : undefined,
-                maxHeight: shouldWrap && isVerticalOrientation ? '100%' : undefined,
-                textAlign: resolveTextAlignment(horizontalAlign),
-                padding: shouldWrap ? 0 : '2px 0',
-                ...valuesOrientationStyles,
-              }}
-            >
-              {renderWithBreaks(formatFacetValue(seg.value))}
-            </div>
-          </div>
-        ));
-        return <React.Fragment key={`yval-level-${levelIdx}`}>{cells}</React.Fragment>;
-      })}
+      {rowLevels.map((_, levelIdx) => (
+        <FacetValueLevel
+          key={`yval-level-${levelIdx}`}
+          axis="rows"
+          levelIdx={levelIdx}
+          orderedTuples={rowTuples}
+          baseSpan={baseRows}
+          valuesStyle={valuesStyle}
+          defaultOrientation="vertical"
+          cellStyle={{
+            borderRight: levelIdx === rowLevels.length - 1 ? `1px solid ${GRID_DIVIDER_COLOR}` : undefined,
+            borderLeft: levelIdx > 0 ? `1px solid ${GRID_DIVIDER_COLOR}` : undefined,
+            borderBottom: `1px solid ${GRID_DIVIDER_COLOR}`,
+          }}
+          onValueClick={handleValuesClick}
+        />
+      ))}
 
       <FacetStylePopover
         anchorEl={headerAnchor}

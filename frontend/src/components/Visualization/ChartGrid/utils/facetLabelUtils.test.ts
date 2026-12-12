@@ -1,6 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import {
-  computeProductSegments,
   formatFacetAxisTitle,
   formatFacetValue,
   getOrientationStyles,
@@ -26,22 +25,6 @@ describe('facetLabelUtils', () => {
     expect(formatFacetValue(new Date('2024-01-02T00:00:00.000Z'))).toContain('2024');
     expect(formatFacetValue('East')).toBe('East');
     expect(formatFacetValue(42)).toBe('42');
-  });
-
-  test('computes fallback product segments', () => {
-    const segments = computeProductSegments(
-      [
-        { values: ['East', 'West'] },
-        { values: ['A', 'B'] },
-      ],
-      0,
-      1,
-    );
-
-    expect(segments).toEqual([
-      { value: 'East', startIndex: 1, span: 2, firstTupleIndex: 0 },
-      { value: 'West', startIndex: 3, span: 2, firstTupleIndex: 2 },
-    ]);
   });
 
   test('returns orientation styles for vertical and angled text', () => {
