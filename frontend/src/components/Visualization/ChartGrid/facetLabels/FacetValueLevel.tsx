@@ -83,6 +83,18 @@ const FacetValueLevel: React.FC<FacetValueLevelProps> = ({
   const segments = buildHierarchicalHeaderSegments(orderedTuples, levelIdx, baseSpan, 1);
   const crossTrack = levelIdx + 2;
 
+  // The label sticks to the visible edge(s) of the scroll layer while its
+  // segment is on screen. It must not fill the cell along the scroll axis,
+  // otherwise it has no room to move.
+  const scrollAxisAlign = axis === 'rows' ? verticalAlign : horizontalAlign;
+  const stickToStart = scrollAxisAlign !== 'end' ? 0 : undefined;
+  const stickToEnd = scrollAxisAlign !== 'start' ? 0 : undefined;
+  const stickyOffsets: React.CSSProperties = axis === 'rows'
+    ? { top: stickToStart, bottom: stickToEnd }
+    : { left: stickToStart, right: stickToEnd };
+  const wrapsHorizontally = shouldWrap && !isVerticalOrientation;
+  const wrapsVertically = shouldWrap && isVerticalOrientation;
+
   return (
     <>
       {segments.map((seg) => {
@@ -101,19 +113,24 @@ const FacetValueLevel: React.FC<FacetValueLevelProps> = ({
               justifyContent: resolveFlexAlignment(horizontalAlign),
               background: 'transparent',
               padding: shouldWrap ? '2px 4px' : 0,
-              overflow: 'hidden',
+              // `clip` instead of `hidden`: a `hidden` cell becomes the scroll
+              // container of the sticky label and pins it to the cell itself.
+              overflow: 'clip',
               cursor: 'pointer',
               ...cellStyle,
             }}
           >
             <div
               style={{
+                position: 'sticky',
+                ...stickyOffsets,
                 whiteSpace: shouldWrap ? 'normal' : 'nowrap',
                 overflowWrap: shouldWrap ? 'anywhere' : undefined,
                 wordBreak: shouldWrap ? 'break-word' : undefined,
-                width: shouldWrap && !isVerticalOrientation ? '100%' : undefined,
-                height: shouldWrap && isVerticalOrientation ? '100%' : undefined,
-                maxHeight: shouldWrap && isVerticalOrientation ? '100%' : undefined,
+                width: wrapsHorizontally && axis === 'rows' ? '100%' : undefined,
+                maxWidth: wrapsHorizontally && axis === 'cols' ? '100%' : undefined,
+                height: wrapsVertically && axis === 'cols' ? '100%' : undefined,
+                maxHeight: wrapsVertically ? '100%' : undefined,
                 textAlign: resolveTextAlignment(horizontalAlign),
                 padding: shouldWrap ? 0 : '2px 0',
                 ...orientationStyles,

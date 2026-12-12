@@ -255,9 +255,88 @@ describe('FacetLabels', () => {
     const secondDepthText = secondDepthCell?.querySelector('div');
 
     expect(firstDepthCell).toHaveStyle({ justifyContent: 'flex-start', alignItems: 'flex-start' });
-    expect(firstDepthText).toHaveStyle({ whiteSpace: 'normal', textAlign: 'left', width: '100%' });
+    expect(firstDepthText).toHaveStyle({ whiteSpace: 'normal', textAlign: 'left', maxWidth: '100%' });
+    expect(firstDepthText).not.toHaveStyle({ width: '100%' });
     expect(secondDepthCell).toHaveStyle({ justifyContent: 'flex-end', alignItems: 'flex-end' });
     expect(secondDepthText).toHaveStyle({ whiteSpace: 'nowrap', textAlign: 'right', transform: 'rotate(-45deg)' });
+  });
+
+  it('keeps top facet values visible while scrolling horizontally, per horizontal alignment', () => {
+    mockFacetLabelStyles.topValues = {
+      ...mockFacetLabelStyles.topValues,
+      horizontalAlignByDepth: ['start', 'end'],
+    } as any;
+
+    const { container, rerender } = render(
+      <TopFacetLabels
+        grid={buildGrid()}
+        plotTemplateColumns="repeat(4, 100px)"
+        baseCols={1}
+        facetTopHeaderPx={20}
+        facetTopValueHeightsPx={[24, 24]}
+      />,
+    );
+
+    const startText = container.querySelector('div[title="East"] > div') as HTMLElement;
+    const endText = container.querySelector('div[title="A"] > div') as HTMLElement;
+    expect(startText).toHaveStyle({ position: 'sticky', left: '0px' });
+    expect(startText.style.right).toBe('');
+    expect(endText).toHaveStyle({ position: 'sticky', right: '0px' });
+    expect(endText.style.left).toBe('');
+    expect(startText.style.top).toBe('');
+
+    mockFacetLabelStyles.topValues = { ...mockFacetLabelStyles.topValues, horizontalAlignByDepth: [] } as any;
+    rerender(
+      <TopFacetLabels
+        grid={{ ...buildGrid() }}
+        plotTemplateColumns="repeat(4, 100px)"
+        baseCols={1}
+        facetTopHeaderPx={21}
+        facetTopValueHeightsPx={[24, 24]}
+      />,
+    );
+    const centerText = container.querySelector('div[title="East"] > div');
+    expect(centerText).toHaveStyle({ position: 'sticky', left: '0px', right: '0px' });
+  });
+
+  it('keeps left facet values visible while scrolling vertically, per vertical alignment', () => {
+    mockFacetLabelStyles.leftValues = {
+      ...mockFacetLabelStyles.leftValues,
+      verticalAlignByDepth: ['start', 'end'],
+    } as any;
+
+    const { container } = render(
+      <LeftFacetLabels
+        grid={buildGrid()}
+        plotRowsSpec="80px 80px 80px"
+        baseRows={1}
+        facetLeftHeaderPx={28}
+        facetLeftValueWidthsPx={[44, 72]}
+      />,
+    );
+
+    const startText = container.querySelector('div[title="Consumer"] > div') as HTMLElement;
+    const endText = container.querySelector('div[title="CA"] > div') as HTMLElement;
+    expect(startText).toHaveStyle({ position: 'sticky', top: '0px' });
+    expect(startText.style.bottom).toBe('');
+    expect(endText).toHaveStyle({ position: 'sticky', bottom: '0px' });
+    expect(endText.style.top).toBe('');
+    expect(startText.style.left).toBe('');
+  });
+
+  it('centers sticky left facet values between both visible edges by default', () => {
+    const { container } = render(
+      <LeftFacetLabels
+        grid={buildGrid()}
+        plotRowsSpec="80px 80px 80px"
+        baseRows={1}
+        facetLeftHeaderPx={28}
+        facetLeftValueWidthsPx={[44, 72]}
+      />,
+    );
+
+    const text = container.querySelector('div[title="Consumer"] > div');
+    expect(text).toHaveStyle({ position: 'sticky', top: '0px', bottom: '0px' });
   });
 
   it('applies shared alignment rules to the left facet title', () => {
@@ -354,10 +433,10 @@ describe('FacetLabels', () => {
 
     expect(firstDepthText).toHaveStyle({
       whiteSpace: 'normal',
-      height: '100%',
       maxHeight: '100%',
       writingMode: 'vertical-rl',
     });
+    expect(firstDepthText).not.toHaveStyle({ height: '100%' });
     expect(secondDepthText).toHaveStyle({
       whiteSpace: 'nowrap',
       writingMode: 'vertical-rl',
