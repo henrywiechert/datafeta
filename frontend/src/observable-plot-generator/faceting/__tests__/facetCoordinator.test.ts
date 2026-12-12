@@ -156,6 +156,63 @@ describe('coordinateFacetedGrid', () => {
     ]);
   });
 
+  it('omits nested facet combinations that have no data on either axis', () => {
+    const cityField: Field = { ...rowFacetField, id: 'city', columnName: 'city' };
+    const yearField: Field = { ...colFacetField, id: 'year', columnName: 'year', dataType: 'integer' };
+    const sparseRows = [
+      { region: 'East', city: 'Berlin', segment: 'Consumer', year: 2024, ts: 1, 'SUM(value)': 1 },
+      { region: 'East', city: 'Hamburg', segment: 'Consumer', year: 2025, ts: 2, 'SUM(value)': 2 },
+      { region: 'West', city: 'Bonn', segment: 'Business', year: 2024, ts: 3, 'SUM(value)': 3 },
+      { region: 'West', city: 'Köln', segment: 'Business', year: 2025, ts: 4, 'SUM(value)': 4 },
+    ];
+
+    const result = coordinateFacetedGrid({
+      context: buildContext({ queryResult: { columns: [], rows: sparseRows, row_count: sparseRows.length } }),
+      plan: buildPlan([rowFacetField, cityField], [colFacetField, yearField]),
+      cellGenerator: createRecordingCellGenerator(),
+    });
+
+    // Cross product would be 2×4 rows and 2×2 columns; only observed tuples remain.
+    expect(result.facetLabels?.rowsOrderedValueTuples).toEqual([
+      ['East', 'Berlin'],
+      ['East', 'Hamburg'],
+      ['West', 'Bonn'],
+      ['West', 'Köln'],
+    ]);
+    expect(result.facetLabels?.colsOrderedValueTuples).toEqual([
+      ['Business', 2024],
+      ['Business', 2025],
+      ['Consumer', 2024],
+      ['Consumer', 2025],
+    ]);
+    expect(result.layout.rows).toBe(4);
+    expect(result.layout.columns).toBe(4);
+    expect(result.plots).toHaveLength(16);
+
+    const populatedRows = new Set<number>();
+    const populatedCols = new Set<number>();
+    for (const plot of result.plots) {
+      if ((plot.options as any).cellRows > 0) {
+        populatedRows.add(plot.position.row);
+        populatedCols.add(plot.position.col);
+      }
+    }
+    expect(populatedRows.size).toBe(result.layout.rows);
+    expect(populatedCols.size).toBe(result.layout.columns);
+  });
+
+  it('keeps the full cross product when every facet combination has data', () => {
+    const result = coordinateFacetedGrid({
+      context: buildContext(),
+      plan: buildPlan(),
+      cellGenerator: createRecordingCellGenerator(),
+    });
+
+    expect(result.facetLabels?.rowsOrderedValueTuples).toEqual([['North'], ['South']]);
+    expect(result.facetLabels?.colsOrderedValueTuples).toEqual([['Business'], ['Consumer']]);
+    expect(result.plots).toHaveLength(4);
+  });
+
   it('offsets nested cell plots across row and column facets', () => {
     const cellGenerator: CellGenerator = () => ({
       columns: 2,

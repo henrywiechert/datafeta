@@ -9,7 +9,7 @@
 import { Field } from '../../types';
 import { ChartGenerationContext } from '../types';
 import { FacetPlan } from './facetPlanner';
-import { uniqueValuesForField, detectBarChartConfiguration } from './facetUtils';
+import { buildObservedFacetCombos, uniqueValuesForField, detectBarChartConfiguration } from './facetUtils';
 
 /**
  * Maximum number of facets allowed in a single direction (rows or columns)
@@ -23,9 +23,9 @@ export const FACET_LIMIT = 500;
 export interface FacetValidationResult {
   /** Whether the facet counts are within acceptable limits */
   isValid: boolean;
-  /** Number of row facets (product of unique values across row facet fields) */
+  /** Number of row facets (row facet value combinations present in the data) */
   rowFacetCount: number;
-  /** Number of column facets (product of unique values across column facet fields) */
+  /** Number of column facets (column facet value combinations present in the data) */
   colFacetCount: number;
   /** Fields contributing to row facets */
   rowFacetFields: Field[];
@@ -44,6 +44,12 @@ export interface FacetValidationResult {
 function getCategoryFieldId(context: ChartGenerationContext): string | null {
   const detection = detectBarChartConfiguration(context.xFields, context.yFields);
   return detection.categoryField?.id ?? null;
+}
+
+function countObservedFacetCombos(rows: any[], fields: Field[]): number {
+  if (fields.length === 0) return 1;
+  const valuesLevels = fields.map((f) => uniqueValuesForField(rows, f));
+  return buildObservedFacetCombos(rows, fields, valuesLevels).length;
 }
 
 /**
@@ -70,27 +76,11 @@ export function validateFacetCounts(
   const effectiveRowFacetFields = rowFacetFields.filter((f) => f.id !== categoryFieldId);
   const effectiveColFacetFields = colFacetFields.filter((f) => f.id !== categoryFieldId);
 
-  // Compute facet counts as the product of unique values across all facet fields in each direction
-  // For multiple fields: field A with 10 values × field B with 5 values = 50 facets
-  let rowFacetCount = 1;
-  for (const field of effectiveRowFacetFields) {
-    const uniqueValues = uniqueValuesForField(queryResult.rows, field);
-    rowFacetCount *= uniqueValues.length;
-  }
-  // If no row facet fields, there's 1 implicit row (no faceting in that direction)
-  if (effectiveRowFacetFields.length === 0) {
-    rowFacetCount = 1;
-  }
-
-  let colFacetCount = 1;
-  for (const field of effectiveColFacetFields) {
-    const uniqueValues = uniqueValuesForField(queryResult.rows, field);
-    colFacetCount *= uniqueValues.length;
-  }
-  // If no column facet fields, there's 1 implicit column (no faceting in that direction)
-  if (effectiveColFacetFields.length === 0) {
-    colFacetCount = 1;
-  }
+  // Facet counts are the value combinations that occur in the data, matching
+  // the grid built by buildFacetSpace (empty combinations are not rendered).
+  // No facet fields in a direction means 1 implicit row/column.
+  const rowFacetCount = countObservedFacetCombos(queryResult.rows, effectiveRowFacetFields);
+  const colFacetCount = countObservedFacetCombos(queryResult.rows, effectiveColFacetFields);
 
   // Determine which direction(s) exceed the limit
   const rowExceeds = rowFacetCount > FACET_LIMIT;

@@ -197,6 +197,27 @@ describe('generateTableGrid', () => {
     expect(west2024.content.kind).toBe('empty');
   });
 
+  it('omits nested row tuples that have no data in any column', () => {
+    const region = dimField('dim-region', 'region');
+    const city = dimField('dim-city', 'city');
+    const grid = generateTableGrid(buildInput({
+      yFields: [region, city],
+      rows: [
+        { region: 'East', city: 'Berlin' },
+        { region: 'East', city: 'Hamburg' },
+        { region: 'West', city: 'Bonn' },
+      ],
+    }));
+
+    expect(grid.layout.rows).toBe(3);
+    expect(grid.headers?.rows?.orderedValueTuples).toEqual([
+      ['East', 'Berlin'],
+      ['East', 'Hamburg'],
+      ['West', 'Bonn'],
+    ]);
+    expect(grid.cells.every((c) => c.content.kind === 'table-cell')).toBe(true);
+  });
+
   it('uses a manual shape from `manualShape` when no shape field is provided', () => {
     const region = dimField('dim-region', 'region');
     const grid = generateTableGrid(buildInput({

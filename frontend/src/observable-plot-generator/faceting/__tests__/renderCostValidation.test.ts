@@ -189,6 +189,27 @@ describe('validateRenderCost', () => {
     expect(result.isValid).toBe(false);
     expect(result.exceedsLimit).toBe('row');
   });
+
+  test('counts only nested facet combinations present in the data', () => {
+    const regionField = discreteDimension('region');
+    const cityField = discreteDimension('city');
+    // 30 regions × 30 cities would exceed the limit as a cross product (900),
+    // but each city belongs to exactly one region (30 observed combinations).
+    const rows = Array.from({ length: 30 }, (_, i) => ({ region: `R${i}`, city: `C${i}`, value: i }));
+
+    const result = validateRenderCost(
+      context({
+        xFields: [measure('value')],
+        queryResult: { columns: [], rows, row_count: rows.length },
+      }),
+      { rowFacetFields: [regionField, cityField], colFacetFields: [] },
+      null,
+    );
+
+    expect(result.rowFacetCount).toBe(30);
+    expect(result.colFacetCount).toBe(1);
+    expect(result.isValid).toBe(true);
+  });
 });
 
 describe('isWithinAcceptedRenderCost', () => {

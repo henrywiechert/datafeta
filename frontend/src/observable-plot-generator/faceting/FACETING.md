@@ -85,7 +85,7 @@ planFacets(context) → FacetPlan | null
 validateFacetCounts(context, plan) → FacetValidationResult
 ```
 
-- Limit: 500 facets per direction (`FACET_LIMIT`)
+- Limit: 500 facets per direction (`FACET_LIMIT`), counted as observed value combinations
 - Returns which direction(s) exceed limits
 - Used by UI to show `FacetLimitDialog`
 
@@ -112,7 +112,7 @@ coordinateFacetedGrid(config) → PlotResult
 ```
 
 Responsibilities:
-- Build facet combinations (Cartesian product of row × column values)
+- Build facet combinations per axis (only value combinations present in the data, see below)
 - Compute shared domains (ensuring consistent scales)
 - Handle independent domains per row/column if configured
 - Loop through all cells, filter data, call `CellGenerator`
@@ -181,7 +181,7 @@ computeFacetLabels(rowFields, colFields, ...) → FacetLabels
 |----------|---------|
 | `detectBarChartConfiguration()` | Detect bar/tick strip and category axis |
 | `filterRowsByFacets()` | Filter data for a specific facet cell |
-| `buildFacetCombos()` | Build Cartesian product of facet values |
+| `buildObservedFacetCombos()` | Build facet value combinations present in the data |
 | `uniqueValuesForField()` | Get sorted unique values for a field |
 
 ---
@@ -207,6 +207,26 @@ coordinateFacetedGrid({
   cellGenerator: barCellGen, // or cartesianCellGen
 });
 ```
+
+---
+
+## Nested (Sparse) Facet Combinations
+
+With multiple facet fields on one axis (e.g. rows: Region › City), each axis
+lists only the value combinations that occur in the query result, not the
+Cartesian product of all values (`buildFacetSpace` → `buildObservedFacetCombos`).
+A city that only exists under `East` therefore gets no row under `West`.
+
+- Ordering is lexicographic by each level's sorted unique values, so a fully
+  populated facet space renders exactly as a Cartesian product would.
+- Every remaining facet row and column contains data in at least one cell.
+  Individual cells can still be empty when a row combination and a column
+  combination both exist but never together (the grid stays aligned).
+- Hierarchical headers use `rowsOrderedValueTuples` / `colsOrderedValueTuples`
+  to merge spans, so outer groups can have different numbers of inner values.
+- `validateFacetCounts()` counts the same observed combinations, so the facet
+  limit reflects the grid that is actually rendered.
+- The table chart (`tableGrid.ts`) shares `buildFacetSpace` and behaves the same.
 
 ---
 

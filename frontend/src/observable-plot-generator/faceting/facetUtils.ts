@@ -125,23 +125,36 @@ export function filterRowsByFacets(
   });
 }
 
-export function buildFacetCombos(fields: Field[], valuesLevels: any[][]): any[][] {
+function facetValueKey(value: any): any {
+  return value instanceof Date ? value.getTime() : value;
+}
+
+/**
+ * Builds the facet value combinations that actually occur in the data, so
+ * combinations without any row (e.g. a city under the wrong region) are not
+ * rendered as empty grid rows/columns. Combinations are ordered
+ * lexicographically by each level's position in `valuesLevels`.
+ */
+export function buildObservedFacetCombos(rows: any[], fields: Field[], valuesLevels: any[][]): any[][] {
   if (fields.length === 0) return [];
-  const result: any[][] = [];
-  const helper = (level: number, acc: any[]) => {
-    if (level === fields.length) {
-      result.push(acc.slice());
-      return;
-    }
-    const vals = valuesLevels[level] || [];
-    for (let i = 0; i < vals.length; i++) {
-      acc.push(vals[i]);
-      helper(level + 1, acc);
-      acc.pop();
-    }
-  };
-  helper(0, []);
-  return result;
+  const columns = fields.map((f) => getFieldColumnName(f));
+  const indexByLevel = valuesLevels.map(
+    (values) => new Map<any, number>(values.map((v, i) => [facetValueKey(v), i]))
+  );
+  const seen = new Map<string, number[]>();
+  for (const row of rows) {
+    const indices = columns.map((col, level) => indexByLevel[level].get(facetValueKey(row[col])) ?? -1);
+    const key = indices.join(',');
+    if (!seen.has(key)) seen.set(key, indices);
+  }
+  return Array.from(seen.values())
+    .sort((a, b) => {
+      for (let i = 0; i < a.length; i++) {
+        if (a[i] !== b[i]) return a[i] - b[i];
+      }
+      return 0;
+    })
+    .map((indices) => indices.map((idx, level) => valuesLevels[level][idx]));
 }
 
 /**
