@@ -36,9 +36,13 @@ describe('mapBasemap', () => {
     }
   });
 
-  test('does not draw the topology cut along the antimeridian', () => {
-    const { coordinates } = getBasemapLines(WORLD, null);
-    const seam = coordinates.filter((line) => line.every(([lon]) => Math.abs(Math.abs(lon) - 180) < 1e-6));
-    expect(seam).toHaveLength(0);
+  test.each([
+    ['world', WORLD],
+    ['Chukotka, cut at 180°', [160, 55, 180, 72] as MapViewBounds],
+  ])('does not draw the topology cut along the antimeridian: %s', (_name, view) => {
+    const onSeam = ([lon]: number[]) => Math.abs(Math.abs(lon) - 180) < 1e-6;
+    const seamSegments = getBasemapLines(view, null).coordinates
+      .flatMap((line) => line.slice(1).filter((point, i) => onSeam(point) && onSeam(line[i])));
+    expect(seamSegments).toHaveLength(0);
   });
 });

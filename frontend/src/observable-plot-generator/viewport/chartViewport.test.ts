@@ -65,18 +65,16 @@ describe('applyChartViewport', () => {
     expect(getViewportAxes(p.options)?.y?.bounds).toEqual({ min: 5, max: 9 });
   });
 
-  test('geo axes get bounds and natural range, but no scale domain', () => {
+  test('geo axes get bounds, but no scale domain', () => {
     const options: any = { projection: { type: 'mercator', domain: { type: 'Sphere' } } };
     const geo = {
-      rendered: { min: -180, max: 180 },
-      home: { min: -20, max: 20 },
-      svgRange: () => [0, 100] as [number, number],
+      drawn: () => ({ min: -180, max: 180 }),
+      home: () => ({ min: -20, max: 20 }),
     };
     declareViewportAxis(options, 'x', { column: 'lon@map', extent: [-180, 180], geo });
     applyChartViewport([{ options }], { 'lon@map': { min: -10, max: 10 } });
 
     expect(getViewportAxes(options)?.x?.bounds).toEqual({ min: -180, max: 180 });
-    expect(getViewportAxes(options)?.x?.natural).toEqual({ min: -20, max: 20 });
     expect(options.x).toBeUndefined();
     expect(options.projection.domain).toEqual({ type: 'Sphere' });
   });

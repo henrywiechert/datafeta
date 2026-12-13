@@ -16,14 +16,16 @@ import { hoistPlotStyles } from './hoistPlotStyles';
 import { PREVIEW_LAYER_ATTR } from './ChartGrid/viewport/previewLayer';
 import { attachCrosshairSync, CrosshairSyncContext } from './crosshairSync';
 import type { CrosshairSpec } from '../../observable-plot-generator/overlays/types';
-import { fitMapDimensions } from '../../utils/mapUtils';
 
 interface ObservablePlotProps {
   options: Plot.PlotOptions & {
     __customTooltip?: CustomTooltipConfig;
     __crosshair?: CrosshairSpec;
-    /** height÷width; map charts use this to fill their cell without distortion */
-    __mapAspectRatio?: number;
+    /**
+     * Options that depend on the final plot size, merged in before drawing
+     * (a map fits its projection and basemap to the frame).
+     */
+    __forFrame?: (width: number, height: number) => Partial<Plot.PlotOptions>;
   };
   plotId?: string; // Unique ID for tracking rendering
   onRenderComplete?: (plotId: string) => void; // Callback when rendering is done
@@ -67,8 +69,6 @@ const ObservablePlot: React.FC<ObservablePlotProps> = ({
   const cleanupFunctionsRef = useRef<Array<() => void>>([]);
   const crosshairSync = useContext(CrosshairSyncContext);
 
-  const mapAspectRatio = options.__mapAspectRatio;
-
   useEffect(() => {
     if (!containerRef.current || !layerRef.current) return;
     if (behindFullscreen) return;
@@ -85,18 +85,8 @@ const ObservablePlot: React.FC<ObservablePlotProps> = ({
       if (rect.width > 0 || rect.height > 0) return;
     }
 
-    let finalWidth: number;
-    let finalHeight: number;
-    if (mapAspectRatio != null && observedWidth > 0 && observedHeight > 0) {
-      ({ width: finalWidth, height: finalHeight } = fitMapDimensions(
-        observedWidth,
-        observedHeight,
-        mapAspectRatio,
-      ));
-    } else {
-      finalWidth = options.width !== undefined ? options.width : (observedWidth > 0 ? observedWidth : 400);
-      finalHeight = options.height !== undefined ? options.height : (observedHeight > 0 ? observedHeight : 300);
-    }
+    const finalWidth = options.width !== undefined ? options.width : (observedWidth > 0 ? observedWidth : 400);
+    const finalHeight = options.height !== undefined ? options.height : (observedHeight > 0 ? observedHeight : 300);
 
     // Debug logging disabled for performance with large faceted grids
 
@@ -113,6 +103,7 @@ const ObservablePlot: React.FC<ObservablePlotProps> = ({
       // CRITICAL: Spread options to ensure Observable Plot doesn't use cached results
       const newOptions = {
         ...options,
+        ...options.__forFrame?.(finalWidth, finalHeight),
         width: finalWidth,
         height: finalHeight,
         // Avoid clipping of tooltips beyond the plot frame
@@ -197,25 +188,12 @@ const ObservablePlot: React.FC<ObservablePlotProps> = ({
       cleanupFunctionsRef.current.forEach(cleanup => cleanup());
       cleanupFunctionsRef.current = [];
     };
-  }, [options, dimensions, mapAspectRatio, showTooltip, hideTooltip, updatePosition, pinTooltip, unpinTooltip, pinnedRef, onRenderComplete, plotId, onPlotReady, crosshairSync, referenceWidth, referenceHeight, behindFullscreen]);
+  }, [options, dimensions, showTooltip, hideTooltip, updatePosition, pinTooltip, unpinTooltip, pinnedRef, onRenderComplete, plotId, onPlotReady, crosshairSync, referenceWidth, referenceHeight, behindFullscreen]);
 
   return (
     <>
-      <div
-        ref={containerRef}
-        style={{
-          width: '100%',
-          height: '100%',
-          ...(mapAspectRatio != null
-            ? { display: 'flex', alignItems: 'center', justifyContent: 'center' }
-            : {}),
-        }}
-      >
-        <div
-          ref={layerRef}
-          {...{ [PREVIEW_LAYER_ATTR]: '' }}
-          style={mapAspectRatio == null ? { width: '100%', height: '100%' } : undefined}
-        />
+      <div ref={containerRef} style={{ width: '100%', height: '100%' }}>
+        <div ref={layerRef} {...{ [PREVIEW_LAYER_ATTR]: '' }} style={{ width: '100%', height: '100%' }} />
       </div>
       {/* Render tooltip using portal - to fullscreen element if in fullscreen, otherwise to body */}
       {portalTarget && ReactDOM.createPortal(

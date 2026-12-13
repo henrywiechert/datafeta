@@ -347,12 +347,12 @@ describe('map (geo) viewport axes', () => {
     declareViewportAxis(options, 'x', {
       column: 'lon@map',
       extent: [-180, 180],
-      geo: { rendered: { min: -180, max: 180 }, home: { min: -180, max: 180 }, svgRange: (width) => [0, width] },
+      geo: { drawn: () => ({ min: -180, max: 180 }), home: () => ({ min: -180, max: 180 }) },
     });
     declareViewportAxis(options, 'y', {
       column: 'lat@map',
       extent: [-90, 90],
-      geo: { rendered: { min: -90, max: 90 }, home: { min: -90, max: 90 }, svgRange: (_width, height) => [height, 0] },
+      geo: { drawn: () => ({ min: -90, max: 90 }), home: () => ({ min: -90, max: 90 }) },
     });
     applyChartViewport([{ options }], {});
     return options;
@@ -363,6 +363,56 @@ describe('map (geo) viewport axes', () => {
     const independent = { x: true, y: true };
     expect(resolveCellViewportAxes(options, independent).map((a) => a.column)).toEqual(['lon@map', 'lat@map']);
     expect(lockedViewportAxes(options, independent)).toEqual([]);
+  });
+
+  test('alt+wheel zooms both axes together and stops when one reaches the world', () => {
+    const controller = createViewportController(50);
+    const plot = makePlotElement();
+    (plot as any).scale = () => undefined;
+    // A 200x100 frame showing [-10, 10] x [-5, 5] at home: aspect 0.5, like the frame.
+    const options: any = { projection: { type: 'mercator' } };
+    declareViewportAxis(options, 'x', {
+      column: 'lon@map',
+      extent: [-180, 180],
+      geo: { drawn: () => ({ min: -10, max: 10 }), home: () => ({ min: -10, max: 10 }) },
+    });
+    declareViewportAxis(options, 'y', {
+      column: 'lat@map',
+      extent: [-180, 180],
+      geo: { drawn: () => ({ min: -5, max: 5 }), home: () => ({ min: -5, max: 5 }) },
+    });
+    applyChartViewport([{ options }], {});
+    function MapHarness() {
+      const ref = useRef<HTMLDivElement>(null);
+      useViewportGestures({ wrapperRef: ref, options, getPlotElement: () => plot, controller });
+      return (
+        <div ref={ref} data-testid="map-cell">
+          <div ref={(el) => { if (el && !el.contains(plot)) el.appendChild(plot); }} />
+        </div>
+      );
+    }
+    const { getByTestId } = render(<MapHarness />);
+    act(() => { getByTestId('map-cell').dispatchEvent(new (window as any).PointerEvent('pointerenter')); });
+    holdAlt();
+
+    const zoomOut = () => act(() => {
+      plot.dispatchEvent(new WheelEvent('wheel', { deltaY: 400, altKey: true, clientX: 160, clientY: 20, bubbles: true, cancelable: true }));
+      controller.flush();
+    });
+    const aspect = () => {
+      const x = controller.get('lon@map')!;
+      const y = controller.get('lat@map')!;
+      return (y.max - y.min) / (x.max - x.min);
+    };
+    zoomOut();
+    expect(aspect()).toBeCloseTo(0.5, 9);
+    for (let i = 0; i < 10; i += 1) zoomOut();
+    expect(controller.get('lon@map')).toEqual({ min: -180, max: 180 });
+    expect(aspect()).toBeCloseTo(0.5, 9);
+    const settled = controller.get('lat@map');
+    zoomOut();
+    expect(controller.get('lon@map')).toEqual({ min: -180, max: 180 });
+    expect(controller.get('lat@map')).toEqual(settled);
   });
 
   test('drag pans the cell keys through the supplied svg range', () => {

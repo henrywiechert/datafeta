@@ -71,6 +71,11 @@ export interface CellViewportAxis {
   temporal: boolean;
   /** Domain the axis shows without a viewport. */
   natural: ViewportRange;
+  /**
+   * Zooms together with the cell's other locked axes so the view keeps the
+   * frame's aspect ratio (a map); see lockedZoomFactor, zoomLocked, panLocked.
+   */
+  lockAspect?: boolean;
 }
 
 function applyPatch(base: ChartViewport, patch: ViewportPatch): ChartViewport {

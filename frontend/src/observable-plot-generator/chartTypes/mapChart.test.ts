@@ -36,45 +36,57 @@ const baseInput = () => ({
   color: COLOR,
 });
 
-describe('buildMapOptions', () => {
-  test('uses a Mercator projection with geo outline and dot marks for valid coordinates', () => {
-    const opts = buildMapOptions(baseInput());
+const forFrame = (opts: any, width: number, height: number) => opts.__forFrame(width, height);
+const domainCorners = (projection: any) => projection.domain.geometry.coordinates;
 
-    expect((opts.projection as any)?.type).toBe('mercator');
-    expect((opts.projection as any)?.domain?.geometry?.type).toBe('MultiPoint');
+describe('buildMapOptions', () => {
+  test('a Mercator map with data marks, and basemap and city names fitted to the frame', () => {
+    const opts: any = buildMapOptions(baseInput());
+
+    expect(opts.projection.type).toBe('mercator');
     expect(opts.margin).toBe(0);
-    const marks = opts.marks as any[];
-    expect(marks.map((m) => m.type)).toEqual(['geo', 'text', 'dot']);
-    expect(marks[0].data.type).toBe('MultiLineString');
-    expect(marks[1].data.map((c: { name: string }) => c.name)).toContain('New York');
-    expect(marks[1].opts.pointerEvents).toBe('none');
-    expect(marks[2].data).toHaveLength(SAMPLE_ROWS.length);
-    expect(opts.caption).toBeUndefined();
-    expect((opts as any).__mapAspectRatio).toBeGreaterThan(0);
-    expect((opts as any).__hideExternalAxes).toBe(true);
+    expect(opts.marks.map((m: any) => m.type)).toEqual(['dot']);
+    expect(opts.marks[0].data).toHaveLength(SAMPLE_ROWS.length);
+    expect(opts.__hideExternalAxes).toBe(true);
+
+    const framed = forFrame(opts, 800, 600);
+    expect(framed.projection.type).toBe('mercator');
+    expect(framed.marks.map((m: any) => m.type)).toEqual(['geo', 'text', 'dot']);
+    expect(framed.marks[0].data.type).toBe('MultiLineString');
+    expect(framed.marks[1].data.map((c: { name: string }) => c.name)).toContain('Los Angeles');
+    expect(framed.marks[1].opts.pointerEvents).toBe('none');
+    expect(framed.marks[2]).toBe(opts.marks[0]);
+  });
+
+  test('the frame domain is the view widened to the frame aspect ratio', () => {
+    const opts: any = buildMapOptions(baseInput());
+    const [[lonMin, latMin], , [lonMax, latMax]] = domainCorners(opts.projection);
+
+    for (const [width, height] of [[1200, 400], [400, 1200]]) {
+      const [[fx0, fy0], , [fx1, fy1]] = domainCorners(forFrame(opts, width, height).projection);
+      const aspect = (latitudeToMapY(fy1) - latitudeToMapY(fy0)) / (fx1 - fx0);
+      expect(aspect).toBeCloseTo(height / width, 9);
+      expect(fx0).toBeLessThanOrEqual(lonMin + 1e-9);
+      expect(fx1).toBeGreaterThanOrEqual(lonMax - 1e-9);
+      expect(fy0).toBeLessThanOrEqual(latMin + 1e-9);
+      expect(fy1).toBeGreaterThanOrEqual(latMax - 1e-9);
+    }
   });
 
   test('declares geo viewport axes in map space, keyed per cell, bounded by the world', () => {
-    const opts = buildMapOptions({ ...baseInput(), plotId: 'map-r0-c1' });
+    const opts: any = buildMapOptions({ ...baseInput(), plotId: 'map-r0-c1' });
     const axes = getViewportAxes(opts)!;
-    const coords = (opts.projection as any).domain.geometry.coordinates;
-    const [lonMin, latMin] = coords[0];
-    const [lonMax, latMax] = coords[2];
+    const [[fx0, fy0], , [fx1, fy1]] = domainCorners(forFrame(opts, 800, 600).projection);
 
     expect(axes.x).toMatchObject({ column: 'longitude@map-r0-c1', extent: [-180, 180] });
     expect(axes.y).toMatchObject({ column: 'latitude@map-r0-c1', extent: [-180, 180] });
-    expect(axes.x!.geo!.home).toEqual({ min: lonMin, max: lonMax });
-    expect(axes.y!.geo!.home).toEqual({ min: latitudeToMapY(latMin), max: latitudeToMapY(latMax) });
-    expect(axes.x!.geo!.rendered).toEqual(axes.x!.geo!.home);
-  });
-
-  test('the axis ranges are exact: the view fills the frame it is fitted to', () => {
-    const opts = buildMapOptions(baseInput());
-    const geo = getViewportAxes(opts)!.x!.geo!;
-    const aspect = (opts as any).__mapAspectRatio;
-    const [x0, x1] = geo.svgRange(800, 800 * aspect)!;
-    expect(x0).toBeCloseTo(0, 6);
-    expect(x1).toBeCloseTo(800, 6);
+    // What the frame shows end to end, in map space.
+    expect(axes.x!.geo!.drawn(800, 600)).toEqual({ min: expect.closeTo(fx0, 9), max: expect.closeTo(fx1, 9) });
+    expect(axes.y!.geo!.drawn(800, 600)).toEqual({
+      min: expect.closeTo(latitudeToMapY(fy0), 9),
+      max: expect.closeTo(latitudeToMapY(fy1), 9),
+    });
+    expect(axes.x!.geo!.home(800, 600)).toEqual(axes.x!.geo!.drawn(800, 600));
   });
 
   test('shows message when no valid coordinates remain', () => {
@@ -91,13 +103,13 @@ describe('buildMapOptions', () => {
       ...baseInput(),
       data: [...SAMPLE_ROWS, { longitude: 0, latitude: 89, city: 'Pole' }],
     });
-    expect((opts.marks as any[])[2].data).toHaveLength(SAMPLE_ROWS.length);
+    expect((opts.marks as any[])[0].data).toHaveLength(SAMPLE_ROWS.length);
   });
 
-  test('the cell viewport narrows the projection domain and keeps the home aspect ratio', () => {
+  test('the cell viewport sets the view; home stays the data fit', () => {
     const base = { ...baseInput(), plotId: 'map-r0-c0' };
-    const home = buildMapOptions(base);
-    const opts = buildMapOptions({
+    const home: any = buildMapOptions(base);
+    const opts: any = buildMapOptions({
       ...base,
       chartViewport: {
         'longitude@map-r0-c0': { min: -80, max: -70 },
@@ -105,31 +117,11 @@ describe('buildMapOptions', () => {
       },
     });
 
-    const coords = (opts.projection as any)?.domain?.geometry?.coordinates;
-    expect(coords[0][0]).toBeCloseTo(-80, 6);
-    expect(coords[0][1]).toBeCloseTo(38, 6);
-    expect(coords[2][0]).toBeCloseTo(-70, 6);
-    expect(coords[2][1]).toBeCloseTo(42, 6);
-    expect((opts as any).__mapAspectRatio).toBe((home as any).__mapAspectRatio);
-    expect(getViewportAxes(opts)!.x!.geo!.rendered).toEqual({ min: -80, max: -70 });
-    expect(getViewportAxes(opts)!.x!.geo!.home).toEqual(getViewportAxes(home)!.x!.geo!.home);
-  });
-
-  test('can zoom out beyond the data, up to the world', () => {
-    const opts = buildMapOptions({
-      ...baseInput(),
-      plotId: 'map-r0-c0',
-      chartViewport: {
-        'longitude@map-r0-c1': { min: -6, max: 2 },
-        'longitude@map-r0-c0': { min: -400, max: 400 },
-        'latitude@map-r0-c0': { min: -400, max: 400 },
-      },
-    });
-    const coords = (opts.projection as any)?.domain?.geometry?.coordinates;
-    expect(coords[0][0]).toBe(-180);
-    expect(coords[2][0]).toBe(180);
-    expect(coords[0][1]).toBeCloseTo(-85.0511, 3);
-    expect(coords[2][1]).toBeCloseTo(85.0511, 3);
+    const [[x0, y0], , [x1, y1]] = domainCorners(opts.projection);
+    expect([x0, y0, x1, y1]).toEqual([-80, expect.closeTo(38, 6), -70, expect.closeTo(42, 6)]);
+    const geo = getViewportAxes(opts)!.x!.geo!;
+    expect(geo.drawn(800, 600).min).toBeGreaterThan(-81);
+    expect(geo.home(800, 600)).toEqual(getViewportAxes(home)!.x!.geo!.home(800, 600));
   });
 
   test('ignores viewport entries of other cells', () => {
@@ -142,21 +134,28 @@ describe('buildMapOptions', () => {
     expect((opts.projection as any).domain).toEqual((home.projection as any).domain);
   });
 
-  test('draws only the basemap lines that can reach the visible region', () => {
-    const worldRows = [
-      { longitude: -170, latitude: -60 },
-      { longitude: 170, latitude: 70 },
-    ];
-    const opts = buildMapOptions({
+  test('a frame wider than the world is cut to it', () => {
+    const opts: any = buildMapOptions({
       ...baseInput(),
-      data: worldRows,
-      plotId: 'map-r0-c0',
+      plotId: 'map',
+      chartViewport: { 'longitude@map': { min: -180, max: 180 }, 'latitude@map': { min: -60, max: 60 } },
+    });
+    const [[x0, y0], , [x1, y1]] = domainCorners(forFrame(opts, 400, 1200).projection);
+    expect([x0, x1]).toEqual([-180, 180]);
+    expect(y0).toBeCloseTo(-85.0511, 3);
+    expect(y1).toBeCloseTo(85.0511, 3);
+  });
+
+  test('draws only the basemap lines that can reach the frame', () => {
+    const opts: any = buildMapOptions({
+      ...baseInput(),
+      plotId: 'map',
       chartViewport: {
-        'longitude@map-r0-c0': { min: -10, max: 30 },
-        'latitude@map-r0-c0': { min: latitudeToMapY(35), max: latitudeToMapY(60) },
+        'longitude@map': { min: -10, max: 30 },
+        'latitude@map': { min: latitudeToMapY(35), max: latitudeToMapY(60) },
       },
     });
-    const drawn = (opts.marks as any[])[0].data.coordinates.length;
+    const drawn = forFrame(opts, 800, 600).marks[0].data.coordinates.length;
     const all = getBasemapLines([-10, 35, 30, 60], null).coordinates.length;
     expect(drawn).toBeGreaterThan(0);
     expect(drawn).toBeLessThan(all / 4);
@@ -202,14 +201,11 @@ describe('generateMapGrid', () => {
       },
     } as ChartGenerationContext;
     const result = generateMapGrid(context);
-    const coords = (result.plots[0].options as any).projection.domain.geometry.coordinates;
-    expect(coords[0][0]).toBeCloseTo(-6, 6);
-    expect(coords[0][1]).toBeCloseTo(50, 6);
-    expect(coords[2][0]).toBeCloseTo(2, 6);
-    expect(coords[2][1]).toBeCloseTo(58, 6);
+    const [[x0, y0], , [x1, y1]] = domainCorners((result.plots[0].options as any).projection);
+    expect([x0, y0, x1, y1]).toEqual([-6, expect.closeTo(50, 6), 2, expect.closeTo(58, 6)]);
   });
 
-  test('applyChartViewport fills geo bounds and home but leaves the projection domain alone', () => {
+  test('applyChartViewport fills geo bounds but leaves the projection domain alone', () => {
     const context = {
       xFields: [contDim('longitude')],
       yFields: [contDim('latitude')],
@@ -222,9 +218,7 @@ describe('generateMapGrid', () => {
     const domainBefore = JSON.stringify(options.projection.domain);
     applyChartViewport(result.plots, { 'longitude@map': { min: -6, max: 2 } });
 
-    const x = getViewportAxes(options)?.x;
-    expect(x?.bounds).toEqual({ min: -180, max: 180 });
-    expect(x?.natural).toEqual(x?.geo?.home);
+    expect(getViewportAxes(options)?.x?.bounds).toEqual({ min: -180, max: 180 });
     expect(JSON.stringify(options.projection.domain)).toBe(domainBefore);
     expect(options.x).toBeUndefined();
   });

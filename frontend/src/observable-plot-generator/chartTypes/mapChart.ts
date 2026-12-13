@@ -5,12 +5,16 @@
  * X = longitude, Y = latitude (WGS84) on a Mercator projection. Uses
  * Observable Plot projection + Plot.geo for outlines and Plot.dot for data marks.
  *
+ * The map fills its cell: the projection, basemap and city names depend on
+ * the frame size, so they are resolved at render (`__forFrame`, called by
+ * ObservablePlot), the view widened to the frame's aspect ratio.
+ *
  * Pan/zoom: each cell declares geo viewport axes under its own keys
  * (`cellViewportKey`), so facets pan independently, and narrows its
  * projection domain to the viewport itself (see viewport/chartViewport).
  */
 import * as Plot from '@observablehq/plot';
-import { ColorChannel, Field } from '../../types';
+import { ColorChannel, Field, MapViewBounds } from '../../types';
 import {
   DEFAULT_CHART_COLOR,
   MAP_MIN_HEIGHT_PX,
@@ -31,11 +35,7 @@ import {
   mapSpaceToGeoBounds,
   pickMapAxisFields,
 } from '../../utils/mapUtils';
-import {
-  computeProjectedAspectRatioForBounds,
-  projectedViewAxisRange,
-  visibleGeoBounds,
-} from '../../utils/mapProjectionFit';
+import { fitViewToFrame } from '../../utils/mapProjectionFit';
 import { getBasemapLines } from '../../utils/mapBasemap';
 import { citiesInView } from '../../utils/mapCities';
 import { applyScatterPointBudget } from './scatterChart';
@@ -80,12 +80,6 @@ function buildMapFacetMessageOptions(message: string = MAP_EMPTY_FACET_MESSAGE):
   } as Plot.PlotOptions;
 }
 
-/** Private metadata attached to map Plot.PlotOptions for layout. */
-export interface MapPlotOptionsMetadata {
-  /** Height÷width of the home view; the cell keeps it while zoomed. */
-  __mapAspectRatio?: number;
-}
-
 export interface MapOptionsInput {
   data: any[];
   lonField: Field;
@@ -108,29 +102,48 @@ export interface MapOptionsInput {
 }
 
 /**
- * The cell's pan/zoom view in map space, clamped to the world; null when it
- * shows its home view. An axis without an entry keeps its home range.
+ * The view the cell asks for, in map space: its pan/zoom viewport, or the home
+ * view. An axis without a usable entry keeps its home range.
  */
 function resolveMapView(
   home: MapSpaceBounds,
   x: ViewportRange | undefined,
   y: ViewportRange | undefined,
-): MapSpaceBounds | null {
-  if (!x && !y) return null;
-  const clamp = (
-    range: ViewportRange | undefined,
-    fallback: [number, number],
-    [min, max]: [number, number],
-  ): [number, number] => {
-    if (!range) return fallback;
-    const a = Math.max(range.min, min);
-    const b = Math.min(range.max, max);
-    return b > a ? [a, b] : fallback;
-  };
-  const [world0, world1, world2, world3] = MAP_WORLD_SPACE_BOUNDS;
-  const [xMin, xMax] = clamp(x, [home[0], home[2]], [world0, world2]);
-  const [yMin, yMax] = clamp(y, [home[1], home[3]], [world1, world3]);
+): MapSpaceBounds {
+  const pick = (range: ViewportRange | undefined, fallback: [number, number]): [number, number] =>
+    range && Number.isFinite(range.min) && Number.isFinite(range.max) && range.max > range.min
+      ? [range.min, range.max]
+      : fallback;
+  const [xMin, xMax] = pick(x, [home[0], home[2]]);
+  const [yMin, yMax] = pick(y, [home[1], home[3]]);
   return [xMin, yMin, xMax, yMax];
+}
+
+/** Country borders, coasts and city names for the lon/lat region a frame shows. */
+function mapContextMarks(frame: MapViewBounds, outlineOpacity: number): Plot.Markish[] {
+  const marks: Plot.Markish[] = [
+    Plot.geo(getBasemapLines(frame, frame), {
+      stroke: T.textMuted,
+      strokeOpacity: outlineOpacity,
+      fill: 'none',
+    }),
+  ];
+  const cities = citiesInView(frame);
+  if (cities.length > 0) {
+    marks.push(Plot.text(cities, {
+      x: 'lon',
+      y: 'lat',
+      text: 'name',
+      fontSize: 10,
+      fill: T.textMuted,
+      stroke: T.chartPlotBg,
+      strokeWidth: 3,
+      textAnchor: 'middle',
+      dy: -6,
+      pointerEvents: 'none',
+    }));
+  }
+  return marks;
 }
 
 export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
@@ -166,16 +179,11 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
   }
 
   const budgeted = applyScatterPointBudget(clean, colorField);
-  const homeBounds = bounds;
-  const homeSpace = geoBoundsToMapSpace(homeBounds);
+  const homeSpace = geoBoundsToMapSpace(bounds);
   // The lat viewport key holds Mercator y, not degrees, so pan/zoom is linear on screen.
   const lonKey = cellViewportKey(lonColumn, plotId);
   const latKey = cellViewportKey(latColumn, plotId);
   const viewSpace = resolveMapView(homeSpace, chartViewport?.[lonKey], chartViewport?.[latKey]);
-  const renderedView = viewSpace ? mapSpaceToGeoBounds(viewSpace) : homeBounds;
-  const projectionDomain = boundsToProjectionDomain(renderedView);
-  const mapAspectRatio = computeProjectedAspectRatioForBounds(homeBounds);
-  const basemap = getBasemapLines(renderedView, visibleGeoBounds(renderedView, mapAspectRatio));
 
   const dotConfig: any = {
     x: lonColumn,
@@ -245,38 +253,27 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
     dotConfig.strokeWidth = 1.5;
   }
 
-  const cities = citiesInView(renderedView);
-  const marks: Plot.PlotOptions['marks'] = [
-    Plot.geo(basemap, {
-      stroke: T.textMuted,
-      strokeOpacity: outlineOpacity,
-      fill: 'none',
-    }),
-  ];
-  if (cities.length > 0) {
-    marks.push(Plot.text(cities, {
-      x: 'lon',
-      y: 'lat',
-      text: 'name',
-      fontSize: 10,
-      fill: T.textMuted,
-      stroke: T.chartPlotBg,
-      strokeWidth: 3,
-      textAnchor: 'middle',
-      dy: -6,
-      pointerEvents: 'none',
-    }));
+  const dataMarks: Plot.Markish[] = [Plot.dot(budgeted, dotConfig)];
+  if (shapeField || hasManualShapeOverride) {
+    // Invisible filled dots, so hollow symbols still catch the pointer.
+    const hoverR = typeof dotConfig.r === 'function' ? defaultDotRadius : (dotConfig.r || defaultDotRadius);
+    dataMarks.push(
+      Plot.dot(budgeted, {
+        x: lonColumn,
+        y: latColumn,
+        r: hoverR,
+        fill: 'transparent',
+        stroke: 'transparent',
+      }),
+    );
   }
-  marks.push(Plot.dot(budgeted, dotConfig));
 
   const plotOptions: Plot.PlotOptions = {
-    // No margin: the cell geometry in mapProjectionFit assumes the projection fills the frame.
+    // No margin: the projection fills the frame (see fitViewToFrame).
     margin: 0,
-    projection: {
-      type: DEFAULT_PROJECTION,
-      domain: projectionDomain,
-    },
-    marks,
+    // Until __forFrame fits it to the frame size: the view alone, no basemap.
+    projection: { type: DEFAULT_PROJECTION, domain: boundsToProjectionDomain(mapSpaceToGeoBounds(viewSpace)) },
+    marks: dataMarks,
     r: { type: 'identity' } as any,
   };
 
@@ -299,19 +296,21 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
     }
   }
 
-  (plotOptions as MapPlotOptionsMetadata).__mapAspectRatio = mapAspectRatio;
   (plotOptions as any).__hideExternalAxes = true;
-
-  const renderedSpace = geoBoundsToMapSpace(renderedView);
-  const geoAxis = (axis: 'x' | 'y') => {
-    const i = axis === 'x' ? 0 : 1;
+  (plotOptions as any).__forFrame = (width: number, height: number): Partial<Plot.PlotOptions> => {
+    const frame = mapSpaceToGeoBounds(fitViewToFrame(viewSpace, height / width));
     return {
-      rendered: { min: renderedSpace[i], max: renderedSpace[i + 2] },
-      home: { min: homeSpace[i], max: homeSpace[i + 2] },
-      svgRange: (width: number, height: number) =>
-        projectedViewAxisRange(renderedView, axis, width, height),
+      projection: { type: DEFAULT_PROJECTION, domain: boundsToProjectionDomain(frame) },
+      marks: [...mapContextMarks(frame, outlineOpacity), ...dataMarks],
     };
   };
+
+  const axisRange = (region: MapSpaceBounds, axis: 'x' | 'y'): ViewportRange =>
+    axis === 'x' ? { min: region[0], max: region[2] } : { min: region[1], max: region[3] };
+  const geoAxis = (axis: 'x' | 'y') => ({
+    drawn: (width: number, height: number) => axisRange(fitViewToFrame(viewSpace, height / width), axis),
+    home: (width: number, height: number) => axisRange(fitViewToFrame(homeSpace, height / width), axis),
+  });
   const [worldX0, worldY0, worldX1, worldY1] = MAP_WORLD_SPACE_BOUNDS;
   declareViewportAxis(plotOptions, 'x', { column: lonKey, extent: [worldX0, worldX1], geo: geoAxis('x') });
   declareViewportAxis(plotOptions, 'y', { column: latKey, extent: [worldY0, worldY1], geo: geoAxis('y') });
@@ -332,19 +331,6 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
       [shapeField || undefined],
     ),
   };
-
-  if (shapeField || hasManualShapeOverride) {
-    const hoverR = typeof dotConfig.r === 'function' ? defaultDotRadius : (dotConfig.r || defaultDotRadius);
-    (plotOptions.marks as any[]).push(
-      Plot.dot(budgeted, {
-        x: lonColumn,
-        y: latColumn,
-        r: hoverR,
-        fill: 'transparent',
-        stroke: 'transparent',
-      }),
-    );
-  }
 
   return plotOptions;
 }

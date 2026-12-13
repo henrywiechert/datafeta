@@ -15,7 +15,8 @@
  *   (`getViewportAxes`) to know which axes are pannable and how far.
  * - Maps declare `geo` axes under per-cell keys (`cellViewportKey`), so each
  *   facet pans on its own, and set their projection domain from the viewport
- *   themselves; `applyChartViewport` only fills in their bounds.
+ *   themselves; `applyChartViewport` only fills in their bounds. Their axes
+ *   zoom together (`lockAspect`) so the view keeps the frame's aspect ratio.
  */
 import type * as Plot from '@observablehq/plot';
 import { epochUnitToPreciseDate } from '../../datetime/datetimeDisplayFormat';
@@ -45,17 +46,16 @@ export interface ViewportAxisInfo {
   /** The axis domain before the viewport was applied; set by applyChartViewport. */
   natural?: ViewportRange;
   /**
-   * Axis of a projected map (longitude on x, latitude on y). The chart applies
-   * the viewport to its projection itself, and since a projection has no x/y
-   * scale, it also supplies the geometry the gestures and the preview need.
+   * Axis of a map (longitude on x, Mercator y of the latitude on y). The map
+   * fills its frame and applies the viewport to its projection itself. A
+   * projection has no x/y scale, so these give the range a width×height frame
+   * shows; the frame spans it end to end.
    */
   geo?: {
-    /** Range this plot was rendered with. */
-    rendered: ViewportRange;
-    /** Range the cell shows when reset; the axis's `natural` range, since there is no scale domain. */
-    home: ViewportRange;
-    /** SVG units [start, end] of `rendered` along the axis, on a width×height plot. */
-    svgRange(width: number, height: number): [number, number] | null;
+    /** For the view this plot was drawn with. */
+    drawn(width: number, height: number): ViewportRange;
+    /** For the home view, which a reset returns to; the axis's natural range. */
+    home(width: number, height: number): ViewportRange;
   };
 }
 
@@ -167,10 +167,9 @@ export function applyChartViewport(
       info.temporal = temporal;
       const natural = domainExtent((plot.options as any)[axis]?.domain);
       info.natural = natural ? { min: natural[0], max: natural[1] } : bounds;
-      if (info.geo) {
-        info.natural = info.geo.home;
-        continue;
-      }
+      // Maps set their projection from the viewport themselves; their natural
+      // range depends on the frame (geo.home).
+      if (info.geo) continue;
 
       const range = viewport?.[info.column];
       if (!range) continue;

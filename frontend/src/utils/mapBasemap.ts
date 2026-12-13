@@ -32,6 +32,24 @@ interface LineChunk {
 
 const chunksByDetail: Partial<Record<BasemapDetail, LineChunk[]>> = {};
 
+const onAntimeridian = ([lon]: Position) => Math.abs(Math.abs(lon) - 180) < ANTIMERIDIAN_EPS;
+
+/** Pieces of a line between its antimeridian segments, where the topology cuts shapes at ±180°: not borders. */
+function splitAtAntimeridian(line: Position[]): Position[][] {
+  const pieces: Position[][] = [];
+  let piece: Position[] = [line[0]];
+  for (let i = 1; i < line.length; i += 1) {
+    if (onAntimeridian(line[i - 1]) && onAntimeridian(line[i])) {
+      if (piece.length > 1) pieces.push(piece);
+      piece = [line[i]];
+    } else {
+      piece.push(line[i]);
+    }
+  }
+  if (piece.length > 1) pieces.push(piece);
+  return pieces;
+}
+
 function chunkLine(line: Position[], out: LineChunk[]): void {
   const step = CHUNK_POINTS - 1;
   for (let start = 0; start < line.length - 1; start += step) {
@@ -40,16 +58,12 @@ function chunkLine(line: Position[], out: LineChunk[]): void {
     let latMin = Infinity;
     let lonMax = -Infinity;
     let latMax = -Infinity;
-    let onAntimeridian = true;
     for (const [lon, lat] of coordinates) {
       lonMin = Math.min(lonMin, lon);
       lonMax = Math.max(lonMax, lon);
       latMin = Math.min(latMin, lat);
       latMax = Math.max(latMax, lat);
-      if (Math.abs(Math.abs(lon) - 180) > ANTIMERIDIAN_EPS) onAntimeridian = false;
     }
-    // The cut where the topology splits shapes at ±180° is not a border.
-    if (onAntimeridian) continue;
     out.push({ bounds: [lonMin, latMin, lonMax, latMax], coordinates });
   }
 }
@@ -60,7 +74,9 @@ function getChunks(detail: BasemapDetail): LineChunk[] {
     const topology = (detail === '50m' ? countries50m : countries110m) as unknown as Topology;
     const lines = mesh(topology, topology.objects.countries as GeometryObject) as MultiLineString;
     chunks = [];
-    for (const line of lines.coordinates) chunkLine(line as Position[], chunks);
+    for (const line of lines.coordinates) {
+      for (const piece of splitAtAntimeridian(line as Position[])) chunkLine(piece, chunks);
+    }
     chunksByDetail[detail] = chunks;
   }
   return chunks;
@@ -73,8 +89,8 @@ export function pickBasemapDetail(view: MapViewBounds): BasemapDetail {
 
 /**
  * Country borders and coastlines for a map showing `view`. The view picks the
- * detail level; `visible`, the lon/lat region the plot frame can actually show
- * (see visibleGeoBounds), culls lines. Pass `visible = null` to keep every line.
+ * detail level; lines that cannot reach the lon/lat region `visible` are
+ * culled. Pass `visible = null` to keep every line.
  */
 export function getBasemapLines(view: MapViewBounds, visible: MapViewBounds | null): MultiLineString {
   const chunks = getChunks(pickBasemapDetail(view));

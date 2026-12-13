@@ -134,23 +134,21 @@ describe('axisFrame', () => {
     expect(frame.toSvg(150, 0)).toBe(50);
   });
 
-  test('falls back to the range a geo axis supplies when the plot has no scale', () => {
+  test('a geo axis without a scale spans the whole frame', () => {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg') as SVGSVGElement;
     svg.setAttribute('width', '400');
     svg.setAttribute('height', '200');
     document.createElement('div').appendChild(svg);
     (svg as any).scale = () => undefined;
-    const svgRange = jest.fn((width: number, height: number): [number, number] => [width * 0.1, height]);
     const options: any = {};
-    declareViewportAxis(options, 'x', {
-      column: 'lon@map',
-      extent: [-180, 180],
-      geo: { rendered: { min: -180, max: 180 }, home: { min: -180, max: 180 }, svgRange },
-    });
+    const geo = { drawn: () => ({ min: -180, max: 180 }), home: () => ({ min: -180, max: 180 }) };
+    declareViewportAxis(options, 'x', { column: 'lon@map', extent: [-180, 180], geo });
+    declareViewportAxis(options, 'y', { column: 'lat@map', extent: [-180, 180], geo });
 
-    const frame = axisFrame(svg, 'x', options)!;
-    expect(svgRange).toHaveBeenCalledWith(400, 200);
-    expect([frame.r0, frame.r1]).toEqual([40, 200]);
+    const x = axisFrame(svg, 'x', options)!;
+    const y = axisFrame(svg, 'y', options)!;
+    expect([x.r0, x.r1]).toEqual([0, 400]);
+    expect([y.r0, y.r1]).toEqual([200, 0]);
     expect(axisFrame(svg, 'x')).toBeNull();
   });
 });

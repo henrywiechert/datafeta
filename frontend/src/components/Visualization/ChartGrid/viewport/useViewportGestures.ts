@@ -21,7 +21,7 @@ import {
   type ViewportRange,
 } from '../../../../observable-plot-generator/viewport/chartViewport';
 import type { CellViewportAxis, ViewportController, ViewportPatch } from './viewportController';
-import { minSpanFor, panBy, zoomAt } from './viewportMath';
+import { lockedZoomFactor, minSpanFor, panBy, panLocked, zoomAt, zoomLocked } from './viewportMath';
 import { previewHostOf } from './previewLayer';
 import { lockedAxisMessage, showLockedAxisHint } from './lockedAxisHint';
 
@@ -124,13 +124,24 @@ export interface IndependentAxes {
   y?: boolean;
 }
 
+/** Size of the rendered plot in SVG units, or null before it has one. */
+export function plotSvgSize(plotElement: Element | undefined): { width: number; height: number } | null {
+  if (!plotElement) return null;
+  const svg = plotElement instanceof SVGSVGElement ? plotElement : plotElement.querySelector('svg');
+  const width = Number(svg?.getAttribute('width'));
+  const height = Number(svg?.getAttribute('height'));
+  return width > 0 && height > 0 ? { width, height } : null;
+}
+
 /**
  * Pannable axes of a cell; axes with independent per-facet domains are
- * excluded, except map axes, which pan per cell anyway.
+ * excluded, except map axes, which pan per cell anyway. A map's natural
+ * (home) range depends on the frame, so it needs the plot's `frame` size.
  */
 export function resolveCellViewportAxes(
   options: Plot.PlotOptions | undefined,
   independentDomains: IndependentAxes | undefined,
+  frame?: { width: number; height: number } | null,
 ): CellViewportAxis[] {
   const axes = getViewportAxes(options);
   if (!axes) return [];
@@ -143,7 +154,8 @@ export function resolveCellViewportAxes(
       column: info.column,
       bounds: info.bounds,
       temporal: !!info.temporal,
-      natural: info.natural ?? info.bounds,
+      natural: info.geo && frame ? info.geo.home(frame.width, frame.height) : (info.natural ?? info.bounds),
+      lockAspect: !!info.geo,
     });
   }
   return out;
@@ -157,6 +169,24 @@ export function lockedViewportAxes(
   const axes = getViewportAxes(options);
   if (!axes) return [];
   return (['x', 'y'] as const).filter((axis) => axes[axis]?.bounds && !axes[axis]?.geo && independentDomains?.[axis]);
+}
+
+/** Zoom factor shared by a cell's aspect-locked axes (see lockedZoomFactor). */
+export function lockedAxesZoomFactor(
+  controller: ViewportController,
+  axes: CellViewportAxis[],
+  factor: number,
+): number {
+  return lockedZoomFactor(
+    axes
+      .filter((axis) => axis.lockAspect)
+      .map((axis) => ({
+        range: currentRange(controller, axis),
+        bounds: axis.bounds,
+        minSpan: minSpanFor(axis.bounds, axis.temporal),
+      })),
+    factor,
+  );
 }
 
 /** Live viewport of the axis; without one the axis shows its natural domain. */
@@ -186,12 +216,11 @@ export function axisFrame(
   if (!plotElement) return null;
   const svg = plotElement instanceof SVGSVGElement ? plotElement : plotElement.querySelector('svg');
   if (!svg) return null;
-  // A projected map has no x/y scale; its viewport declaration supplies the range.
+  // A projected map has no x/y scale; it fills its frame (y runs bottom → top).
   const range = (plotElement as any).scale?.(axis)?.range
-    ?? getViewportAxes(options)?.[axis]?.geo?.svgRange(
-      Number(svg.getAttribute('width')),
-      Number(svg.getAttribute('height')),
-    );
+    ?? (getViewportAxes(options)?.[axis]?.geo
+      ? (axis === 'x' ? [0, Number(svg.getAttribute('width'))] : [Number(svg.getAttribute('height')), 0])
+      : undefined);
   if (!Array.isArray(range) || range.length !== 2 || range[0] === range[1]) return null;
   // Geometry must ignore the live preview's CSS transform (useViewportPreview):
   // getBoundingClientRect() of the svg or its layer would return the
@@ -334,7 +363,11 @@ export function useViewportGestures({
     const wrapper = wrapperRef.current;
     if (!wrapper || !hasAxes) return;
 
-    const resolveAxes = () => resolveCellViewportAxes(latest.current.options, latest.current.independentDomains);
+    const resolveAxes = () => resolveCellViewportAxes(
+      latest.current.options,
+      latest.current.independentDomains,
+      plotSvgSize(latest.current.getPlotElement()),
+    );
     const target = { resolveAxes };
 
     const onWheel = (e: WheelEvent) => {
@@ -362,17 +395,22 @@ export function useViewportGestures({
         dx = 0;
       }
       const patch: ViewportPatch = {};
+      const factor = Math.exp(dy * WHEEL_ZOOM_SPEED);
+      const lockedFactor = lockedAxesZoomFactor(ctrl, axes, factor);
       for (const axis of axes) {
         const frame = axisFrame(plotElement, axis.axis, latest.current.options);
         if (!frame) continue;
         let range: ViewportRange | null = currentRange(ctrl, axis);
         if (dy !== 0) {
           const anchor = valueAt(frame, frame.toSvg(e.clientX, e.clientY), range);
-          range = zoomAt(range, anchor, Math.exp(dy * WHEEL_ZOOM_SPEED), axis.bounds, minSpanFor(axis.bounds, axis.temporal));
+          range = axis.lockAspect
+            ? zoomLocked(range, anchor, lockedFactor, axis.bounds)
+            : zoomAt(range, anchor, factor, axis.bounds, minSpanFor(axis.bounds, axis.temporal));
         }
         if (dx !== 0 && axis.axis === 'x') {
           const base = range ?? axis.bounds;
-          range = panBy(base, -panDelta(frame, dx * frame.scale, base), axis.bounds);
+          const delta = -panDelta(frame, dx * frame.scale, base);
+          range = axis.lockAspect ? panLocked(base, delta, axis.bounds) : panBy(base, delta, axis.bounds);
         }
         patch[axis.column] = range;
       }
@@ -423,7 +461,8 @@ export function useViewportGestures({
       const patch: ViewportPatch = {};
       for (const { axis, frame, start } of s.axes) {
         const clientDelta = axis.axis === 'x' ? e.clientX - s.startX : e.clientY - s.startY;
-        patch[axis.column] = panBy(start, panDelta(frame, clientDelta * frame.scale, start), axis.bounds);
+        const delta = panDelta(frame, clientDelta * frame.scale, start);
+        patch[axis.column] = axis.lockAspect ? panLocked(start, delta, axis.bounds) : panBy(start, delta, axis.bounds);
       }
       // Committed on release (flush below), however long the drag pauses.
       ctrl.set(patch, { holdCommit: true });

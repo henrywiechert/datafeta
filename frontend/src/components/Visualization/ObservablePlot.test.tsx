@@ -82,3 +82,16 @@ describe('ObservablePlot while another element is fullscreen', () => {
     expect(mockPlotCalls).toEqual(['b']);
   });
 });
+
+describe('ObservablePlot frame-dependent options', () => {
+  afterEach(() => cleanup());
+
+  test('merges __forFrame(width, height) into the options it draws', async () => {
+    mockPlotCalls.length = 0;
+    const forFrame = jest.fn(() => ({ marker: 'framed' }));
+    await renderSettled(<ObservablePlot options={{ ...optionsFor('base'), __forFrame: forFrame } as any} />);
+    expect(forFrame).toHaveBeenCalledWith(100, 80);
+    expect(mockPlotCalls).toEqual(['framed']);
+  });
+});
+

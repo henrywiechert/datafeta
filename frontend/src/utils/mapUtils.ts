@@ -40,8 +40,9 @@ export function geoBoundsToMapSpace([lonMin, latMin, lonMax, latMax]: MapViewBou
   return [lonMin, latitudeToMapY(latMin), lonMax, latitudeToMapY(latMax)];
 }
 
+/** Lon/lat bounds of a map-space region, cut to the Mercator world. */
 export function mapSpaceToGeoBounds([xMin, yMin, xMax, yMax]: MapSpaceBounds): MapViewBounds {
-  return [xMin, mapYToLatitude(yMin), xMax, mapYToLatitude(yMax)];
+  return [Math.max(-180, xMin), mapYToLatitude(yMin), Math.min(180, xMax), mapYToLatitude(yMax)];
 }
 
 export function isNumericGeoField(field: Field): boolean {
@@ -200,26 +201,4 @@ export function formatMapPlotId(
 ): string {
   if (!isFaceted) return MAP_SINGLE_PLOT_ID;
   return `${MAP_SINGLE_PLOT_ID}-r${facetPosition.row}-c${facetPosition.col}`;
-}
-
-/** Fit a map plot inside a container while preserving geographic aspect ratio. */
-export function fitMapDimensions(
-  containerWidth: number,
-  containerHeight: number,
-  aspectRatio: number,
-): { width: number; height: number } {
-  if (containerWidth <= 0 || containerHeight <= 0 || aspectRatio <= 0) {
-    return { width: 0, height: 0 };
-  }
-
-  const mapWidthOverHeight = 1 / aspectRatio;
-  const containerAspect = containerWidth / containerHeight;
-
-  if (containerAspect > mapWidthOverHeight) {
-    const height = containerHeight;
-    return { width: Math.round(height * mapWidthOverHeight), height };
-  }
-
-  const width = containerWidth;
-  return { width, height: Math.round(width * aspectRatio) };
 }

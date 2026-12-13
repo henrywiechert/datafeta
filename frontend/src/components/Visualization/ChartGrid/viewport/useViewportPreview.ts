@@ -19,7 +19,7 @@ import {
   type ViewportRange,
 } from '../../../../observable-plot-generator/viewport/chartViewport';
 import type { ViewportController } from './viewportController';
-import { axisFrame } from './useViewportGestures';
+import { axisFrame, plotSvgSize } from './useViewportGestures';
 import { previewLayerOf } from './previewLayer';
 
 /** Live domain for an axis of a plot's options, as Plot expects it (Dates on time axes). */
@@ -228,14 +228,18 @@ export function useViewportPreview({
     if (!svg) return null;
 
     const t = { x: { scale: 1, translate: 0 }, y: { scale: 1, translate: 0 } };
+    const size = plotSvgSize(plotElement);
     for (const axis of ['x', 'y'] as const) {
       const info = axes[axis];
       if (!info) continue;
-      const live = ctrl.get(info.column) ?? info.natural;
+      // A map's home range depends on its frame size.
+      const live = ctrl.get(info.column) ?? (info.geo && size ? info.geo.home(size.width, size.height) : info.natural);
       // The domain the CURRENT svg was drawn with (it may predate `opts`); a
-      // projected map has no scale domain and reports its rendered view.
+      // projected map has no scale domain and reports the range its frame shows.
       const drawn = domainExtent((plotElement as any).scale?.(axis)?.domain);
-      const extent = drawn ? { min: drawn[0], max: drawn[1] } : info.geo?.rendered;
+      const extent = drawn
+        ? { min: drawn[0], max: drawn[1] }
+        : (info.geo && size ? info.geo.drawn(size.width, size.height) : undefined);
       const frame = axisFrame(plotElement, axis, opts);
       if (!live || !extent || !frame) continue;
       t[axis] = axisPreviewTransform(

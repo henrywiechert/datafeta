@@ -260,13 +260,13 @@ Grid-level point map (`globalChartType: 'map'`), dispatched from `GRID_PLOT_GENE
 
 **Key Exports:**
 - `generateMapGrid()` — Picks the innermost continuous numeric dimension on X (longitude) and Y (latitude); other discrete dimensions facet via `coordinateFacetedGrid`
-- `buildMapOptions()` — One map cell: `Plot.geo` country borders and coasts (Natural Earth 110m/50m, culled to the view, via `getBasemapLines`), then `Plot.text` city names for the current view (`citiesInView`, capped), under `Plot.dot` points. `projection: { type: 'mercator', domain }`
+- `buildMapOptions()` — One map cell: `Plot.dot` points with `projection: { type: 'mercator', domain }`. `__forFrame(width, height)` (merged in by `ObservablePlot`) fits the domain to the frame and adds `Plot.geo` country borders and coasts (Natural Earth 110m/50m, culled to the frame, via `getBasemapLines`) and `Plot.text` city names (`citiesInView`, capped) under the points
 
 **Features:**
-- Home view is the padded data bounds; pan/zoom can reach the whole Mercator world. The projection domain is a MultiPoint of the view's bbox corners (see `boundsToProjectionDomain` in `utils/mapUtils.ts`); `margin: 0` keeps the closed-form frame geometry in `utils/mapProjectionFit.ts` exact.
+- The map fills its cell: the view (home: the padded data bounds) is widened to the cell's aspect ratio (`fitViewToFrame` in `utils/mapProjectionFit.ts`). The projection domain is a MultiPoint of that region's bbox corners (`boundsToProjectionDomain` in `utils/mapUtils.ts`); `margin: 0` makes the frame show exactly that region.
 - Point budget and stratified sampling are shared with scatter (`applyScatterPointBudget`).
-- `__mapAspectRatio` (home view height÷width) lets `ObservablePlot` size the cell without distortion; it stays fixed while zoomed. `__hideExternalAxes` removes the axis gutters.
-- **Pan/zoom:** declares `geo` viewport axes (lon on x, lat on y) under per-cell keys `cellViewportKey(column, plotId)`, so each facet pans on its own. The lat entries are Mercator y (`latitudeToMapY`), so pan/zoom is linear. The cell narrows its projection domain to its viewport entries itself; the axis declaration also supplies `geo.svgRange` and `geo.home`, since a projected plot has no x/y scale for the gestures to read.
+- `__hideExternalAxes` removes the axis gutters.
+- **Pan/zoom:** declares `geo` viewport axes (lon on x, lat on y) under per-cell keys `cellViewportKey(column, plotId)`, so each facet pans on its own. The lat entries are Mercator y (`latitudeToMapY`), so pan/zoom is linear. The axes zoom together (`lockAspect`) and stop when the world fills the cell. The cell narrows its projection domain to its viewport entries itself; the axis declaration supplies `geo.drawn` and `geo.home` (the range a frame shows), since a projected plot has no x/y scale for the gestures to read.
 
 ---
 

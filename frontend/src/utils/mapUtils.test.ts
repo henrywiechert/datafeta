@@ -3,7 +3,6 @@ import { Field } from '../types';
 import {
   boundsToProjectionDomain,
   computeGeoBounds,
-  fitMapDimensions,
   isMapAllowed,
   isValidGeoCoordinate,
   formatMapPlotId,
@@ -86,16 +85,6 @@ describe('mapUtils', () => {
     expect(domain.geometry.coordinates).toEqual([[-60, -30], [40, -30], [40, 20], [-60, 20]]);
   });
 
-  test('fitMapDimensions preserves the aspect ratio and fills the limiting axis', () => {
-    const wide = fitMapDimensions(800, 400, 0.5);
-    expect(wide.width).toBe(800);
-    expect(wide.height).toBe(400);
-
-    const tall = fitMapDimensions(400, 800, 0.5);
-    expect(tall.width).toBe(400);
-    expect(tall.height).toBe(200);
-  });
-
   test('isValidGeoCoordinate rejects out-of-range values', () => {
     expect(isValidGeoCoordinate(0, 0)).toBe(true);
     expect(isValidGeoCoordinate(181, 0)).toBe(false);
@@ -122,6 +111,8 @@ describe('mapUtils', () => {
     const bounds: [number, number, number, number] = [-10, 35, 30, 60];
     const back = mapSpaceToGeoBounds(geoBoundsToMapSpace(bounds));
     back.forEach((v, i) => expect(v).toBeCloseTo(bounds[i], 8));
+    // Cut to the world: a frame wider than the world only shows blank beyond ±180°.
+    expect(mapSpaceToGeoBounds([-200, -400, 200, 400])).toEqual([-180, -MAP_MAX_LATITUDE, 180, MAP_MAX_LATITUDE]);
   });
 
   test('isMappableCoordinate excludes the poles Mercator cannot show', () => {
