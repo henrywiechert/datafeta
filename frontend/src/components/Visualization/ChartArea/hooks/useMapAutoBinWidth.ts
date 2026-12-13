@@ -4,7 +4,7 @@
  *
  * A binned map without a fixed width needs one from the data: a filtered
  * MIN/MAX query on lon/lat gives the extent, and the width is a nice step
- * (rounded up) giving at most MAP_MAX_BINS bins on the longer side.
+ * (rounded up) giving at most MAP_MAX_BINS (mapBinning.ts) bins on the longer side.
  * Results are cached per table, fields and filters. Measure (HAVING) filters
  * are left out: they cannot apply to a raw extent query.
  */
@@ -12,11 +12,8 @@
 import { useEffect, useState } from 'react';
 import { apiService } from '../../../../apiService';
 import { convertFilterConfigsToFilters } from '../../../../queryBuilder/queryBuilder';
-import { roundToNiceNumber } from '../../../../utils/binningUtils';
 import type { QueryDescription, VirtualColumnDefinition, VirtualTableDefinition } from '../../../../types';
-import type { MapBinningSpec } from '../../../../viewPlanner/mapBinning';
-
-export const MAP_MAX_BINS = 64;
+import { autoBinWidthForExtent, type MapBinningSpec } from '../../../../viewPlanner/mapBinning';
 
 export type MapAutoBinWidth =
   | { status: 'idle' }
@@ -32,13 +29,6 @@ export interface UseMapAutoBinWidthProps {
   filterConfigurations: Record<string, any>;
   virtualTable: VirtualTableDefinition | null;
   virtualColumns: VirtualColumnDefinition[];
-}
-
-/** Nice bin width for a lon/lat extent, or null when there is no usable extent. */
-export function autoBinWidthForExtent(lonSpan: number, latSpan: number): number | null {
-  const span = Math.max(lonSpan, latSpan);
-  if (!Number.isFinite(span) || span <= 0) return null;
-  return roundToNiceNumber(span / MAP_MAX_BINS);
 }
 
 const cache = new Map<string, number | null>();

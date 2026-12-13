@@ -119,9 +119,14 @@ export const DEFAULT_DENSITY_PARAMS: DensityParams = {
 export interface MapChartParams {
   binning: 'auto' | 'points';
   binWidth: number | null;
+  /**
+   * What the map draws under the data: raster tiles when the server offers
+   * them (`appConfig.mapTiles`), else always the bundled country outlines.
+   */
+  basemap: 'tiles' | 'outlines';
 }
 
-export const DEFAULT_MAP_PARAMS: MapChartParams = { binning: 'auto', binWidth: null };
+export const DEFAULT_MAP_PARAMS: MapChartParams = { binning: 'auto', binWidth: null, basemap: 'tiles' };
 export type LineVariant = 'line' | 'area';
 
 /** How a continuous color field is encoded on line charts. */

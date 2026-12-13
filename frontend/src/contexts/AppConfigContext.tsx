@@ -2,6 +2,7 @@
 import React, { createContext, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import { apiService } from '../apiService';
 import { AppConfig, defaultAppConfig, FileFormatInfo } from '../services/api/appConfigApi';
+import { setMapTileConfig } from '../utils/mapTiles';
 
 interface AppConfigContextValue {
   appConfig: AppConfig;
@@ -22,6 +23,8 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
     (async () => {
       try {
         const config = await apiService.getAppConfig(controller.signal);
+        // Chart generation is not React; it reads the tile settings from here.
+        setMapTileConfig(config.mapTiles ?? null);
         setAppConfig(config);
       } catch (err) {
         if (err instanceof Error && err.message === 'Request was cancelled') return;

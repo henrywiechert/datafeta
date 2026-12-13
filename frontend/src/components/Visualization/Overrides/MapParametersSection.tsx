@@ -3,17 +3,20 @@
  * MapParametersSection
  *
  * Inline controls shown when the map chart type is active: whether a map with
- * a measure groups rows into lon/lat squares, and the square width.
+ * a measure groups rows into lon/lat squares, the square width, and (when the
+ * server offers raster tiles) what the map draws underneath.
  */
 
 import React, { useEffect, useState } from 'react';
 import { Box, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import { useVisualizationContext } from '../../../contexts/VisualizationContext';
+import { useAppConfig } from '../../../contexts/AppConfigContext';
 import { DEFAULT_MAP_PARAMS } from '../../../types';
 
 const MapParametersSection: React.FC = () => {
   const { state, dispatch } = useVisualizationContext();
-  const params = state.chartTypeParams?.map || DEFAULT_MAP_PARAMS;
+  const params = { ...DEFAULT_MAP_PARAMS, ...state.chartTypeParams?.map };
+  const tilesAvailable = !!useAppConfig().appConfig.mapTiles;
   const [widthText, setWidthText] = useState(params.binWidth === null ? '' : String(params.binWidth));
 
   useEffect(() => {
@@ -27,8 +30,25 @@ const MapParametersSection: React.FC = () => {
     if (binWidth === null) setWidthText('');
   };
 
+  const toggleSx = { '& .MuiToggleButton-root': { py: 0.25, px: 1, fontSize: '0.75rem', textTransform: 'none' } };
+
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+      {tilesAvailable && (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <Typography variant="caption" sx={{ minWidth: 72 }}>Background</Typography>
+          <ToggleButtonGroup
+            size="small"
+            exclusive
+            value={params.basemap}
+            onChange={(_, value) => value && dispatch({ type: 'UPDATE_MAP_PARAMS', payload: { basemap: value } })}
+            sx={toggleSx}
+          >
+            <ToggleButton value="tiles">Tiles</ToggleButton>
+            <ToggleButton value="outlines">Outlines</ToggleButton>
+          </ToggleButtonGroup>
+        </Box>
+      )}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Typography variant="caption" sx={{ minWidth: 72 }}>Group by</Typography>
         <ToggleButtonGroup
@@ -36,7 +56,7 @@ const MapParametersSection: React.FC = () => {
           exclusive
           value={params.binning}
           onChange={(_, value) => value && dispatch({ type: 'UPDATE_MAP_PARAMS', payload: { binning: value } })}
-          sx={{ '& .MuiToggleButton-root': { py: 0.25, px: 1, fontSize: '0.75rem', textTransform: 'none' } }}
+          sx={toggleSx}
         >
           <ToggleButton value="auto">Bins</ToggleButton>
           <ToggleButton value="points">Points</ToggleButton>

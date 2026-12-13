@@ -7,7 +7,7 @@ import {
   MapChartParams,
   UserChartType,
 } from '../types';
-import type { MapBinningSpec } from './mapBinning';
+import type { MapBinningSpec, MapViewBinning } from './mapBinning';
 import type { EncodingFields } from '../utils/encodingFields';
 
 export type ViewGrain =
@@ -152,6 +152,11 @@ export interface BuildViewSpecInput extends EncodingFields {
   mapParams?: MapChartParams;
   /** Automatic map bin width once known (from the data's extent); ignored for a fixed width. */
   mapAutoBinWidth?: number | null;
+  /**
+   * A zoomed-in map's finer automatic bins (from the view): replaces the
+   * automatic width and limits the query to the region. Ignored for a fixed width.
+   */
+  mapViewBinning?: MapViewBinning | null;
 }
 
 export interface RenderPlan {

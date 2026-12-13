@@ -9,11 +9,13 @@
 
 import { useMemo } from 'react';
 import { buildQuery } from '../../../../queryBuilder/queryBuilder';
-import { QueryDescription, Field, OptimizationHints, VirtualTableDefinition, VirtualColumnDefinition, QueryOptimizationSettings, UserChartType, DistributionVariant, MapChartParams } from '../../../../types';
+import { QueryDescription, Field, OptimizationHints, VirtualTableDefinition, VirtualColumnDefinition, QueryOptimizationSettings, UserChartType, DistributionVariant, MapChartParams, DEFAULT_MAP_PARAMS } from '../../../../types';
 import { generateOptimizationHintsFromFields } from '../../../../services/optimizationHintGenerator';
 import { buildViewSpec, BuildViewSpecInput, ViewSpec } from '../../../../viewPlanner';
-import { mapBinVirtualColumns } from '../../../../viewPlanner/mapBinning';
+import { mapRegionKey, mapBinVirtualColumns, mapRegionFilters } from '../../../../viewPlanner/mapBinning';
 import { useMapAutoBinWidth } from './useMapAutoBinWidth';
+import { useMapViewBinning } from './useMapViewBinning';
+import type { ViewportController } from '../../ChartGrid/viewport/viewportController';
 import { devLog } from '../../../../utils/devLog';
 import { EncodingFields } from '../../../../utils/encodingFields';
 
@@ -44,6 +46,8 @@ export interface UseQueryBuilderProps {
   distributionVariant?: DistributionVariant;
   /** Map chart settings: lon/lat binning. */
   mapParams?: MapChartParams;
+  /** Pan/zoom state: a zoomed-in binned map queries finer bins for its view. */
+  viewportController?: ViewportController;
 }
 
 export interface UseQueryBuilderReturn {
@@ -58,6 +62,12 @@ export interface UseQueryBuilderReturn {
    * width): do not run it, and do not clear the shown result either.
    */
   queryPending: boolean;
+  /**
+   * Identity of a zoomed-in map's bins (see mapRegionKey); a change (a zoom past
+   * a width step, or out of the queried region) needs a re-query without a
+   * queryVersion bump.
+   */
+  mapRegionKey: string;
 }
 
 /**
@@ -86,6 +96,7 @@ export const useQueryBuilder = ({
   globalChartType,
   distributionVariant = 'tick-strip',
   mapParams,
+  viewportController,
 }: UseQueryBuilderProps): UseQueryBuilderReturn => {
   // Color and size also steer optimization hints and query shape.
   const colorField = encodingFields.colorField ?? null;
@@ -147,19 +158,30 @@ export const useQueryBuilder = ({
     virtualTable,
     virtualColumns,
   });
+  const mapViewBinning = useMapViewBinning({
+    viewportController,
+    binning: baseViewSpec?.mapBinning,
+    homeWidth: mapAutoBinWidth.status === 'ready' ? mapAutoBinWidth.width : null,
+    faceted: !!baseViewSpec && (
+      baseViewSpec.panePartition.rows.length > 0 || baseViewSpec.panePartition.columns.length > 0
+    ),
+  });
   const viewSpec = useMemo((): ViewSpec | null => {
     if (!viewSpecInput || !baseViewSpec?.mapBinning || baseViewSpec.mapBinning.width !== null) {
       return baseViewSpec;
     }
     if (mapAutoBinWidth.status === 'ready') {
-      return buildViewSpec({ ...viewSpecInput, mapAutoBinWidth: mapAutoBinWidth.width });
+      return buildViewSpec({ ...viewSpecInput, mapAutoBinWidth: mapAutoBinWidth.width, mapViewBinning });
     }
     if (mapAutoBinWidth.status === 'failed') {
       // No extent, no width: query the map unbinned.
-      return buildViewSpec({ ...viewSpecInput, mapParams: { binning: 'points', binWidth: null } });
+      return buildViewSpec({
+        ...viewSpecInput,
+        mapParams: { ...DEFAULT_MAP_PARAMS, ...viewSpecInput.mapParams, binning: 'points', binWidth: null },
+      });
     }
     return baseViewSpec;
-  }, [viewSpecInput, baseViewSpec, mapAutoBinWidth]);
+  }, [viewSpecInput, baseViewSpec, mapAutoBinWidth, mapViewBinning]);
   const mapBinning = viewSpec?.mapBinning;
   const queryPending = !!mapBinning && mapBinning.width === null;
 
@@ -255,6 +277,12 @@ export const useQueryBuilder = ({
       queryMode: viewSpec?.queryMode,
     });
 
+    // A zoomed-in map queries only the bins in and around its view.
+    const regionFilters = mapRegionFilters(mapBinning);
+    if (queryDesc && regionFilters.length > 0) {
+      queryDesc.filters = [...(queryDesc.filters ?? []), ...regionFilters];
+    }
+
     if (queryDesc) {
       devLog('🧪 Query build (memo):', {
         dimensions: queryDesc.dimensions?.map(d => d.field),
@@ -330,6 +358,7 @@ export const useQueryBuilder = ({
     optimizationHints,
     viewSpec,
     queryPending,
+    mapRegionKey: mapRegionKey(mapBinning),
   };
 };
 

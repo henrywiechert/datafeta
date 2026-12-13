@@ -47,6 +47,7 @@ import {
 import { fitViewToFrame } from '../../utils/mapProjectionFit';
 import { basemapPending, getBasemapLines } from '../../utils/mapBasemap';
 import { citiesInView, citiesPending } from '../../utils/mapCities';
+import { getMapTileConfig, tileLayerMark, tilesForFrame, type MapTileConfig } from '../../utils/mapTiles';
 import { applyScatterPointBudget } from './scatterChart';
 import { cellViewportKey, declareViewportAxis } from '../viewport/chartViewport';
 import { MAP_BIN_LAT_COLUMN, MAP_BIN_LON_COLUMN } from '../../viewPlanner/mapBinning';
@@ -117,6 +118,8 @@ export interface MapOptionsInput {
   latDataColumn?: string;
   /** Small note in the cell's corner, e.g. the bin width. */
   note?: string;
+  /** Raster tiles instead of the country outlines and city names; null = outlines. */
+  tiles?: MapTileConfig | null;
 }
 
 /**
@@ -164,6 +167,22 @@ function mapContextMarks(frame: MapViewBounds, outlineOpacity: number): Plot.Mar
   return marks;
 }
 
+/** The tile provider's attribution in the cell's bottom-right corner. */
+function tileAttributionMarks(tiles: MapTileConfig): Plot.Markish[] {
+  if (!tiles.attribution) return [];
+  return [Plot.text([tiles.attribution], {
+    frameAnchor: 'bottom-right',
+    dx: -4,
+    dy: -4,
+    fontSize: 9,
+    fill: T.textMuted,
+    stroke: T.chartPlotBg,
+    strokeWidth: 3,
+    textAnchor: 'end',
+    pointerEvents: 'none',
+  })];
+}
+
 export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
   const {
     data,
@@ -185,6 +204,7 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
     lonBinWidth = null,
     latBinWidth = null,
     note,
+    tiles = null,
   } = input;
 
   // Viewport keys stay on the fields' columns, so a view survives switching
@@ -340,10 +360,19 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
 
   (plotOptions as any).__hideExternalAxes = true;
   (plotOptions as any).__forFrame = (width: number, height: number): Partial<Plot.PlotOptions> => {
-    const frame = mapSpaceToGeoBounds(fitViewToFrame(viewSpace, height / width));
+    const frameSpace = fitViewToFrame(viewSpace, height / width);
+    const frame = mapSpaceToGeoBounds(frameSpace);
+    const projection = { type: DEFAULT_PROJECTION, domain: boundsToProjectionDomain(frame) };
+    if (tiles) {
+      // Tiles carry their own borders and place names: no outlines or cities.
+      return {
+        projection,
+        marks: [tileLayerMark(tilesForFrame(frameSpace, width, height, tiles)), ...dataMarks, ...tileAttributionMarks(tiles)],
+      };
+    }
     const pending = [basemapPending(frame), citiesPending()].filter((load) => load !== null);
     return {
-      projection: { type: DEFAULT_PROJECTION, domain: boundsToProjectionDomain(frame) },
+      projection,
       marks: [...mapContextMarks(frame, outlineOpacity), ...dataMarks],
       ...(pending.length > 0 && { __redrawWhen: Promise.all(pending) }),
     };
@@ -482,6 +511,7 @@ function createMapCellGenerator(
       latBinWidth,
       ...(queryWidth !== null && { lonDataColumn: MAP_BIN_LON_COLUMN, latDataColumn: MAP_BIN_LAT_COLUMN }),
       note: binNote,
+      tiles: context.mapParams?.basemap === 'outlines' ? null : getMapTileConfig(),
     });
 
     return {

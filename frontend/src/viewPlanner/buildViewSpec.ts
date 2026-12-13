@@ -191,8 +191,12 @@ function planMapBinning(input: BuildViewSpecInput, grain: ViewGrain): MapBinning
     aggregates: grain === 'grouped',
   });
   if (!fields) return undefined;
-  const width = input.mapParams?.binWidth ?? input.mapAutoBinWidth ?? null;
-  return { ...fields, width };
+  const fixedWidth = input.mapParams?.binWidth ?? null;
+  if (fixedWidth !== null) return { ...fields, width: fixedWidth };
+  if (input.mapViewBinning) {
+    return { ...fields, width: input.mapViewBinning.width, region: input.mapViewBinning.region };
+  }
+  return { ...fields, width: input.mapAutoBinWidth ?? null };
 }
 
 /** Query fields with lon/lat replaced by the hidden bin columns, once the width is known. */

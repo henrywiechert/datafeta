@@ -81,6 +81,9 @@ All backend and Compose variables are listed in `.env.example`. Commonly used on
 | `CORS_ALLOW_ORIGINS` | *(dev origins)* | Comma-separated allowed origins, e.g. `http://localhost:3000,http://127.0.0.1:5173`. Use if the browser reports `Failed to fetch` (CORS) when running the frontend dev server on a non-default host/port |
 | `HF_MAX_SPLIT_BYTES_MB` | `500` | Size limit per HuggingFace split, see [Data Sources](data-sources.md#huggingface) |
 | `REACT_APP_API_BASE` | `/api/v1` | Frontend build-time API base path or URL. The default is correct when the backend serves the UI |
+| `MAP_TILE_URL` | *(none: off)* | Raster tiles under maps: an http(s) XYZ URL template with `{z}`, `{x}` and `{y}`, e.g. `https://tiles.example.com/{z}/{x}/{y}.png`. Use a tile provider or your own tile server, not `tile.openstreetmap.org` (its usage policy forbids heavy use). Users' browsers request tiles from this host directly, so it sees which areas they look at |
+| `MAP_TILE_ATTRIBUTION` | *(none)* | Credit shown on every map with tiles, e.g. `© OpenStreetMap contributors`; most providers require one |
+| `MAP_TILE_MAX_ZOOM` | `19` | Highest tile zoom level requested |
 
 ---
 

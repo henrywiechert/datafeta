@@ -1,5 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { Field, QueryResult, FieldOverrideState, UserChartType, DistributionVariant, TooltipField, LineVariant, DensityParams, ColorChannel, VirtualColumnDefinition } from '../types';
+import { Field, QueryResult, FieldOverrideState, UserChartType, DistributionVariant, TooltipField, LineVariant, DensityParams, MapChartParams, ColorChannel, VirtualColumnDefinition } from '../types';
 import { OverlayConfig } from './overlays/types';
 import { FieldOverrideTarget } from './utils/fieldOverrides';
 import { ColorScaleInfo } from './utils/colorSchemeUtils';
@@ -200,6 +200,8 @@ export interface ChartGenerationContext {
   overlays?: OverlayConfig[];
   /** KDE parameters when globalChartType is 'density'. */
   densityParams?: DensityParams;
+  /** Map settings when globalChartType is 'map' (its basemap). */
+  mapParams?: MapChartParams;
   /** Canonical semantic view plan, shared with query planning when available. */
   viewSpec?: ViewSpec | null;
 }

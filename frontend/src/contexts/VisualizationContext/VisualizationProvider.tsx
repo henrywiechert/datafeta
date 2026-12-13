@@ -60,6 +60,7 @@ export function resolveChartTypeParams(
       binWidth: typeof grouped?.map?.binWidth === 'number' && grouped.map.binWidth > 0
         ? grouped.map.binWidth
         : base.map.binWidth,
+      basemap: grouped?.map?.basemap === 'outlines' ? 'outlines' : base.map.basemap,
     },
   };
 }

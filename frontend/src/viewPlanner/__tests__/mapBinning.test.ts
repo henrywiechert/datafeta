@@ -6,8 +6,11 @@ import {
   mapBinningFields,
   mapBinVirtualColumns,
   usesMapBinColumns,
+  autoBinWidthForExtent,
+  mapRegionFilters,
+  mapRegionKey,
+  nextMapViewBinning,
 } from '../mapBinning';
-import { autoBinWidthForExtent } from '../../components/Visualization/ChartArea/hooks/useMapAutoBinWidth';
 
 const dim = (columnName: string, flavour: Field['flavour'] = 'continuous'): Field => ({
   id: columnName,
@@ -25,7 +28,7 @@ describe('mapBinningFields', () => {
   });
   it.each([
     ['not a map', { globalChartType: 'scatter' as const }],
-    ['points chosen', { mapParams: { binning: 'points' as const, binWidth: null } }],
+    ['points chosen', { mapParams: { binning: 'points' as const, binWidth: null, basemap: 'tiles' as const } }],
     ['no aggregation', { aggregates: false }],
     ['discrete (user-binned) lon', { xAxisFields: [dim('lon_bin', 'discrete')] }],
   ])('is undefined: %s', (_name, patch) => {
@@ -60,5 +63,87 @@ describe('autoBinWidthForExtent', () => {
   it('is null without an extent', () => {
     expect(autoBinWidthForExtent(0, 0)).toBeNull();
     expect(autoBinWidthForExtent(NaN, 1)).toBeNull();
+  });
+});
+
+describe('nextMapViewBinning (bin width following the zoom)', () => {
+  // Home: the data spans 40°, so 1° bins.
+  const home = 1;
+
+  it('bins the whole data at home and when the view would not get finer bins', () => {
+    expect(nextMapViewBinning(null, null, home)).toBeNull();
+    expect(nextMapViewBinning(null, [-10, 35, 30, 60], home)).toBeNull(); // 40° view → 1°
+    expect(nextMapViewBinning(null, [-100, 0, 100, 60], home)).toBeNull(); // zoomed out
+    expect(nextMapViewBinning(null, [0, 50, 4, 52], null)).toBeNull(); // home width unknown
+  });
+
+  it('zoomed in: finer bins, a region of the view plus a margin, on bin edges', () => {
+    const next = nextMapViewBinning(null, [0, 50, 4, 52], home)!; // 4° view → 0.1°
+    expect(next.width).toBe(0.1);
+    expect(next.region).toEqual([-1, 49.5, 5, 52.5]);
+  });
+
+  it('keeps its bins while the view stays inside the region at the same width', () => {
+    const current = nextMapViewBinning(null, [0, 50, 4, 52], home)!;
+    expect(nextMapViewBinning(current, [0.5, 50.2, 4.5, 52.2], home)).toBe(current);
+    const panned = nextMapViewBinning(current, [2, 50, 6, 52], home)!;
+    expect(panned).not.toBe(current);
+    expect(panned.region[2]).toBeGreaterThanOrEqual(6);
+    const zoomed = nextMapViewBinning(current, [1, 50.5, 2, 51], home)!;
+    expect(zoomed.width).toBe(0.02);
+  });
+
+  it('stays inside the world', () => {
+    const next = nextMapViewBinning(null, [-179, -80, -170, -75], 10)!;
+    expect(next.region[0]).toBe(-180);
+    expect(next.region[1]).toBeGreaterThanOrEqual(-90);
+  });
+});
+
+describe('mapRegionFilters', () => {
+  const binning = { lonField: dim('lon'), latField: dim('lat'), width: 0.1 };
+
+  it('limits a zoomed-in query to its region, lower edges included', () => {
+    expect(mapRegionFilters({ ...binning, region: [-1, 49.5, 5, 52.5] })).toEqual([
+      { field: 'lon', operator: '>=', value: -1 },
+      { field: 'lon', operator: '<', value: 5 },
+      { field: 'lat', operator: '>=', value: 49.5 },
+      { field: 'lat', operator: '<', value: 52.5 },
+    ]);
+  });
+
+  it('adds nothing without a region, and leaves out edges at the world limits', () => {
+    expect(mapRegionFilters(binning)).toEqual([]);
+    expect(mapRegionFilters(undefined)).toEqual([]);
+    expect(mapRegionFilters({ ...binning, region: [-180, -90, 5, 52.5] }).map((f) => f.operator)).toEqual(['<', '<']);
+  });
+
+  it('keys only a zoomed-in map', () => {
+    expect(mapRegionKey(binning)).toBe('');
+    expect(mapRegionKey({ ...binning, region: [-1, 49.5, 5, 52.5] })).not.toBe('');
+  });
+});
+
+describe('buildViewSpec with a zoomed-in map', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { buildViewSpec } = require('../buildViewSpec');
+  const input = {
+    xAxisFields: [dim('lon')],
+    yAxisFields: [dim('lat')],
+    colorField: null,
+    sizeField: { ...dim('id'), type: 'measure', aggregation: 'count', dataType: 'integer' } as Field,
+    globalChartType: 'map' as const,
+    mapAutoBinWidth: 1,
+    mapViewBinning: { width: 0.1, region: [-1, 49.5, 5, 52.5] as [number, number, number, number] },
+  };
+
+  it('uses the view width and region for an automatic width', () => {
+    expect(buildViewSpec(input).mapBinning).toMatchObject({ width: 0.1, region: [-1, 49.5, 5, 52.5] });
+  });
+
+  it('ignores the view for a fixed width', () => {
+    const spec = buildViewSpec({ ...input, mapParams: { binning: 'auto', binWidth: 2 } });
+    expect(spec.mapBinning.width).toBe(2);
+    expect(spec.mapBinning.region).toBeUndefined();
   });
 });

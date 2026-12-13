@@ -104,6 +104,12 @@ stays small almost everywhere, so the few points from an error burst stand out a
   at its centre. Every row counts, however many there are. The width is chosen from the data's extent
   under the current filters and shown in the map's corner ("Binned 0.5°"). In the chart type settings,
   **Bin width** fixes a width instead, and **Points** groups by exact coordinates.
+- With an automatic width, zooming in gives finer squares for the area you look at: once you stop
+  zooming, DataSlicer queries the area in view (and a little around it) again. Back at the start view,
+  the whole data is binned again. Maps with facets keep one width for all cells.
+- **Background:** maps show country outlines and city names. If your administrator has set up map
+  tiles, maps show those instead, with the tile provider's credit in the corner; **Background** in the
+  chart type settings switches between **Tiles** and **Outlines**.
 - You can also bin longitude and latitude yourself (**Create Bins…** on each field); the map then
   draws those bins at their centres.
 - Each map fills its area and starts framed on its own points. The map uses the Mercator projection,

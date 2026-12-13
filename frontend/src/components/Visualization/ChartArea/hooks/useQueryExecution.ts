@@ -31,6 +31,7 @@ import { createQueryAffectingConfig } from '../../../../utils/queryAffectingConf
 import { ENCODING_FIELDS, encodingFieldsFromChannels } from '../../../../utils/encodingFields';
 import { ViewSpec } from '../../../../viewPlanner';
 import { devLog } from '../../../../utils/devLog';
+import type { ViewportController } from '../../ChartGrid/viewport/viewportController';
 
 export interface UseQueryExecutionProps {
   selectedTable: string | null;
@@ -45,6 +46,8 @@ export interface UseQueryExecutionProps {
   additionalSizeFields?: Field[];
   additionalLabelFields?: Field[];
   optimizationSettings?: QueryOptimizationSettings;
+  /** Pan/zoom state: a zoomed-in binned map re-queries finer bins for its view. */
+  viewportController?: ViewportController;
 }
 
 export interface UseQueryExecutionReturn {
@@ -93,6 +96,7 @@ export const useQueryExecution = ({
   additionalSizeFields = [],
   additionalLabelFields = [],
   optimizationSettings,
+  viewportController,
 }: UseQueryExecutionProps): UseQueryExecutionReturn => {
   const encodingFields = useMemo(
     () => encodingFieldsFromChannels(channels),
@@ -180,7 +184,7 @@ export const useQueryExecution = ({
   }, []); // Only run once on mount
 
   // Build query description and optimization hints
-  const { queryDescription, optimizationHints, viewSpec, queryPending } = useQueryBuilder({
+  const { queryDescription, optimizationHints, viewSpec, queryPending, mapRegionKey } = useQueryBuilder({
     selectedTable,
     selectedDatabase,
     xAxisFields,
@@ -203,7 +207,12 @@ export const useQueryExecution = ({
     globalChartType: vizState.globalChartType ?? undefined,
     distributionVariant: vizState.chartTypeParams.distribution.variant,
     mapParams: vizState.chartTypeParams.map,
+    viewportController,
   });
+
+  // A map's bins can change without a queryVersion bump (zooming past a width
+  // step, or out of the queried region): that also runs the query.
+  const lastExecutedMapRegionKeyRef = useRef<string>(mapRegionKey);
 
   // Get query executor
   const { executeQuery, lastQueryDecision, queryInProgressRef } = useQueryExecutor({
@@ -248,13 +257,15 @@ export const useQueryExecution = ({
       return;
     }
 
-    // Only execute when queryVersion advances
+    // Only execute when queryVersion advances, or a zoomed map's bins changed
     const previousVersion = lastExecutedVersionRef.current;
-    if (previousVersion === queryVersion) {
+    const mapRegionChanged = lastExecutedMapRegionKeyRef.current !== mapRegionKey;
+    if (previousVersion === queryVersion && !mapRegionChanged) {
       return;
     }
-    // Update ref BEFORE async call to prevent double execution in Strict Mode
+    // Update refs BEFORE async call to prevent double execution in Strict Mode
     lastExecutedVersionRef.current = queryVersion;
+    lastExecutedMapRegionKeyRef.current = mapRegionKey;
 
     if (needsUnpivot) {
       // Tableau semantics: dropping MeasureValues with an empty group pulls in all measures.
@@ -279,7 +290,7 @@ export const useQueryExecution = ({
     }
     // REASON: queryVersion is the canonical trigger; other listed deps are read for branching only. Adding executeQuery / dispatch / vizState would cause execution storms.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [queryVersion, connectionDetails, queryDescription, xAxisFields, yAxisFields, querySettledTick, queryPending]);
+  }, [queryVersion, connectionDetails, queryDescription, xAxisFields, yAxisFields, querySettledTick, queryPending, mapRegionKey]);
 
   // Cleanup on unmount
   useEffect(() => {

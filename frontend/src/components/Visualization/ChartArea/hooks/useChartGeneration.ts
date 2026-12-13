@@ -6,7 +6,7 @@ import type { ViewportController } from '../../ChartGrid/viewport/viewportContro
 import { sameChartViewport } from '../../../../observable-plot-generator/viewport/chartViewport';
 import { GridResultModel } from '../../../../observable-plot-generator/gridModel';
 import { OverlayConfig } from '../../../../observable-plot-generator/overlays/types';
-import { Field, FieldOverrideState, UserChartType, Channels, DistributionVariant, LineVariant, DensityParams, VirtualColumnDefinition } from '../../../../types';
+import { Field, FieldOverrideState, UserChartType, Channels, DistributionVariant, LineVariant, DensityParams, MapChartParams, VirtualColumnDefinition } from '../../../../types';
 import { computeOverrideTargets } from '../../../../observable-plot-generator/utils/fieldOverrides';
 import { detectDefaultUserChartType } from '../../../../observable-plot-generator/helpers/chartTypeResolver';
 import { logOperationTiming } from '../utils';
@@ -63,6 +63,8 @@ interface UseChartGenerationProps {
   rebaseSeries?: boolean;
   overlays?: OverlayConfig[];
   densityParams?: DensityParams;
+  /** Map settings; the map draws with its basemap choice (binning reaches it via viewSpec). */
+  mapParams?: MapChartParams;
   viewSpec?: ViewSpec | null;
   xAxisTickHeightPx?: number | null;
   yAxisTickWidthPx?: number | null;
@@ -108,6 +110,7 @@ export const useChartGeneration = ({
   rebaseSeries = false,
   overlays,
   densityParams,
+  mapParams,
   viewSpec,
   xAxisTickHeightPx,
   yAxisTickWidthPx,
@@ -333,6 +336,7 @@ export const useChartGeneration = ({
         facetBackgroundOpacity,
         overlays,
         densityParams,
+        mapParams,
         viewSpec,
         xAxisTickHeightPx,
         yAxisTickWidthPx,
@@ -422,6 +426,7 @@ export const useChartGeneration = ({
     fieldAliasLookup,
     overlays,
     densityParams,
+    mapParams,
     viewSpec,
     virtualColumns,
     colorField,

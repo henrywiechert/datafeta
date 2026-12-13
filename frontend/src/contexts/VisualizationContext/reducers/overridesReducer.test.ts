@@ -119,9 +119,15 @@ describe('overridesReducer UPDATE_MAP_PARAMS', () => {
 
   test('a binning change re-runs the query', () => {
     const next = update({ binning: 'points' })!;
-    expect(next.chartTypeParams.map).toEqual({ binning: 'points', binWidth: null });
+    expect(next.chartTypeParams.map).toEqual({ binning: 'points', binWidth: null, basemap: 'tiles' });
     expect(next.queryVersion).toBe(4);
     expect(update({ binWidth: 0.5 })!.queryVersion).toBe(4);
+  });
+
+  test('a basemap change redraws without re-running the query', () => {
+    const next = update({ basemap: 'outlines' })!;
+    expect(next.chartTypeParams.map.basemap).toBe('outlines');
+    expect(next.queryVersion).toBe(3);
   });
 
   test('an unchanged value leaves the state alone', () => {

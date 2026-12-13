@@ -316,3 +316,23 @@ describe('generateMapGrid', () => {
     expect(options.x).toBeUndefined();
   });
 });
+
+describe('raster tiles', () => {
+  const tiles = { url: 'https://t.example/{z}/{x}/{y}.png', attribution: '© Example', maxZoom: 19 };
+
+  test('draw under the data instead of outlines and city names, with the attribution', () => {
+    const framed = forFrame(buildMapOptions({ ...baseInput(), tiles }), 800, 600);
+    expect(typeof framed.marks[0]).toBe('function');
+    expect(framed.marks.map((m: any) => m.type ?? 'tiles')).toEqual(['tiles', 'dot', 'text']);
+    expect(framed.marks[2].data).toEqual(['© Example']);
+    expect(framed.__redrawWhen).toBeUndefined();
+    const images = framed.marks[0]().querySelectorAll('image');
+    expect(images.length).toBeGreaterThan(0);
+    expect(images[0].getAttribute('href')).toMatch(/^https:\/\/t\.example\/\d+\/\d+\/\d+\.png$/);
+  });
+
+  test('are not drawn without a tile config', () => {
+    const framed = forFrame(buildMapOptions({ ...baseInput(), tiles: null }), 800, 600);
+    expect(framed.marks.some((m: any) => typeof m === 'function')).toBe(false);
+  });
+});
