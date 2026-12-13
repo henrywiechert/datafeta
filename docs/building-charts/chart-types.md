@@ -99,6 +99,13 @@ stays small almost everywhere, so the few points from an error burst stand out a
   continuous), then choose **Map** as the chart type. Each row becomes a point over country outlines.
 - Color, Size, Shape and Tooltip work as in a scatter plot. Discrete Dimensions on the shelves become
   facets; each facet is its own map.
+- **Bins:** with a Measure on the map (for example the count of rows on Size, or the sum of revenue on
+  Color), DataSlicer groups the rows into longitude/latitude squares and draws one point per square,
+  at its centre. Every row counts, however many there are. The width is chosen from the data's extent
+  under the current filters and shown in the map's corner ("Binned 0.5°"). In the chart type settings,
+  **Bin width** fixes a width instead, and **Points** groups by exact coordinates.
+- You can also bin longitude and latitude yourself (**Create Bins…** on each field); the map then
+  draws those bins at their centres.
 - Each map fills its area and starts framed on its own points. The map uses the Mercator projection,
   so places near the poles (beyond 85° latitude) are not shown.
 - **Pan and zoom:** drag to pan, Alt + wheel (Cmd + wheel on Mac) to zoom, double-click to go back to

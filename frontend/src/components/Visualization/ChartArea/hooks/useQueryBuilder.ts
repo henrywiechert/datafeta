@@ -9,9 +9,11 @@
 
 import { useMemo } from 'react';
 import { buildQuery } from '../../../../queryBuilder/queryBuilder';
-import { QueryDescription, Field, OptimizationHints, VirtualTableDefinition, VirtualColumnDefinition, QueryOptimizationSettings, UserChartType, DistributionVariant } from '../../../../types';
+import { QueryDescription, Field, OptimizationHints, VirtualTableDefinition, VirtualColumnDefinition, QueryOptimizationSettings, UserChartType, DistributionVariant, MapChartParams } from '../../../../types';
 import { generateOptimizationHintsFromFields } from '../../../../services/optimizationHintGenerator';
-import { buildViewSpec, ViewSpec } from '../../../../viewPlanner';
+import { buildViewSpec, BuildViewSpecInput, ViewSpec } from '../../../../viewPlanner';
+import { mapBinVirtualColumns } from '../../../../viewPlanner/mapBinning';
+import { useMapAutoBinWidth } from './useMapAutoBinWidth';
 import { devLog } from '../../../../utils/devLog';
 import { EncodingFields } from '../../../../utils/encodingFields';
 
@@ -40,6 +42,8 @@ export interface UseQueryBuilderProps {
   /** Global chart type — used to detect CDF query mode */
   globalChartType?: UserChartType;
   distributionVariant?: DistributionVariant;
+  /** Map chart settings: lon/lat binning. */
+  mapParams?: MapChartParams;
 }
 
 export interface UseQueryBuilderReturn {
@@ -49,6 +53,11 @@ export interface UseQueryBuilderReturn {
   optimizationHints: OptimizationHints | null;
   /** Canonical internal view description used for planning diagnostics. */
   viewSpec: ViewSpec | null;
+  /**
+   * The query is waiting for something it needs (a binned map's automatic bin
+   * width): do not run it, and do not clear the shown result either.
+   */
+  queryPending: boolean;
 }
 
 /**
@@ -76,17 +85,18 @@ export const useQueryBuilder = ({
   optimizationSettings,
   globalChartType,
   distributionVariant = 'tick-strip',
+  mapParams,
 }: UseQueryBuilderProps): UseQueryBuilderReturn => {
   // Color and size also steer optimization hints and query shape.
   const colorField = encodingFields.colorField ?? null;
   const sizeField = encodingFields.sizeField ?? null;
 
-  const viewSpec = useMemo((): ViewSpec | null => {
+  const viewSpecInput = useMemo((): BuildViewSpecInput | null => {
     if (xAxisFields.length === 0 && yAxisFields.length === 0) {
       return null;
     }
 
-    return buildViewSpec({
+    return {
       xAxisFields,
       yAxisFields,
       filterConfigurations,
@@ -102,7 +112,8 @@ export const useQueryBuilder = ({
       globalChartType,
       distributionVariant,
       independentDomains,
-    });
+      mapParams,
+    };
   }, [
     xAxisFields,
     yAxisFields,
@@ -119,7 +130,38 @@ export const useQueryBuilder = ({
     globalChartType,
     distributionVariant,
     independentDomains,
+    mapParams,
   ]);
+
+  // Planned without an automatic map bin width; a binned map then needs one.
+  const baseViewSpec = useMemo(
+    () => (viewSpecInput ? buildViewSpec(viewSpecInput) : null),
+    [viewSpecInput],
+  );
+  const mapAutoBinWidth = useMapAutoBinWidth({
+    binning: baseViewSpec?.mapBinning,
+    fixedWidth: mapParams?.binWidth ?? null,
+    selectedTable,
+    selectedDatabase,
+    filterConfigurations,
+    virtualTable,
+    virtualColumns,
+  });
+  const viewSpec = useMemo((): ViewSpec | null => {
+    if (!viewSpecInput || !baseViewSpec?.mapBinning || baseViewSpec.mapBinning.width !== null) {
+      return baseViewSpec;
+    }
+    if (mapAutoBinWidth.status === 'ready') {
+      return buildViewSpec({ ...viewSpecInput, mapAutoBinWidth: mapAutoBinWidth.width });
+    }
+    if (mapAutoBinWidth.status === 'failed') {
+      // No extent, no width: query the map unbinned.
+      return buildViewSpec({ ...viewSpecInput, mapParams: { binning: 'points', binWidth: null } });
+    }
+    return baseViewSpec;
+  }, [viewSpecInput, baseViewSpec, mapAutoBinWidth]);
+  const mapBinning = viewSpec?.mapBinning;
+  const queryPending = !!mapBinning && mapBinning.width === null;
 
   // Optimization hints use planner axes so they stay in sync with query/render
   // (and with axis-field disable once filtered inside buildViewSpec).
@@ -176,9 +218,19 @@ export const useQueryBuilder = ({
     devLog('🔧 currentQueryDescription recalculating with virtualTable:', virtualTable);
     const plannedFields = viewSpec?.queryFields || [];
     // Validate we have sufficient fields
-    if (plannedFields.length === 0 || !selectedTable) {
+    if (plannedFields.length === 0 || !selectedTable || queryPending) {
       return null;
     }
+
+    // A binned map groups by its hidden bin columns: send their definitions,
+    // and keep lon/lat out of the grouping via labels or tooltips.
+    const isBinnedLonLat = (field: Field) =>
+      !!mapBinning && (field.id === mapBinning.lonField.id || field.id === mapBinning.latField.id);
+    const queryVirtualColumns = mapBinning
+      ? [...virtualColumns, ...mapBinVirtualColumns(mapBinning)]
+      : virtualColumns;
+    const queryLabelFields = mapBinning ? labelFields.filter((f) => !isBinnedLonLat(f)) : labelFields;
+    const queryTooltipFields = mapBinning ? tooltipFields.filter((f) => !isBinnedLonLat(f)) : tooltipFields;
 
     // For ClickHouse, database is required; for CSV, it's not
     if (connectionType === 'clickhouse' && !selectedDatabase) {
@@ -192,10 +244,10 @@ export const useQueryBuilder = ({
       selectedTable,
       selectedDatabase: selectedDatabase || undefined,
       filterConfigurations,
-      labelFields,
-      tooltipFields,
+      labelFields: queryLabelFields,
+      tooltipFields: queryTooltipFields,
       virtualTable,
-      virtualColumns,
+      virtualColumns: queryVirtualColumns,
       globalChartType,
       axes: viewSpec?.axes,
       colorField,
@@ -269,12 +321,15 @@ export const useQueryBuilder = ({
     globalChartType,
     distributionVariant,
     viewSpec,
+    mapBinning,
+    queryPending,
   ]);
 
   return {
     queryDescription,
     optimizationHints,
     viewSpec,
+    queryPending,
   };
 };
 

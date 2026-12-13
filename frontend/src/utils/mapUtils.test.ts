@@ -1,8 +1,14 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { Field } from '../types';
+import { Field, VirtualColumnDefinition } from '../types';
+import { createBinnedFieldDefinition } from './binningUtils';
 import {
   boundsToProjectionDomain,
+  centreMapBins,
   computeGeoBounds,
+  filterValidGeoRows,
+  MAP_BIN_CENTRE_LAT,
+  MAP_BIN_CENTRE_LON,
+  mapBinWidth,
   isMapAllowed,
   isValidGeoCoordinate,
   formatMapPlotId,
@@ -39,6 +45,71 @@ describe('mapUtils', () => {
     const lon = contDim('longitude');
     const lat = contDim('latitude');
     expect(pickMapAxisFields([region, lon], [region, lat])).toEqual({ lonField: lon, latField: lat });
+  });
+
+  describe('binned lon/lat', () => {
+    const binnedDim = (name: string): Field => ({
+      id: `${name}-id`,
+      columnName: name,
+      type: 'dimension',
+      flavour: 'discrete',
+      dataType: 'float',
+      is_virtual: true,
+    });
+    const virtualColumns: VirtualColumnDefinition[] = [
+      createBinnedFieldDefinition('longitude', 2, 'lon_bin'),
+      createBinnedFieldDefinition('latitude', 1, 'lat_bin'),
+      { name: 'ratio', expression: 'a / b', output_type: 'numeric' },
+    ];
+
+    test('mapBinWidth reads the bin width of a binned virtual column only', () => {
+      expect(mapBinWidth(binnedDim('lon_bin'), virtualColumns)).toBe(2);
+      expect(mapBinWidth(binnedDim('ratio'), virtualColumns)).toBeNull();
+      expect(mapBinWidth(contDim('longitude'), virtualColumns)).toBeNull();
+      expect(mapBinWidth(binnedDim('lon_bin'))).toBeNull();
+    });
+
+    test('pickMapAxisFields accepts binned (discrete) fields, other discrete numbers not', () => {
+      const lon = binnedDim('lon_bin');
+      const lat = binnedDim('lat_bin');
+      expect(pickMapAxisFields([lon], [lat], virtualColumns)).toEqual({ lonField: lon, latField: lat });
+      expect(pickMapAxisFields([lon], [lat])).toBeNull();
+      expect(pickMapAxisFields([binnedDim('ratio')], [lat], virtualColumns)).toBeNull();
+      expect(isMapAllowed([lon], [lat], virtualColumns)).toBe(true);
+    });
+
+    test('centreMapBins positions each row at its bin centre and keeps the bin value', () => {
+      const rows = [{ lon_bin: 10, lat_bin: 50, n: 3 }];
+      const centred = centreMapBins(rows, 'lon_bin', 'lat_bin', 2, 1);
+      expect(centred.lonColumn).toBe(MAP_BIN_CENTRE_LON);
+      expect(centred.latColumn).toBe(MAP_BIN_CENTRE_LAT);
+      expect(centred.rows).toEqual([
+        { lon_bin: 10, lat_bin: 50, n: 3, [MAP_BIN_CENTRE_LON]: 11, [MAP_BIN_CENTRE_LAT]: 50.5 },
+      ]);
+      // Only the binned axis moves.
+      expect(centreMapBins(rows, 'lon_bin', 'lat_bin', 2, null).rows[0][MAP_BIN_CENTRE_LAT]).toBe(50);
+    });
+
+    test('centreMapBins leaves an unbinned map alone', () => {
+      const rows = [{ lon: 1, lat: 2 }];
+      expect(centreMapBins(rows, 'lon', 'lat', null, null)).toEqual({ rows, lonColumn: 'lon', latColumn: 'lat' });
+    });
+
+    test('the null bin is dropped, not centred near 0°, 0°', () => {
+      const centred = centreMapBins([{ lon_bin: null, lat_bin: null }], 'lon_bin', 'lat_bin', 2, 1);
+      expect(filterValidGeoRows(centred.rows, centred.lonColumn, centred.latColumn)).toEqual([]);
+    });
+  });
+
+  test('filterValidGeoRows drops null and blank coordinates instead of drawing them at 0°, 0°', () => {
+    const rows = [
+      { lon: null, lat: null },
+      { lon: '', lat: '' },
+      { lon: undefined, lat: 5 },
+      { lon: 0, lat: 0 },
+    ];
+    expect(filterValidGeoRows(rows, 'lon', 'lat')).toEqual([{ lon: 0, lat: 0 }]);
+    expect(computeGeoBounds([{ lon: null, lat: null }], 'lon', 'lat')).toBeNull();
   });
 
   test('isMapAllowed rejects measure on both axes', () => {

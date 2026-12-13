@@ -12,11 +12,15 @@ Locked product and technical decisions for the **point map** chart type. Impleme
 
 **Next, in this order** (agreed after Phase 1; replaces "choropleth next" in decision #11):
 
-1. **Binned map** (spike done, not implemented). A map of binned lon/lat with a count/sum measure already plans as a grouped query, except that the `map` registry entry forces `grain: 'rawRows'` (`chartTypeRegistry.ts`), so the aggregation is dropped. Checked: with the grain derived as usual, binned lon/lat + `count` gives `grain: 'grouped'`, `queryMode: 'aggregated'`, like the heatmap. To do:
-   - Let the map's grain follow the fields (raw when no measure, grouped when binned dimensions + measure); keep `isAllowed` and the view-spec golden tests in step.
-   - Draw each bin at its centre: binned fields (`utils/binningUtils.ts`, `FLOOR(x / w) * w`) give the lower-left corner; add w/2, or draw a rect per bin.
-   - UX: a "bin lon/lat (degrees)" shortcut instead of creating two binned virtual fields by hand.
-   - Later: bin width following the zoom (re-query on view change). The browser-side hexbin overlay (`overlays/hexbin.ts`) only helps when raw rows are already loaded.
+1. **Binned map** (done, with automatic binning; zoom-following width open).
+   - **Grain:** the `map` registry entry no longer forces a grain: raw rows without a measure, grouped with one. Entering or leaving `map` re-runs the query (`bumpsQueryVersion`).
+   - **Automatic binning (map only):** when the map's query aggregates and lon/lat are continuous, `buildViewSpec` plans `viewSpec.mapBinning` (`viewPlanner/mapBinning.ts`) and the query groups by two hidden virtual columns (`__map_bin_lon` / `__map_bin_lat`, `FLOOR(x / w) * w`) instead of lon/lat. They are added to that query only (`useQueryBuilder`): not to the field list, the sheet, or other chart types. Lon/lat in labels or tooltips are left out of the grouping.
+   - **Width:** `chartTypeParams.map.binWidth`, or when null, from a filtered MIN/MAX query on lon/lat (`useMapAutoBinWidth`, cached per table/fields/filters; measure filters left out): a nice step rounded up, at most 64 bins on the longer side. The main query waits for it without clearing the shown chart; if it fails or finds nothing, the map queries unbinned.
+   - **Settings:** `chartTypeParams.map = { binning: 'auto' | 'points', binWidth }` (`MapParametersSection`); either change re-runs the query.
+   - **Execution:** queries with the hidden bin columns go to the backend (the local DuckDB raw slice does not hold them).
+   - **Drawing:** bins are lower edges and are drawn at their centres (`centreMapBins`), with a "Binned 0.5°" note in the cell. The map uses the bin columns only when the rows have them, so a result from before a points/bins switch still draws. User-made binned virtual columns on X/Y also work (looked up in the context's `virtualColumns`). Binned axes never become facets.
+   - Rows with a null or blank coordinate (such as the null bin) are dropped instead of drawn at 0°, 0°.
+   - **Open:** bin width following the zoom (re-query on view change); bin count from the cell size; filled cells instead of dots; tooltips showing the bin range; binning a map without a measure once it has more rows than the point budget.
 2. **Optional raster tiles (OSM-style).** Mercator, the prerequisite, is done. Plan: a tile layer under the marks (`Plot.image` or SVG `<image>` per tile, z/x/y from the cell's view; map space x/y map linearly to tile coordinates), built in `__forFrame` like the basemap. Tile URL template in backend config/env, **off by default**. Do not point production at `tile.openstreetmap.org` (its usage policy forbids heavy use): a provider or own tile server, with attribution. Tiles tell the host where users look, another reason for off by default. Untested: CORS for PNG export with tile images.
 3. **Choropleth**, then **backend geo inputs** (§ Phasing, Phase 2).
 
@@ -65,7 +69,7 @@ Lat/lng on axes define **where each row is drawn**. Choropleth (region polygons 
 
 | Area | Approach |
 |------|----------|
-| Chart type | Add `'map'` to `UserChartType`; register in `CHART_TYPE_REGISTRY` with `isGridChart: true`, `grain: 'rawRows'`, `bumpsQueryVersion` as needed. |
+| Chart type | Add `'map'` to `UserChartType`; register in `CHART_TYPE_REGISTRY` with `isGridChart: true`; no forced grain (raw rows without a measure, grouped per bin with one). |
 | Generator | New `mapChart.ts` (or similar), dispatched from `observablePlotGenerator` like `heatmapChart.ts`. |
 | Cell grid | **Bypass** N×M `cellCharts` when `map` is active; consume exactly one X + one Y continuous field. |
 | `isAllowed` | Exactly one continuous dimension on X and one on Y; both numeric float/integer; no measure on both axes (measures on size shelf OK). Extra discrete dims → facets, not third spatial axis. |
@@ -226,7 +230,7 @@ flowchart LR
 
 ### Persisted
 
-Nothing yet: the map has no `chartTypeParams` entry. A future `chartTypeParams.map` could hold `projection`, `outlineOpacity` or `fitPadding`. Sheets saved with the earlier `map.extentMode` load unchanged; the key is ignored.
+`chartTypeParams.map = { binning: 'auto' | 'points', binWidth: number | null }` (binning of maps with a measure; null width = automatic). It could later hold `projection`, `outlineOpacity` or `fitPadding`. Sheets saved with the earlier `map.extentMode` load with the defaults; the key is ignored.
 
 ### Transient (not in `chartTypeParams`, not in sheet export, not undoable)
 
@@ -260,7 +264,7 @@ The chart area's `ViewportController` (`ChartGrid/viewport/viewportController.ts
 
 ### Phase 2 (one plan each, in this order; details in § Status and next steps)
 
-1. **Binned map:** grouped query on binned lon/lat with a measure, drawn at bin centres.
+1. **Binned map:** grouped query on binned lon/lat with a measure, drawn at bin centres; automatic for maps with a measure (done, see § Status and next steps).
 2. **Optional raster tiles:** tile URL template in backend config/env, off by default; Mercator is in place.
 3. **Choropleth:** world countries and admin-1 regions filled by a measure; region values matched by ISO codes plus common English names.
 4. **Backend geo inputs:** region keys first, then ClickHouse `Point`, WKT/GeoJSON, H3/geohash, converted to lon/lat or region keys in backend SQL per connector.
@@ -328,7 +332,7 @@ The first design (reducer view state `mapViewByPlotId`, `SET_MAP_VIEW_BOUNDS` / 
 | Antimeridian facet fit | **Open** — manual QA |
 | Mercator instead of equal-earth | **Done** — closed-form, frame-filling fit (§ Map navigation) |
 | Basemap redraw cost | **Done** — linework, culling, 110m/50m by span (§ Vector outline basemap) |
-| Binned map | **Done (spike)** — blocked only by the forced `rawRows` grain (§ Status and next steps) |
+| Binned map | **Done** — grain follows the fields; binned fields accepted and drawn at bin centres (§ Status and next steps) |
 
 ---
 

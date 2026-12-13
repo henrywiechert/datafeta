@@ -252,6 +252,7 @@ export function useChartPipeline(
       viewSpec: chartViewSpec,
       xAxisTickHeightPx: categoryTickStyles.xHeightPx ?? autoCategoryTickStyles.xHeightPx,
       yAxisTickWidthPx: categoryTickStyles.yWidthPx ?? autoCategoryTickStyles.yWidthPx,
+      virtualColumns,
     });
 
   const {

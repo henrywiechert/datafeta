@@ -168,6 +168,18 @@ export function overridesReducer(state: VisualizationState, action: Visualizatio
           density: { ...state.chartTypeParams.density, ...action.payload },
         },
       };
+    case 'UPDATE_MAP_PARAMS': {
+      const map = { ...state.chartTypeParams.map, ...action.payload };
+      const changed = map.binning !== state.chartTypeParams.map.binning
+        || map.binWidth !== state.chartTypeParams.map.binWidth;
+      if (!changed) return state;
+      return {
+        ...state,
+        chartTypeParams: { ...state.chartTypeParams, map },
+        // Binning changes the map's query.
+        queryVersion: state.queryVersion + 1,
+      };
+    }
     default:
       return null; // Not handled by this reducer
   }

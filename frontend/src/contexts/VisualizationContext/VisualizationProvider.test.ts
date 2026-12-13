@@ -110,3 +110,18 @@ describe('resolveChartTypeParams', () => {
     expect(source).toEqual(sourceClone);
   });
 });
+
+describe('resolveChartTypeParams: map', () => {
+  const base = initialState.chartTypeParams;
+
+  it('defaults to automatic binning when a sheet has no map params', () => {
+    expect(resolveChartTypeParams(base, {}).map).toEqual({ binning: 'auto', binWidth: null });
+  });
+
+  it('ignores the old extentMode and keeps saved binning', () => {
+    const legacy = { chartTypeParams: { map: { extentMode: 'world' } } } as any;
+    expect(resolveChartTypeParams(base, legacy).map).toEqual({ binning: 'auto', binWidth: null });
+    const saved = { chartTypeParams: { map: { binning: 'points', binWidth: 0.5 } } } as any;
+    expect(resolveChartTypeParams(base, saved).map).toEqual({ binning: 'points', binWidth: 0.5 });
+  });
+});

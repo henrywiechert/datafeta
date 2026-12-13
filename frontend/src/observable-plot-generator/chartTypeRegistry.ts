@@ -82,8 +82,11 @@ export const CHART_TYPE_REGISTRY: Partial<Record<UserChartType, ChartTypeDescrip
     id: 'map',
     // Always dispatch to the map generator (like heatmap); invalid shelf
     // configurations show an in-chart message instead of falling back to scatter.
+    // No forced grain: raw rows without a measure, grouped with one, binned
+    // in the query (viewPlanner/mapBinning) unless the user picks points.
     isAllowed: () => true,
-    grain: 'rawRows',
+    // Entering or leaving the map adds or drops the hidden bin columns.
+    bumpsQueryVersion: true,
     isGridChart: true,
   },
   'table-refactor': {

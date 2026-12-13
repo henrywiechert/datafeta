@@ -1,11 +1,12 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { Field } from '../../types';
 import { ChartGenerationContext } from '../types';
-import { buildMapOptions, generateMapGrid } from './mapChart';
+import { buildMapOptions, generateMapGrid, mapBinNote } from './mapChart';
 import { applyChartViewport, getViewportAxes } from '../viewport/chartViewport';
 import { getBasemapLines, loadBasemap } from '../../utils/mapBasemap';
 import { loadCities } from '../../utils/mapCities';
-import { latitudeToMapY } from '../../utils/mapUtils';
+import { latitudeToMapY, MAP_BIN_CENTRE_LON } from '../../utils/mapUtils';
+import { createBinnedFieldDefinition } from '../../utils/binningUtils';
 
 jest.mock('@observablehq/plot', () => ({
   geo: (data: any, opts: any) => ({ type: 'geo', data, opts }),
@@ -189,6 +190,80 @@ describe('generateMapGrid', () => {
     } as ChartGenerationContext;
     const result = generateMapGrid(context);
     expect(result.plots[0].id).toBe('map-message');
+  });
+
+  test('draws binned lon/lat at the bin centres, keyed and labelled by the binned fields', () => {
+    const binnedDim = (name: string): Field => ({
+      id: `${name}-id`,
+      columnName: name,
+      type: 'dimension',
+      flavour: 'discrete',
+      dataType: 'float',
+      is_virtual: true,
+    });
+    const context = {
+      xFields: [binnedDim('lon_bin')],
+      yFields: [binnedDim('lat_bin')],
+      queryResult: {
+        rows: [
+          { lon_bin: 10, lat_bin: 50 },
+          { lon_bin: null, lat_bin: null },
+        ],
+        columns: [],
+        row_count: 2,
+      },
+      virtualColumns: [
+        createBinnedFieldDefinition('longitude', 2, 'lon_bin'),
+        createBinnedFieldDefinition('latitude', 1, 'lat_bin'),
+      ],
+      tooltipFields: [],
+      labelFields: [],
+    } as ChartGenerationContext;
+
+    const options: any = generateMapGrid(context).plots[0].options;
+    const dot = options.marks[0];
+    expect(dot.opts.x).toBe(MAP_BIN_CENTRE_LON);
+    expect(dot.data).toHaveLength(1);
+    expect(dot.data[0][MAP_BIN_CENTRE_LON]).toBe(11);
+    // Tooltips show the bin, as other binned charts do.
+    expect(dot.opts.channels.lon_bin.value).toBe('lon_bin');
+    expect(getViewportAxes(options)?.x?.column).toBe('lon_bin@map');
+  });
+
+  describe('bins from the map query', () => {
+    const binnedContext = (rows: any[]) => ({
+      xFields: [contDim('longitude')],
+      yFields: [contDim('latitude')],
+      queryResult: { rows, columns: [], row_count: rows.length },
+      viewSpec: {
+        mapBinning: { lonField: contDim('longitude'), latField: contDim('latitude'), width: 0.5 },
+        panePartition: { rows: [], columns: [] },
+      },
+      tooltipFields: [],
+      labelFields: [],
+    } as unknown as ChartGenerationContext);
+
+    test('draws the hidden bin columns at bin centres, keyed by the lon/lat fields, with a note', () => {
+      const options: any = generateMapGrid(binnedContext([{ __map_bin_lon: 10, __map_bin_lat: 50 }])).plots[0].options;
+      const dot = options.marks[0];
+      expect(dot.opts.x).toBe(MAP_BIN_CENTRE_LON);
+      expect(dot.data[0][MAP_BIN_CENTRE_LON]).toBe(10.25);
+      expect(getViewportAxes(options)?.x?.column).toBe('longitude@map');
+      const note = options.marks.find((m: any) => m.type === 'text');
+      expect(note.data).toEqual(['Binned 0.5°']);
+    });
+
+    test('rows from before the switch to bins are drawn as points', () => {
+      const options: any = generateMapGrid(binnedContext(SAMPLE_ROWS)).plots[0].options;
+      expect(options.marks[0].opts.x).toBe('longitude');
+      expect(options.marks.some((m: any) => m.type === 'text')).toBe(false);
+    });
+  });
+
+  test('mapBinNote names the width, per axis when they differ', () => {
+    expect(mapBinNote(0.30000000000000004, 0.30000000000000004)).toBe('Binned 0.3°');
+    expect(mapBinNote(2, null)).toBe('Binned lon 2°');
+    expect(mapBinNote(null, null)).toBeUndefined();
   });
 
   test('renders a single map cell for lon/lat axes', () => {

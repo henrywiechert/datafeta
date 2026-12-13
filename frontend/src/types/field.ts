@@ -110,6 +110,18 @@ export const DEFAULT_DENSITY_PARAMS: DensityParams = {
   opacity: 0.3,
   strokeWidth: 1.5,
 };
+
+/**
+ * Map chart settings. `auto` bins lon/lat in the query whenever the map's query
+ * aggregates (a measure on color/size/...); `points` never bins. A null width
+ * is chosen from the data's extent.
+ */
+export interface MapChartParams {
+  binning: 'auto' | 'points';
+  binWidth: number | null;
+}
+
+export const DEFAULT_MAP_PARAMS: MapChartParams = { binning: 'auto', binWidth: null };
 export type LineVariant = 'line' | 'area';
 
 /** How a continuous color field is encoded on line charts. */

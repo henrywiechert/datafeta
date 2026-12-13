@@ -28,6 +28,7 @@ import LabelFieldControl from './LabelFieldControl';
 import TooltipFieldControl from './TooltipFieldControl';
 import ChartTypeControl from './ChartTypeControl';
 import DensityParametersSection from './DensityParametersSection';
+import MapParametersSection from './MapParametersSection';
 import FieldOverrideRow from './FieldOverrideRow';
 import LineColorModeControl from './LineColorModeControl';
 import SeriesLabelControl from './SeriesLabelControl';
@@ -476,6 +477,7 @@ const FieldOverridesPanel: React.FC = () => {
         </Box>
 
         {globalChartType === 'density' && <DensityParametersSection />}
+        {globalChartType === 'map' && <MapParametersSection />}
 
         <ColorFieldControl
           field={resolvedGlobalColorField}

@@ -180,7 +180,7 @@ export const useQueryExecution = ({
   }, []); // Only run once on mount
 
   // Build query description and optimization hints
-  const { queryDescription, optimizationHints, viewSpec } = useQueryBuilder({
+  const { queryDescription, optimizationHints, viewSpec, queryPending } = useQueryBuilder({
     selectedTable,
     selectedDatabase,
     xAxisFields,
@@ -202,6 +202,7 @@ export const useQueryExecution = ({
     optimizationSettings,
     globalChartType: vizState.globalChartType ?? undefined,
     distributionVariant: vizState.chartTypeParams.distribution.variant,
+    mapParams: vizState.chartTypeParams.map,
   });
 
   // Get query executor
@@ -233,6 +234,9 @@ export const useQueryExecution = ({
   // Effect to handle query execution when version changes
   useEffect(() => {
     if (queryInProgressRef.current) return;
+    // Waiting for a binned map's bin width: keep the shown result, and run
+    // this queryVersion once the query description is complete.
+    if (queryPending) return;
 
     // Check if unpivoting is required
     const needsUnpivot = requiresUnpivoting([...xAxisFields, ...yAxisFields]);
@@ -275,7 +279,7 @@ export const useQueryExecution = ({
     }
     // REASON: queryVersion is the canonical trigger; other listed deps are read for branching only. Adding executeQuery / dispatch / vizState would cause execution storms.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [queryVersion, connectionDetails, queryDescription, xAxisFields, yAxisFields, querySettledTick]);
+  }, [queryVersion, connectionDetails, queryDescription, xAxisFields, yAxisFields, querySettledTick, queryPending]);
 
   // Cleanup on unmount
   useEffect(() => {

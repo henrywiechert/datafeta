@@ -6,7 +6,7 @@ import type { ViewportController } from '../../ChartGrid/viewport/viewportContro
 import { sameChartViewport } from '../../../../observable-plot-generator/viewport/chartViewport';
 import { GridResultModel } from '../../../../observable-plot-generator/gridModel';
 import { OverlayConfig } from '../../../../observable-plot-generator/overlays/types';
-import { Field, FieldOverrideState, UserChartType, Channels, DistributionVariant, LineVariant, DensityParams } from '../../../../types';
+import { Field, FieldOverrideState, UserChartType, Channels, DistributionVariant, LineVariant, DensityParams, VirtualColumnDefinition } from '../../../../types';
 import { computeOverrideTargets } from '../../../../observable-plot-generator/utils/fieldOverrides';
 import { detectDefaultUserChartType } from '../../../../observable-plot-generator/helpers/chartTypeResolver';
 import { logOperationTiming } from '../utils';
@@ -66,6 +66,8 @@ interface UseChartGenerationProps {
   viewSpec?: ViewSpec | null;
   xAxisTickHeightPx?: number | null;
   yAxisTickWidthPx?: number | null;
+  /** Bin widths of binned virtual columns (map bin centres). */
+  virtualColumns?: VirtualColumnDefinition[];
 }
 
 interface UseChartGenerationReturn {
@@ -109,6 +111,7 @@ export const useChartGeneration = ({
   viewSpec,
   xAxisTickHeightPx,
   yAxisTickWidthPx,
+  virtualColumns,
 }: UseChartGenerationProps): UseChartGenerationReturn => {
   const {
     field: colorField,
@@ -322,6 +325,7 @@ export const useChartGeneration = ({
         independentDomains,
         chartViewport: viewportController?.getCommitted(),
         rebaseSeries,
+        virtualColumns,
         fieldAliasLookup,
         // Facet background encoding
         facetBackgroundField: facetBackgroundField || undefined,
@@ -419,6 +423,7 @@ export const useChartGeneration = ({
     overlays,
     densityParams,
     viewSpec,
+    virtualColumns,
     colorField,
     colorScheme,
     colorBias,

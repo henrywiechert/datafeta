@@ -112,3 +112,28 @@ describe('overridesReducer SET_GLOBAL_CHART_TYPE (line style re-query)', () => {
     expect(at(state, 'bar')!.queryVersion).toBe(5);
   });
 });
+
+describe('overridesReducer UPDATE_MAP_PARAMS', () => {
+  const update = (payload: any) =>
+    overridesReducer({ ...initialState, queryVersion: 3 }, { type: 'UPDATE_MAP_PARAMS', payload });
+
+  test('a binning change re-runs the query', () => {
+    const next = update({ binning: 'points' })!;
+    expect(next.chartTypeParams.map).toEqual({ binning: 'points', binWidth: null });
+    expect(next.queryVersion).toBe(4);
+    expect(update({ binWidth: 0.5 })!.queryVersion).toBe(4);
+  });
+
+  test('an unchanged value leaves the state alone', () => {
+    const state = { ...initialState, queryVersion: 3 };
+    expect(overridesReducer(state, { type: 'UPDATE_MAP_PARAMS', payload: { binning: 'auto' } })).toBe(state);
+  });
+
+  test('entering or leaving the map re-runs the query (its bins come and go)', () => {
+    const enter = overridesReducer(
+      { ...initialState, globalChartType: 'scatter', queryVersion: 3 },
+      { type: 'SET_GLOBAL_CHART_TYPE', payload: 'map' },
+    )!;
+    expect(enter.queryVersion).toBe(4);
+  });
+});

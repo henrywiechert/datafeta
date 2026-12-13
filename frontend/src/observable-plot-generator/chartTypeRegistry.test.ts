@@ -79,11 +79,8 @@ describe('chartTypeRegistry contract', () => {
       expect(getChartTypeDescriptor('density')?.grain).toBe('rawRows');
     });
 
-    it('forces rawRows grain for map (point coordinates)', () => {
-      expect(getChartTypeDescriptor('map')?.grain).toBe('rawRows');
-    });
-
-    it('does not force a grain for pie / heatmap', () => {
+    it('does not force a grain for pie / heatmap / map', () => {
+      expect(getChartTypeDescriptor('map')?.grain).toBeUndefined();
       expect(getChartTypeDescriptor('pie')?.grain).toBeUndefined();
       expect(getChartTypeDescriptor('heatmap')?.grain).toBeUndefined();
     });

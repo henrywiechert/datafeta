@@ -35,6 +35,7 @@ import {
 } from './queryExecutorPlan';
 import { createQueryAffectingConfig, createRawQueryFieldsForCache } from '../../../../utils/queryAffectingConfig';
 import { EncodingFields } from '../../../../utils/encodingFields';
+import { usesMapBinColumns } from '../../../../viewPlanner/mapBinning';
 
 export interface UseQueryExecutorProps {
   selectedTable: string | null;
@@ -174,6 +175,9 @@ export const useQueryExecutor = ({
           const isSpecializedQueryMode = Boolean(
             queryDescExec.query_mode && queryDescExec.query_mode !== 'standard'
           );
+          // A binned map groups by hidden bin columns that the local raw-slice
+          // cache does not hold; the backend computes them.
+          const usesHiddenMapBins = usesMapBinColumns(queryDescExec.virtual_columns);
 
           // Columns required for local caching/execution
           const requiredColumns = getRequiredColumns(queryDescExec);
@@ -185,14 +189,16 @@ export const useQueryExecutor = ({
           const dimensions = getQueryDimensions(queryDescExec);
 
           try {
-            if (optimizationSettings?.forceRemote || isSpecializedQueryMode) {
+            if (optimizationSettings?.forceRemote || isSpecializedQueryMode || usesHiddenMapBins) {
               result = await apiService.executeQueryArrow(queryDescExec, queryAbortControllerRef.current.signal);
               lastQueryDecisionRef.current = {
                 strategy: 'pre_aggregated',
                 requiresBackendQuery: true,
                 reason: optimizationSettings?.forceRemote
                   ? 'Forced remote query (DuckDB cache disabled)'
-                  : `Specialized query mode (${queryDescExec.query_mode})`,
+                  : usesHiddenMapBins
+                    ? 'Binned map (bin columns computed by the backend)'
+                    : `Specialized query mode (${queryDescExec.query_mode})`,
               };
               devLog(
                 '🧠 Query decision: pre_aggregated -',

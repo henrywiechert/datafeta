@@ -11,6 +11,11 @@
  * city names are loaded on demand: the map draws without them, and
  * `__redrawWhen` has ObservablePlot draw again once they have arrived.
  *
+ * Binned map: bins hold lower bin edges and are drawn at their centres
+ * (`centreMapBins`). Either the user binned lon/lat (binned virtual columns on
+ * X/Y), or the map's query binned them itself (`viewSpec.mapBinning`: hidden
+ * bin columns, see viewPlanner/mapBinning).
+ *
  * Pan/zoom: each cell declares geo viewport axes under its own keys
  * (`cellViewportKey`), so facets pan independently, and narrows its
  * projection domain to the viewport itself (see viewport/chartViewport).
@@ -27,12 +32,14 @@ import { getResultColumnName, getFieldDisplayName } from '../../utils/fieldUtils
 import { T } from '../../theme/tokens';
 import {
   boundsToProjectionDomain,
+  centreMapBins,
   computeGeoBounds,
   filterValidGeoRows,
   formatMapPlotId,
   geoBoundsToMapSpace,
   MAP_SINGLE_PLOT_ID,
   MAP_WORLD_SPACE_BOUNDS,
+  mapBinWidth,
   MapSpaceBounds,
   mapSpaceToGeoBounds,
   pickMapAxisFields,
@@ -42,6 +49,7 @@ import { basemapPending, getBasemapLines } from '../../utils/mapBasemap';
 import { citiesInView, citiesPending } from '../../utils/mapCities';
 import { applyScatterPointBudget } from './scatterChart';
 import { cellViewportKey, declareViewportAxis } from '../viewport/chartViewport';
+import { MAP_BIN_LAT_COLUMN, MAP_BIN_LON_COLUMN } from '../../viewPlanner/mapBinning';
 import type { ChartViewport, ViewportRange } from '../viewport/chartViewport';
 import { deriveColorScaleInfo, ColorScaleInfo, resolveContextColorChannel } from '../utils/colorSchemeUtils';
 import { createSizeScale } from '../utils/sizeUtils';
@@ -101,6 +109,14 @@ export interface MapOptionsInput {
   chartViewport?: ChartViewport | null;
   /** Stable plot cell id matching gridModel plot ids. */
   plotId?: string;
+  /** Bin width when the lon / lat field is binned: values are bin lower edges. */
+  lonBinWidth?: number | null;
+  latBinWidth?: number | null;
+  /** Row columns holding lon / lat when not the fields' own (the query's hidden bin columns). */
+  lonDataColumn?: string;
+  latDataColumn?: string;
+  /** Small note in the cell's corner, e.g. the bin width. */
+  note?: string;
 }
 
 /**
@@ -166,16 +182,26 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
     outlineOpacity = 0.35,
     chartViewport = null,
     plotId = MAP_SINGLE_PLOT_ID,
+    lonBinWidth = null,
+    latBinWidth = null,
+    note,
   } = input;
 
-  const lonColumn = getResultColumnName(lonField);
-  const latColumn = getResultColumnName(latField);
+  // Viewport keys stay on the fields' columns, so a view survives switching
+  // between points and bins; the rows may hold lon/lat under other columns.
+  const lonKeyColumn = getResultColumnName(lonField);
+  const latKeyColumn = getResultColumnName(latField);
+  const lonColumn = input.lonDataColumn ?? lonKeyColumn;
+  const latColumn = input.latDataColumn ?? latKeyColumn;
   const lonLabel = getFieldDisplayName(lonField);
   const latLabel = getFieldDisplayName(latField);
   const colorField = color?.field || undefined;
 
-  const clean = filterValidGeoRows(data, lonColumn, latColumn);
-  const bounds = computeGeoBounds(clean, lonColumn, latColumn);
+  // Dots are positioned by xColumn / yColumn: the bin centres for a binned field.
+  const positioned = centreMapBins(data, lonColumn, latColumn, lonBinWidth, latBinWidth);
+  const { lonColumn: xColumn, latColumn: yColumn } = positioned;
+  const clean = filterValidGeoRows(positioned.rows, xColumn, yColumn);
+  const bounds = computeGeoBounds(clean, xColumn, yColumn);
   if (!bounds) {
     return buildMapFacetMessageOptions();
   }
@@ -183,13 +209,13 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
   const budgeted = applyScatterPointBudget(clean, colorField);
   const homeSpace = geoBoundsToMapSpace(bounds);
   // The lat viewport key holds Mercator y, not degrees, so pan/zoom is linear on screen.
-  const lonKey = cellViewportKey(lonColumn, plotId);
-  const latKey = cellViewportKey(latColumn, plotId);
+  const lonKey = cellViewportKey(lonKeyColumn, plotId);
+  const latKey = cellViewportKey(latKeyColumn, plotId);
   const viewSpace = resolveMapView(homeSpace, chartViewport?.[lonKey], chartViewport?.[latKey]);
 
   const dotConfig: any = {
-    x: lonColumn,
-    y: latColumn,
+    x: xColumn,
+    y: yColumn,
     channels: {
       [lonLabel]: { value: lonColumn, label: lonLabel },
       [latLabel]: { value: latColumn, label: latLabel },
@@ -261,13 +287,27 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
     const hoverR = typeof dotConfig.r === 'function' ? defaultDotRadius : (dotConfig.r || defaultDotRadius);
     dataMarks.push(
       Plot.dot(budgeted, {
-        x: lonColumn,
-        y: latColumn,
+        x: xColumn,
+        y: yColumn,
         r: hoverR,
         fill: 'transparent',
         stroke: 'transparent',
       }),
     );
+  }
+
+  if (note) {
+    dataMarks.push(Plot.text([note], {
+      frameAnchor: 'bottom-left',
+      dx: 6,
+      dy: -6,
+      fontSize: 10,
+      fill: T.textMuted,
+      stroke: T.chartPlotBg,
+      strokeWidth: 3,
+      textAnchor: 'start',
+      pointerEvents: 'none',
+    }));
   }
 
   const plotOptions: Plot.PlotOptions = {
@@ -372,12 +412,43 @@ function filterMapFacetPlan(
   };
 }
 
+/** Degrees, without float noise from the nice-number step (0.30000000000000004). */
+function formatDegrees(value: number): string {
+  return `${Number(value.toPrecision(6))}°`;
+}
+
+/** "Binned 0.5°", or per axis when they differ; undefined when nothing is binned. */
+export function mapBinNote(lonBinWidth: number | null, latBinWidth: number | null): string | undefined {
+  if (lonBinWidth !== null && lonBinWidth === latBinWidth) return `Binned ${formatDegrees(lonBinWidth)}`;
+  const parts = [
+    lonBinWidth !== null ? `lon ${formatDegrees(lonBinWidth)}` : null,
+    latBinWidth !== null ? `lat ${formatDegrees(latBinWidth)}` : null,
+  ].filter((part) => part !== null);
+  return parts.length > 0 ? `Binned ${parts.join(', ')}` : undefined;
+}
+
+/**
+ * Bin width when the rows come from the map's own binned query, else null. Read
+ * from the rows, not only the spec: after a switch between points and bins the
+ * rows on screen can still be the other mode's until the new query returns.
+ */
+function queryBinWidth(context: ChartGenerationContext): number | null {
+  const width = context.viewSpec?.mapBinning?.width ?? null;
+  const first = context.queryResult.rows?.[0];
+  return width !== null && first && MAP_BIN_LON_COLUMN in first ? width : null;
+}
+
 function createMapCellGenerator(
   context: ChartGenerationContext,
   lonField: Field,
   latField: Field,
   isFaceted: boolean,
 ): CellGenerator {
+  const queryWidth = queryBinWidth(context);
+  const lonBinWidth = queryWidth ?? mapBinWidth(lonField, context.virtualColumns);
+  const latBinWidth = queryWidth ?? mapBinWidth(latField, context.virtualColumns);
+  const binNote = mapBinNote(lonBinWidth, latBinWidth);
+
   return (
     cellData: any[],
     _cellContext: ChartGenerationContext,
@@ -407,6 +478,10 @@ function createMapCellGenerator(
       colorScaleInfo: sharedDomains.colorScale,
       chartViewport: context.chartViewport,
       plotId,
+      lonBinWidth,
+      latBinWidth,
+      ...(queryWidth !== null && { lonDataColumn: MAP_BIN_LON_COLUMN, latDataColumn: MAP_BIN_LAT_COLUMN }),
+      note: binNote,
     });
 
     return {
@@ -429,9 +504,11 @@ function createMapCellGenerator(
 }
 
 export function generateMapGrid(context: ChartGenerationContext): PlotResult {
-  const picked = pickMapAxisFields(context.xFields, context.yFields);
+  const picked = pickMapAxisFields(context.xFields, context.yFields, context.virtualColumns);
   if (!picked) {
-    return createMapMessage('Map needs one numeric longitude field on X and one numeric latitude field on Y.');
+    return createMapMessage(
+      'Map needs one numeric longitude field on X and one numeric latitude field on Y (continuous or binned).',
+    );
   }
   const { lonField, latField } = picked;
 
