@@ -163,6 +163,7 @@ export function useChartPipeline(
   const { controller: viewportController, hasViewport } = useViewportController({
     xAxisFields,
     yAxisFields,
+    globalChartType,
   });
 
   const { queryDescription, optimizationHints, viewSpec, lastQueryDecision } = useQueryExecution({

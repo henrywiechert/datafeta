@@ -196,4 +196,14 @@ describe('mapUtils', () => {
     expect(formatMapPlotId({ row: 0, col: 0 }, false)).toBe('map');
     expect(formatMapPlotId({ row: 1, col: 2 }, true)).toBe('map-r1-c2');
   });
+
+  test('a facet map cell is named by its facet values, not its position', () => {
+    const region = { id: 'region', columnName: 'region', type: 'dimension', flavour: 'discrete' } as Field;
+    const cell = (value: unknown) => ({ rowFacetFields: [region], colFacetFields: [], rowValues: [value], colValues: [] });
+    const east = formatMapPlotId({ row: 0, col: 0 }, true, cell('East'));
+    expect(formatMapPlotId({ row: 3, col: 0 }, true, cell('East'))).toBe(east);
+    expect(formatMapPlotId({ row: 0, col: 0 }, true, cell('West'))).not.toBe(east);
+    // No value can break the column@cell viewport key.
+    expect(formatMapPlotId({ row: 0, col: 0 }, true, cell('a@b'))).not.toContain('@');
+  });
 });

@@ -248,10 +248,21 @@ export const MAP_ATTRIBUTION = 'Country outlines and city names © Natural Earth
 /** Plot id for a single (non-faceted) map cell. */
 export const MAP_SINGLE_PLOT_ID = 'map';
 
+/**
+ * Plot id of a map cell; it keys the cell's pan/zoom view. A facet cell is
+ * named by its facet fields and values, not its grid position, so it keeps its
+ * view when cells reorder, and a view never passes to another cell. Encoded so
+ * no value can contain the viewport key separator ('@').
+ */
 export function formatMapPlotId(
   facetPosition: { row: number; col: number },
   isFaceted: boolean,
+  facet?: { rowFacetFields: Field[]; colFacetFields: Field[]; rowValues: unknown[]; colValues: unknown[] },
 ): string {
   if (!isFaceted) return MAP_SINGLE_PLOT_ID;
-  return `${MAP_SINGLE_PLOT_ID}-r${facetPosition.row}-c${facetPosition.col}`;
+  if (!facet) return `${MAP_SINGLE_PLOT_ID}-r${facetPosition.row}-c${facetPosition.col}`;
+  const pairs = (fields: Field[], values: unknown[]) =>
+    fields.map((field, i) => [field.columnName, values[i] instanceof Date ? (values[i] as Date).toISOString() : values[i] ?? null]);
+  const identity = JSON.stringify([pairs(facet.rowFacetFields, facet.rowValues), pairs(facet.colFacetFields, facet.colValues)]);
+  return `${MAP_SINGLE_PLOT_ID}-${encodeURIComponent(identity)}`;
 }

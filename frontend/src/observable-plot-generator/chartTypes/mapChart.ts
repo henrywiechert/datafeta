@@ -501,7 +501,7 @@ function createMapCellGenerator(
     const facetFields = facetCellContext
       ? [...facetCellContext.rowFacetFields, ...facetCellContext.colFacetFields]
       : [];
-    const plotId = formatMapPlotId(facetPosition, isFaceted);
+    const plotId = formatMapPlotId(facetPosition, isFaceted, facetCellContext);
 
     const options = buildMapOptions({
       data: cellData,
