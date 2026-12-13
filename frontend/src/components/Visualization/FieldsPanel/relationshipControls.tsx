@@ -255,6 +255,18 @@ export function CompactPicker({
             {...params}
             placeholder={placeholder}
             size="small"
+            // Sunken fill so the field stands out from the dialog/popover surface,
+            // like the fields-panel search input.
+            sx={{
+              '& .MuiOutlinedInput-root': { background: 'var(--df-surface-sunken)' },
+              '& .MuiOutlinedInput-notchedOutline': { borderColor: 'var(--df-border-strong)' },
+              '& .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline': {
+                borderColor: 'var(--df-border-neutral-mid)',
+              },
+              '& .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline': {
+                borderColor: 'var(--df-border-accent)',
+              },
+            }}
             // The full name on hover: long column names are cut off in the field.
             inputProps={{ ...params.inputProps, 'aria-label': label, title: value || undefined }}
             InputProps={{

@@ -425,8 +425,13 @@ function DataSourceSelectionPage({ onLoadConfiguration, onOpenGallery }: DataSou
           {error && <div className={styles.errorMessage}>Error: {error}</div>}
           {message && (
             <div className={styles.successMessage}>
-              {message}{' '}
-              {isConnected ? <Link to="/visualize">Go to Visualization</Link> : null}
+              {message}
+              {isConnected ? (
+                <>
+                  <br />
+                  <Link to="/visualize">Go to Visualization</Link>
+                </>
+              ) : null}
             </div>
           )}
         </div>

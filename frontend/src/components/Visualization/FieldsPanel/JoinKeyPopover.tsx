@@ -111,7 +111,16 @@ const JoinKeyPopover: React.FC<JoinKeyPopoverProps> = ({ target, onClose, joined
         role: 'dialog',
         'aria-label': table ? `Join key for ${table}` : undefined,
         // Wide enough for long column names side by side, but never off-screen.
-        sx: { width: 'min(560px, calc(100vw - 32px))', p: 1.5, display: 'flex', flexDirection: 'column', gap: 1 },
+        sx: {
+          width: 'min(560px, calc(100vw - 32px))',
+          p: 1.5,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 1,
+          // Set the popover apart from the equally-coloured panel behind it.
+          border: '1px solid var(--df-border-strong)',
+          boxShadow: '0 4px 16px var(--df-shadow-medium)',
+        },
       }}
     >
       <Box>
