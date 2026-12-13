@@ -140,6 +140,14 @@ function resolveMapView(
   return [xMin, yMin, xMax, yMax];
 }
 
+export const MAP_EMPTY_VIEW_NOTE = 'No data in this view';
+
+/** The pan/zoom view when both axes have one, else null. */
+function viewportOnlyView(x: ViewportRange | undefined, y: ViewportRange | undefined): MapSpaceBounds | null {
+  const usable = (r: ViewportRange | undefined) => !!r && Number.isFinite(r.min) && Number.isFinite(r.max) && r.max > r.min;
+  return usable(x) && usable(y) ? [x!.min, y!.min, x!.max, y!.max] : null;
+}
+
 /** Country borders, coasts and city names for the lon/lat region a frame shows. */
 function mapContextMarks(frame: MapViewBounds, outlineOpacity: number): Plot.Markish[] {
   const marks: Plot.Markish[] = [
@@ -222,16 +230,20 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
   const { lonColumn: xColumn, latColumn: yColumn } = positioned;
   const clean = filterValidGeoRows(positioned.rows, xColumn, yColumn);
   const bounds = computeGeoBounds(clean, xColumn, yColumn);
-  if (!bounds) {
+  // The lat viewport key holds Mercator y, not degrees, so pan/zoom is linear on screen.
+  const lonKey = cellViewportKey(lonKeyColumn, plotId);
+  const latKey = cellViewportKey(latKeyColumn, plotId);
+  // Zoomed into an area without data (a region query can return no rows):
+  // still draw the map of that view, so it can be panned and zoomed out of.
+  const emptyView = bounds ? null : viewportOnlyView(chartViewport?.[lonKey], chartViewport?.[latKey]);
+  if (!bounds && !emptyView) {
     return buildMapFacetMessageOptions();
   }
 
   const budgeted = applyScatterPointBudget(clean, colorField);
-  const homeSpace = geoBoundsToMapSpace(bounds);
-  // The lat viewport key holds Mercator y, not degrees, so pan/zoom is linear on screen.
-  const lonKey = cellViewportKey(lonKeyColumn, plotId);
-  const latKey = cellViewportKey(latKeyColumn, plotId);
+  const homeSpace = bounds ? geoBoundsToMapSpace(bounds) : emptyView!;
   const viewSpace = resolveMapView(homeSpace, chartViewport?.[lonKey], chartViewport?.[latKey]);
+  const shownNote = emptyView ? [MAP_EMPTY_VIEW_NOTE, note].filter(Boolean).join(' · ') : note;
 
   const dotConfig: any = {
     x: xColumn,
@@ -316,8 +328,8 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
     );
   }
 
-  if (note) {
-    dataMarks.push(Plot.text([note], {
+  if (shownNote) {
+    dataMarks.push(Plot.text([shownNote], {
       frameAnchor: 'bottom-left',
       dx: 6,
       dy: -6,

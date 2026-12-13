@@ -147,3 +147,28 @@ describe('buildViewSpec with a zoomed-in map', () => {
     expect(spec.mapBinning.region).toBeUndefined();
   });
 });
+
+describe('points map region (buildViewSpec)', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { buildViewSpec } = require('../buildViewSpec');
+  const input = { globalChartType: 'map' as const, xAxisFields: [dim('lon')], yAxisFields: [dim('lat')] };
+
+  it('carries lon/lat of an unbinned map, without a region until zoomed in', () => {
+    const spec = buildViewSpec(input);
+    expect(spec.mapBinning).toBeUndefined();
+    expect(spec.mapPoints).toMatchObject({ width: null });
+    expect(mapRegionFilters(spec.mapPoints)).toEqual([]);
+  });
+
+  it('limits the query to the zoomed-in view', () => {
+    const view = nextMapViewBinning(null, [0, 50, 4, 52], 10)!;
+    const spec = buildViewSpec({ ...input, mapViewBinning: view });
+    expect(spec.mapPoints.region).toEqual(view.region);
+    expect(mapRegionFilters(spec.mapPoints).length).toBeGreaterThan(0);
+    expect(mapRegionKey(spec.mapPoints)).not.toBe('');
+  });
+
+  it('is absent for other charts and binned maps', () => {
+    expect(buildViewSpec({ ...input, globalChartType: 'scatter' }).mapPoints).toBeUndefined();
+  });
+});

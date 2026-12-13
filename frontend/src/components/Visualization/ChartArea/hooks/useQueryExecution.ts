@@ -229,6 +229,7 @@ export const useQueryExecution = ({
     virtualColumns,
     availableFields: dataSource.availableFields,
     measureGroupMembers: vizState.measureGroup.members,
+    mapRegionActive: mapRegionKey !== '',
     optimizationHints,
     optimizationSettings,
     distributionVariant: vizState.chartTypeParams.distribution.variant,

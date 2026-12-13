@@ -230,7 +230,7 @@ export function useChartPipeline(
   const chartViewSpec = useResultPairedViewSpec(
     viewSpec,
     queryResult,
-    effectiveFilterHash + mapRegionKey(viewSpec?.mapBinning),
+    effectiveFilterHash + mapRegionKey(viewSpec?.mapBinning ?? viewSpec?.mapPoints),
   );
 
   const { grid, chartInfo, renderingError, facetLimitWarning, onFacetLimitProceed, onFacetLimitCancel } =

@@ -9,7 +9,7 @@
  * are left out: they cannot apply to a raw extent query.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { apiService } from '../../../../apiService';
 import { convertFilterConfigsToFilters } from '../../../../queryBuilder/queryBuilder';
 import type { QueryDescription, VirtualColumnDefinition, VirtualTableDefinition } from '../../../../types';
@@ -113,7 +113,11 @@ export function useMapAutoBinWidth({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  if (key === null) return { status: 'idle' };
-  if (!state || state.key !== key) return { status: 'loading' };
-  return state.width === null ? { status: 'failed' } : { status: 'ready', width: state.width };
+  // Stable between renders: callers rebuild the view spec when this changes.
+  const status = key === null ? 'idle' : !state || state.key !== key ? 'loading' : state.width === null ? 'failed' : 'ready';
+  const width = status === 'ready' ? (state!.width as number) : null;
+  return useMemo(
+    (): MapAutoBinWidth => (status === 'ready' ? { status, width: width as number } : { status } as MapAutoBinWidth),
+    [status, width],
+  );
 }

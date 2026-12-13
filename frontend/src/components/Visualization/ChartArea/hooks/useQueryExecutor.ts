@@ -57,6 +57,12 @@ export interface UseQueryExecutorProps {
   distributionVariant?: DistributionVariant;
   globalChartType?: UserChartType | null;
   lineColorMode?: LineColorMode;
+  /**
+   * The map's query is limited to a zoomed-in region. It goes to the backend:
+   * the local raw-slice cache holds one sample of the whole data, so filtering
+   * it would not bring more points into view.
+   */
+  mapRegionActive?: boolean;
   dispatch: (action: any) => void;
   startOperation: (operationType: 'query' | 'rendering' | 'metadata', canCancel?: boolean) => void;
   completeOperation: (operationType: 'query' | 'rendering' | 'metadata') => void;
@@ -102,6 +108,7 @@ export const useQueryExecutor = ({
   distributionVariant = 'tick-strip',
   globalChartType,
   lineColorMode = 'alongPath',
+  mapRegionActive = false,
   dispatch,
   startOperation,
   completeOperation,
@@ -189,7 +196,7 @@ export const useQueryExecutor = ({
           const dimensions = getQueryDimensions(queryDescExec);
 
           try {
-            if (optimizationSettings?.forceRemote || isSpecializedQueryMode || usesHiddenMapBins) {
+            if (optimizationSettings?.forceRemote || isSpecializedQueryMode || usesHiddenMapBins || mapRegionActive) {
               result = await apiService.executeQueryArrow(queryDescExec, queryAbortControllerRef.current.signal);
               lastQueryDecisionRef.current = {
                 strategy: 'pre_aggregated',
@@ -198,7 +205,9 @@ export const useQueryExecutor = ({
                   ? 'Forced remote query (DuckDB cache disabled)'
                   : usesHiddenMapBins
                     ? 'Binned map (bin columns computed by the backend)'
-                    : `Specialized query mode (${queryDescExec.query_mode})`,
+                    : mapRegionActive && !isSpecializedQueryMode
+                      ? 'Zoomed-in map (query limited to the visible region)'
+                      : `Specialized query mode (${queryDescExec.query_mode})`,
               };
               devLog(
                 '🧠 Query decision: pre_aggregated -',
@@ -403,6 +412,7 @@ export const useQueryExecutor = ({
       distributionVariant,
       globalChartType,
       lineColorMode,
+      mapRegionActive,
       onQuerySettled,
     ]
   );

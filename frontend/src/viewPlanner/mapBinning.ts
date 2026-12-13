@@ -120,6 +120,24 @@ function pickContinuous(fields: Field[]): Field | undefined {
     .find((f) => f.type === 'dimension' && f.flavour === 'continuous' && isNumericGeoField(f));
 }
 
+/** The continuous numeric lon/lat of a map, or undefined without both. */
+export function mapContinuousLonLat(input: {
+  globalChartType?: UserChartType | null;
+  xAxisFields: Field[];
+  yAxisFields: Field[];
+}): { lonField: Field; latField: Field } | undefined {
+  if (input.globalChartType !== 'map') return undefined;
+  const lonField = pickContinuous(input.xAxisFields);
+  const latField = pickContinuous(input.yAxisFields);
+  return lonField && latField ? { lonField, latField } : undefined;
+}
+
+/**
+ * Bin width a points map uses to size its query region. Only a view finer than
+ * this (that is, narrower than the world) is limited to a region.
+ */
+export const MAP_POINTS_HOME_WIDTH = autoBinWidthForExtent(360, 170) as number;
+
 /**
  * The lon/lat fields to bin, or undefined when the map should not be binned:
  * not a map, the user chose points, the query does not aggregate, or lon/lat
@@ -135,10 +153,7 @@ export function mapBinningFields(input: {
   if (input.globalChartType !== 'map') return undefined;
   if (input.mapParams?.binning === 'points') return undefined;
   if (!input.aggregates) return undefined;
-  const lonField = pickContinuous(input.xAxisFields);
-  const latField = pickContinuous(input.yAxisFields);
-  if (!lonField || !latField) return undefined;
-  return { lonField, latField };
+  return mapContinuousLonLat(input);
 }
 
 /** The query field that stands in for lon or lat once the width is known. */

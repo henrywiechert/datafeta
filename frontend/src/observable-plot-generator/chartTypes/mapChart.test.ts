@@ -1,7 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { Field } from '../../types';
 import { ChartGenerationContext } from '../types';
-import { buildMapOptions, generateMapGrid, mapBinNote } from './mapChart';
+import { buildMapOptions, generateMapGrid, mapBinNote, MAP_EMPTY_VIEW_NOTE } from './mapChart';
 import { applyChartViewport, getViewportAxes } from '../viewport/chartViewport';
 import { getBasemapLines, loadBasemap } from '../../utils/mapBasemap';
 import { loadCities } from '../../utils/mapCities';
@@ -115,6 +115,28 @@ describe('buildMapOptions', () => {
     expect(textMark.opts.lineWidth).toBe(9);
     expect(textMark.data).toEqual(['No coordinates']);
     expect((opts as any).style?.overflow).toBe('hidden');
+  });
+
+  test('zoomed into an area without data: draws that view, pannable, with a note', () => {
+    const opts: any = buildMapOptions({
+      ...baseInput(),
+      data: [],
+      plotId: 'map',
+      chartViewport: {
+        'longitude@map': { min: -80, max: -70 },
+        'latitude@map': { min: latitudeToMapY(38), max: latitudeToMapY(42) },
+      },
+    });
+    const [[x0, , ], , [x1]] = domainCorners(opts.projection);
+    expect([x0, x1]).toEqual([-80, -70]);
+    expect(getViewportAxes(opts)?.x?.geo).toBeDefined();
+    const texts = (opts.marks as any[]).filter((m) => m.type === 'text').flatMap((m) => m.data);
+    expect(texts).toContain(MAP_EMPTY_VIEW_NOTE);
+  });
+
+  test('no data and no view: the message stays', () => {
+    const opts = buildMapOptions({ ...baseInput(), data: [] });
+    expect((opts.marks as any[])[0].data).toEqual(['No coordinates']);
   });
 
   test('drops points Mercator cannot place near the poles', () => {

@@ -8,6 +8,8 @@ Locked product and technical decisions for the **point map** chart type. Impleme
 
 **Where the work is:** branch `geodata-v2`, rebased onto `master` (Dec 2026). Phase 1 is implemented: point map on Mercator, frame-filling cells, aspect-locked pan/zoom, culled 110m/50m linework (§ Vector outline basemap, § Map navigation).
 
+**State (Dec 13, 2026):** binned map, zoom-following bin width and optional raster tiles are implemented and unit-tested (frontend 2,166 tests, backend 1,245; tsc clean) but **not yet checked in the browser and not committed** (the binned map itself is committed in 77b738e5). Region query and tile alignment were checked against the live backend and a real Plot render. Local dev: `./dev.sh` loads `.env.dev` (gitignored) with `MAP_TILE_URL`/`MAP_TILE_ATTRIBUTION` for `tile.openstreetmap.org`; restart `dev.sh` after changing it. Next: browser QA of zoom-following bins and tiles, commit (one commit per feature), then choropleth.
+
 **Verify:** `cd frontend && npx tsc --noEmit -p tsconfig.json && CI=true npx react-scripts test --watchAll=false`. Map code: `observable-plot-generator/chartTypes/mapChart.ts`, `utils/map*.ts`, `components/Visualization/ChartGrid/viewport/*` (geo axes), `ObservablePlot.tsx` (`__forFrame`).
 
 **Next, in this order** (agreed after Phase 1; replaces "choropleth next" in decision #11):

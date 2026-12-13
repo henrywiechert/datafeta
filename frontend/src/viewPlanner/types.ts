@@ -125,6 +125,12 @@ export interface ViewSpec {
    * a null width is not known yet, and the query waits for it.
    */
   mapBinning?: MapBinningSpec;
+  /**
+   * Map only, not binned: the lon/lat of its points. A zoomed-in view carries a
+   * region (and a width, only for identity) that limits the query to what is
+   * visible, so the point budget is spent there instead of on the whole data.
+   */
+  mapPoints?: MapBinningSpec;
   chart: {
     globalChartType?: UserChartType | null;
     distributionVariant?: DistributionVariant;

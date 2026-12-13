@@ -5,7 +5,7 @@ import { getQueryTypeFromFields } from '../queryBuilder/queryBuilder';
 import { getResultColumnName } from '../utils/fieldUtils';
 import { listEncodingFields } from '../utils/encodingFields';
 import { Field } from '../types';
-import { mapBinField, mapBinningFields, MapBinningSpec } from './mapBinning';
+import { mapBinField, mapBinningFields, mapContinuousLonLat, MapBinningSpec } from './mapBinning';
 import {
   BuildViewSpecInput,
   DomainPolicyMode,
@@ -197,6 +197,14 @@ function planMapBinning(input: BuildViewSpecInput, grain: ViewGrain): MapBinning
     return { ...fields, width: input.mapViewBinning.width, region: input.mapViewBinning.region };
   }
   return { ...fields, width: input.mapAutoBinWidth ?? null };
+}
+
+/** A map that is not binned: its points, limited to the view's region when zoomed in. */
+function planMapPoints(input: BuildViewSpecInput): MapBinningSpec | undefined {
+  const fields = mapContinuousLonLat(input);
+  if (!fields) return undefined;
+  const view = input.mapViewBinning;
+  return view ? { ...fields, width: view.width, region: view.region } : { ...fields, width: null };
 }
 
 /** Query fields with lon/lat replaced by the hidden bin columns, once the width is known. */
@@ -400,6 +408,7 @@ export function buildViewSpec(input: BuildViewSpecInput): ViewSpec {
   const plannedQueryFields = buildQueryFieldsFromViewInput(activeInput);
   const grain = deriveGrain(activeInput, plannedQueryFields);
   const mapBinning = planMapBinning(activeInput, grain);
+  const mapPoints = mapBinning ? undefined : planMapPoints(activeInput);
   const queryFields = mapBinning ? withMapBinFields(plannedQueryFields, mapBinning) : plannedQueryFields;
 
   return {
@@ -430,6 +439,7 @@ export function buildViewSpec(input: BuildViewSpecInput): ViewSpec {
     queryFields,
     queryMode: queryModeForGrain(grain),
     ...(mapBinning && { mapBinning }),
+    ...(mapPoints && { mapPoints }),
     chart: {
       globalChartType: activeInput.globalChartType,
       distributionVariant: activeInput.distributionVariant,

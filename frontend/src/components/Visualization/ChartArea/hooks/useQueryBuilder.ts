@@ -12,7 +12,7 @@ import { buildQuery } from '../../../../queryBuilder/queryBuilder';
 import { QueryDescription, Field, OptimizationHints, VirtualTableDefinition, VirtualColumnDefinition, QueryOptimizationSettings, UserChartType, DistributionVariant, MapChartParams, DEFAULT_MAP_PARAMS } from '../../../../types';
 import { generateOptimizationHintsFromFields } from '../../../../services/optimizationHintGenerator';
 import { buildViewSpec, BuildViewSpecInput, ViewSpec } from '../../../../viewPlanner';
-import { mapRegionKey, mapBinVirtualColumns, mapRegionFilters } from '../../../../viewPlanner/mapBinning';
+import { mapRegionKey, mapBinVirtualColumns, mapRegionFilters, MAP_POINTS_HOME_WIDTH } from '../../../../viewPlanner/mapBinning';
 import { useMapAutoBinWidth } from './useMapAutoBinWidth';
 import { useMapViewBinning } from './useMapViewBinning';
 import type { ViewportController } from '../../ChartGrid/viewport/viewportController';
@@ -158,15 +158,22 @@ export const useQueryBuilder = ({
     virtualTable,
     virtualColumns,
   });
+  // A binned map follows the zoom with finer bins; a points map keeps its
+  // points and only limits the query to the view (same region mechanism).
   const mapViewBinning = useMapViewBinning({
     viewportController,
-    binning: baseViewSpec?.mapBinning,
-    homeWidth: mapAutoBinWidth.status === 'ready' ? mapAutoBinWidth.width : null,
+    binning: baseViewSpec?.mapBinning ?? baseViewSpec?.mapPoints,
+    homeWidth: baseViewSpec?.mapBinning
+      ? (mapAutoBinWidth.status === 'ready' ? mapAutoBinWidth.width : null)
+      : MAP_POINTS_HOME_WIDTH,
     faceted: !!baseViewSpec && (
       baseViewSpec.panePartition.rows.length > 0 || baseViewSpec.panePartition.columns.length > 0
     ),
   });
   const viewSpec = useMemo((): ViewSpec | null => {
+    if (viewSpecInput && baseViewSpec?.mapPoints && mapViewBinning) {
+      return buildViewSpec({ ...viewSpecInput, mapViewBinning });
+    }
     if (!viewSpecInput || !baseViewSpec?.mapBinning || baseViewSpec.mapBinning.width !== null) {
       return baseViewSpec;
     }
@@ -278,7 +285,7 @@ export const useQueryBuilder = ({
     });
 
     // A zoomed-in map queries only the bins in and around its view.
-    const regionFilters = mapRegionFilters(mapBinning);
+    const regionFilters = mapRegionFilters(mapBinning ?? viewSpec?.mapPoints);
     if (queryDesc && regionFilters.length > 0) {
       queryDesc.filters = [...(queryDesc.filters ?? []), ...regionFilters];
     }
@@ -358,7 +365,7 @@ export const useQueryBuilder = ({
     optimizationHints,
     viewSpec,
     queryPending,
-    mapRegionKey: mapRegionKey(mapBinning),
+    mapRegionKey: mapRegionKey(mapBinning ?? viewSpec?.mapPoints),
   };
 };
 

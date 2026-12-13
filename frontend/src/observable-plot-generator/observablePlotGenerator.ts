@@ -394,7 +394,11 @@ function generatePlotAsResult(context: ChartGenerationContext, overrides?: Chart
     return createMessageChart('Drag fields to the axes to create a chart.');
   }
 
-  if (!queryResult?.rows || queryResult.rows.length === 0) {
+  // A map limited to a zoomed-in region still draws that view when it has no
+  // rows, so the user can zoom back out of it.
+  const mapRegion = context.viewSpec?.mapPoints?.region ?? context.viewSpec?.mapBinning?.region;
+  const emptyMapView = context.globalChartType === 'map' && !!mapRegion && Array.isArray(queryResult?.rows);
+  if ((!queryResult?.rows || queryResult.rows.length === 0) && !emptyMapView) {
     return createMessageChart('No data available.');
   }
 

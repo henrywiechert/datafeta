@@ -252,7 +252,11 @@ export function findStratifyField(
     return getResultColumnName(colorField);
   }
 
-  const dims = queryDesc.dimensions || [];
+  // Label fields ride along in the query only to be printed; they are not
+  // categories of the chart, so they must not decide which rows are sampled.
+  // A label that is also on an axis keeps its axis.
+  const labelOnly = new Set(queryDesc.label_fields ?? []);
+  const dims = (queryDesc.dimensions || []).filter((d) => d.axis || !labelOnly.has(d.field));
 
   // Distribution charts: stratify by the band axis the renderer actually draws.
   const categoryDim = findDistributionCategoryDim(dims);
