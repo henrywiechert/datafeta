@@ -576,14 +576,8 @@ const VisualizationPageContent = ({ fileMenu }: VisualizationPageProps) => {
         if (Array.isArray(cached) && cached.length > 0) return;
         
         try {
-            if (process.env.NODE_ENV !== 'production') {
-                console.debug('[UNION] load tables for database', { database, cached });
-            }
             setMetadataError(null);
             const response = await apiService.listTables(database);
-            if (process.env.NODE_ENV !== 'production') {
-                console.debug('[UNION] loaded tables', { database, count: response.tables?.length ?? 0 });
-            }
             setTablesForDatabase(database, response.tables || []);
         } catch (err) {
             console.error(`Failed to load tables for database ${database}:`, err);

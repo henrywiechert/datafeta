@@ -44,11 +44,7 @@ export const metadataApi = {
    */
   async listTables(database?: string, signal?: AbortSignal): Promise<TableListResponse> {
     const url = buildUrl('/tables', database ? { database } : undefined);
-    
-    if (process.env.NODE_ENV !== 'production') {
-      console.debug('[metadataApi] listTables', { database, url });
-    }
-    
+
     const response = await fetchWithErrorHandling(url, {}, signal);
     return response.json();
   },

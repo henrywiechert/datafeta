@@ -25,13 +25,17 @@ import {
   computeMapHomeBounds,
   filterValidGeoRows,
   formatMapPlotId,
-  getWorldCountries,
   MAP_EQUAL_EARTH_ASPECT_RATIO,
   MAP_SINGLE_PLOT_ID,
   pickMapAxisFields,
   resolveMapProjectionDomain,
 } from '../../utils/mapUtils';
-import { computeProjectedAspectRatioForBounds, projectedViewAxisRange } from '../../utils/mapProjectionFit';
+import {
+  computeProjectedAspectRatioForBounds,
+  projectedViewAxisRange,
+  visibleGeoBounds,
+} from '../../utils/mapProjectionFit';
+import { getBasemapLines } from '../../utils/mapBasemap';
 import { citiesInView } from '../../utils/mapCities';
 import { applyScatterPointBudget } from './scatterChart';
 import { cellViewportKey, declareViewportAxis } from '../viewport/chartViewport';
@@ -155,7 +159,6 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
   }
 
   const budgeted = applyScatterPointBudget(clean, colorField);
-  const world = getWorldCountries();
   const homeBounds = computeMapHomeBounds(bounds, extentMode);
   const lonKey = cellViewportKey(lonColumn, plotId);
   const latKey = cellViewportKey(latColumn, plotId);
@@ -167,6 +170,7 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
   const mapAspectRatio = extentMode === 'world'
     ? MAP_EQUAL_EARTH_ASPECT_RATIO
     : computeProjectedAspectRatioForBounds(bounds);
+  const basemap = getBasemapLines(renderedView, visibleGeoBounds(projectionDomain, mapAspectRatio));
 
   const dotConfig: any = {
     x: lonColumn,
@@ -238,7 +242,7 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
 
   const cities = citiesInView(renderedView);
   const marks: Plot.PlotOptions['marks'] = [
-    Plot.geo(world, {
+    Plot.geo(basemap, {
       stroke: T.textMuted,
       strokeOpacity: outlineOpacity,
       fill: 'none',

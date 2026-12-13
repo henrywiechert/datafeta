@@ -79,7 +79,14 @@ Requirements:
 
 **Domain fit note:** use **`MultiPoint` bbox corners** for `projection.domain`, not a `Polygon` ring — on equal-earth, `geoPath().bounds(polygon)` spans the full frame and Plot never zooms in.
 
-**Performance:** use the **50m** Natural Earth topology (`world-atlas/countries-50m.json`, about 740 KB). The 110m file is too coarse once zoomed into a country; the 10m file is about 3.5 MB and still has no roads. Consider clipping to the facet bbox only if profiling shows cost with many facets.
+**Performance:** every pan/zoom commit redraws the basemap, so `utils/mapBasemap.ts` keeps it cheap (a Plot render of the basemap went from 32–49 ms to 1.5–3 ms in a Node benchmark):
+
+- Borders and coasts are drawn as **lines** (`topojson.mesh`), not country polygons: no ring closed along the frame edge, and shared borders are drawn once.
+- Lines are cut into 48-point chunks with bounding boxes, and only chunks that reach the **visible lon/lat region** are passed to `Plot.geo`. `visibleGeoBounds` (`mapProjectionFit.ts`) inverts the fitted projection over the plot frame, so letterboxing and meridian convergence are covered; when it can't bound the region, everything is drawn.
+- Views wider than 90° use `countries-110m` (about 6 ms for the world, against 43 ms for 50m); narrower views use `countries-50m` (about 740 KB). The 10m file is about 3.5 MB and still has no roads.
+- Chunks lying entirely on ±180° (the topology's antimeridian cut) are dropped.
+
+Outlines say nothing below roughly country scale: a view inside one country has no border to stroke.
 
 **City names:** bundled Natural Earth 1:50m populated places (`frontend/src/utils/cities-50m.json`, scientific stations removed). `citiesInView` keeps places whose `minZoom` fits the current lon/lat span (with a bias so a world view still shows the largest cities) and caps the count. Labels are drawn under the data dots and ignore pointer events.
 

@@ -1,8 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { feature } from 'topojson-client';
-import type { Feature, FeatureCollection, MultiPoint } from 'geojson';
-import type { Topology } from 'topojson-specification';
-import countries50m from 'world-atlas/countries-50m.json';
+import type { Feature, MultiPoint } from 'geojson';
 import { Field, MapViewBounds } from '../types';
 
 const LON_NAME = /\b(long|lon|lng|longitude)\b/i;
@@ -10,8 +7,6 @@ const LAT_NAME = /\b(lat|latitude)\b/i;
 
 const MIN_PAD_DEG = 0.25;
 const PAD_RATIO = 0.05;
-
-let cachedWorldCountries: FeatureCollection | null = null;
 
 export function isNumericGeoField(field: Field): boolean {
   return field.dataType === 'integer' || field.dataType === 'float';
@@ -167,14 +162,6 @@ export function computeMapAspectRatioForBounds(
   const ratio = latSpan / (lonSpan * Math.max(cosLat, 0.1));
   if (!Number.isFinite(ratio) || ratio <= 0) return MAP_EQUAL_EARTH_ASPECT_RATIO;
   return Math.max(0.2, Math.min(5, ratio));
-}
-
-export function getWorldCountries(): FeatureCollection {
-  if (!cachedWorldCountries) {
-    const topology = countries50m as unknown as Topology;
-    cachedWorldCountries = feature(topology, topology.objects.countries) as FeatureCollection;
-  }
-  return cachedWorldCountries;
 }
 
 export const MAP_ATTRIBUTION = 'Country outlines and city names © Natural Earth';

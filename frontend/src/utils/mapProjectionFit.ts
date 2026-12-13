@@ -41,3 +41,42 @@ export function projectedViewAxisRange(
   if (!start || !end || !Number.isFinite(start[i]) || !Number.isFinite(end[i]) || start[i] === end[i]) return null;
   return [start[i], end[i]];
 }
+
+const VISIBLE_SAMPLES = 16;
+const VISIBLE_PAD_RATIO = 0.02;
+const VISIBLE_MIN_PAD_DEG = 0.5;
+
+/**
+ * Lon/lat bounding box of everything a map cell can show: the plot frame
+ * (height÷width = `aspectRatio`) with the projection fitted to `domain`. This
+ * can exceed the view, since Plot letterboxes the view in the frame and
+ * meridians converge toward the poles. Null when the frame reaches past the
+ * globe or the antimeridian, so callers draw everything.
+ */
+export function visibleGeoBounds(domain: unknown, aspectRatio: number): MapViewBounds | null {
+  if (!(aspectRatio > 0)) return null;
+  const width = 1000;
+  const height = width * aspectRatio;
+  const projection = geoEqualEarth().fitExtent([[0, 0], [width, height]], domain);
+  if (typeof projection.invert !== 'function') return null;
+
+  let lonMin = Infinity;
+  let latMin = Infinity;
+  let lonMax = -Infinity;
+  let latMax = -Infinity;
+  for (let i = 0; i <= VISIBLE_SAMPLES; i += 1) {
+    for (let j = 0; j <= VISIBLE_SAMPLES; j += 1) {
+      const point = projection.invert([(width * i) / VISIBLE_SAMPLES, (height * j) / VISIBLE_SAMPLES]);
+      if (!point) return null;
+      const [lon, lat] = point;
+      if (!Number.isFinite(lon) || !Number.isFinite(lat) || Math.abs(lon) > 180 || Math.abs(lat) > 90) return null;
+      lonMin = Math.min(lonMin, lon);
+      lonMax = Math.max(lonMax, lon);
+      latMin = Math.min(latMin, lat);
+      latMax = Math.max(latMax, lat);
+    }
+  }
+  const lonPad = Math.max((lonMax - lonMin) * VISIBLE_PAD_RATIO, VISIBLE_MIN_PAD_DEG);
+  const latPad = Math.max((latMax - latMin) * VISIBLE_PAD_RATIO, VISIBLE_MIN_PAD_DEG);
+  return [lonMin - lonPad, latMin - latPad, lonMax + lonPad, latMax + latPad];
+}

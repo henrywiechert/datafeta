@@ -126,7 +126,7 @@
   },
   "jest": {
     "transformIgnorePatterns": [
-      "/node_modules/(?!(uuid)/)"
+      "/node_modules/(?!(uuid|d3-geo|d3-array|internmap)/)"
     ],
     "moduleNameMapper": {
       "^react-router-dom$": "<rootDir>/node_modules/react-router-dom/dist/index.js",

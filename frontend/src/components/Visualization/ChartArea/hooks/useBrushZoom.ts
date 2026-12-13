@@ -276,15 +276,13 @@ export function useBrushZoom({
       // Only the zoom gesture (Ctrl/Cmd+drag, plus Shift for all sheets)
       // creates filters here; measure gesture (Alt/Option+drag) is handled elsewhere.
       if (brush.gesture !== 'zoom') return;
-      console.debug('[BrushZoom] handleBrushEnd', { axis: brush.axis, startPx: brush.startPx, endPx: brush.endPx, global: !!brush.global, hasPlotEl: !!plotElement, xField: xField?.columnName, yField: yField?.columnName });
       const field = brush.axis === 'x' ? xField : yField;
-      if (!field) { console.debug('[BrushZoom] no field for axis', brush.axis); return; }
+      if (!field) return;
 
       const scaleFn = (plotElement as any).scale;
-      if (!scaleFn) { console.debug('[BrushZoom] no scale fn on plot element'); return; }
+      if (!scaleFn) return;
       const scale: ScaleDescriptor | undefined = scaleFn(brush.axis);
-      console.debug('[BrushZoom] scale', brush.axis, scale);
-      if (!scale || !scale.domain || !scale.range) { console.debug('[BrushZoom] scale missing domain/range'); return; }
+      if (!scale || !scale.domain || !scale.range) return;
 
       const selection = brushSelection(field, scale, brush.startPx, brush.endPx);
       if (!selection) return;
