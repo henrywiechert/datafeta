@@ -525,7 +525,8 @@ export function useFilterMetadata({
                     dbParam,
                     virtualColumns,
                     unionTablesForApi,
-                    abortController.signal
+                    abortController.signal,
+                    virtualTable
                 );
                 
                 const metadata: FilterMetadata = {
@@ -568,7 +569,8 @@ export function useFilterMetadata({
                     unionTablesForApi,
                     abortController.signal,
                     field.dateTimePart,
-                    field.dateTimeMode
+                    field.dateTimeMode,
+                    virtualTable
                 );
                 
                 const metadata: FilterMetadata = {
@@ -641,7 +643,7 @@ export function useFilterMetadata({
                 payload: { fieldId: field.id, metadata: errorMetadata }
             });
         }
-    }, [selectedTable, selectedDatabase, connectionDetails?.type, dispatch, virtualColumns, filterConfigurations, filterMetadata, unionTablesForApi, filterFields, fetchDiscreteValueList, isFieldLive, reconcileDiscreteConfigToUniverse]);
+    }, [selectedTable, selectedDatabase, connectionDetails?.type, dispatch, virtualColumns, filterConfigurations, filterMetadata, unionTablesForApi, virtualTable, filterFields, fetchDiscreteValueList, isFieldLive, reconcileDiscreteConfigToUniverse]);
 
     // Refetch filter values with a regex pattern (for large discrete filters)
     // or with changed sibling constraints (Relevant mode).

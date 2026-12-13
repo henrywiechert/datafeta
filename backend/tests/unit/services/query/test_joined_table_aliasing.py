@@ -87,3 +87,40 @@ def test_single_table_dimension_not_aliased():
     assert '`category`' in sql_str
     # Should not have unnecessary aliasing like '`category` `category`'
     # (unless transformed, in which case it would be acceptable)
+
+
+def test_joined_min_max_measure_on_dotted_column_is_table_qualified():
+    """
+    Filter range lookups send MIN/MAX on a joined field whose physical column name
+    contains a dot ('table.column' prefixed again by the table). With the virtual
+    table the field must split on the first dot and be qualified by its table.
+    """
+    qs = QueryService()
+
+    virtual_table = VirtualTableDefinition(
+        primary_table="dlBeamData",
+        joined_tables=[
+            TableJoinDefinition(
+                table_name="dlLaAverageCqi",
+                join_type="LEFT",
+                on_conditions=["dlBeamData.sfn = dlLaAverageCqi.sfn"],
+            )
+        ],
+    )
+
+    desc = QueryDescription(
+        target_table="dlBeamData",
+        dimensions=[],
+        measures=[
+            Measure(field="dlBeamData.dlBeamData.x", aggregation="min", alias="min_value"),
+            Measure(field="dlBeamData.dlBeamData.x", aggregation="max", alias="max_value"),
+        ],
+        virtual_table=virtual_table,
+    )
+
+    sql = qs.translate_to_sql(desc, "clickhouse", with_sampling=False, with_optimization=False)
+    sql_str = sql[0] if isinstance(sql, tuple) else sql
+
+    assert "MIN(`dlBeamData`.`dlBeamData.x`) `min_value`" in sql_str
+    assert "MAX(`dlBeamData`.`dlBeamData.x`) `max_value`" in sql_str
+    assert "LEFT JOIN `dlLaAverageCqi`" in sql_str

@@ -393,7 +393,8 @@ export const metadataApi = {
     database?: string,
     virtualColumns?: VirtualColumnDefinition[],
     unionTables?: string[],
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    virtualTable?: VirtualTableDefinition
   ): Promise<{ min: number | null; max: number | null }> {
     const abortController = signal ? null : createAbortController();
     const requestSignal = signal || abortController?.signal;
@@ -414,8 +415,10 @@ export const metadataApi = {
       queryDesc.virtual_columns = virtualColumns;
     }
 
-    // Add virtual table definition for union queries
-    if (unionTables && unionTables.length > 0) {
+    // Add virtual table definition (for both UNION and JOIN queries)
+    if (virtualTable) {
+      queryDesc.virtual_table = virtualTable;
+    } else if (unionTables && unionTables.length > 0) {
       queryDesc.virtual_table = {
         primary_table: table,
         mode: 'union',
@@ -461,7 +464,8 @@ export const metadataApi = {
     unionTables?: string[],
     signal?: AbortSignal,
     dateTimePart?: string,
-    dateTimeMode?: string
+    dateTimeMode?: string,
+    virtualTable?: VirtualTableDefinition
   ): Promise<{ min: string; max: string }> {
     const abortController = signal ? null : createAbortController();
     const requestSignal = signal || abortController?.signal;
@@ -491,8 +495,10 @@ export const metadataApi = {
       queryDesc.virtual_columns = virtualColumns;
     }
 
-    // Add virtual table definition for union queries
-    if (unionTables && unionTables.length > 0) {
+    // Add virtual table definition (for both UNION and JOIN queries)
+    if (virtualTable) {
+      queryDesc.virtual_table = virtualTable;
+    } else if (unionTables && unionTables.length > 0) {
       queryDesc.virtual_table = {
         primary_table: table,
         mode: 'union',
