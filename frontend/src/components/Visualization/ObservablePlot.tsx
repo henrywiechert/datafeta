@@ -1,5 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import React, { useContext, useEffect, useRef } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import ReactDOM from 'react-dom';
 import * as Plot from '@observablehq/plot';
 import { CustomTooltip } from './CustomTooltip/CustomTooltip';
@@ -17,6 +17,14 @@ import { PREVIEW_LAYER_ATTR } from './ChartGrid/viewport/previewLayer';
 import { attachCrosshairSync, CrosshairSyncContext } from './crosshairSync';
 import type { CrosshairSpec } from '../../observable-plot-generator/overlays/types';
 
+interface FrameExtras {
+  /**
+   * Drawn with assets still loading (a map's outlines): draw again once this
+   * settles successfully. A new draw supersedes it.
+   */
+  __redrawWhen?: Promise<unknown>;
+}
+
 interface ObservablePlotProps {
   options: Plot.PlotOptions & {
     __customTooltip?: CustomTooltipConfig;
@@ -25,7 +33,7 @@ interface ObservablePlotProps {
      * Options that depend on the final plot size, merged in before drawing
      * (a map fits its projection and basemap to the frame).
      */
-    __forFrame?: (width: number, height: number) => Partial<Plot.PlotOptions>;
+    __forFrame?: (width: number, height: number) => Partial<Plot.PlotOptions> & FrameExtras;
   };
   plotId?: string; // Unique ID for tracking rendering
   onRenderComplete?: (plotId: string) => void; // Callback when rendering is done
@@ -68,10 +76,13 @@ const ObservablePlot: React.FC<ObservablePlotProps> = ({
   const { tooltip, showTooltip, hideTooltip, updatePosition, pinTooltip, unpinTooltip, pinnedRef } = useChartTooltip();
   const cleanupFunctionsRef = useRef<Array<() => void>>([]);
   const crosshairSync = useContext(CrosshairSyncContext);
+  // Bumped when assets an earlier draw lacked have loaded (__redrawWhen).
+  const [assetsVersion, setAssetsVersion] = useState(0);
 
   useEffect(() => {
     if (!containerRef.current || !layerRef.current) return;
     if (behindFullscreen) return;
+    let superseded = false;
     
     const observedWidth = dimensions.width;
     const observedHeight = dimensions.height;
@@ -99,11 +110,17 @@ const ObservablePlot: React.FC<ObservablePlotProps> = ({
       cleanupFunctionsRef.current.forEach(cleanup => cleanup());
       cleanupFunctionsRef.current = [];
       
+      const { __redrawWhen: redrawWhen, ...frameOptions } = options.__forFrame?.(finalWidth, finalHeight) ?? {};
+      redrawWhen?.then(
+        () => { if (!superseded) setAssetsVersion((version) => version + 1); },
+        (error) => console.error('ObservablePlot - Loading chart assets failed:', error),
+      );
+
       // Create fresh options object with final dimensions
       // CRITICAL: Spread options to ensure Observable Plot doesn't use cached results
       const newOptions = {
         ...options,
-        ...options.__forFrame?.(finalWidth, finalHeight),
+        ...frameOptions,
         width: finalWidth,
         height: finalHeight,
         // Avoid clipping of tooltips beyond the plot frame
@@ -184,11 +201,12 @@ const ObservablePlot: React.FC<ObservablePlotProps> = ({
     
     // Cleanup on unmount
     return () => {
+      superseded = true;
       hideTooltip();
       cleanupFunctionsRef.current.forEach(cleanup => cleanup());
       cleanupFunctionsRef.current = [];
     };
-  }, [options, dimensions, showTooltip, hideTooltip, updatePosition, pinTooltip, unpinTooltip, pinnedRef, onRenderComplete, plotId, onPlotReady, crosshairSync, referenceWidth, referenceHeight, behindFullscreen]);
+  }, [options, dimensions, showTooltip, hideTooltip, updatePosition, pinTooltip, unpinTooltip, pinnedRef, onRenderComplete, plotId, onPlotReady, crosshairSync, referenceWidth, referenceHeight, behindFullscreen, assetsVersion]);
 
   return (
     <>

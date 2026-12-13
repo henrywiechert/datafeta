@@ -22,7 +22,6 @@ Locked product and technical decisions for the **point map** chart type. Impleme
 
 **Open issues** (known, not fixed):
 
-- **Bundle size:** `world-atlas` 110m + 50m and the cities list are static imports (~840 KB in the main bundle). Lazy-load them on the first map render.
 - **Poles:** points beyond ±85.0511° are dropped without a message (only an all-dropped cell says "No coordinates").
 - **World-wide data in a cell of the other shape** shows blank bands at home (the data already spans the world's width or height); the first zoom-in removes them.
 - **Stale map views:** map cell viewport keys survive a switch to another chart type, so the zoom-reset button can show with nothing zoomed; after a facet reorder a cell can inherit another cell's view (keys are positional, `map-r{row}-c{col}`).
@@ -100,7 +99,7 @@ Requirements:
 - **Bundled** simplified world map (countries and/or land mask)—e.g. Natural Earth–style topology, shipped as TopoJSON/GeoJSON in `frontend`.
 - Rendered with Observable Plot **`projection`** + **`Plot.geo`** beneath **`Plot.dot`** (points on top).
 - **Attribution** in UI or chart footer (dataset license, e.g. Natural Earth — match chosen asset).
-- **No runtime fetch** of basemap per session in MVP (avoid CDN dependency and flash); optional lazy load later.
+- **No third-party fetch**: the assets ship with the app, but as **lazy chunks** loaded on the first map render (110m ~39 KB gzipped, 50m ~236 KB, cities ~17 KB). The map draws its points first and redraws once the outlines and city names have arrived (`__redrawWhen`, below); 50m views show 110m until 50m has loaded.
 - Outline style: stroke only (no fill), neutral color (e.g. light gray), low opacity so points read clearly.
 
 **Projection:** **Mercator** (`type: 'mercator'`), chosen over equal-earth because it is what raster tiles need and what regional views look like, and because its fit has a closed form (see § Map navigation). Latitude stops at ±85.0511° (`MAP_MAX_LATITUDE`), where the Mercator world is a square; points beyond it are not drawn. User-selectable projection → phase 2 (equal-earth would need the approximate axis math back). The map **fills its cell**: the view is widened to the cell's aspect ratio (`fitViewToFrame`), so a cell never has blank bands except beyond the world's edge; outline geometry clips to the frame as Plot handles.
@@ -112,6 +111,7 @@ Requirements:
 - Borders and coasts are drawn as **lines** (`topojson.mesh`), not country polygons: no ring closed along the frame edge, and shared borders are drawn once.
 - Lines are cut into 48-point chunks with bounding boxes, and only chunks that reach the lon/lat region the **frame** shows are passed to `Plot.geo`. That region depends on the plot size, so the basemap and city names are built at render (`__forFrame`, below).
 - Views wider than 90° use `countries-110m` (about 6 ms for the world, against 43 ms for 50m); narrower views use `countries-50m` (about 740 KB). The 10m file is about 3.5 MB and still has no roads.
+- `basemapPending(view)` / `citiesPending()` give the load a view still waits for; `__forFrame` returns them as `__redrawWhen`, and `ObservablePlot` draws again once it resolves (not for a superseded draw).
 - Segments running along ±180° (the topology's antimeridian cut, e.g. through Chukotka and Fiji) are cut out before chunking.
 
 Outlines say nothing below roughly country scale: a view inside one country has no border to stroke.
@@ -256,7 +256,7 @@ The chart area's `ViewportController` (`ChartGrid/viewport/viewportController.ts
 - Brush disabled for `map` chart type
 - **Navigation pan/zoom** on master's viewport system, independent per facet (§ Map navigation)
 
-**Remaining (Phase 1):** lazy-load the basemap, manual QA (antimeridian facets, § Navigation pan/zoom — tests and manual QA); see § Status and next steps, open issues.
+**Remaining (Phase 1):** manual QA (antimeridian facets, § Navigation pan/zoom — tests and manual QA); see § Status and next steps, open issues.
 
 ### Phase 2 (one plan each, in this order; details in § Status and next steps)
 
@@ -291,7 +291,9 @@ The first design (reducer view state `mapViewByPlotId`, `SET_MAP_VIEW_BOUNDS` / 
 - `mapProjectionFit.test.ts` — `fitViewToFrame`, and culling never drops a vertex inside the frame
 - `viewportMath.test.ts` — aspect-locked zoom and pan (`lockedZoomFactor`, `zoomLocked`, `panLocked`)
 - `ObservablePlot.test.tsx` — `__forFrame` is merged at the drawn size
-- `mapBasemap.test.ts` — detail level by span, no antimeridian seam segments
+- `mapBasemap.test.ts` — detail level by span, no antimeridian seam segments, nothing drawn before loading and 110m while 50m loads
+- `mapCities.test.ts`, `mapChart.test.ts` — no labels / outlines before loading, `__redrawWhen` until loaded
+- `ObservablePlot.test.tsx` — redraws once `__redrawWhen` resolves, not after unmount
 
 **Manual checklist:**
 

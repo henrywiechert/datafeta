@@ -7,12 +7,14 @@
  * Lines are cut into short chunks with bounding boxes, so a zoomed view only
  * projects the chunks it can show, and wide views use the coarse 110m
  * topology: projecting the whole 50m set costs ~40 ms per redraw.
+ *
+ * The topologies are loaded on demand (separate chunks, ~840 KB with the
+ * cities): until a detail level has arrived, a map draws the other one, or no
+ * lines, and `basemapPending` gives the load to redraw after.
  */
 import { mesh } from 'topojson-client';
 import type { MultiLineString } from 'geojson';
 import type { GeometryObject, Topology } from 'topojson-specification';
-import countries110m from 'world-atlas/countries-110m.json';
-import countries50m from 'world-atlas/countries-50m.json';
 import { MapViewBounds } from '../types';
 
 export type BasemapDetail = '110m' | '50m';
@@ -30,7 +32,31 @@ interface LineChunk {
   coordinates: Position[];
 }
 
+const TOPOLOGY_IMPORTS: Record<BasemapDetail, () => Promise<{ default: unknown }>> = {
+  '110m': () => import('world-atlas/countries-110m.json'),
+  '50m': () => import('world-atlas/countries-50m.json'),
+};
+
+const topologies: Partial<Record<BasemapDetail, Topology>> = {};
+const loads: Partial<Record<BasemapDetail, Promise<void>>> = {};
 const chunksByDetail: Partial<Record<BasemapDetail, LineChunk[]>> = {};
+
+/** Loads a detail level once; a failed load is retried on the next call. */
+export function loadBasemap(detail: BasemapDetail): Promise<void> {
+  if (topologies[detail]) return Promise.resolve();
+  let load = loads[detail];
+  if (!load) {
+    load = TOPOLOGY_IMPORTS[detail]()
+      .then((module) => {
+        topologies[detail] = module.default as Topology;
+      })
+      .finally(() => {
+        delete loads[detail];
+      });
+    loads[detail] = load;
+  }
+  return load;
+}
 
 const onAntimeridian = ([lon]: Position) => Math.abs(Math.abs(lon) - 180) < ANTIMERIDIAN_EPS;
 
@@ -68,10 +94,11 @@ function chunkLine(line: Position[], out: LineChunk[]): void {
   }
 }
 
-function getChunks(detail: BasemapDetail): LineChunk[] {
+function getChunks(detail: BasemapDetail): LineChunk[] | null {
   let chunks = chunksByDetail[detail];
   if (!chunks) {
-    const topology = (detail === '50m' ? countries50m : countries110m) as unknown as Topology;
+    const topology = topologies[detail];
+    if (!topology) return null;
     const lines = mesh(topology, topology.objects.countries as GeometryObject) as MultiLineString;
     chunks = [];
     for (const line of lines.coordinates) {
@@ -87,13 +114,21 @@ export function pickBasemapDetail(view: MapViewBounds): BasemapDetail {
   return span > BASEMAP_FINE_MAX_SPAN_DEG ? '110m' : '50m';
 }
 
+/** The load a map showing `view` waits for, or null when its detail level is loaded. */
+export function basemapPending(view: MapViewBounds): Promise<void> | null {
+  const detail = pickBasemapDetail(view);
+  return topologies[detail] ? null : loadBasemap(detail);
+}
+
 /**
  * Country borders and coastlines for a map showing `view`. The view picks the
- * detail level; lines that cannot reach the lon/lat region `visible` are
- * culled. Pass `visible = null` to keep every line.
+ * detail level (the other one while it loads, none before either has);
+ * lines that cannot reach the lon/lat region `visible` are culled. Pass
+ * `visible = null` to keep every line.
  */
 export function getBasemapLines(view: MapViewBounds, visible: MapViewBounds | null): MultiLineString {
-  const chunks = getChunks(pickBasemapDetail(view));
+  const detail = pickBasemapDetail(view);
+  const chunks = getChunks(detail) ?? getChunks(detail === '50m' ? '110m' : '50m') ?? [];
   const coordinates = visible
     ? chunks
         .filter(({ bounds: b }) => b[0] <= visible[2] && b[2] >= visible[0] && b[1] <= visible[3] && b[3] >= visible[1])

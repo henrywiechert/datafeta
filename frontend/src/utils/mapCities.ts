@@ -5,8 +5,8 @@
  * `cities-50m.json` is Natural Earth 1:50m populated places (public domain),
  * without scientific stations: [name, lon, lat, minZoom], sorted by minZoom
  * then population. minZoom is Natural Earth's suggested web-map zoom.
+ * Loaded on demand with the basemap: no labels until `loadCities` resolves.
  */
-import rawCities from './cities-50m.json';
 import { MapViewBounds } from '../types';
 
 export interface MapCity {
@@ -17,9 +17,30 @@ export interface MapCity {
   minZoom: number;
 }
 
-const CITIES: MapCity[] = (rawCities as [string, number, number, number][]).map(
-  ([name, lon, lat, minZoom]) => ({ name, lon, lat, minZoom }),
-);
+let cities: MapCity[] | null = null;
+let citiesLoad: Promise<void> | null = null;
+
+/** Loads the city list once; a failed load is retried on the next call. */
+export function loadCities(): Promise<void> {
+  if (cities) return Promise.resolve();
+  if (!citiesLoad) {
+    citiesLoad = import('./cities-50m.json')
+      .then((module) => {
+        cities = (module.default as unknown as [string, number, number, number][]).map(
+          ([name, lon, lat, minZoom]) => ({ name, lon, lat, minZoom }),
+        );
+      })
+      .finally(() => {
+        citiesLoad = null;
+      });
+  }
+  return citiesLoad;
+}
+
+/** The load city labels wait for, or null once the list is loaded. */
+export function citiesPending(): Promise<void> | null {
+  return cities ? null : loadCities();
+}
 
 /**
  * Natural Earth's minZoom is a web-mercator zoom (0 = the whole globe). Our
@@ -29,13 +50,14 @@ const CITY_ZOOM_BIAS = 2;
 /** Cap so a dense region does not cover the cell in names. */
 const MAX_CITY_LABELS = 40;
 
-/** Cities to label for this view, most important first. */
+/** Cities to label for this view, most important first; none before the list has loaded. */
 export function citiesInView(view: MapViewBounds): MapCity[] {
+  if (!cities) return [];
   const span = Math.max(view[2] - view[0], view[3] - view[1], 1e-6);
   const cutoff = Math.log2(360 / span) + CITY_ZOOM_BIAS;
   const [lonMin, latMin, lonMax, latMax] = view;
   const out: MapCity[] = [];
-  for (const city of CITIES) {
+  for (const city of cities) {
     if (city.minZoom > cutoff) break;
     if (city.lon >= lonMin && city.lon <= lonMax && city.lat >= latMin && city.lat <= latMax) {
       out.push(city);

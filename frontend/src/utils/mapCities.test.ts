@@ -1,10 +1,23 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { citiesInView } from './mapCities';
+import { citiesInView, citiesPending, loadCities } from './mapCities';
 import { MapViewBounds } from '../types';
 
 const WORLD: MapViewBounds = [-180, -90, 180, 90];
 
+describe('citiesInView before loading', () => {
+  // Runs first in this file: nothing is loaded yet.
+  test('labels no cities until the list has loaded', async () => {
+    expect(citiesInView(WORLD)).toEqual([]);
+    const load = citiesPending();
+    expect(load).not.toBeNull();
+    await load;
+    expect(citiesPending()).toBeNull();
+  });
+});
+
 describe('citiesInView', () => {
+  beforeAll(() => loadCities());
+
   test('a world view shows the largest cities and not small towns', () => {
     const cities = citiesInView(WORLD);
     expect(cities.map((c) => c.name)).toContain('London');

@@ -1,6 +1,6 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { fitViewToFrame } from './mapProjectionFit';
-import { getBasemapLines } from './mapBasemap';
+import { getBasemapLines, loadBasemap } from './mapBasemap';
 import { geoBoundsToMapSpace, latitudeToMapY, mapSpaceToGeoBounds, MapSpaceBounds } from './mapUtils';
 import { MapViewBounds } from '../types';
 
@@ -42,6 +42,8 @@ describe('fitViewToFrame', () => {
 });
 
 describe('culling the basemap to the frame', () => {
+  beforeAll(() => Promise.all([loadBasemap('110m'), loadBasemap('50m')]));
+
   /** Plot's Mercator fit of a lon/lat bbox into width×height (checked against Plot's own output). */
   function project(view: MapViewBounds, width: number, height: number) {
     const dx = view[2] - view[0];

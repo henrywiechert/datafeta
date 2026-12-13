@@ -1,5 +1,11 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { BASEMAP_FINE_MAX_SPAN_DEG, getBasemapLines, pickBasemapDetail } from './mapBasemap';
+import {
+  basemapPending,
+  BASEMAP_FINE_MAX_SPAN_DEG,
+  getBasemapLines,
+  loadBasemap,
+  pickBasemapDetail,
+} from './mapBasemap';
 import { MapViewBounds } from '../types';
 
 const WORLD: MapViewBounds = [-180, -90, 180, 90];
@@ -8,7 +14,24 @@ const EUROPE: MapViewBounds = [-10, 35, 30, 60];
 const countPoints = (lines: { coordinates: number[][][] }) =>
   lines.coordinates.reduce((sum, line) => sum + line.length, 0);
 
+describe('mapBasemap loading', () => {
+  // Runs first in this file: nothing is loaded yet.
+  test('draws no lines until loaded, then the coarse level while the fine one loads', async () => {
+    expect(getBasemapLines(WORLD, null).coordinates).toHaveLength(0);
+    const load = basemapPending(WORLD);
+    expect(load).not.toBeNull();
+    await load;
+    expect(basemapPending(WORLD)).toBeNull();
+    expect(getBasemapLines(WORLD, null).coordinates.length).toBeGreaterThan(100);
+
+    expect(basemapPending(EUROPE)).not.toBeNull();
+    expect(getBasemapLines(EUROPE, EUROPE).coordinates.length).toBeGreaterThan(0);
+  });
+});
+
 describe('mapBasemap', () => {
+  beforeAll(() => Promise.all([loadBasemap('110m'), loadBasemap('50m')]));
+
   test('wide views use the coarse topology, regional views the fine one', () => {
     expect(pickBasemapDetail(WORLD)).toBe('110m');
     expect(pickBasemapDetail([0, 0, BASEMAP_FINE_MAX_SPAN_DEG + 1, 10])).toBe('110m');

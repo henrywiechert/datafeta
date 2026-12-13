@@ -7,7 +7,9 @@
  *
  * The map fills its cell: the projection, basemap and city names depend on
  * the frame size, so they are resolved at render (`__forFrame`, called by
- * ObservablePlot), the view widened to the frame's aspect ratio.
+ * ObservablePlot), the view widened to the frame's aspect ratio. Outlines and
+ * city names are loaded on demand: the map draws without them, and
+ * `__redrawWhen` has ObservablePlot draw again once they have arrived.
  *
  * Pan/zoom: each cell declares geo viewport axes under its own keys
  * (`cellViewportKey`), so facets pan independently, and narrows its
@@ -36,8 +38,8 @@ import {
   pickMapAxisFields,
 } from '../../utils/mapUtils';
 import { fitViewToFrame } from '../../utils/mapProjectionFit';
-import { getBasemapLines } from '../../utils/mapBasemap';
-import { citiesInView } from '../../utils/mapCities';
+import { basemapPending, getBasemapLines } from '../../utils/mapBasemap';
+import { citiesInView, citiesPending } from '../../utils/mapCities';
 import { applyScatterPointBudget } from './scatterChart';
 import { cellViewportKey, declareViewportAxis } from '../viewport/chartViewport';
 import type { ChartViewport, ViewportRange } from '../viewport/chartViewport';
@@ -299,9 +301,11 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
   (plotOptions as any).__hideExternalAxes = true;
   (plotOptions as any).__forFrame = (width: number, height: number): Partial<Plot.PlotOptions> => {
     const frame = mapSpaceToGeoBounds(fitViewToFrame(viewSpace, height / width));
+    const pending = [basemapPending(frame), citiesPending()].filter((load) => load !== null);
     return {
       projection: { type: DEFAULT_PROJECTION, domain: boundsToProjectionDomain(frame) },
       marks: [...mapContextMarks(frame, outlineOpacity), ...dataMarks],
+      ...(pending.length > 0 && { __redrawWhen: Promise.all(pending) }),
     };
   };
 

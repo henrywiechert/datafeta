@@ -3,7 +3,8 @@ import { Field } from '../../types';
 import { ChartGenerationContext } from '../types';
 import { buildMapOptions, generateMapGrid } from './mapChart';
 import { applyChartViewport, getViewportAxes } from '../viewport/chartViewport';
-import { getBasemapLines } from '../../utils/mapBasemap';
+import { getBasemapLines, loadBasemap } from '../../utils/mapBasemap';
+import { loadCities } from '../../utils/mapCities';
 import { latitudeToMapY } from '../../utils/mapUtils';
 
 jest.mock('@observablehq/plot', () => ({
@@ -39,7 +40,24 @@ const baseInput = () => ({
 const forFrame = (opts: any, width: number, height: number) => opts.__forFrame(width, height);
 const domainCorners = (projection: any) => projection.domain.geometry.coordinates;
 
+describe('buildMapOptions before the basemap has loaded', () => {
+  // Runs first in this file: nothing is loaded yet.
+  test('draws the data, and asks for a redraw once outlines and city names have loaded', async () => {
+    const framed = forFrame(buildMapOptions(baseInput()), 800, 600);
+    expect(framed.marks.map((m: any) => m.type)).toEqual(['geo', 'dot']);
+    expect(framed.marks[0].data.coordinates).toHaveLength(0);
+    expect(framed.__redrawWhen).toBeInstanceOf(Promise);
+    await framed.__redrawWhen;
+
+    const redrawn = forFrame(buildMapOptions(baseInput()), 800, 600);
+    expect(redrawn.marks.map((m: any) => m.type)).toEqual(['geo', 'text', 'dot']);
+    expect(redrawn.__redrawWhen).toBeUndefined();
+  });
+});
+
 describe('buildMapOptions', () => {
+  beforeAll(() => Promise.all([loadBasemap('110m'), loadBasemap('50m'), loadCities()]));
+
   test('a Mercator map with data marks, and basemap and city names fitted to the frame', () => {
     const opts: any = buildMapOptions(baseInput());
 
