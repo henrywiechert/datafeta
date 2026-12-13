@@ -54,9 +54,6 @@ export function resolveChartTypeParams(
     table: {
       page: grouped?.table?.page ?? source?.tablePage ?? base.table.page,
     },
-    map: {
-      extentMode: grouped?.map?.extentMode ?? base.map.extentMode,
-    },
   };
 }
 

@@ -5,7 +5,7 @@
  * exposes whether any viewport is active (for the zoom reset controls).
  */
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
-import { Field, MapExtentMode } from '../../../../types';
+import { Field } from '../../../../types';
 import { getResultColumnName } from '../../../../utils/fieldUtils';
 import { viewportKeyColumn } from '../../../../observable-plot-generator/viewport/chartViewport';
 import {
@@ -16,14 +16,11 @@ import {
 interface UseViewportControllerParams {
   xAxisFields: Field[];
   yAxisFields: Field[];
-  /** Map views are relative to the extent mode's home view; changing it resets them. */
-  mapExtentMode: MapExtentMode;
 }
 
 export function useViewportController({
   xAxisFields,
   yAxisFields,
-  mapExtentMode,
 }: UseViewportControllerParams): { controller: ViewportController; hasViewport: boolean } {
   const controller = useMemo(() => createViewportController(), []);
 
@@ -45,11 +42,6 @@ export function useViewportController({
     );
     if (stale.length > 0) controller.clear(stale);
   }, [controller, xAxisFields, yAxisFields]);
-
-  useEffect(() => {
-    const cellKeys = Object.keys(controller.getCommitted()).filter((key) => viewportKeyColumn(key) !== key);
-    if (cellKeys.length > 0) controller.clear(cellKeys);
-  }, [controller, mapExtentMode]);
 
   const hasViewport = useSyncExternalStore(
     controller.subscribeCommitted,

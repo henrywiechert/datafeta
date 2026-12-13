@@ -1,82 +1,90 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { geoEqualEarth, geoPath } from 'd3-geo';
+/**
+ * Frame geometry of a Mercator map cell.
+ *
+ * Plot fits the projection `domain` (a lon/lat bbox) into the plot frame like
+ * d3's fitExtent: one scale for both axes, the bbox centred, letterboxed when
+ * the frame's aspect ratio differs. Mercator is linear in longitude and in
+ * `latitudeToMapY`, so that fit has a closed form, which gestures, the CSS
+ * preview and the basemap culling use without any projection code.
+ */
 import { MapViewBounds } from '../types';
-import { boundsToProjectionDomain, MAP_EQUAL_EARTH_ASPECT_RATIO } from './mapUtils';
+import { geoBoundsToMapSpace, MapSpaceBounds, mapSpaceToGeoBounds } from './mapUtils';
 
-/** Height÷width from equal-earth fit — matches Observable Plot cell layout. */
+const MIN_ASPECT_RATIO = 0.2;
+const MAX_ASPECT_RATIO = 5;
+
+const VISIBLE_PAD_RATIO = 0.01;
+
+/** Height÷width of a lon/lat bbox on the map; clamped so extreme bboxes keep a usable cell. */
 export function computeProjectedAspectRatioForBounds(bounds: MapViewBounds): number {
-  const projection = geoEqualEarth();
-  const domain = boundsToProjectionDomain(bounds);
-  projection.fitWidth(100, domain);
-  const [[x0, y0], [x1, y1]] = geoPath(projection).bounds(domain);
-  const width = Math.max(x1 - x0, 1e-6);
-  const height = Math.max(y1 - y0, 1e-6);
-  const ratio = height / width;
-  if (!Number.isFinite(ratio) || ratio <= 0) return MAP_EQUAL_EARTH_ASPECT_RATIO;
-  return Math.max(0.2, Math.min(5, ratio));
+  const [xMin, yMin, xMax, yMax] = geoBoundsToMapSpace(bounds);
+  const ratio = (yMax - yMin) / (xMax - xMin);
+  if (!Number.isFinite(ratio) || ratio <= 0) return 1;
+  return Math.max(MIN_ASPECT_RATIO, Math.min(MAX_ASPECT_RATIO, ratio));
+}
+
+interface FrameFit {
+  /** Pixels per map-space degree. */
+  scale: number;
+  centerX: number;
+  centerY: number;
+}
+
+function fitFrame([xMin, yMin, xMax, yMax]: MapSpaceBounds, width: number, height: number): FrameFit | null {
+  const dx = xMax - xMin;
+  const dy = yMax - yMin;
+  if (!(dx > 0) || !(dy > 0) || !(width > 0) || !(height > 0)) return null;
+  return {
+    scale: Math.min(width / dx, height / dy),
+    centerX: (xMin + xMax) / 2,
+    centerY: (yMin + yMax) / 2,
+  };
 }
 
 /**
  * SVG range [start, end] of a view's longitude (x) or latitude (y) span on a
- * plot that fitted its equal-earth projection to `domain` in width×height.
- * Plot fits like d3's fitExtent, and map cells render without margins.
- * Equal-earth is linear in longitude only along a parallel, so x is measured
- * at the view's middle latitude and y at its middle longitude.
+ * width×height plot whose projection is fitted to that same view. y runs
+ * from the view's south edge (bottom, larger SVG y) to its north edge.
  */
 export function projectedViewAxisRange(
-  domain: unknown,
   view: MapViewBounds,
   axis: 'x' | 'y',
   width: number,
   height: number,
 ): [number, number] | null {
-  if (!(width > 0) || !(height > 0)) return null;
-  const projection = geoEqualEarth().fitExtent([[0, 0], [width, height]], domain);
-  const [lonMin, latMin, lonMax, latMax] = view;
-  const lonMid = (lonMin + lonMax) / 2;
-  const latMid = (latMin + latMax) / 2;
-  const i = axis === 'x' ? 0 : 1;
-  const start = axis === 'x' ? projection([lonMin, latMid]) : projection([lonMid, latMin]);
-  const end = axis === 'x' ? projection([lonMax, latMid]) : projection([lonMid, latMax]);
-  if (!start || !end || !Number.isFinite(start[i]) || !Number.isFinite(end[i]) || start[i] === end[i]) return null;
-  return [start[i], end[i]];
+  const space = geoBoundsToMapSpace(view);
+  const fit = fitFrame(space, width, height);
+  if (!fit) return null;
+  if (axis === 'x') {
+    return [
+      width / 2 + fit.scale * (space[0] - fit.centerX),
+      width / 2 + fit.scale * (space[2] - fit.centerX),
+    ];
+  }
+  return [
+    height / 2 - fit.scale * (space[1] - fit.centerY),
+    height / 2 - fit.scale * (space[3] - fit.centerY),
+  ];
 }
 
-const VISIBLE_SAMPLES = 16;
-const VISIBLE_PAD_RATIO = 0.02;
-const VISIBLE_MIN_PAD_DEG = 0.5;
-
 /**
- * Lon/lat bounding box of everything a map cell can show: the plot frame
- * (height÷width = `aspectRatio`) with the projection fitted to `domain`. This
- * can exceed the view, since Plot letterboxes the view in the frame and
- * meridians converge toward the poles. Null when the frame reaches past the
- * globe or the antimeridian, so callers draw everything.
+ * Lon/lat bounding box of everything a cell can show when its projection is
+ * fitted to `view` in a frame of height÷width = `aspectRatio`. It exceeds the
+ * view along the axis the frame letterboxes. Clamped to the Mercator world.
  */
-export function visibleGeoBounds(domain: unknown, aspectRatio: number): MapViewBounds | null {
-  if (!(aspectRatio > 0)) return null;
-  const width = 1000;
-  const height = width * aspectRatio;
-  const projection = geoEqualEarth().fitExtent([[0, 0], [width, height]], domain);
-  if (typeof projection.invert !== 'function') return null;
-
-  let lonMin = Infinity;
-  let latMin = Infinity;
-  let lonMax = -Infinity;
-  let latMax = -Infinity;
-  for (let i = 0; i <= VISIBLE_SAMPLES; i += 1) {
-    for (let j = 0; j <= VISIBLE_SAMPLES; j += 1) {
-      const point = projection.invert([(width * i) / VISIBLE_SAMPLES, (height * j) / VISIBLE_SAMPLES]);
-      if (!point) return null;
-      const [lon, lat] = point;
-      if (!Number.isFinite(lon) || !Number.isFinite(lat) || Math.abs(lon) > 180 || Math.abs(lat) > 90) return null;
-      lonMin = Math.min(lonMin, lon);
-      lonMax = Math.max(lonMax, lon);
-      latMin = Math.min(latMin, lat);
-      latMax = Math.max(latMax, lat);
-    }
-  }
-  const lonPad = Math.max((lonMax - lonMin) * VISIBLE_PAD_RATIO, VISIBLE_MIN_PAD_DEG);
-  const latPad = Math.max((latMax - latMin) * VISIBLE_PAD_RATIO, VISIBLE_MIN_PAD_DEG);
-  return [lonMin - lonPad, latMin - latPad, lonMax + lonPad, latMax + latPad];
+export function visibleGeoBounds(view: MapViewBounds, aspectRatio: number): MapViewBounds {
+  const space = geoBoundsToMapSpace(view);
+  const fit = fitFrame(space, 1, aspectRatio);
+  if (!fit) return view;
+  const halfWidth = 0.5 / fit.scale;
+  const halfHeight = (0.5 * aspectRatio) / fit.scale;
+  const padX = halfWidth * 2 * VISIBLE_PAD_RATIO;
+  const padY = halfHeight * 2 * VISIBLE_PAD_RATIO;
+  return mapSpaceToGeoBounds([
+    Math.max(-180, fit.centerX - halfWidth - padX),
+    fit.centerY - halfHeight - padY,
+    Math.min(180, fit.centerX + halfWidth + padX),
+    fit.centerY + halfHeight + padY,
+  ]);
 }

@@ -92,7 +92,6 @@ export function useChartPipeline(
   const { variant: lineVariant, areaFillOpacity, colorMode: lineColorMode, seriesLabels: lineSeriesLabels } = chartTypeParams.line;
   const distributionVariant = chartTypeParams.distribution.variant;
   const { page: tablePage } = chartTypeParams.table;
-  const mapExtentMode = chartTypeParams.map.extentMode;
 
   const {
     selectedTable,
@@ -206,7 +205,6 @@ export function useChartPipeline(
   const { controller: viewportController, hasViewport } = useViewportController({
     xAxisFields,
     yAxisFields,
-    mapExtentMode,
   });
 
   // Line series rebase (index to first visible = 100): chart-only view state,
@@ -244,7 +242,6 @@ export function useChartPipeline(
       lineColorMode,
       lineSeriesLabels,
       distributionVariant,
-      mapExtentMode,
       tablePage,
       tablePageSize: isTableMode ? tablePageSize : undefined,
       measureValuesSourceFields,
@@ -424,7 +421,6 @@ export function useChartPipeline(
       lineColorMode,
       lineSeriesLabels,
       distributionVariant,
-      mapExtentMode,
       tablePage: isTableMode ? tablePage : undefined,
       tablePageSize: isTableMode ? tablePageSize : undefined,
       independentDomains,
@@ -435,7 +431,7 @@ export function useChartPipeline(
     }),
     [
       xAxisFields, yAxisFields, chartFilterConfigurations, channels,
-      measureGroup, fieldOverrides, globalChartType, lineVariant, areaFillOpacity, lineColorMode, lineSeriesLabels, distributionVariant, mapExtentMode,
+      measureGroup, fieldOverrides, globalChartType, lineVariant, areaFillOpacity, lineColorMode, lineSeriesLabels, distributionVariant,
       isTableMode, tablePage, tablePageSize,
       independentDomains,
     ],

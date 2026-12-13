@@ -343,16 +343,16 @@ describe('useViewportGestures', () => {
 describe('map (geo) viewport axes', () => {
   /** A map cell: lon [-180, 180] on x, lat [-90, 90] on y, linear onto a 200x100 svg. */
   function mapOptions() {
-    const options: any = { projection: { type: 'equal-earth', domain: { type: 'Sphere' } } };
+    const options: any = { projection: { type: 'mercator', domain: { type: 'Sphere' } } };
     declareViewportAxis(options, 'x', {
       column: 'lon@map',
       extent: [-180, 180],
-      geo: { rendered: { min: -180, max: 180 }, svgRange: (width) => [0, width] },
+      geo: { rendered: { min: -180, max: 180 }, home: { min: -180, max: 180 }, svgRange: (width) => [0, width] },
     });
     declareViewportAxis(options, 'y', {
       column: 'lat@map',
       extent: [-90, 90],
-      geo: { rendered: { min: -90, max: 90 }, svgRange: (_width, height) => [height, 0] },
+      geo: { rendered: { min: -90, max: 90 }, home: { min: -90, max: 90 }, svgRange: (_width, height) => [height, 0] },
     });
     applyChartViewport([{ options }], {});
     return options;

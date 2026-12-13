@@ -1,6 +1,6 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { act, renderHook } from '@testing-library/react';
-import { Field, MapExtentMode } from '../../../../types';
+import { Field } from '../../../../types';
 import { useViewportController } from './useViewportController';
 
 function contDim(name: string): Field {
@@ -11,7 +11,7 @@ const lon = contDim('longitude');
 const lat = contDim('latitude');
 const price = contDim('price');
 
-function setup(initial: { xAxisFields: Field[]; yAxisFields: Field[]; mapExtentMode: MapExtentMode }) {
+function setup(initial: { xAxisFields: Field[]; yAxisFields: Field[] }) {
   const hook = renderHook((props) => useViewportController(props), { initialProps: initial });
   const { controller } = hook.result.current;
   act(() => {
@@ -27,23 +27,14 @@ function setup(initial: { xAxisFields: Field[]; yAxisFields: Field[]; mapExtentM
 
 describe('useViewportController', () => {
   test('keeps map cell keys of plotted columns and drops stale ones', () => {
-    const { controller, rerender } = setup({ xAxisFields: [lon, price], yAxisFields: [lat], mapExtentMode: 'data' });
+    const { controller, rerender } = setup({ xAxisFields: [lon, price], yAxisFields: [lat] });
 
-    rerender({ xAxisFields: [lon], yAxisFields: [lat], mapExtentMode: 'data' });
+    rerender({ xAxisFields: [lon], yAxisFields: [lat] });
 
     expect(Object.keys(controller.getCommitted()).sort()).toEqual(['latitude@map-r0-c0', 'longitude@map-r0-c0']);
 
-    rerender({ xAxisFields: [price], yAxisFields: [lat], mapExtentMode: 'data' });
+    rerender({ xAxisFields: [price], yAxisFields: [lat] });
 
     expect(Object.keys(controller.getCommitted())).toEqual(['latitude@map-r0-c0']);
-  });
-
-  test('clears map cell keys when the extent mode changes', () => {
-    const fields = { xAxisFields: [lon, price], yAxisFields: [lat] };
-    const { controller, rerender } = setup({ ...fields, mapExtentMode: 'data' });
-
-    rerender({ ...fields, mapExtentMode: 'world' });
-
-    expect(Object.keys(controller.getCommitted())).toEqual(['price']);
   });
 });

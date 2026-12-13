@@ -145,7 +145,7 @@ describe('axisFrame', () => {
     declareViewportAxis(options, 'x', {
       column: 'lon@map',
       extent: [-180, 180],
-      geo: { rendered: { min: -180, max: 180 }, svgRange },
+      geo: { rendered: { min: -180, max: 180 }, home: { min: -180, max: 180 }, svgRange },
     });
 
     const frame = axisFrame(svg, 'x', options)!;

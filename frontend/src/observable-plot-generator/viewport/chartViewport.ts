@@ -52,6 +52,8 @@ export interface ViewportAxisInfo {
   geo?: {
     /** Range this plot was rendered with. */
     rendered: ViewportRange;
+    /** Range the cell shows when reset; the axis's `natural` range, since there is no scale domain. */
+    home: ViewportRange;
     /** SVG units [start, end] of `rendered` along the axis, on a width×height plot. */
     svgRange(width: number, height: number): [number, number] | null;
   };
@@ -165,7 +167,10 @@ export function applyChartViewport(
       info.temporal = temporal;
       const natural = domainExtent((plot.options as any)[axis]?.domain);
       info.natural = natural ? { min: natural[0], max: natural[1] } : bounds;
-      if (info.geo) continue;
+      if (info.geo) {
+        info.natural = info.geo.home;
+        continue;
+      }
 
       const range = viewport?.[info.column];
       if (!range) continue;

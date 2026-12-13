@@ -2,15 +2,15 @@
 /**
  * Map chart — point map with bundled country outlines.
  *
- * X = longitude, Y = latitude (WGS84). Uses Observable Plot projection +
- * Plot.geo for outlines and Plot.dot for data marks.
+ * X = longitude, Y = latitude (WGS84) on a Mercator projection. Uses
+ * Observable Plot projection + Plot.geo for outlines and Plot.dot for data marks.
  *
  * Pan/zoom: each cell declares geo viewport axes under its own keys
  * (`cellViewportKey`), so facets pan independently, and narrows its
  * projection domain to the viewport itself (see viewport/chartViewport).
  */
 import * as Plot from '@observablehq/plot';
-import { ColorChannel, Field, MapExtentMode, MapViewBounds } from '../../types';
+import { ColorChannel, Field } from '../../types';
 import {
   DEFAULT_CHART_COLOR,
   MAP_MIN_HEIGHT_PX,
@@ -22,13 +22,14 @@ import { T } from '../../theme/tokens';
 import {
   boundsToProjectionDomain,
   computeGeoBounds,
-  computeMapHomeBounds,
   filterValidGeoRows,
   formatMapPlotId,
-  MAP_EQUAL_EARTH_ASPECT_RATIO,
+  geoBoundsToMapSpace,
   MAP_SINGLE_PLOT_ID,
+  MAP_WORLD_SPACE_BOUNDS,
+  MapSpaceBounds,
+  mapSpaceToGeoBounds,
   pickMapAxisFields,
-  resolveMapProjectionDomain,
 } from '../../utils/mapUtils';
 import {
   computeProjectedAspectRatioForBounds,
@@ -59,7 +60,7 @@ import {
   FacetCellContext,
 } from '../faceting/facetCoordinator';
 
-const DEFAULT_PROJECTION = 'equal-earth';
+const DEFAULT_PROJECTION = 'mercator';
 const MAP_EMPTY_FACET_MESSAGE = 'No coordinates';
 
 function buildMapFacetMessageOptions(message: string = MAP_EMPTY_FACET_MESSAGE): Plot.PlotOptions {
@@ -100,29 +101,36 @@ export interface MapOptionsInput {
   facetFields?: Field[];
   colorScaleInfo?: ColorScaleInfo | null;
   outlineOpacity?: number;
-  extentMode?: MapExtentMode;
   /** Pan/zoom viewport; this cell's entries are keyed by `cellViewportKey(column, plotId)`. */
   chartViewport?: ChartViewport | null;
   /** Stable plot cell id matching gridModel plot ids. */
   plotId?: string;
 }
 
-/** The cell's pan/zoom view clamped to its home bounds, or null when it shows home. */
+/**
+ * The cell's pan/zoom view in map space, clamped to the world; null when it
+ * shows its home view. An axis without an entry keeps its home range.
+ */
 function resolveMapView(
-  home: MapViewBounds,
-  lon: ViewportRange | undefined,
-  lat: ViewportRange | undefined,
-): MapViewBounds | null {
-  if (!lon && !lat) return null;
-  const clamp = (range: ViewportRange | undefined, min: number, max: number): [number, number] => {
-    if (!range) return [min, max];
+  home: MapSpaceBounds,
+  x: ViewportRange | undefined,
+  y: ViewportRange | undefined,
+): MapSpaceBounds | null {
+  if (!x && !y) return null;
+  const clamp = (
+    range: ViewportRange | undefined,
+    fallback: [number, number],
+    [min, max]: [number, number],
+  ): [number, number] => {
+    if (!range) return fallback;
     const a = Math.max(range.min, min);
     const b = Math.min(range.max, max);
-    return b > a ? [a, b] : [min, max];
+    return b > a ? [a, b] : fallback;
   };
-  const [lonMin, lonMax] = clamp(lon, home[0], home[2]);
-  const [latMin, latMax] = clamp(lat, home[1], home[3]);
-  return [lonMin, latMin, lonMax, latMax];
+  const [world0, world1, world2, world3] = MAP_WORLD_SPACE_BOUNDS;
+  const [xMin, xMax] = clamp(x, [home[0], home[2]], [world0, world2]);
+  const [yMin, yMax] = clamp(y, [home[1], home[3]], [world1, world3]);
+  return [xMin, yMin, xMax, yMax];
 }
 
 export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
@@ -141,7 +149,6 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
     facetFields = [],
     colorScaleInfo,
     outlineOpacity = 0.35,
-    extentMode = 'data',
     chartViewport = null,
     plotId = MAP_SINGLE_PLOT_ID,
   } = input;
@@ -159,18 +166,16 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
   }
 
   const budgeted = applyScatterPointBudget(clean, colorField);
-  const homeBounds = computeMapHomeBounds(bounds, extentMode);
+  const homeBounds = bounds;
+  const homeSpace = geoBoundsToMapSpace(homeBounds);
+  // The lat viewport key holds Mercator y, not degrees, so pan/zoom is linear on screen.
   const lonKey = cellViewportKey(lonColumn, plotId);
   const latKey = cellViewportKey(latColumn, plotId);
-  const view = resolveMapView(homeBounds, chartViewport?.[lonKey], chartViewport?.[latKey]);
-  const renderedView = view ?? homeBounds;
-  const projectionDomain = view
-    ? boundsToProjectionDomain(view)
-    : resolveMapProjectionDomain(bounds, extentMode);
-  const mapAspectRatio = extentMode === 'world'
-    ? MAP_EQUAL_EARTH_ASPECT_RATIO
-    : computeProjectedAspectRatioForBounds(bounds);
-  const basemap = getBasemapLines(renderedView, visibleGeoBounds(projectionDomain, mapAspectRatio));
+  const viewSpace = resolveMapView(homeSpace, chartViewport?.[lonKey], chartViewport?.[latKey]);
+  const renderedView = viewSpace ? mapSpaceToGeoBounds(viewSpace) : homeBounds;
+  const projectionDomain = boundsToProjectionDomain(renderedView);
+  const mapAspectRatio = computeProjectedAspectRatioForBounds(homeBounds);
+  const basemap = getBasemapLines(renderedView, visibleGeoBounds(renderedView, mapAspectRatio));
 
   const dotConfig: any = {
     x: lonColumn,
@@ -265,6 +270,8 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
   marks.push(Plot.dot(budgeted, dotConfig));
 
   const plotOptions: Plot.PlotOptions = {
+    // No margin: the cell geometry in mapProjectionFit assumes the projection fills the frame.
+    margin: 0,
     projection: {
       type: DEFAULT_PROJECTION,
       domain: projectionDomain,
@@ -295,15 +302,19 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
   (plotOptions as MapPlotOptionsMetadata).__mapAspectRatio = mapAspectRatio;
   (plotOptions as any).__hideExternalAxes = true;
 
-  const geoAxis = (axis: 'x' | 'y') => ({
-    rendered: axis === 'x'
-      ? { min: renderedView[0], max: renderedView[2] }
-      : { min: renderedView[1], max: renderedView[3] },
-    svgRange: (width: number, height: number) =>
-      projectedViewAxisRange(projectionDomain, renderedView, axis, width, height),
-  });
-  declareViewportAxis(plotOptions, 'x', { column: lonKey, extent: [homeBounds[0], homeBounds[2]], geo: geoAxis('x') });
-  declareViewportAxis(plotOptions, 'y', { column: latKey, extent: [homeBounds[1], homeBounds[3]], geo: geoAxis('y') });
+  const renderedSpace = geoBoundsToMapSpace(renderedView);
+  const geoAxis = (axis: 'x' | 'y') => {
+    const i = axis === 'x' ? 0 : 1;
+    return {
+      rendered: { min: renderedSpace[i], max: renderedSpace[i + 2] },
+      home: { min: homeSpace[i], max: homeSpace[i + 2] },
+      svgRange: (width: number, height: number) =>
+        projectedViewAxisRange(renderedView, axis, width, height),
+    };
+  };
+  const [worldX0, worldY0, worldX1, worldY1] = MAP_WORLD_SPACE_BOUNDS;
+  declareViewportAxis(plotOptions, 'x', { column: lonKey, extent: [worldX0, worldX1], geo: geoAxis('x') });
+  declareViewportAxis(plotOptions, 'y', { column: latKey, extent: [worldY0, worldY1], geo: geoAxis('y') });
 
   (plotOptions as any).__customTooltip = {
     enabled: true,
@@ -404,7 +415,6 @@ function createMapCellGenerator(
       tooltipFields: context.tooltipFields,
       facetFields,
       colorScaleInfo: sharedDomains.colorScale,
-      extentMode: context.mapExtentMode ?? 'data',
       chartViewport: context.chartViewport,
       plotId,
     });

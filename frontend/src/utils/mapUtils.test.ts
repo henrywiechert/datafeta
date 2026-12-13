@@ -6,14 +6,14 @@ import {
   fitMapDimensions,
   isMapAllowed,
   isValidGeoCoordinate,
-  MAP_EQUAL_EARTH_ASPECT_RATIO,
-  computeMapAspectRatioForBounds,
-  computeMapHomeBounds,
   formatMapPlotId,
-  MAP_WORLD_HOME_BOUNDS,
+  geoBoundsToMapSpace,
+  isMappableCoordinate,
+  latitudeToMapY,
+  MAP_MAX_LATITUDE,
+  mapSpaceToGeoBounds,
+  mapYToLatitude,
   pickMapAxisFields,
-  resolveMapAspectRatio,
-  resolveMapProjectionDomain,
   shouldWarnGeoScatter,
 } from './mapUtils';
 
@@ -83,25 +83,17 @@ describe('mapUtils', () => {
 
   test('boundsToProjectionDomain adds equator points when bounds span the equator', () => {
     const domain = boundsToProjectionDomain([-60, -30, 40, 20]);
-    expect(domain.geometry.coordinates).toHaveLength(6);
-    expect(domain.geometry.coordinates).toEqual(expect.arrayContaining([[-60, 0], [40, 0]]));
+    expect(domain.geometry.coordinates).toEqual([[-60, -30], [40, -30], [40, 20], [-60, 20]]);
   });
 
-  test('computeMapAspectRatioForBounds reflects regional extent, not whole world', () => {
-    const gb = computeMapAspectRatioForBounds([-6, 50, 2, 58]);
-    expect(gb).not.toBeCloseTo(MAP_EQUAL_EARTH_ASPECT_RATIO, 2);
-    expect(gb).toBeGreaterThan(0.2);
-    expect(gb).toBeLessThan(5);
-  });
-
-  test('fitMapDimensions preserves world aspect ratio and fills the limiting axis', () => {
-    const wide = fitMapDimensions(800, 400, MAP_EQUAL_EARTH_ASPECT_RATIO);
+  test('fitMapDimensions preserves the aspect ratio and fills the limiting axis', () => {
+    const wide = fitMapDimensions(800, 400, 0.5);
     expect(wide.width).toBe(800);
-    expect(wide.height).toBe(Math.round(800 * MAP_EQUAL_EARTH_ASPECT_RATIO));
+    expect(wide.height).toBe(400);
 
-    const tall = fitMapDimensions(400, 800, MAP_EQUAL_EARTH_ASPECT_RATIO);
+    const tall = fitMapDimensions(400, 800, 0.5);
     expect(tall.width).toBe(400);
-    expect(tall.height).toBe(Math.round(400 * MAP_EQUAL_EARTH_ASPECT_RATIO));
+    expect(tall.height).toBe(200);
   });
 
   test('isValidGeoCoordinate rejects out-of-range values', () => {
@@ -111,23 +103,31 @@ describe('mapUtils', () => {
     expect(isValidGeoCoordinate(Number.NaN, 0)).toBe(false);
   });
 
-  test('resolveMapProjectionDomain switches between data bounds and Sphere', () => {
-    const bounds: [number, number, number, number] = [-6, 50, 2, 58];
-    const dataDomain = resolveMapProjectionDomain(bounds, 'data');
-    expect('geometry' in dataDomain && dataDomain.geometry.type).toBe('MultiPoint');
-    expect(resolveMapProjectionDomain(bounds, 'world')).toEqual({ type: 'Sphere' });
+  test('Mercator y is symmetric, linear in degrees at the equator, and 180 at the world edge', () => {
+    expect(latitudeToMapY(0)).toBeCloseTo(0, 10);
+    expect(latitudeToMapY(MAP_MAX_LATITUDE)).toBeCloseTo(180, 6);
+    expect(latitudeToMapY(-MAP_MAX_LATITUDE)).toBeCloseTo(-180, 6);
+    expect(latitudeToMapY(0.01)).toBeCloseTo(0.01, 6);
+    expect(latitudeToMapY(60)).toBeGreaterThan(60);
+    expect(latitudeToMapY(90)).toBeCloseTo(180, 6);
   });
 
-  test('resolveMapAspectRatio uses world ratio only in world mode', () => {
-    const bounds: [number, number, number, number] = [-6, 50, 2, 58];
-    expect(resolveMapAspectRatio(bounds, 'world')).toBeCloseTo(MAP_EQUAL_EARTH_ASPECT_RATIO, 4);
-    expect(resolveMapAspectRatio(bounds, 'data')).toBe(computeMapAspectRatioForBounds(bounds));
+  test('latitude and map y round-trip, and map y is clamped to the world', () => {
+    for (const lat of [-80, -33.3, 0, 12.5, 51.5, 84]) {
+      expect(mapYToLatitude(latitudeToMapY(lat))).toBeCloseTo(lat, 8);
+    }
+    // Exactly the limit, not past it: a hair beyond makes Mercator project to infinity.
+    expect(mapYToLatitude(500)).toBe(MAP_MAX_LATITUDE);
+    expect(mapYToLatitude(-500)).toBe(-MAP_MAX_LATITUDE);
+    const bounds: [number, number, number, number] = [-10, 35, 30, 60];
+    const back = mapSpaceToGeoBounds(geoBoundsToMapSpace(bounds));
+    back.forEach((v, i) => expect(v).toBeCloseTo(bounds[i], 8));
   });
 
-  test('computeMapHomeBounds uses data bounds or full WGS84 extent', () => {
-    const bounds: [number, number, number, number] = [-6, 50, 2, 58];
-    expect(computeMapHomeBounds(bounds, 'data')).toEqual(bounds);
-    expect(computeMapHomeBounds(bounds, 'world')).toEqual(MAP_WORLD_HOME_BOUNDS);
+  test('isMappableCoordinate excludes the poles Mercator cannot show', () => {
+    expect(isMappableCoordinate(10, 85)).toBe(true);
+    expect(isMappableCoordinate(10, 86)).toBe(false);
+    expect(isMappableCoordinate(200, 0)).toBe(false);
   });
 
   test('formatMapPlotId matches facet grid id convention', () => {

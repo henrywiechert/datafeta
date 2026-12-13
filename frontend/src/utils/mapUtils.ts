@@ -7,6 +7,42 @@ const LAT_NAME = /\b(lat|latitude)\b/i;
 
 const MIN_PAD_DEG = 0.25;
 const PAD_RATIO = 0.05;
+const DEG = Math.PI / 180;
+
+/** Mercator cannot show the poles; its world is a square that ends at this latitude. */
+export const MAP_MAX_LATITUDE = 85.0511287798;
+
+/**
+ * [xMin, yMin, xMax, yMax] in map space: x is longitude, y is the Mercator
+ * y of the latitude. Both are in degrees, so the world is the square
+ * [-180, 180]² and pan/zoom is linear in both axes.
+ */
+export type MapSpaceBounds = [xMin: number, yMin: number, xMax: number, yMax: number];
+
+/** The whole Mercator world in map space. */
+export const MAP_WORLD_SPACE_BOUNDS: MapSpaceBounds = [-180, -180, 180, 180];
+
+/** Mercator y of a latitude, in degrees (180 at MAP_MAX_LATITUDE). */
+export function latitudeToMapY(latitude: number): number {
+  const lat = Math.max(-MAP_MAX_LATITUDE, Math.min(MAP_MAX_LATITUDE, latitude));
+  return Math.log(Math.tan(Math.PI / 4 + (lat * DEG) / 2)) / DEG;
+}
+
+export function mapYToLatitude(y: number): number {
+  const clamped = Math.max(-180, Math.min(180, y));
+  const lat = (2 * Math.atan(Math.exp(clamped * DEG)) - Math.PI / 2) / DEG;
+  // Rounding at the world edge can land just past the limit, where d3's Mercator
+  // projects to infinity and Plot draws nothing.
+  return Math.max(-MAP_MAX_LATITUDE, Math.min(MAP_MAX_LATITUDE, lat));
+}
+
+export function geoBoundsToMapSpace([lonMin, latMin, lonMax, latMax]: MapViewBounds): MapSpaceBounds {
+  return [lonMin, latitudeToMapY(latMin), lonMax, latitudeToMapY(latMax)];
+}
+
+export function mapSpaceToGeoBounds([xMin, yMin, xMax, yMax]: MapSpaceBounds): MapViewBounds {
+  return [xMin, mapYToLatitude(yMin), xMax, mapYToLatitude(yMax)];
+}
 
 export function isNumericGeoField(field: Field): boolean {
   return field.dataType === 'integer' || field.dataType === 'float';
@@ -67,11 +103,16 @@ export function isValidGeoCoordinate(lon: number, lat: number): boolean {
   );
 }
 
+/** A valid coordinate the Mercator map can place (not at the poles). */
+export function isMappableCoordinate(lon: number, lat: number): boolean {
+  return isValidGeoCoordinate(lon, lat) && Math.abs(lat) <= MAP_MAX_LATITUDE;
+}
+
 export function filterValidGeoRows(rows: any[], lonColumn: string, latColumn: string): any[] {
   return rows.filter((row) => {
     const lon = Number(row?.[lonColumn]);
     const lat = Number(row?.[latColumn]);
-    return isValidGeoCoordinate(lon, lat);
+    return isMappableCoordinate(lon, lat);
   });
 }
 
@@ -90,7 +131,7 @@ export function computeGeoBounds(
   for (const row of rows) {
     const lon = Number(row?.[lonColumn]);
     const lat = Number(row?.[latColumn]);
-    if (!isValidGeoCoordinate(lon, lat)) continue;
+    if (!isMappableCoordinate(lon, lat)) continue;
     count += 1;
     lonMin = Math.min(lonMin, lon);
     lonMax = Math.max(lonMax, lon);
@@ -125,52 +166,33 @@ export function computeGeoBounds(
 }
 
 /**
- * Build a projection `domain` for Observable Plot.
- *
- * Use MultiPoint (bbox corners), not a Polygon ring: on equal-earth,
- * geoPath().bounds(polygon) spans the full frame so Plot's domain fit
- * never zooms in. Bounds spanning the equator also get the side meridians'
- * equator points, where equal-earth is widest; corners alone fit too narrow.
+ * Build a projection `domain` for Observable Plot: the bbox corners as a
+ * MultiPoint. On Mercator, which is rectilinear, the plot frame then shows
+ * exactly the bbox (letterboxed to the frame's aspect ratio).
  */
 export function boundsToProjectionDomain(
   bounds: [number, number, number, number],
 ): Feature<MultiPoint> {
   const [lonMin, latMin, lonMax, latMax] = bounds;
-  const coordinates = [
-    [lonMin, latMin],
-    [lonMax, latMin],
-    [lonMax, latMax],
-    [lonMin, latMax],
-  ];
-  if (latMin < 0 && latMax > 0) coordinates.push([lonMin, 0], [lonMax, 0]);
   return {
     type: 'Feature',
     properties: {},
-    geometry: { type: 'MultiPoint', coordinates },
+    geometry: {
+      type: 'MultiPoint',
+      coordinates: [
+        [lonMin, latMin],
+        [lonMax, latMin],
+        [lonMax, latMax],
+        [lonMin, latMax],
+      ],
+    },
   };
-}
-
-/** Height÷width for the data bounds (approximate; used in tests and helpers). */
-export function computeMapAspectRatioForBounds(
-  bounds: [number, number, number, number],
-): number {
-  const [lonMin, latMin, lonMax, latMax] = bounds;
-  const latMid = (latMin + latMax) / 2;
-  const lonSpan = Math.max(lonMax - lonMin, 1e-6);
-  const latSpan = Math.max(latMax - latMin, 1e-6);
-  const cosLat = Math.cos((latMid * Math.PI) / 180);
-  const ratio = latSpan / (lonSpan * Math.max(cosLat, 0.1));
-  if (!Number.isFinite(ratio) || ratio <= 0) return MAP_EQUAL_EARTH_ASPECT_RATIO;
-  return Math.max(0.2, Math.min(5, ratio));
 }
 
 export const MAP_ATTRIBUTION = 'Country outlines and city names © Natural Earth';
 
 /** Plot id for a single (non-faceted) map cell. */
 export const MAP_SINGLE_PLOT_ID = 'map';
-
-/** Home view of world mode, and the pan/zoom bounds there: the full WGS84 extent. */
-export const MAP_WORLD_HOME_BOUNDS: MapViewBounds = [-180, -90, 180, 90];
 
 export function formatMapPlotId(
   facetPosition: { row: number; col: number },
@@ -180,46 +202,11 @@ export function formatMapPlotId(
   return `${MAP_SINGLE_PLOT_ID}-r${facetPosition.row}-c${facetPosition.col}`;
 }
 
-export function computeMapHomeBounds(
-  dataBounds: [number, number, number, number],
-  extentMode: import('../types').MapExtentMode,
-): MapViewBounds {
-  if (extentMode === 'world') return MAP_WORLD_HOME_BOUNDS;
-  return dataBounds;
-}
-
-/**
- * Natural height÷width of the equal-earth projection (Observable Plot constants).
- * Used so map cells keep world-map proportions while filling the chart area.
- */
-export const MAP_EQUAL_EARTH_ASPECT_RATIO = 2.6347 / 5.4133;
-
-/** Observable Plot projection domain for the full globe. */
-export function getWorldProjectionDomain(): { type: 'Sphere' } {
-  return { type: 'Sphere' };
-}
-
-export function resolveMapProjectionDomain(
-  bounds: [number, number, number, number],
-  extentMode: import('../types').MapExtentMode,
-): Feature<MultiPoint> | { type: 'Sphere' } {
-  if (extentMode === 'world') return getWorldProjectionDomain();
-  return boundsToProjectionDomain(bounds);
-}
-
-export function resolveMapAspectRatio(
-  bounds: [number, number, number, number],
-  extentMode: import('../types').MapExtentMode,
-): number {
-  if (extentMode === 'world') return MAP_EQUAL_EARTH_ASPECT_RATIO;
-  return computeMapAspectRatioForBounds(bounds);
-}
-
 /** Fit a map plot inside a container while preserving geographic aspect ratio. */
 export function fitMapDimensions(
   containerWidth: number,
   containerHeight: number,
-  aspectRatio: number = MAP_EQUAL_EARTH_ASPECT_RATIO,
+  aspectRatio: number,
 ): { width: number; height: number } {
   if (containerWidth <= 0 || containerHeight <= 0 || aspectRatio <= 0) {
     return { width: 0, height: 0 };

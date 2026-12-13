@@ -152,7 +152,6 @@ const FieldOverridesPanel: React.FC = () => {
 
   const { variant: lineVariant, areaFillOpacity, colorMode: lineColorMode, seriesLabels: lineSeriesLabels } = chartTypeParams.line;
   const distributionVariant = chartTypeParams.distribution.variant;
-  const mapExtentMode = chartTypeParams.map.extentMode;
 
   const [expandedId, setExpandedId] = useState<string | null>('__all__');
 
@@ -463,10 +462,6 @@ const FieldOverridesPanel: React.FC = () => {
             distributionVariant={distributionVariant}
             onDistributionVariantChange={(variant) => {
               applyGlobalAction({ type: 'SET_DISTRIBUTION_VARIANT', payload: variant });
-            }}
-            mapExtentMode={mapExtentMode}
-            onMapExtentModeChange={(mode) => {
-              applyGlobalAction({ type: 'SET_MAP_EXTENT_MODE', payload: mode });
             }}
           />
 

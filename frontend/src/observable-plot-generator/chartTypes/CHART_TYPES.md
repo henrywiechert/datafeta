@@ -53,7 +53,7 @@ This directory contains chart generators for Observable Plot. Each chart type is
 | `boxPlot.ts` | 388 | Box plot generator with client-side summary statistics |
 | `cdfChart.ts` | 198 | CDF curve generator (pre-computed CDF columns) |
 | `ganttChart.ts` | 604 | Gantt/interval chart generator with intrinsic sizing |
-| `mapChart.ts` | 450 | Grid-level point map (equal-earth projection, country outlines, per-cell pan/zoom) |
+| `mapChart.ts` | 450 | Grid-level point map (Mercator projection, country linework, per-cell pan/zoom) |
 | `measureValuesMultiMark.ts` | 453 | Multi-mark generator for MeasureValues with per-measure overrides |
 | `barChart.test.ts` | 234 | Test suite for bar chart functionality |
 | `lineChart.test.ts` | 226 | Test suite for line chart functionality |
@@ -260,13 +260,13 @@ Grid-level point map (`globalChartType: 'map'`), dispatched from `GRID_PLOT_GENE
 
 **Key Exports:**
 - `generateMapGrid()` — Picks the innermost continuous numeric dimension on X (longitude) and Y (latitude); other discrete dimensions facet via `coordinateFacetedGrid`
-- `buildMapOptions()` — One map cell: `Plot.geo` country outlines (Natural Earth 50m, via `getWorldCountries`), then `Plot.text` city names for the current view (`citiesInView`, capped), under `Plot.dot` points. `projection: { type: 'equal-earth', domain }`
+- `buildMapOptions()` — One map cell: `Plot.geo` country borders and coasts (Natural Earth 110m/50m, culled to the view, via `getBasemapLines`), then `Plot.text` city names for the current view (`citiesInView`, capped), under `Plot.dot` points. `projection: { type: 'mercator', domain }`
 
 **Features:**
-- Home view per `chartTypeParams.map.extentMode`: padded data bounds (`data`) or the whole globe (`world`). The projection domain is a MultiPoint of bbox corners (see `boundsToProjectionDomain` in `utils/mapUtils.ts`).
+- Home view is the padded data bounds; pan/zoom can reach the whole Mercator world. The projection domain is a MultiPoint of the view's bbox corners (see `boundsToProjectionDomain` in `utils/mapUtils.ts`); `margin: 0` keeps the closed-form frame geometry in `utils/mapProjectionFit.ts` exact.
 - Point budget and stratified sampling are shared with scatter (`applyScatterPointBudget`).
 - `__mapAspectRatio` (home view height÷width) lets `ObservablePlot` size the cell without distortion; it stays fixed while zoomed. `__hideExternalAxes` removes the axis gutters.
-- **Pan/zoom:** declares `geo` viewport axes (lon on x, lat on y) under per-cell keys `cellViewportKey(column, plotId)`, so each facet pans on its own. The cell narrows its projection domain to its viewport entries itself; the axis declaration also supplies `geo.svgRange`, since a projected plot has no x/y scale for the gestures to read.
+- **Pan/zoom:** declares `geo` viewport axes (lon on x, lat on y) under per-cell keys `cellViewportKey(column, plotId)`, so each facet pans on its own. The lat entries are Mercator y (`latitudeToMapY`), so pan/zoom is linear. The cell narrows its projection domain to its viewport entries itself; the axis declaration also supplies `geo.svgRange` and `geo.home`, since a projected plot has no x/y scale for the gestures to read.
 
 ---
 

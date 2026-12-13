@@ -118,9 +118,6 @@ export type LineColorMode = 'alongPath' | 'bySeries';
 /** Direct labelling of line ends with the color category value. */
 export type LineSeriesLabelMode = 'off' | 'end' | 'endInside';
 
-/** Map projection extent: zoom to data bounds or show the full world. */
-export type MapExtentMode = 'data' | 'world';
-
 /** Geographic lon/lat bbox (WGS84) for map home or pan/zoom view overrides. */
 export type MapViewBounds = [lonMin: number, latMin: number, lonMax: number, latMax: number];
 

@@ -99,11 +99,11 @@ stays small almost everywhere, so the few points from an error burst stand out a
   continuous), then choose **Map** as the chart type. Each row becomes a point over country outlines.
 - Color, Size, Shape and Tooltip work as in a scatter plot. Discrete Dimensions on the shelves become
   facets; each facet is its own map.
-- The map button's menu sets the **home view**: **Fit to data** (each map frames its own points) or
-  **Full world**.
+- Each map starts framed on its own points. The map uses the Mercator projection, so places near the
+  poles (beyond 85° latitude) are not shown.
 - **Pan and zoom:** drag to pan, Alt + wheel (Cmd + wheel on Mac) to zoom, double-click to go back to
-  the home view. Each facet pans on its own. The view is not saved with the sheet, and changing the
-  home view resets it.
+  the starting view. You can zoom out to the whole world. Each facet pans on its own. The view is not
+  saved with the sheet.
 - With longitude/latitude on both axes but another chart type, DataSlicer shows a hint suggesting Map.
 
 Country outlines and city names: [Natural Earth](https://www.naturalearthdata.com/) 1:50 million (public domain). A wide view shows the largest cities; zooming in shows more.
