@@ -1,0 +1,186 @@
+// Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
+import { Field } from '../../types';
+import { ChartGenerationContext } from '../types';
+import { buildChoroplethOptions, CHOROPLETH_LOADING_NOTE } from './mapChoropleth';
+import { generateMapGrid } from './mapChart';
+import { getViewportAxes } from '../viewport/chartViewport';
+import { mapYToLatitude } from '../../utils/mapUtils';
+import { pickMapRegionField } from '../../utils/mapUtils';
+
+jest.mock('@observablehq/plot', () => ({
+  geo: (data: any, opts: any) => ({ type: 'geo', data, opts }),
+  dot: (data: any[], opts: any) => ({ type: 'dot', data, opts }),
+  text: (data: any[], opts: any) => ({ type: 'text', data, opts }),
+}));
+
+const dim = (columnName: string, extra: Partial<Field> = {}): Field => ({
+  id: `${columnName}-id`,
+  columnName,
+  type: 'dimension',
+  flavour: 'discrete',
+  dataType: 'string',
+  ...extra,
+});
+const measure = (columnName: string): Field => ({
+  id: `${columnName}-id`,
+  columnName,
+  type: 'measure',
+  flavour: 'continuous',
+  dataType: 'float',
+  aggregation: 'sum',
+});
+
+const COLOR = { field: null, scheme: '', bias: 0, reversed: false, manual: '' };
+
+/** Draws the cell's frame until its regions and shapes have loaded. */
+async function drawSettled(options: any, width = 800, height = 600): Promise<any> {
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const frame = options.__forFrame(width, height);
+    if (!frame.__redrawWhen) return frame;
+    await frame.__redrawWhen;
+  }
+  throw new Error('still loading');
+}
+
+const geoMarks = (frame: any) => frame.marks.filter((mark: any) => mark.type === 'geo' && mark.opts.geometry);
+const notes = (frame: any) => frame.marks.filter((mark: any) => mark.type === 'text').flatMap((mark: any) => mark.data);
+
+describe('pickMapRegionField', () => {
+  const year = dim('year', { dataType: 'integer' });
+  const country = dim('Country');
+  const product = dim('product');
+
+  it('prefers a geographic name, wherever it is', () => {
+    expect(pickMapRegionField([product], [country])).toBe(country);
+    expect(pickMapRegionField([dim('state_name'), product], [])?.columnName).toBe('state_name');
+    expect(pickMapRegionField([dim('isoCode')], [])?.columnName).toBe('isoCode');
+  });
+
+  it('else the innermost discrete field on X, then on Y', () => {
+    expect(pickMapRegionField([product, dim('code')], [year])?.columnName).toBe('code');
+    expect(pickMapRegionField([], [dim('code')])?.columnName).toBe('code');
+  });
+
+  it('uses the field the map setting names', () => {
+    expect(pickMapRegionField([product], [country], 'product')).toBe(product);
+    expect(pickMapRegionField([product], [country], 'gone')).toBe(country);
+  });
+
+  it('never picks continuous, float or date fields', () => {
+    expect(pickMapRegionField([dim('country', { flavour: 'continuous' }), dim('lat', { dataType: 'float' })], [dim('day', { dataType: 'datetime' })])).toBeNull();
+  });
+});
+
+describe('buildChoroplethOptions', () => {
+  const region = dim('country');
+  const rows = [
+    { country: 'Germany', 'SUM(pop)': 83 },
+    { country: 'FRA', 'SUM(pop)': 68 },
+    { country: 'Narnia', 'SUM(pop)': 1 },
+    { country: 'DE', 'SUM(pop)': 5 },
+  ];
+  const build = (extra: any = {}) =>
+    buildChoroplethOptions({ rows, allRows: rows, regionField: region, color: COLOR, tiles: null, ...extra });
+
+  it('draws a loading note while the regions load, then fills them', async () => {
+    const options: any = build();
+    const first = options.__forFrame(800, 600);
+    expect(first.__redrawWhen).toBeInstanceOf(Promise);
+    expect(notes(first)).toContain(CHOROPLETH_LOADING_NOTE);
+
+    const frame = await drawSettled(options);
+    const [fills] = geoMarks(frame);
+    expect(fills.data.map((item: any) => item.region.id)).toEqual(['Germany', 'France']);
+    // The tooltip resolves shapes by index into the same array.
+    expect(options.__customTooltip.data).toBe(fills.data);
+  });
+
+  it('notes values without a region and further rows of a shown region, listing them on hover', async () => {
+    const frame = await drawSettled(build());
+    const note = frame.marks.find((mark: any) => mark.type === 'text' && String(mark.data[0]).startsWith('country:'));
+    expect(note.data[0]).toBe('country: 1 not matched · 1 more in a shown region');
+    const title = note.opts.title();
+    expect(title).toContain('Not matched as countries: Narnia');
+    expect(title).toContain('DE (as Germany)');
+  });
+
+  it('opens on the matched regions', async () => {
+    const options: any = build();
+    await drawSettled(options);
+    const axes = getViewportAxes(options)!;
+    const x = axes.x!.geo!.home(800, 800);
+    const y = axes.y!.geo!.home(800, 800);
+    expect(x.min).toBeGreaterThan(-12);
+    expect(x.max).toBeLessThan(25);
+    expect(mapYToLatitude(y.min)).toBeGreaterThan(30);
+    expect(mapYToLatitude(y.max)).toBeLessThan(65);
+  });
+
+  it('keys its view by the region column and cell', () => {
+    const options: any = build({ plotId: 'map' });
+    expect(getViewportAxes(options)?.x?.column).toBe('country@map:x');
+    expect(getViewportAxes(options)?.y?.column).toBe('country@map:y');
+  });
+
+  it('colours by the colour field, and names the region in the tooltip when the value is a code', async () => {
+    const pop = measure('pop');
+    const options: any = build({ color: { ...COLOR, field: pop, scheme: 'blues' } });
+    const [fills] = geoMarks(await drawSettled(options));
+    const colours = fills.data.map((item: any) => fills.opts.fill(item));
+    expect(new Set(colours).size).toBe(2);
+
+    const france = fills.data.find((item: any) => item.region.id === 'France');
+    const fields = options.__customTooltip.getFields(france);
+    expect(fields.map((field: any) => [field.label, field.value])).toEqual(
+      expect.arrayContaining([['country', 'FRA'], ['Region', 'France']]),
+    );
+  });
+
+  it('leaves out shapes that cannot reach the frame', async () => {
+    const options: any = build({
+      plotId: 'map',
+      chartViewport: { 'country@map:x': { min: -170, max: -60 }, 'country@map:y': { min: 0, max: 80 } },
+    });
+    const [fills] = geoMarks(await drawSettled(options));
+    expect(fills.data.filter(fills.opts.filter)).toHaveLength(0);
+  });
+
+  it('matches states when the values are states', async () => {
+    const states = [{ st: 'California' }, { st: 'Nevada' }, { st: 'Oregon' }];
+    const options: any = buildChoroplethOptions({ rows: states, allRows: states, regionField: dim('st'), color: COLOR, tiles: null });
+    const [fills] = geoMarks(await drawSettled(options));
+    expect(fills.data.map((item: any) => item.region.id)).toEqual(['US-CA', 'US-NV', 'US-OR']);
+  });
+});
+
+describe('generateMapGrid with a region field', () => {
+  const rows = [
+    { country: 'Germany', year: 2020 },
+    { country: 'France', year: 2020 },
+    { country: 'Germany', year: 2021 },
+  ];
+
+  it('draws a choropleth when there is no lon/lat pair', () => {
+    const result = generateMapGrid({
+      xFields: [dim('country')],
+      yFields: [],
+      queryResult: { rows, columns: [], row_count: rows.length },
+      tooltipFields: [],
+      labelFields: [],
+    } as unknown as ChartGenerationContext);
+    expect(result.plots).toHaveLength(1);
+    expect(getViewportAxes(result.plots[0].options)?.x?.column).toBe('country@map:x');
+  });
+
+  it('other discrete fields facet it; the region field does not', () => {
+    const result = generateMapGrid({
+      xFields: [dim('country')],
+      yFields: [dim('year', { dataType: 'integer' })],
+      queryResult: { rows, columns: [], row_count: rows.length },
+      tooltipFields: [],
+      labelFields: [],
+    } as unknown as ChartGenerationContext);
+    const mapCells = result.plots.filter((plot: any) => getViewportAxes(plot.options)?.x?.column?.startsWith('country@'));
+    expect(mapCells).toHaveLength(2); // one per year
+  });
+});

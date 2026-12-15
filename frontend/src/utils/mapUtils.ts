@@ -77,6 +77,65 @@ export function pickMapAxisFields(
   return { lonField, latField };
 }
 
+/** Words in a field name that make it the region field ("Country", "state_name", "ISO3"). */
+const REGION_NAME_WORDS = new Set([
+  'country', 'countries', 'nation', 'nations', 'iso', 'iso2', 'iso3', 'state', 'states', 'province', 'provinces',
+  'region', 'regions', 'county', 'counties', 'territory', 'territories', 'subdivision', 'subdivisions', 'admin1',
+  'prefecture', 'prefectures', 'canton', 'cantons', 'oblast', 'land', 'bundesland',
+]);
+
+function nameWords(field: Field): string[] {
+  return [field.columnName, field.displayAlias || '']
+    .join(' ')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+}
+
+/** A field that can hold region names or codes: a discrete text or integer dimension. */
+function isRegionCandidate(field: Field, virtualColumns?: VirtualColumnDefinition[]): boolean {
+  return (
+    field.type === 'dimension' &&
+    field.flavour === 'discrete' &&
+    (field.dataType === 'string' || field.dataType === 'integer') &&
+    mapBinWidth(field, virtualColumns) === null
+  );
+}
+
+/** Fields that can be the choropleth's region field: discrete text or integer dimensions, innermost first, X before Y. */
+export function mapRegionFieldCandidates(
+  xFields: Field[],
+  yFields: Field[],
+  virtualColumns?: VirtualColumnDefinition[],
+): Field[] {
+  return [...[...xFields].reverse(), ...[...yFields].reverse()].filter((f) => isRegionCandidate(f, virtualColumns));
+}
+
+/**
+ * The choropleth's region field among the discrete dimensions on X and Y: the
+ * one named `preferredColumn` (the map setting), else the innermost one whose
+ * name looks geographic (X first), else the innermost one on X, then on Y.
+ * The others stay facets.
+ */
+export function pickMapRegionField(
+  xFields: Field[],
+  yFields: Field[],
+  preferredColumn?: string | null,
+  virtualColumns?: VirtualColumnDefinition[],
+): Field | null {
+  const candidates = mapRegionFieldCandidates(xFields, yFields, virtualColumns);
+  if (preferredColumn) {
+    const preferred = candidates.find((f) => f.columnName === preferredColumn);
+    if (preferred) return preferred;
+  }
+  return (
+    candidates.find((f) => nameWords(f).some((word) => REGION_NAME_WORDS.has(word))) ??
+    candidates[0] ??
+    null
+  );
+}
+
 export function isMapAllowed(
   xFields: Field[],
   yFields: Field[],

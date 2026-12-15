@@ -21,7 +21,7 @@
  * projection domain to the viewport itself (see viewport/chartViewport).
  */
 import * as Plot from '@observablehq/plot';
-import { ColorChannel, Field, MapViewBounds } from '../../types';
+import { ColorChannel, Field } from '../../types';
 import {
   DEFAULT_CHART_COLOR,
   MAP_MIN_HEIGHT_PX,
@@ -29,29 +29,31 @@ import {
   SIZE_DEFAULTS_BY_CHART_TYPE,
 } from '../../config/chartLayoutConfig';
 import { getResultColumnName, getFieldDisplayName } from '../../utils/fieldUtils';
-import { T } from '../../theme/tokens';
 import {
-  boundsToProjectionDomain,
   centreMapBins,
   computeGeoBounds,
   filterValidGeoRows,
   formatMapPlotId,
   geoBoundsToMapSpace,
   MAP_SINGLE_PLOT_ID,
-  MAP_WORLD_SPACE_BOUNDS,
   mapBinWidth,
-  MapSpaceBounds,
-  mapSpaceToGeoBounds,
   pickMapAxisFields,
+  pickMapRegionField,
 } from '../../utils/mapUtils';
-import { fitViewToFrame } from '../../utils/mapProjectionFit';
-import { basemapPending, getBasemapLines } from '../../utils/mapBasemap';
-import { citiesInView, citiesPending } from '../../utils/mapCities';
-import { getMapTileConfig, tileLayerMark, tilesForFrame, type MapTileConfig } from '../../utils/mapTiles';
+import { getMapTileConfig, type MapTileConfig } from '../../utils/mapTiles';
 import { applyScatterPointBudget } from './scatterChart';
-import { cellViewportKey, declareViewportAxis } from '../viewport/chartViewport';
+import { cellViewportKey } from '../viewport/chartViewport';
 import { MAP_BIN_LAT_COLUMN, MAP_BIN_LON_COLUMN } from '../../viewPlanner/mapBinning';
-import type { ChartViewport, ViewportRange } from '../viewport/chartViewport';
+import type { ChartViewport } from '../viewport/chartViewport';
+import {
+  addMapFrame,
+  buildMapFacetMessageOptions,
+  MAP_EMPTY_VIEW_NOTE,
+  mapColorScaleOptions,
+  mapNoteMark,
+  viewportOnlyView,
+} from './mapFrame';
+import { buildChoroplethOptions } from './mapChoropleth';
 import { deriveColorScaleInfo, ColorScaleInfo, resolveContextColorChannel } from '../utils/colorSchemeUtils';
 import { createSizeScale } from '../utils/sizeUtils';
 import { createTooltipFieldsGetter } from '../utils/tooltipUtils';
@@ -71,25 +73,7 @@ import {
   FacetCellContext,
 } from '../faceting/facetCoordinator';
 
-const DEFAULT_PROJECTION = 'mercator';
-const MAP_EMPTY_FACET_MESSAGE = 'No coordinates';
-
-function buildMapFacetMessageOptions(message: string = MAP_EMPTY_FACET_MESSAGE): Plot.PlotOptions {
-  return {
-    marks: [
-      Plot.text([message], {
-        frameAnchor: 'middle',
-        fontSize: 10,
-        fill: T.textMuted,
-        lineWidth: 9,
-        textAnchor: 'middle',
-        textOverflow: 'clip',
-      }),
-    ],
-    style: { overflow: 'hidden' },
-    __hideExternalAxes: true,
-  } as Plot.PlotOptions;
-}
+export { MAP_EMPTY_VIEW_NOTE };
 
 export interface MapOptionsInput {
   data: any[];
@@ -120,75 +104,6 @@ export interface MapOptionsInput {
   note?: string;
   /** Raster tiles instead of the country outlines and city names; null = outlines. */
   tiles?: MapTileConfig | null;
-}
-
-/**
- * The view the cell asks for, in map space: its pan/zoom viewport, or the home
- * view. An axis without a usable entry keeps its home range.
- */
-function resolveMapView(
-  home: MapSpaceBounds,
-  x: ViewportRange | undefined,
-  y: ViewportRange | undefined,
-): MapSpaceBounds {
-  const pick = (range: ViewportRange | undefined, fallback: [number, number]): [number, number] =>
-    range && Number.isFinite(range.min) && Number.isFinite(range.max) && range.max > range.min
-      ? [range.min, range.max]
-      : fallback;
-  const [xMin, xMax] = pick(x, [home[0], home[2]]);
-  const [yMin, yMax] = pick(y, [home[1], home[3]]);
-  return [xMin, yMin, xMax, yMax];
-}
-
-export const MAP_EMPTY_VIEW_NOTE = 'No data in this view';
-
-/** The pan/zoom view when both axes have one, else null. */
-function viewportOnlyView(x: ViewportRange | undefined, y: ViewportRange | undefined): MapSpaceBounds | null {
-  const usable = (r: ViewportRange | undefined) => !!r && Number.isFinite(r.min) && Number.isFinite(r.max) && r.max > r.min;
-  return usable(x) && usable(y) ? [x!.min, y!.min, x!.max, y!.max] : null;
-}
-
-/** Country borders, coasts and city names for the lon/lat region a frame shows. */
-function mapContextMarks(frame: MapViewBounds, outlineOpacity: number): Plot.Markish[] {
-  const marks: Plot.Markish[] = [
-    Plot.geo(getBasemapLines(frame, frame), {
-      stroke: T.textMuted,
-      strokeOpacity: outlineOpacity,
-      fill: 'none',
-    }),
-  ];
-  const cities = citiesInView(frame);
-  if (cities.length > 0) {
-    marks.push(Plot.text(cities, {
-      x: 'lon',
-      y: 'lat',
-      text: 'name',
-      fontSize: 10,
-      fill: T.textMuted,
-      stroke: T.chartPlotBg,
-      strokeWidth: 3,
-      textAnchor: 'middle',
-      dy: -6,
-      pointerEvents: 'none',
-    }));
-  }
-  return marks;
-}
-
-/** The tile provider's attribution in the cell's bottom-right corner. */
-function tileAttributionMarks(tiles: MapTileConfig): Plot.Markish[] {
-  if (!tiles.attribution) return [];
-  return [Plot.text([tiles.attribution], {
-    frameAnchor: 'bottom-right',
-    dx: -4,
-    dy: -4,
-    fontSize: 9,
-    fill: T.textMuted,
-    stroke: T.chartPlotBg,
-    strokeWidth: 3,
-    textAnchor: 'end',
-    pointerEvents: 'none',
-  })];
 }
 
 export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
@@ -242,7 +157,6 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
 
   const budgeted = applyScatterPointBudget(clean, colorField);
   const homeSpace = bounds ? geoBoundsToMapSpace(bounds) : emptyView!;
-  const viewSpace = resolveMapView(homeSpace, chartViewport?.[lonKey], chartViewport?.[latKey]);
   const shownNote = emptyView ? [MAP_EMPTY_VIEW_NOTE, note].filter(Boolean).join(' · ') : note;
 
   const dotConfig: any = {
@@ -328,78 +242,19 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
     );
   }
 
-  if (shownNote) {
-    dataMarks.push(Plot.text([shownNote], {
-      frameAnchor: 'bottom-left',
-      dx: 6,
-      dy: -6,
-      fontSize: 10,
-      fill: T.textMuted,
-      stroke: T.chartPlotBg,
-      strokeWidth: 3,
-      textAnchor: 'start',
-      pointerEvents: 'none',
-    }));
-  }
+  if (shownNote) dataMarks.push(mapNoteMark(shownNote));
 
-  const plotOptions: Plot.PlotOptions = {
-    // No margin: the projection fills the frame (see fitViewToFrame).
-    margin: 0,
-    // Until __forFrame fits it to the frame size: the view alone, no basemap.
-    projection: { type: DEFAULT_PROJECTION, domain: boundsToProjectionDomain(mapSpaceToGeoBounds(viewSpace)) },
-    marks: dataMarks,
-    r: { type: 'identity' } as any,
-  };
-
-  if (colorField && colorInfo) {
-    if (colorInfo.kind === 'continuous') {
-      plotOptions.color = {
-        type: 'linear',
-        domain: colorInfo.domain as [number, number],
-        range: colorInfo.range,
-        clamp: true,
-        label: getFieldDisplayName(colorField),
-      } as any;
-    } else {
-      plotOptions.color = {
-        type: 'ordinal' as any,
-        domain: colorInfo.domain as any[],
-        range: colorInfo.range,
-        label: getFieldDisplayName(colorField),
-      } as any;
-    }
-  }
-
-  (plotOptions as any).__hideExternalAxes = true;
-  (plotOptions as any).__forFrame = (width: number, height: number): Partial<Plot.PlotOptions> => {
-    const frameSpace = fitViewToFrame(viewSpace, height / width);
-    const frame = mapSpaceToGeoBounds(frameSpace);
-    const projection = { type: DEFAULT_PROJECTION, domain: boundsToProjectionDomain(frame) };
-    if (tiles) {
-      // Tiles carry their own borders and place names: no outlines or cities.
-      return {
-        projection,
-        marks: [tileLayerMark(tilesForFrame(frameSpace, width, height, tiles)), ...dataMarks, ...tileAttributionMarks(tiles)],
-      };
-    }
-    const pending = [basemapPending(frame), citiesPending()].filter((load) => load !== null);
-    return {
-      projection,
-      marks: [...mapContextMarks(frame, outlineOpacity), ...dataMarks],
-      ...(pending.length > 0 && { __redrawWhen: Promise.all(pending) }),
-    };
-  };
-
-  const axisRange = (region: MapSpaceBounds, axis: 'x' | 'y'): ViewportRange =>
-    axis === 'x' ? { min: region[0], max: region[2] } : { min: region[1], max: region[3] };
-  const geoAxis = (axis: 'x' | 'y') => ({
-    drawn: (width: number, height: number) => axisRange(fitViewToFrame(viewSpace, height / width), axis),
-    home: (width: number, height: number) => axisRange(fitViewToFrame(homeSpace, height / width), axis),
+  const plotOptions: Plot.PlotOptions = { marks: dataMarks };
+  if (colorField && colorInfo) plotOptions.color = mapColorScaleOptions(colorField, colorInfo);
+  addMapFrame(plotOptions, {
+    home: () => homeSpace,
+    xKey: lonKey,
+    yKey: latKey,
+    chartViewport,
+    dataMarks: () => ({ marks: dataMarks }),
+    tiles,
+    outlineOpacity,
   });
-  const [worldX0, worldY0, worldX1, worldY1] = MAP_WORLD_SPACE_BOUNDS;
-  declareViewportAxis(plotOptions, 'x', { column: lonKey, extent: [worldX0, worldX1], geo: geoAxis('x') });
-  declareViewportAxis(plotOptions, 'y', { column: latKey, extent: [worldY0, worldY1], geo: geoAxis('y') });
-
   (plotOptions as any).__customTooltip = {
     enabled: true,
     data: budgeted,
@@ -441,17 +296,40 @@ function createMapMessage(message: string): PlotResult {
   };
 }
 
+/** The facet plan without the fields the map draws itself (lon/lat, or the region field). */
 function filterMapFacetPlan(
   plan: FacetPlan | null,
-  lonField: Field,
-  latField: Field,
+  rowField: Field,
+  colField: Field,
 ): FacetPlan | null {
   if (!plan) return null;
   return {
-    rowFacetFields: plan.rowFacetFields.filter((f) => f.id !== latField.id),
-    colFacetFields: plan.colFacetFields.filter((f) => f.id !== lonField.id),
+    rowFacetFields: plan.rowFacetFields.filter((f) => f.id !== rowField.id),
+    colFacetFields: plan.colFacetFields.filter((f) => f.id !== colField.id),
   };
 }
+
+function mapCellResult(options: Plot.PlotOptions): CellResult {
+  return {
+    plots: [
+      {
+        id: 'map',
+        title: '',
+        options: options as any,
+        position: { row: 0, col: 0 },
+      },
+    ],
+    columns: 1,
+    rows: 1,
+    columnSizes: ['fr'],
+    rowSizes: ['fr'],
+    minColumnSizes: [MAP_MIN_WIDTH_PX],
+    minRowSizes: [MAP_MIN_HEIGHT_PX],
+  };
+}
+
+const mapTiles = (context: ChartGenerationContext) =>
+  context.mapParams?.basemap === 'outlines' ? null : getMapTileConfig();
 
 /** Degrees, without float noise from the nice-number step (0.30000000000000004). */
 function formatDegrees(value: number): string {
@@ -523,50 +401,49 @@ function createMapCellGenerator(
       latBinWidth,
       ...(queryWidth !== null && { lonDataColumn: MAP_BIN_LON_COLUMN, latDataColumn: MAP_BIN_LAT_COLUMN }),
       note: binNote,
-      tiles: context.mapParams?.basemap === 'outlines' ? null : getMapTileConfig(),
+      tiles: mapTiles(context),
     });
-
-    return {
-      plots: [
-        {
-          id: 'map',
-          title: '',
-          options: options as any,
-          position: { row: 0, col: 0 },
-        },
-      ],
-      columns: 1,
-      rows: 1,
-      columnSizes: ['fr'],
-      rowSizes: ['fr'],
-      minColumnSizes: [MAP_MIN_WIDTH_PX],
-      minRowSizes: [MAP_MIN_HEIGHT_PX],
-    };
+    return mapCellResult(options);
   };
 }
 
-export function generateMapGrid(context: ChartGenerationContext): PlotResult {
-  const picked = pickMapAxisFields(context.xFields, context.yFields, context.virtualColumns);
-  if (!picked) {
-    return createMapMessage(
-      'Map needs one numeric longitude field on X and one numeric latitude field on Y (continuous or binned).',
-    );
-  }
-  const { lonField, latField } = picked;
-
-  const filteredPlan = filterMapFacetPlan(planFacets(context), lonField, latField);
-  const isFaceted = !!(
-    filteredPlan &&
-    (filteredPlan.rowFacetFields.length > 0 || filteredPlan.colFacetFields.length > 0)
-  );
-  const cellGenerator = createMapCellGenerator(context, lonField, latField, isFaceted);
-
-  if (isFaceted && filteredPlan) {
-    return coordinateFacetedGrid({
-      context,
-      plan: filteredPlan,
-      cellGenerator,
+function createChoroplethCellGenerator(
+  context: ChartGenerationContext,
+  regionField: Field,
+  isFaceted: boolean,
+): CellGenerator {
+  return (cellData, _cellContext, sharedDomains, facetPosition, facetCellContext) => {
+    const facetFields = facetCellContext
+      ? [...facetCellContext.rowFacetFields, ...facetCellContext.colFacetFields]
+      : [];
+    const options = buildChoroplethOptions({
+      rows: cellData,
+      allRows: context.queryResult.rows,
+      regionField,
+      regionSetting: context.mapParams?.regionLevel ?? 'auto',
+      color: resolveContextColorChannel(context),
+      colorScaleInfo: sharedDomains.colorScale,
+      tooltipFields: context.tooltipFields,
+      facetFields,
+      chartViewport: context.chartViewport,
+      plotId: formatMapPlotId(facetPosition, isFaceted, facetCellContext),
+      tiles: mapTiles(context),
     });
+    return mapCellResult(options);
+  };
+}
+
+/** One map cell, or a facet grid of them. */
+function layoutMapCells(
+  context: ChartGenerationContext,
+  plan: FacetPlan | null,
+  createCellGenerator: (isFaceted: boolean) => CellGenerator,
+): PlotResult {
+  const isFaceted = !!(plan && (plan.rowFacetFields.length > 0 || plan.colFacetFields.length > 0));
+  const cellGenerator = createCellGenerator(isFaceted);
+
+  if (isFaceted && plan) {
+    return coordinateFacetedGrid({ context, plan, cellGenerator });
   }
 
   const cell = cellGenerator(
@@ -589,4 +466,33 @@ export function generateMapGrid(context: ChartGenerationContext): PlotResult {
       minRowSizes: cell.minRowSizes,
     },
   };
+}
+
+export function generateMapGrid(context: ChartGenerationContext): PlotResult {
+  const picked = pickMapAxisFields(context.xFields, context.yFields, context.virtualColumns);
+  if (picked) {
+    const { lonField, latField } = picked;
+    return layoutMapCells(
+      context,
+      filterMapFacetPlan(planFacets(context), latField, lonField),
+      (isFaceted) => createMapCellGenerator(context, lonField, latField, isFaceted),
+    );
+  }
+
+  const regionField = pickMapRegionField(
+    context.xFields,
+    context.yFields,
+    context.mapParams?.regionField,
+    context.virtualColumns,
+  );
+  if (!regionField) {
+    return createMapMessage(
+      'Map needs a numeric longitude field on X and latitude field on Y, or a field of country or region names or codes on X or Y.',
+    );
+  }
+  return layoutMapCells(
+    context,
+    filterMapFacetPlan(planFacets(context), regionField, regionField),
+    (isFaceted) => createChoroplethCellGenerator(context, regionField, isFaceted),
+  );
 }

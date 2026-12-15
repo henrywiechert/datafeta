@@ -172,11 +172,15 @@ export function overridesReducer(state: VisualizationState, action: Visualizatio
       const previous = state.chartTypeParams.map;
       const map = { ...previous, ...action.payload };
       const binningChanged = map.binning !== previous.binning || map.binWidth !== previous.binWidth;
-      if (!binningChanged && map.basemap === previous.basemap) return state;
+      const drawingChanged =
+        map.basemap !== previous.basemap ||
+        map.regionField !== previous.regionField ||
+        map.regionLevel !== previous.regionLevel;
+      if (!binningChanged && !drawingChanged) return state;
       return {
         ...state,
         chartTypeParams: { ...state.chartTypeParams, map },
-        // Binning changes the map's query; the basemap only its drawing.
+        // Binning changes the map's query; the basemap and the region setting only its drawing.
         queryVersion: binningChanged ? state.queryVersion + 1 : state.queryVersion,
       };
     }

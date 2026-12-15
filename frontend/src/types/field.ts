@@ -124,9 +124,26 @@ export interface MapChartParams {
    * them (`appConfig.mapTiles`), else always the bundled country outlines.
    */
   basemap: 'tiles' | 'outlines';
+  /**
+   * Choropleth (a region field instead of lon/lat): the field whose values name
+   * the regions (column name; null picks one, see pickMapRegionField), and
+   * whether they are countries or admin-1 regions (states, provinces);
+   * `auto` tries countries first. Sheets saved before these existed lack them.
+   */
+  regionField?: string | null;
+  regionLevel?: MapRegionLevelSetting;
 }
 
-export const DEFAULT_MAP_PARAMS: MapChartParams = { binning: 'auto', binWidth: null, basemap: 'tiles' };
+/** Region level of a choropleth: fixed, or `auto` (countries, else admin-1 when it matches more values). */
+export type MapRegionLevelSetting = 'auto' | 'countries' | 'admin1';
+
+export const DEFAULT_MAP_PARAMS: MapChartParams = {
+  binning: 'auto',
+  binWidth: null,
+  basemap: 'tiles',
+  regionField: null,
+  regionLevel: 'auto',
+};
 export type LineVariant = 'line' | 'area';
 
 /** How a continuous color field is encoded on line charts. */

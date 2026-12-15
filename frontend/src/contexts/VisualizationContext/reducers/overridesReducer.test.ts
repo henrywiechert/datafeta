@@ -1,6 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { overridesReducer } from './overridesReducer';
 import { initialState } from '../initialState';
+import { DEFAULT_MAP_PARAMS } from '../../../types';
 
 function withTablePage(page: number) {
   return {
@@ -119,7 +120,7 @@ describe('overridesReducer UPDATE_MAP_PARAMS', () => {
 
   test('a binning change re-runs the query', () => {
     const next = update({ binning: 'points' })!;
-    expect(next.chartTypeParams.map).toEqual({ binning: 'points', binWidth: null, basemap: 'tiles' });
+    expect(next.chartTypeParams.map).toEqual({ ...DEFAULT_MAP_PARAMS, binning: 'points' });
     expect(next.queryVersion).toBe(4);
     expect(update({ binWidth: 0.5 })!.queryVersion).toBe(4);
   });
@@ -128,6 +129,15 @@ describe('overridesReducer UPDATE_MAP_PARAMS', () => {
     const next = update({ basemap: 'outlines' })!;
     expect(next.chartTypeParams.map.basemap).toBe('outlines');
     expect(next.queryVersion).toBe(3);
+  });
+
+  test('a region field or level change redraws without re-running the query', () => {
+    const field = update({ regionField: 'country' })!;
+    expect(field.chartTypeParams.map.regionField).toBe('country');
+    expect(field.queryVersion).toBe(3);
+    const level = update({ regionLevel: 'admin1' })!;
+    expect(level.chartTypeParams.map.regionLevel).toBe('admin1');
+    expect(level.queryVersion).toBe(3);
   });
 
   test('an unchanged value leaves the state alone', () => {

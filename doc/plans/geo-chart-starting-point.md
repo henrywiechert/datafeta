@@ -1,6 +1,6 @@
 # Geo chart — design starting point
 
-Locked product and technical decisions for the **point map** chart type. Implementation follows this doc; choropleth and map-driven filtering are explicitly out of MVP.
+Locked product and technical decisions for the **map** chart type. Phase 1 (point map) and Phase 2 steps 1–3 (binned map, raster tiles, choropleth) are implemented. Map-driven filtering is still out of scope.
 
 ---
 
@@ -8,9 +8,11 @@ Locked product and technical decisions for the **point map** chart type. Impleme
 
 **Where the work is:** branch `geodata-v2`, rebased onto `master` (Dec 2026). Phase 1 is implemented: point map on Mercator, frame-filling cells, aspect-locked pan/zoom, culled 110m/50m linework (§ Vector outline basemap, § Map navigation).
 
-**State (Dec 13, 2026):** binned map, zoom-following bin width and optional raster tiles are implemented and unit-tested (frontend 2,166 tests, backend 1,245; tsc clean) but **not yet checked in the browser and not committed** (the binned map itself is committed in 77b738e5). Region query and tile alignment were checked against the live backend and a real Plot render. Local dev: `./dev.sh` loads `.env.dev` (gitignored) with `MAP_TILE_URL`/`MAP_TILE_ATTRIBUTION` for `tile.openstreetmap.org`; restart `dev.sh` after changing it. Next: browser QA of zoom-following bins and tiles, commit (one commit per feature), then choropleth.
+**State (Dec 13, 2026):** everything below is committed on `geodata-v2` and checked in the browser: binned map with zoom-following width (77b738e5), raster tiles (f467827c), points map limited to its view (d697ec5f), stale map views (e74107ac).
 
-**Verify:** `cd frontend && npx tsc --noEmit -p tsconfig.json && CI=true npx react-scripts test --watchAll=false`. Map code: `observable-plot-generator/chartTypes/mapChart.ts`, `utils/map*.ts`, `components/Visualization/ChartGrid/viewport/*` (geo axes), `ObservablePlot.tsx` (`__forFrame`).
+**State (Dec 14, 2026):** the choropleth (§ Choropleth) is implemented, unit-tested and committed (980c4c67), **not yet checked in the browser**. Local dev: `./dev.sh` loads `.env.dev` (gitignored) with `MAP_TILE_URL`/`MAP_TILE_ATTRIBUTION` for `tile.openstreetmap.org`; restart `dev.sh` after changing it. Next: browser QA of the choropleth, then backend geo inputs.
+
+**Verify:** `cd frontend && npx tsc --noEmit -p tsconfig.json && CI=true npx react-scripts test --watchAll=false`. Map code: `observable-plot-generator/chartTypes/mapChart.ts` (dispatch, points cell), `mapFrame.ts` (shared frame: projection, basemap/tiles, notes), `mapChoropleth.ts`, `utils/map*.ts`, `utils/geo/` (generated region data), `components/Visualization/ChartGrid/viewport/*` (geo axes), `ObservablePlot.tsx` (`__forFrame`).
 
 **Next, in this order** (agreed after Phase 1; replaces "choropleth next" in decision #11):
 
@@ -24,18 +26,107 @@ Locked product and technical decisions for the **point map** chart type. Impleme
    - Rows with a null or blank coordinate (such as the null bin) are dropped instead of drawn at 0°, 0°.
    - **Width following the zoom** (single-cell maps, automatic width only): each committed pan/zoom gives a width from the view's span by the same rule (`nextMapViewBinning`, `useMapViewBinning`). Finer than the home width, the map re-queries with that width, limited to the view plus a 25% margin on bin edges (`viewSpec.mapBinning.region`, sent as lon/lat filters). Panning or zooming within one width step and inside the region does not re-query; leaving either does, at most once per gesture (on commit). Back at the home width (or after a reset) the whole data is binned again. The re-query runs without a `queryVersion` bump (`mapRegionKey` in `useQueryExecution`), and the old rows keep the old width until it returns (`useResultPairedViewSpec`). Facets keep the home width: their cells pan independently but share one query.
    - Zoomed in, the cell's home view is the queried region's rows until the reset re-query returns.
-   - **Open:** zoom-following width for faceted maps; bin count from the cell size; filled cells instead of dots; tooltips showing the bin range; binning a map without a measure once it has more rows than the point budget.
+   - **Open:** zoom-following width for faceted maps; bin count from the cell size; filled cells instead of dots; tooltips showing the bin range; binning a map without a measure once it has more rows than the point budget (partly answered by the points region below).
+   - **Points map limited to its view** (d697ec5f; single-cell maps): an unbinned map gets `viewSpec.mapPoints` (its lon/lat). Zoomed in, it uses the same region rule as the binned map (`useMapViewBinning` with a world-sized home width, `MAP_POINTS_HOME_WIDTH`), so the query is limited to the view plus a margin and the point budget is spent on what is visible; zooming in shows more points. Region queries go to the backend (`mapRegionActive` in `useQueryExecutor`): the local raw-slice cache holds one sample of the whole data, so filtering it locally would add nothing. Fully zoomed out or after a reset, the whole data is queried.
+   - **Empty view:** a region query that returns no rows still draws the map of that view with a "No data in this view" note (`MAP_EMPTY_VIEW_NOTE`), so it can be panned and zoomed out of; the generator's "No data available." check lets a map with a region through.
+   - **Sampling:** label-only fields no longer decide which rows are sampled (`findStratifyField` skips dimensions that are in `label_fields` and not on an axis). Tooltip fields still can: the query description does not list them.
+   - **Render stability:** `useMapAutoBinWidth` returns the same object until its status or width changes; a new object per render rebuilt the view spec and query every render, which re-rendered a zoomed map without end.
 2. **Optional raster tiles** (done). Off unless the server sets `MAP_TILE_URL` (XYZ template with `{z}/{x}/{y}`; `MAP_TILE_ATTRIBUTION`, `MAP_TILE_MAX_ZOOM`; `backend/config.py` `map_tiles_config`, published as `appConfig.mapTiles`). The frontend keeps it in `utils/mapTiles.ts` (set by `AppConfigProvider`, since chart generation is not React). With tiles, `__forFrame` draws one SVG `<image>` per tile (a Plot render-function mark, `tileLayerMark`) under the data instead of the outlines and city names, plus the attribution in the bottom-right corner. Placement is pure map-space arithmetic (`tilesForFrame`: zoom with tiles nearest 256 px, the region fitted into the frame as the projection's domain fit does); checked against a real Plot render to 0 px at tile corners (regional view, whole world in a tall cell, deep zoom). Per sheet, `chartTypeParams.map.basemap = 'tiles' | 'outlines'` (default tiles; the toggle shows only when the server offers tiles; no re-query). Do not point production at `tile.openstreetmap.org` (its usage policy forbids heavy use): a provider or own tile server, with attribution. Tiles tell the host where users look, the reason they are off by default. Not done: retina (2×) tiles, `{s}` subdomains, a tile layer for the facet zoom dialog beyond what `__forFrame` gives it.
-3. **Choropleth**, then **backend geo inputs** (§ Phasing, Phase 2).
+3. **Choropleth** (done, not yet browser-checked; § Choropleth), then **backend geo inputs** (§ Phasing, Phase 2).
 
 **Open issues** (known, not fixed):
 
 - **Poles:** points beyond ±85.0511° are dropped without a message (only an all-dropped cell says "No coordinates").
 - **World-wide data in a cell of the other shape** shows blank bands at home (the data already spans the world's width or height); the first zoom-in removes them.
-- **Stale map views:** map cell viewport keys survive a switch to another chart type, so the zoom-reset button can show with nothing zoomed; after a facet reorder a cell can inherit another cell's view (keys are positional, `map-r{row}-c{col}`).
+- **Stale map views** (fixed in e74107ac): only maps use per-cell viewport keys, so `useViewportController` drops cell keys when the chart is not a map and plain keys when it is; facet map cells are named by their facet fields and values (`formatMapPlotId`), not their grid position. Left: a facet cell whose value a filter removes keeps its view in the controller (the reset button can show for it) until reset.
 - **Antimeridian:** data spanning ±180° (e.g. a Pacific facet) fits the long way round; manual QA pending.
 - **Real-Plot checks are not in CI:** Jest cannot load Plot's ESM, so tests check the closed-form geometry; its match with Plot was verified ad hoc (esbuild bundle + jsdom). Adding `@observablehq/plot` and the d3 packages to Jest's `transformIgnorePatterns` would allow it.
 - **Field setup friction:** `isMapAllowed` needs continuous *dimensions*; check how float lon/lat columns are classified by default and whether measures should be accepted.
+
+---
+
+## Choropleth (Phase 2.3)
+
+**Status:** implemented (Dec 14, 2026) as designed below; § Implementation notes and § As built record what the code does where it is more specific than the design. Not yet checked in the browser.
+
+### Goal
+
+Fill countries (first) and admin-1 regions (states, provinces; second) by a measure. The user has a table with a region column (names or codes) and no coordinates. Same `map` chart type, same Mercator projection, pan/zoom, facets, tiles and colour channel as the point map.
+
+### User setup
+
+- Chart type `map`, a **discrete region dimension on X or Y**, a **measure on Color**. This keeps decision 2 (generic X/Y shelves, no geo-only shelf).
+- The map reads that field as the region key instead of a facet. Other discrete fields still facet (e.g. year on rows: one choropleth per year).
+- A lon/lat pair on X/Y gives points; otherwise a region field gives a choropleth (`generateMapGrid`); with neither, the cell explains both setups. Choropleth with points on top is later. (The registry allows `map` for any shelves; `isMapAllowed` in `mapUtils.ts` is unused.)
+- Which discrete field is the region (`pickMapRegionField`): candidates are discrete string or integer dimensions on X or Y that are not binned virtual columns, innermost first, X before Y. The saved choice wins if it is still a candidate, else the first whose name looks geographic (`country`, `nation`, `iso`, `state`, `province`, `region`…, camelCase and `_`/`.` split into words), else the first candidate. Override in `MapParametersSection`: "Regions from" (only with more than one candidate) and "Regions" (Auto / Countries / States).
+
+### Query
+
+Grouped by the region field, as any grouped chart (`grain: grouped`); no hidden columns, no backend change, local DuckDB cache works. Matching happens in the frontend on the grouped rows, which are at most a few thousand.
+
+### Matching region values
+
+- Normalize: trim, lower case, strip accents and punctuation (`"Côte d'Ivoire"` → `cote divoire`), collapse spaces.
+- **Countries:** one lookup from every key to a feature: ISO 3166-1 alpha-2, alpha-3 and numeric codes, the English short name, the atlas name, and common aliases (`USA`, `United States of America`, `UK`, `Russia`/`Russian Federation`, `Czechia`/`Czech Republic`, `Ivory Coast`, `DR Congo`, `South Korea`, `Türkiye`…). The atlas alone is not enough:
+  - features carry only the ISO **numeric** id and an abbreviated name (`Dem. Rep. Congo`, `Bosnia and Herz.`, `St. Vin. and Gren.`);
+  - five 50m features have no id (Kosovo, Somaliland, N. Cyprus, Indian Ocean Ter., Siachen Glacier), so they match by name or alias only (Kosovo also by `XK`/`XKX`);
+  - id `036` is used twice (Australia and Ashmore and Cartier Is.): key features by atlas index, not id.
+  - The code table: a small bundled JSON generated once from an ISO 3166 source (e.g. the `i18n-iso-countries` package's English data, MIT) plus a hand-kept alias list; no runtime dependency.
+- **Admin-1:** ISO 3166-2 codes (`US-CA`), names, and postal-style codes (`CA`) **within a country**. Names repeat across countries (Georgia; Punjab in India and Pakistan), so a bare name needs a country: from the code prefix, a country field also on the shelves, or the level setting naming one country.
+- **Level `auto`:** match the values against countries; if fewer than 90% match, try admin-1 too and use it only if it matches strictly more values. (The limit was 50% at first, which drew US state codes as countries: 26 of 49 are country codes too. A short list such as CA, DE, IN stays ambiguous and reads as countries; set the level.)
+- **Unmatched values** are not drawn. The cell shows a note ("Country: 3 not matched · 1 more in a shown region") whose tooltip lists them (first 20 of each kind). "More in a shown region": several values naming the same region ("DE" and "Germany" in the same rows); the first row wins and the others are listed. It is not an error.
+
+### Geometry
+
+- **Countries:** the `world-atlas` topologies already bundled (110m: 177 features, 50m: 241), drawn as **polygons** (`topojson.feature`), 110m for wide views and 50m for narrow ones, as the basemap does. Borders stay the existing mesh lines on top of the fills (shared borders drawn once; no fill edge stroked along the frame).
+- **Admin-1:** not in `world-atlas`. Natural Earth admin-1 (10m; public domain), simplified with mapshaper to TopoJSON and split **per country** into lazy chunks, so a US map loads the US file only. Size to measure; target well under 1 MB for the whole set. Generated by a script in the repo, not by hand.
+- **Performance:** fills redraw on every pan/zoom commit, like the basemap. Precompute each feature's bounds and pass only features that reach the frame (same culling as `getBasemapLines`); polygons are not chunked (a ring cut open would not fill).
+- **Antimeridian:** Russia, Fiji and the US (Aleutians) cross ±180°. Plot/d3 clip polygons there correctly; the risk is the home view (below).
+
+### Drawing
+
+- `Plot.geo(features, { fill: <measure> })` with the existing colour scale (`deriveColorScaleInfo`: sequential for a measure, categorical for a discrete colour field), shared across facets like the point map.
+- Fill opacity below 1 over raster tiles, so place names stay readable; full over outlines.
+- Tooltip per region: the matched feature's name, the original value if it differs, and the colour/tooltip fields; hover uses the existing custom tooltip on the geo mark.
+- Regions without data stay unfilled (outlines only), so "no data" does not look like a low value.
+
+### Home view
+
+The union of the matched regions' **main parts**, not their full bounds: France with French Guiana or the US with Hawaii would otherwise open on half the world. One matched country opens on that country. As built (generation script, `mainPartBounds`): the parts with at least 25% of the largest part's area (sinusoidal area on antimeridian-unwrapped rings); when those reach both sides of ±180° (beyond ±170°), only the side of the largest part is kept (Russia, Fiji). Results checked: the US opens on the lower 48, France on the mainland and Corsica, Norway without Svalbard. With no matched region the cell opens on the world.
+
+### Not in this step
+
+Points on top of a choropleth; custom shape files (user upload); admin-2; the backend geo inputs of Phase 2.4; region keys from the backend; an equal-area projection (Mercator inflates high-latitude regions such as Greenland and Russia, the known cost of choosing Mercator; see § Vector outline basemap).
+
+### Plan of work (done)
+
+1. Country code table + alias list + matcher, with tests (`utils/mapRegions.ts`, `scripts/generate-map-regions.js`).
+2. Choropleth cell (`chartTypes/mapChoropleth.ts`; the frame shared with the points map moved to `mapFrame.ts`): polygons, culling, colour, unmatched note, home view; region-field pick (`mapUtils.pickMapRegionField`).
+3. Map settings: region field and level (`chartTypeParams.map.regionField`, `regionLevel`; redraw only, no re-query).
+4. Admin-1: generation script, per-country chunks, matcher with country context (`utils/mapRegionData.ts` loads them).
+
+### Decisions (Dec 14, 2026)
+
+The four open questions were decided as proposed: region field on X/Y (no new shelf); countries first, admin-1 as step 4 of the same work; admin-1 shapes ship with the app as lazy per-country chunks; unmatched values get a note in the cell, no hand mapping.
+
+### Implementation notes
+
+- **Generated data, no new runtime dependency:** `frontend/scripts/generate-map-regions.js` (`npm run generate:map-regions`) downloads pinned sources (`i18n-iso-countries@7.14.0` code and English name tables via jsDelivr; Natural Earth `v5.1.2` admin-1) and runs `mapshaper` through `npx --yes` (as `check:cycles` runs madge). Output is committed under `frontend/src/utils/geo/`. Re-run only to update the sources.
+- **Bounds are precomputed** by the script (each region's main part, see § Home view): no polygon maths at runtime beyond frame culling. d3 is not a direct dependency and Jest cannot load its ESM.
+- **Admin-1 size** (measured): 1 km simplification interval, quantization 1e4 per country file: 251 files, ~4.0 MB raw, ~1.2 MB gzipped in total; a map loads only the files of its matched countries (US ~135 KB, Germany ~23 KB raw).
+- **Natural Earth admin-1 quirks:** 188 placeholder codes (`SY-X01~`) are not indexed as codes; 95 ISO codes are shared by several shapes (a code means a set of shapes); the UK is split into 232 counties and unitary authorities, so "England" or "Scotland" do not match.
+- **Countries:** shapes are the bundled `world-atlas` ones, keyed by atlas name (unique; the ISO numeric id is missing on five features and duplicated once). 61 small countries exist only at 50m: they are drawn from 50m at every zoom, so no matched country disappears in a world view. ISO entries without an own shape (Réunion, French Guiana and the other French overseas departments, which Natural Earth draws as part of France) are not matched rather than coloured as France.
+- **Ambiguous keys** (a normalized name or code that names more than one region, e.g. "Congo") are dropped: those values are reported as not matched instead of guessed.
+- **Async:** the code tables, the admin-1 index and the shapes load lazily. A choropleth cell resolves its regions inside `__forFrame` and returns `__redrawWhen` while anything is loading, like the basemap; its home view (`geo.home`) reads the resolved regions, so nothing re-runs the chart generation.
+- **Viewport keys:** `cellViewportKey(regionColumn, plotId + ':x' | ':y')`; the region column is on a shelf, so the stale-key clean-up keeps them.
+
+### As built
+
+- **Drawing:** one `Plot.geo` path per matched region, culled to the frame by its shape bounds, stroked in the plot background colour (0.5 px) so neighbours stay apart; fill opacity 0.7 over tiles, 1 over outlines. Without a colour field every region gets the default mark colour. The first matched row of a region gives its colour and tooltip; the tooltip adds a "Region" line when the matched name differs from the value.
+- **Loading:** until the tables and shapes are in, the cell shows the basemap with a "Loading regions…" note and redraws when they arrive (`__redrawWhen`). Match results are memoized per result rows, column and level.
+- **Settings and persistence:** `regionField` (null = automatic pick) and `regionLevel` (`auto` | `countries` | `admin1`) are validated on sheet load like the other map params (`resolveChartTypeParams`).
+- **Tests:** `utils/mapRegions.test.ts`, `utils/mapRegionData.test.ts`, `chartTypes/mapChoropleth.test.ts`, `Overrides/MapParametersSection.test.tsx`, reducer and sheet-load tests. The Plot output (one filled path per region, tooltip indices, the note's title) was checked once against a real Plot render (esbuild bundle + jsdom), not in CI.
+- **Known limitations:** UK admin-1 is counties (no England/Scotland); French overseas departments do not match; a bare admin-1 name shared by two countries with equally many values goes to the country first by code; points on top of a choropleth and hand mapping of unmatched values are not done.
 
 ---
 
@@ -234,7 +325,7 @@ flowchart LR
 
 ### Persisted
 
-`chartTypeParams.map = { binning: 'auto' | 'points', binWidth: number | null, basemap: 'tiles' | 'outlines' }` (binning of maps with a measure, null width = automatic; basemap: tiles when the server offers them). It could later hold `projection`, `outlineOpacity` or `fitPadding`. Sheets saved with the earlier `map.extentMode` load with the defaults; the key is ignored.
+`chartTypeParams.map = { binning: 'auto' | 'points', binWidth: number | null, basemap: 'tiles' | 'outlines', regionField: string | null, regionLevel: 'auto' | 'countries' | 'admin1' }` (binning of maps with a measure, null width = automatic; basemap: tiles when the server offers them; region field and level of a choropleth, null field = automatic pick). It could later hold `projection`, `outlineOpacity` or `fitPadding`. Sheets saved with the earlier `map.extentMode` load with the defaults; the key is ignored.
 
 ### Transient (not in `chartTypeParams`, not in sheet export, not undoable)
 
@@ -270,7 +361,7 @@ The chart area's `ViewportController` (`ChartGrid/viewport/viewportController.ts
 
 1. **Binned map:** grouped query on binned lon/lat with a measure, drawn at bin centres; automatic for maps with a measure (done, see § Status and next steps).
 2. **Optional raster tiles:** tile URL template in backend config/env, off by default (done, see § Status and next steps).
-3. **Choropleth:** world countries and admin-1 regions filled by a measure; region values matched by ISO codes plus common English names.
+3. **Choropleth:** world countries and admin-1 regions filled by a measure; region values matched by ISO codes plus common English names (done, see § Choropleth).
 4. **Backend geo inputs:** region keys first, then ClickHouse `Point`, WKT/GeoJSON, H3/geohash, converted to lon/lat or region keys in backend SQL per connector.
 
 Not yet scheduled:

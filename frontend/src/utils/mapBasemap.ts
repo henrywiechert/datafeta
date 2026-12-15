@@ -12,8 +12,8 @@
  * cities): until a detail level has arrived, a map draws the other one, or no
  * lines, and `basemapPending` gives the load to redraw after.
  */
-import { mesh } from 'topojson-client';
-import type { MultiLineString } from 'geojson';
+import { feature, mesh } from 'topojson-client';
+import type { Feature, MultiLineString } from 'geojson';
 import type { GeometryObject, Topology } from 'topojson-specification';
 import { MapViewBounds } from '../types';
 
@@ -40,6 +40,7 @@ const TOPOLOGY_IMPORTS: Record<BasemapDetail, () => Promise<{ default: unknown }
 const topologies: Partial<Record<BasemapDetail, Topology>> = {};
 const loads: Partial<Record<BasemapDetail, Promise<void>>> = {};
 const chunksByDetail: Partial<Record<BasemapDetail, LineChunk[]>> = {};
+const shapesByDetail: Partial<Record<BasemapDetail, Map<string, Feature>>> = {};
 
 /** Loads a detail level once; a failed load is retried on the next call. */
 export function loadBasemap(detail: BasemapDetail): Promise<void> {
@@ -135,4 +136,20 @@ export function getBasemapLines(view: MapViewBounds, visible: MapViewBounds | nu
         .map((chunk) => chunk.coordinates)
     : chunks.map((chunk) => chunk.coordinates);
   return { type: 'MultiLineString', coordinates };
+}
+
+/**
+ * Country polygons of a detail level by atlas name (the choropleth fills
+ * them; see mapRegionData), or null until it has loaded (`loadBasemap`).
+ */
+export function getCountryShapes(detail: BasemapDetail): Map<string, Feature> | null {
+  let shapes = shapesByDetail[detail];
+  if (!shapes) {
+    const topology = topologies[detail];
+    if (!topology) return null;
+    const collection = feature(topology, topology.objects.countries as GeometryObject) as unknown as { features: Feature[] };
+    shapes = new Map(collection.features.map((shape) => [String(shape.properties?.name), shape]));
+    shapesByDetail[detail] = shapes;
+  }
+  return shapes;
 }

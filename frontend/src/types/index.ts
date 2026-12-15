@@ -104,6 +104,7 @@ export type {
   UserChartType,
   DensityParams,
   MapChartParams,
+  MapRegionLevelSetting,
   MapViewBounds,
   FieldOverrideState,
   QueryOptimizationSettings,

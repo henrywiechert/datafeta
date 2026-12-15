@@ -61,6 +61,12 @@ export function resolveChartTypeParams(
         ? grouped.map.binWidth
         : base.map.binWidth,
       basemap: grouped?.map?.basemap === 'outlines' ? 'outlines' : base.map.basemap,
+      regionField: typeof grouped?.map?.regionField === 'string' && grouped.map.regionField !== ''
+        ? grouped.map.regionField
+        : base.map.regionField,
+      regionLevel: grouped?.map?.regionLevel === 'countries' || grouped?.map?.regionLevel === 'admin1'
+        ? grouped.map.regionLevel
+        : base.map.regionLevel,
     },
   };
 }
