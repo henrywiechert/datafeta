@@ -1,5 +1,6 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import {
+  findMatchingColumn,
   fromPairs,
   hasHalfFilledPair,
   normalizeRelationship,
@@ -34,6 +35,24 @@ describe('key pairs', () => {
     expect(toPairs(['a', 'b'], ['x'])).toEqual([{ left: 'a', right: 'x' }, { left: 'b', right: '' }]);
     expect(hasHalfFilledPair(rel({ from_columns: ['a', 'b'], to_columns: ['x'] }))).toBe(true);
     expect(hasHalfFilledPair(rel({ from_columns: ['a', ''], to_columns: ['x', ''] }))).toBe(false);
+  });
+});
+
+describe('findMatchingColumn', () => {
+  const cols = [
+    { name: 'id', data_type: 'UInt64' },
+    { name: 'Customer_ID', data_type: 'UInt64' },
+    { name: 'customer_id', data_type: 'UInt64' },
+  ];
+
+  it('prefers the exact name, then ignores case', () => {
+    expect(findMatchingColumn('customer_id', cols)).toBe('customer_id');
+    expect(findMatchingColumn('ID', cols)).toBe('id');
+  });
+
+  it('returns an empty string when no column has that name', () => {
+    expect(findMatchingColumn('sku', cols)).toBe('');
+    expect(findMatchingColumn('id', [])).toBe('');
   });
 });
 

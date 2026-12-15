@@ -314,7 +314,25 @@ describe('CompactMetadataSelector', () => {
         await waitFor(() => expect(metadataApi.getTableRelationships).toHaveBeenCalledTimes(1));
       });
 
+      it('fills the other side with the same-named column', async () => {
+        renderJoinSelector({ tables: threeTables, suggestedJoinableTables: ['customers'] });
+        pick('products');
+        const popover = screen.getByRole('dialog', { name: 'Join key for products' });
+
+        await chooseColumn('orders key column 1', 'product_id');
+
+        expect(within(popover).getByRole('combobox', { name: 'products key column 1' })).toHaveValue('product_id');
+        await waitFor(() => expect(within(popover).getByRole('button', { name: 'Save' })).toBeEnabled());
+      });
+
       it('keeps Save disabled until every key pair is complete', async () => {
+        (metadataApi.listColumns as jest.Mock).mockImplementation((table: string) =>
+          Promise.resolve({
+            columns: table === 'products'
+              ? [{ name: 'id', data_type: 'UInt64' }]
+              : [{ name: 'customer_id', data_type: 'UInt64' }, { name: 'product_id', data_type: 'UInt64' }],
+          })
+        );
         renderJoinSelector({ tables: threeTables, suggestedJoinableTables: ['customers'] });
         pick('products');
         const popover = screen.getByRole('dialog', { name: 'Join key for products' });

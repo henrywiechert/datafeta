@@ -47,6 +47,16 @@ export const isHalfFilled = (p: KeyPair) => !!p.left !== !!p.right;
 export const hasHalfFilledPair = (r: ForeignKeyRelationship) =>
   toPairs(r.from_columns, r.to_columns).some(isHalfFilled);
 
+/** The column named like `name` (exact, else ignoring case), or '' when there is none. */
+export function findMatchingColumn(name: string, columns: ColumnInfo[]): string {
+  const lower = name.toLowerCase();
+  return (
+    columns.find((c) => c.name === name)?.name ??
+    columns.find((c) => c.name.toLowerCase() === lower)?.name ??
+    ''
+  );
+}
+
 /** Drops empty pairs; null when no complete pair (or a table) is left. */
 export function normalizeRelationship(r: ForeignKeyRelationship): ForeignKeyRelationship | null {
   if (!r.from_table || !r.to_table) return null;
@@ -329,8 +339,18 @@ export function KeyPairsEditor({
   rightLoading?: boolean;
 }) {
   const typeOf = (cols: ColumnInfo[]) => (name: string) => cols.find((c) => c.name === name)?.data_type;
-  const update = (i: number, side: keyof KeyPair, value: string) =>
-    onChange(pairs.map((p, j) => (j === i ? { ...p, [side]: value } : p)));
+  // Picking a column fills the still-empty other side with the same-named column, when it has one.
+  const update = (i: number, side: keyof KeyPair, value: string) => {
+    const other = side === 'left' ? 'right' : 'left';
+    const otherColumns = side === 'left' ? rightColumns : leftColumns;
+    onChange(
+      pairs.map((p, j) => {
+        if (j !== i) return p;
+        const match = value && !p[other] ? findMatchingColumn(value, otherColumns) : '';
+        return { ...p, [side]: value, ...(match && { [other]: match }) };
+      })
+    );
+  };
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
