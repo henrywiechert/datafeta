@@ -3,8 +3,8 @@
  * Generates the region tables and shapes the map's choropleth matches and draws:
  *
  * - src/utils/geo/countries.json: one row per country shape of the bundled
- *   world-atlas topologies, with its ISO 3166-1 codes, English names and
- *   aliases, and the bounds of its main parts.
+ *   world-atlas topologies, with its ISO 3166-1 codes, English and
+ *   German names and aliases, and the bounds of its main parts.
  * - src/utils/geo/admin1/index.json: one row per Natural Earth admin-1 shape
  *   (states, provinces, ...) with its country, ISO 3166-2 code, names and
  *   main-part bounds.
@@ -26,6 +26,7 @@ const { feature } = require('topojson-client');
 const SOURCES = {
   isoCodes: 'https://cdn.jsdelivr.net/npm/i18n-iso-countries@7.14.0/codes.json',
   isoNamesEn: 'https://cdn.jsdelivr.net/npm/i18n-iso-countries@7.14.0/langs/en.json',
+  isoNamesDe: 'https://cdn.jsdelivr.net/npm/i18n-iso-countries@7.14.0/langs/de.json',
   admin1: 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_admin_1_states_provinces.geojson',
 };
 const MAPSHAPER = 'mapshaper@0.6.102';
@@ -64,6 +65,47 @@ const EXTRA_COUNTRY_NAMES = {
   VA: ['Vatican', 'Vatican City', 'Holy See'],
   VE: ['Bolivarian Republic of Venezuela'],
   VN: ['Viet Nam'],
+};
+
+/** Common names and abbreviations Natural Earth lacks, by ISO 3166-2 code. */
+const EXTRA_ADMIN1_NAMES = {
+  'DE-BW': ['BaWü'],
+  'DE-BY': ['Freistaat Bayern'],
+  'DE-HB': ['Freie Hansestadt Bremen'],
+  'DE-HH': ['Freie und Hansestadt Hamburg'],
+  'DE-MV': ['Meck-Pomm', 'MeckPomm'],
+  'DE-NI': ['NDS'],
+  'DE-NW': ['NRW'],
+  'DE-RP': ['RLP'],
+  'DE-SN': ['Freistaat Sachsen'],
+  'DE-ST': ['LSA'],
+  'DE-TH': ['Freistaat Thüringen'],
+};
+
+/**
+ * Common German names the ISO name table lacks, by ISO 3166-1 alpha-2. "Kongo"
+ * is there for the Democratic Republic only: naming both makes it ambiguous,
+ * as "Congo" is.
+ */
+const EXTRA_COUNTRY_NAMES_DE = {
+  AE: ['VAE'],
+  BN: ['Brunei'],
+  BY: ['Weißrussland'],
+  CD: ['Demokratische Republik Kongo', 'DR Kongo', 'Kongo-Kinshasa'],
+  CG: ['Kongo', 'Kongo-Brazzaville'],
+  CV: ['Kapverden'],
+  KG: ['Kirgistan'],
+  KP: ['Korea, Nord'],
+  KR: ['Korea, Süd', 'Republik Korea'],
+  MD: ['Moldau', 'Republik Moldau'],
+  MK: ['Mazedonien'],
+  MM: ['Birma'],
+  PS: ['Palästina'],
+  SK: ['Slowakische Republik'],
+  SR: ['Surinam'],
+  SY: ['Syrien'],
+  SZ: ['Swasiland'],
+  VA: ['Vatikan'],
 };
 
 /** Atlas shapes without an ISO numeric id: their ISO code (if any) and names. */
@@ -192,6 +234,7 @@ const unique = (values) => [...new Set(values.filter((value) => typeof value ===
 async function generateCountries() {
   const codes = readJson(await download(SOURCES.isoCodes));
   const namesEn = readJson(await download(SOURCES.isoNamesEn)).countries;
+  const namesDe = readJson(await download(SOURCES.isoNamesDe)).countries;
   const atlas50 = readJson(path.join(ATLAS_DIR, 'countries-50m.json'));
   const atlas110 = readJson(path.join(ATLAS_DIR, 'countries-110m.json'));
   const shapes = feature(atlas50, atlas50.objects.countries).features;
@@ -222,17 +265,20 @@ async function generateCountries() {
     if (withoutId) iso = withoutId.a2 ? isoByAlpha2.get(withoutId.a2) : null;
     else if (shape.id && largestByNumeric.get(shape.id).name === atlasName) iso = isoByNumeric.get(shape.id) ?? null;
     const isoNames = iso ? [namesEn[iso.a2]].flat() : [];
+    const isoNamesDe = iso ? [namesDe[iso.a2] ?? []].flat() : [];
     const names = unique([
       ...isoNames,
       ...(iso ? EXTRA_COUNTRY_NAMES[iso.a2] ?? [] : []),
       ...(withoutId?.names ?? []),
       atlasName,
+      ...isoNamesDe,
+      ...(iso ? EXTRA_COUNTRY_NAMES_DE[iso.a2] ?? [] : []),
     ]);
     return [atlasName, iso?.a2 ?? null, iso?.a3 ?? null, iso?.n3 ?? null, names, mainPartBounds([shape.geometry])];
   });
   rows.sort((a, b) => a[0].localeCompare(b[0]));
 
-  const unknownExtras = Object.keys(EXTRA_COUNTRY_NAMES).filter((a2) => !rows.some((row) => row[1] === a2));
+  const unknownExtras = Object.keys({ ...EXTRA_COUNTRY_NAMES, ...EXTRA_COUNTRY_NAMES_DE }).filter((a2) => !rows.some((row) => row[1] === a2));
   if (unknownExtras.length > 0) throw new Error(`Aliases for codes without a shape: ${unknownExtras.join(', ')}`);
 
   writeJson(path.join(OUT_DIR, 'countries.json'), rows);
@@ -296,11 +342,15 @@ async function generateAdmin1() {
       p.gns_name,
       p.postal,
       p.abbrev,
+      ...(iso ? EXTRA_ADMIN1_NAMES[iso] ?? [] : []),
     ]);
     const geometry = geometryById.get(p.adm1_code);
     if (!geometry) throw new Error(`No simplified shape for ${p.adm1_code}`);
     return [p.adm1_code, country, p.adm0_a3, iso, names, mainPartBounds([geometry])];
   });
+  const unknownExtras = Object.keys(EXTRA_ADMIN1_NAMES).filter((code) => !rows.some((row) => row[3] === code));
+  if (unknownExtras.length > 0) throw new Error(`Aliases for unknown admin-1 codes: ${unknownExtras.join(', ')}`);
+
   writeJson(path.join(chunkDir, 'index.json'), rows);
   console.log(`admin1/index.json: ${rows.length} shapes in ${fs.readdirSync(chunkDir).length - 1} country files`);
 }

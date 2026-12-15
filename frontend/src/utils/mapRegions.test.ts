@@ -57,6 +57,13 @@ describe('matchCountries', () => {
     ['Somaliland', 'Somaliland'],
     ['Northern Cyprus', 'N. Cyprus'],
     ['Singapore', 'Singapore'],
+    ['Deutschland', 'Germany'],
+    ['Österreich', 'Austria'],
+    ['Oesterreich', 'Austria'],
+    ['Weissrussland', 'Belarus'],
+    ['Großbritannien', 'United Kingdom'],
+    ['Syrien', 'Syria'],
+    ['DR Kongo', 'Dem. Rep. Congo'],
   ])('%s → %s', (value, atlasName) => {
     expect(countryOf(value)).toBe(atlasName);
   });
@@ -66,10 +73,19 @@ describe('matchCountries', () => {
     expect(countryOf('AU')).toBe('Australia');
   });
 
+  it('reads plain numbers as ISO codes only when the column looks like them', () => {
+    expect(matchCountries(['276', '250', '36', '840'], countries).regions.size).toBe(4);
+    const stateNumbers = Array.from({ length: 16 }, (_, i) => i + 1);
+    expect(matchCountries(stateNumbers.map(String), countries).regions.size).toBe(0);
+    expect(matchCountries(stateNumbers.map((n) => String(n).padStart(2, '0')), countries).regions.size).toBe(0);
+    expect(countryOf('08')).toBeUndefined();
+    expect(countryOf('008')).toBe('Albania');
+  });
+
   it('does not guess ambiguous names, unknown names, or ISO entries drawn as part of another country', () => {
-    const match = matchCountries(['Congo', 'Atlantis', 'Réunion', 'French Guiana'], countries);
+    const match = matchCountries(['Congo', 'Kongo', 'Atlantis', 'Réunion', 'French Guiana'], countries);
     expect(match.regions.size).toBe(0);
-    expect(match.unmatched).toEqual(['Congo', 'Atlantis', 'Réunion', 'French Guiana']);
+    expect(match.unmatched).toEqual(['Congo', 'Kongo', 'Atlantis', 'Réunion', 'French Guiana']);
   });
 
   it('carries the main-part bounds: the contiguous US, metropolitan France', () => {
@@ -103,6 +119,25 @@ describe('matchAdmin1', () => {
     expect(matchAdmin1(['MW-CT'], admin1).regions.get('MW-CT')!.shapes).toHaveLength(shared.length);
   });
 
+  it('matches German states by name, spelled-out umlauts, abbreviation and short code', () => {
+    expect(admin1Ids(['Thüringen', 'Thueringen', 'Baden-Wuerttemberg', 'NRW', 'Freistaat Bayern'])).toEqual([
+      'DE-TH', 'DE-TH', 'DE-BW', 'DE-NW', 'DE-BY',
+    ]);
+    const codes = 'BW BY BE BB HB HH HE MV NI NW RP SL SN ST SH TH'.split(' ');
+    expect(admin1Ids(codes)).toEqual(codes.map((code) => `DE-${code}`)); // BE is Berlin, not Brandenburg
+  });
+
+  it('matches a further country by short codes only when several values point to it', () => {
+    expect(admin1Ids(['BY', 'NW', 'HH', 'TH', 'TX'])).toEqual(['DE-BY', 'DE-NW', 'DE-HH', 'DE-TH', null]);
+    const states = 'CA TX NY WA FL OH IL MI'.split(' ');
+    const provinces = 'ON BC QC AB'.split(' ');
+    expect(admin1Ids([...states, ...provinces])).toEqual([
+      ...states.map((code) => `US-${code}`),
+      ...provinces.map((code) => `CA-${code}`),
+    ]);
+    expect(admin1Ids(['Bayern', 'Hessen', 'Ontario'])).toEqual(['DE-BY', 'DE-HE', 'CA-ON']); // names do
+  });
+
   it('reports values without a region', () => {
     expect(matchAdmin1(['California', 'Atlantis'], admin1).unmatched).toEqual(['Atlantis']);
   });
@@ -123,6 +158,16 @@ describe('region level (auto)', () => {
   it('keeps countries when some values match nothing', () => {
     expect(autoLevel(['Germany', 'France', 'Narnia'])).toBe('countries');
     expect(autoLevel(['DE', 'FR', 'IT', 'ES', 'PL', 'NL', 'BE', 'AT', 'SE', 'EU', 'WW'])).toBe('countries');
+  });
+
+  it('keeps country codes with aggregates among them, though more of them hit state codes', () => {
+    const values = 'SI BG FR IS NL LT RO PL SK EA EL'.split(' ');
+    expect(matchAdmin1(values, admin1).regions.size).toBeGreaterThan(matchCountries(values, countries).regions.size);
+    expect(autoLevel(values)).toBe('countries');
+  });
+
+  it('reads German short codes as states', () => {
+    expect(autoLevel('BW BY BE BB HB HH HE MV NI NW RP SL SN ST SH TH'.split(' '))).toBe('admin1');
   });
 
   it('reads US state codes as states, though most are country codes too', () => {

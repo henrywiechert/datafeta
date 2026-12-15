@@ -67,13 +67,15 @@ Grouped by the region field, as any grouped chart (`grain: grouped`); no hidden 
 ### Matching region values
 
 - Normalize: trim, lower case, strip accents and punctuation (`"Côte d'Ivoire"` → `cote divoire`), collapse spaces.
-- **Countries:** one lookup from every key to a feature: ISO 3166-1 alpha-2, alpha-3 and numeric codes, the English short name, the atlas name, and common aliases (`USA`, `United States of America`, `UK`, `Russia`/`Russian Federation`, `Czechia`/`Czech Republic`, `Ivory Coast`, `DR Congo`, `South Korea`, `Türkiye`…). The atlas alone is not enough:
+- **Countries:** one lookup from every key to a feature: ISO 3166-1 alpha-2, alpha-3 and numeric codes, the English and German short names, the atlas name, and common aliases (`USA`, `United States of America`, `UK`, `Russia`/`Russian Federation`, `Czechia`/`Czech Republic`, `Ivory Coast`, `DR Congo`, `South Korea`, `Türkiye`…). The atlas alone is not enough:
   - features carry only the ISO **numeric** id and an abbreviated name (`Dem. Rep. Congo`, `Bosnia and Herz.`, `St. Vin. and Gren.`);
   - five 50m features have no id (Kosovo, Somaliland, N. Cyprus, Indian Ocean Ter., Siachen Glacier), so they match by name or alias only (Kosovo also by `XK`/`XKX`);
   - id `036` is used twice (Australia and Ashmore and Cartier Is.): key features by atlas index, not id.
-  - The code table: a small bundled JSON generated once from an ISO 3166 source (e.g. the `i18n-iso-countries` package's English data, MIT) plus a hand-kept alias list; no runtime dependency.
+  - The code table: a small bundled JSON generated once from an ISO 3166 source (e.g. the `i18n-iso-countries` package's English and German data, MIT) plus a hand-kept alias list; no runtime dependency.
 - **Admin-1:** ISO 3166-2 codes (`US-CA`), names, and postal-style codes (`CA`) **within a country**. Names repeat across countries (Georgia; Punjab in India and Pakistan), so a bare name needs a country: from the code prefix, a country field also on the shelves, or the level setting naming one country.
-- **Level `auto`:** match the values against countries; if fewer than 90% match, try admin-1 too and use it only if it matches strictly more values. (The limit was 50% at first, which drew US state codes as countries: 26 of 49 are country codes too. A short list such as CA, DE, IN stays ambiguous and reads as countries; set the level.)
+- **Level `auto`:** match the values against countries; if fewer than 90% match, try admin-1 too and use it only if it matches strictly more values. (The limit was 50% at first, which drew US state codes as countries: 26 of 49 are country codes too. When at least half match as countries, one single country's regions must beat that count, so country codes with aggregates such as `EU` stay countries. A short list such as CA, DE, IN stays ambiguous and reads as countries; set the level.)
+- **German states** (and the same rules for other countries): umlauts also match written out (`Thueringen`), `ß` as `ss`; abbreviations and full official names (`NRW`, `RLP`, `Freistaat Bayern`) are in `EXTRA_ADMIN1_NAMES` of the generation script. The letters of an ISO code (`BY` of `DE-BY`) belong to that region alone within its country, because Natural Earth's postal codes have mistakes (Brandenburg has Berlin's `BE`). In a further country, a single left-over short code is not matched.
+- **Plain numbers** count as ISO country codes only when at least half of the column's numbers are such codes, and never when padded to other than three digits (`08`). State numbers (German AGS, US FIPS) are reported as not matched: `01` means a different state in each country.
 - **Unmatched values** are not drawn. The cell shows a note ("Country: 3 not matched · 1 more in a shown region") whose tooltip lists them (first 20 of each kind). "More in a shown region": several values naming the same region ("DE" and "Germany" in the same rows); the first row wins and the others are listed. It is not an error.
 
 ### Geometry
@@ -111,7 +113,7 @@ The four open questions were decided as proposed: region field on X/Y (no new sh
 
 ### Implementation notes
 
-- **Generated data, no new runtime dependency:** `frontend/scripts/generate-map-regions.js` (`npm run generate:map-regions`) downloads pinned sources (`i18n-iso-countries@7.14.0` code and English name tables via jsDelivr; Natural Earth `v5.1.2` admin-1) and runs `mapshaper` through `npx --yes` (as `check:cycles` runs madge). Output is committed under `frontend/src/utils/geo/`. Re-run only to update the sources.
+- **Generated data, no new runtime dependency:** `frontend/scripts/generate-map-regions.js` (`npm run generate:map-regions`) downloads pinned sources (`i18n-iso-countries@7.14.0` code, English and German name tables via jsDelivr; Natural Earth `v5.1.2` admin-1) and runs `mapshaper` through `npx --yes` (as `check:cycles` runs madge). Output is committed under `frontend/src/utils/geo/`. Re-run only to update the sources.
 - **Bounds are precomputed** by the script (each region's main part, see § Home view): no polygon maths at runtime beyond frame culling. d3 is not a direct dependency and Jest cannot load its ESM.
 - **Admin-1 size** (measured): 1 km simplification interval, quantization 1e4 per country file: 251 files, ~4.0 MB raw, ~1.2 MB gzipped in total; a map loads only the files of its matched countries (US ~135 KB, Germany ~23 KB raw).
 - **Natural Earth admin-1 quirks:** 188 placeholder codes (`SY-X01~`) are not indexed as codes; 95 ISO codes are shared by several shapes (a code means a set of shapes); the UK is split into 232 counties and unitary authorities, so "England" or "Scotland" do not match.
@@ -361,7 +363,7 @@ The chart area's `ViewportController` (`ChartGrid/viewport/viewportController.ts
 
 1. **Binned map:** grouped query on binned lon/lat with a measure, drawn at bin centres; automatic for maps with a measure (done, see § Status and next steps).
 2. **Optional raster tiles:** tile URL template in backend config/env, off by default (done, see § Status and next steps).
-3. **Choropleth:** world countries and admin-1 regions filled by a measure; region values matched by ISO codes plus common English names (done, see § Choropleth).
+3. **Choropleth:** world countries and admin-1 regions filled by a measure; region values matched by ISO codes plus common English and German names (done, see § Choropleth).
 4. **Backend geo inputs:** region keys first, then ClickHouse `Point`, WKT/GeoJSON, H3/geohash, converted to lon/lat or region keys in backend SQL per connector.
 
 Not yet scheduled:
