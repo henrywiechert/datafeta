@@ -1,5 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Box, IconButton, Collapse, Tooltip, ToggleButton, Menu, MenuItem, Divider } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
@@ -7,13 +7,32 @@ import PublicIcon from '@mui/icons-material/Public';
 import DescriptionIcon from '@mui/icons-material/Description';
 import ZoomInIcon from '@mui/icons-material/ZoomIn';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
-import { Field, FilterConfig, FilterMetadata, FilterScope, DiscreteValueListMode } from '../../../types';
+import {
+  Field,
+  FilterConfig,
+  FilterMetadata,
+  FilterScope,
+  DiscreteValueListMode,
+  VirtualTableDefinition,
+} from '../../../types';
 import FilterControl from './FilterControl';
 import styles from './FilterFieldChip.module.css';
 import FieldChip from '../FieldChip';
 import { T } from '../../../theme/tokens';
 import { useVisualizationContext } from '../../../contexts/VisualizationContext';
+import { useDataSource } from '../../../contexts/DataSourceContext';
 import type { FilterValueListFetchOptions } from '../../../hooks/useFilterMetadata';
+
+/**
+ * Distinct table names of a stacked (union) table, as the backend matches them per
+ * UNION branch: without the `database/` prefix a cross-database entry may carry.
+ */
+const unionTableNamesOf = (virtualTable: VirtualTableDefinition | null | undefined): string[] | undefined => {
+  if (virtualTable?.mode !== 'union') return undefined;
+  const names = [virtualTable.primary_table, ...virtualTable.union_tables.map((t) => t.table_name)]
+    .map((name) => name.slice(name.indexOf('/') + 1));
+  return Array.from(new Set(names));
+};
 
 interface FilterFieldChipProps {
   field: Field;
@@ -55,6 +74,8 @@ const FilterFieldChip: React.FC<FilterFieldChipProps> = ({
   const [expanded, setExpanded] = useState(false);
   const [menuAnchorEl, setMenuAnchorEl] = useState<null | HTMLElement>(null);
   const { dispatch } = useVisualizationContext();
+  const virtualTable = useDataSource().dataSource.virtualTable;
+  const unionTableNames = useMemo(() => unionTableNamesOf(virtualTable), [virtualTable]);
   
   const isSessionScope = filterScope === 'session';
   const isZoomFilter = !!filterConfig?.isZoomFilter;
@@ -144,7 +165,8 @@ const FilterFieldChip: React.FC<FilterFieldChipProps> = ({
       if (filterConfig.min !== null || filterConfig.max !== null) {
         const minStr = formatNumber(filterConfig.min);
         const maxStr = formatNumber(filterConfig.max);
-        return `${field.columnName} [${minStr} - ${maxStr}]`;
+        const nullStr = filterConfig.includeNulls ? ' + NULL' : '';
+        return `${field.columnName} [${minStr} - ${maxStr}]${nullStr}`;
       }
       return field.columnName;
     }
@@ -290,6 +312,7 @@ const FilterFieldChip: React.FC<FilterFieldChipProps> = ({
             onConfigChange={onConfigChange}
             onRefetchValues={onRefetchValues}
             onValueListModeChange={onValueListModeChange}
+            unionTableNames={unionTableNames}
           />
         </Box>
       </Collapse>

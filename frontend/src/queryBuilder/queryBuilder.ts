@@ -160,7 +160,11 @@ export const convertFilterConfigsToFilters = (
       }
     } else if (config.type === 'continuous') {
       // For continuous filters, add >= and <= operators
-      const attachDateTimePart = (filter: Filter) => attachDateTime(filter, config);
+      const attachDateTimePart = (filter: Filter) => {
+        if (config.includeNulls) filter.include_nulls = true;
+        if (config.unionTables?.length) filter.tables = config.unionTables;
+        return attachDateTime(filter, config);
+      };
       if (config.min !== null) {
         filters.push(
           attachDateTimePart({

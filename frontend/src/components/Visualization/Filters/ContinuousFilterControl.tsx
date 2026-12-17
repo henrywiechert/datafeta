@@ -7,8 +7,11 @@ import {
   Typography,
   CircularProgress,
   Checkbox,
+  FormControlLabel,
   Tooltip,
 } from '@mui/material';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { ContinuousFilterMetadata } from '../../../types';
 import styles from './ContinuousFilterControl.module.css';
 import { T } from '../../../theme/tokens';
@@ -20,6 +23,15 @@ interface ContinuousFilterControlProps {
   /** Stored adapt-to-range intent; undefined ⇒ derive it from the bounds. */
   adaptToRange?: boolean;
   onChange: (min: number | null, max: number | null, adaptToRange: boolean) => void;
+  /** Whether rows with a NULL value pass the filter. */
+  includeNulls?: boolean;
+  /** Omit to hide the "Keep NULL" toggle. */
+  onIncludeNullsChange?: (includeNulls: boolean) => void;
+  /** Stacked tables the filter can be limited to; the choice is hidden for fewer than two. */
+  unionTableNames?: string[];
+  /** Tables the filter applies to; undefined ⇒ all of them. */
+  unionTables?: string[];
+  onUnionTablesChange?: (unionTables: string[] | undefined) => void;
 }
 
 const compactFieldSx = {
@@ -87,6 +99,11 @@ const ContinuousFilterControl: React.FC<ContinuousFilterControlProps> = ({
   max,
   adaptToRange,
   onChange,
+  includeNulls = false,
+  onIncludeNullsChange,
+  unionTableNames,
+  unionTables,
+  onUnionTablesChange,
 }) => {
   // Local slider state, so a drag does not round-trip through the parent
   const [sliderValue, setSliderValue] = useState<[number, number]>(
@@ -98,6 +115,8 @@ const ContinuousFilterControl: React.FC<ContinuousFilterControlProps> = ({
   const [maxText, setMaxText] = useState<string>(displayText(max));
   const [minFocused, setMinFocused] = useState(false);
   const [maxFocused, setMaxFocused] = useState(false);
+  // Limiting a filter to some stacked tables is rare, so the table list starts closed.
+  const [tablesOpen, setTablesOpen] = useState(false);
   const inputIdPrefix = useId();
 
   // Update local state when props change
@@ -203,6 +222,16 @@ const ContinuousFilterControl: React.FC<ContinuousFilterControlProps> = ({
     setText(displayText(edge === 'min' ? m : M));
     setSliderValue(boundsToSlider(m, M, metadata));
     onChange(m, M, adapt);
+  };
+
+  const appliesToTable = (name: string) => !unionTables?.length || unionTables.includes(name);
+  const checkedTableCount = unionTableNames?.filter(appliesToTable).length ?? 0;
+  const showTableScope = !!onUnionTablesChange && !!unionTableNames && unionTableNames.length > 1;
+
+  const handleTableToggle = (name: string, checked: boolean) => {
+    if (!unionTableNames || !onUnionTablesChange) return;
+    const next = unionTableNames.filter((n) => (n === name ? checked : appliesToTable(n)));
+    onUnionTablesChange(next.length === unionTableNames.length ? undefined : next);
   };
 
   const handleAdaptToggle = (_e: React.ChangeEvent<HTMLInputElement>, checked: boolean) => {
@@ -318,6 +347,80 @@ const ContinuousFilterControl: React.FC<ContinuousFilterControlProps> = ({
           </Box>
         </Box>
       </Box>
+
+      {(onIncludeNullsChange || showTableScope) && (
+        <Box className={styles.optionsRow}>
+          {onIncludeNullsChange && (
+            <Tooltip
+              title="Also keep rows where this field is empty (NULL), e.g. rows of stacked or joined tables that do not have this field"
+              placement="top"
+            >
+              <FormControlLabel
+                className={styles.compactToggle}
+                control={
+                  <Checkbox
+                    size="small"
+                    checked={includeNulls}
+                    onChange={(_e, checked) => onIncludeNullsChange(checked)}
+                  />
+                }
+                label="Keep NULL"
+              />
+            </Tooltip>
+          )}
+          {showTableScope && (
+            <Tooltip
+              title="Stacked tables this filter applies to. Unticked tables keep all their rows, even if they have this field (e.g. filled with a placeholder value)."
+              placement="top"
+              describeChild
+            >
+              <button
+                type="button"
+                className={styles.tablesToggle}
+                aria-expanded={tablesOpen}
+                aria-controls={`${inputIdPrefix}-tables`}
+                onClick={() => setTablesOpen((open) => !open)}
+              >
+                {tablesOpen
+                  ? <ExpandMoreIcon className={styles.tablesToggleIcon} />
+                  : <ChevronRightIcon className={styles.tablesToggleIcon} />}
+                Tables: {checkedTableCount === unionTableNames.length
+                  ? 'all'
+                  : `${checkedTableCount} of ${unionTableNames.length}`}
+              </button>
+            </Tooltip>
+          )}
+        </Box>
+      )}
+
+      {showTableScope && tablesOpen && (
+        <Box
+          id={`${inputIdPrefix}-tables`}
+          className={styles.tableScope}
+          role="group"
+          aria-label="Apply to tables"
+        >
+          {unionTableNames.map((name) => {
+            const checked = appliesToTable(name);
+            return (
+              <FormControlLabel
+                key={name}
+                className={styles.compactToggle}
+                control={
+                  <Checkbox
+                    size="small"
+                    checked={checked}
+                    // At least one table must stay selected for the filter to apply anywhere.
+                    disabled={checked && checkedTableCount === 1}
+                    onChange={(_e, isChecked) => handleTableToggle(name, isChecked)}
+                  />
+                }
+                label={name}
+              />
+            );
+          })}
+        </Box>
+      )}
     </Box>
   );
 };

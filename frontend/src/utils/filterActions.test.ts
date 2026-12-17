@@ -76,6 +76,24 @@ describe('updateExistingContinuousFilter', () => {
 
     expect(dispatch.mock.calls[1][0].type).toBe('APPLY_FILTERS');
   });
+
+  it('keeps Keep NULL and the table choice of the filter it re-zooms', () => {
+    const dispatch = jest.fn();
+    updateExistingContinuousFilter('filter-1', 'rnti', 20, 80, dispatch, undefined, undefined, {
+      fieldId: 'filter-1',
+      columnName: 'rnti',
+      type: 'continuous',
+      min: 0,
+      max: 100,
+      includeNulls: true,
+      unionTables: ['dlFdSchedData'],
+      isZoomFilter: true,
+    });
+
+    expect(dispatch.mock.calls[0][0].payload.config).toEqual(expect.objectContaining({
+      min: 20, max: 80, includeNulls: true, unionTables: ['dlFdSchedData'],
+    }));
+  });
 });
 
 describe('addFieldAsDiscreteZoomFilter', () => {

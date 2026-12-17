@@ -187,6 +187,13 @@ class FilterTierManager {
         continue;
       }
 
+      // Limited to some stacked tables: cached rows do not record their source
+      // table, so only the backend's per-table UNION branches can apply it.
+      if (config.unionTables?.length) {
+        baseFilters[key] = config;
+        continue;
+      }
+
       if (this.isBaseFilter(columnName, cacheContext)) {
         baseFilters[key] = config;
       } else {
@@ -415,16 +422,23 @@ class FilterTierManager {
           conditions.push(`${columnExpr} IN (${quotedValues.join(', ')})`);
         }
       } else if (config.type === 'continuous' || config.type === 'range') {
-        // Range filter: BETWEEN or >= / <=
+        // Range filter: BETWEEN or >= / <=. A null bound is unbounded, as in
+        // convertFilterConfigsToFilters.
         const min = config.minValue ?? config.min;
         const max = config.maxValue ?? config.max;
         
-        if (min !== undefined && max !== undefined) {
-          conditions.push(`${columnExpr} BETWEEN ${min} AND ${max}`);
-        } else if (min !== undefined) {
-          conditions.push(`${columnExpr} >= ${min}`);
-        } else if (max !== undefined) {
-          conditions.push(`${columnExpr} <= ${max}`);
+        let rangeCondition: string | undefined;
+        if (min != null && max != null) {
+          rangeCondition = `${columnExpr} BETWEEN ${min} AND ${max}`;
+        } else if (min != null) {
+          rangeCondition = `${columnExpr} >= ${min}`;
+        } else if (max != null) {
+          rangeCondition = `${columnExpr} <= ${max}`;
+        }
+        if (rangeCondition) {
+          conditions.push(
+            config.includeNulls ? `(${rangeCondition} OR ${columnExpr} IS NULL)` : rangeCondition,
+          );
         }
       } else if (config.type === 'datetime') {
         // DateTime filter

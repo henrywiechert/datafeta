@@ -53,6 +53,12 @@ class Filter(BaseModel):
     date_mode: Optional[Literal['distinct', 'timeline']] = None
     # 'row' → WHERE clause (default); 'group' → HAVING clause (filters on aggregated values)
     scope: Literal['row', 'group'] = 'row'
+    # Also let rows through where the field is NULL. Only applies to comparison
+    # operators; 'in'/'not in' express NULL through their value list.
+    include_nulls: bool = False
+    # UNION only: table names this filter applies to; other branches skip it even
+    # when they carry the column. None/empty applies it to every table that has it.
+    tables: Optional[List[str]] = None
 
 class OrderBy(BaseModel):
     field: str # Can be a dimension field or a measure alias
@@ -271,6 +277,8 @@ class FilterConfigEntry(BaseModel):
     maxValue: Optional[Any] = None
     min: Optional[Any] = None  # legacy aliases for minValue/maxValue
     max: Optional[Any] = None
+    includeNulls: Optional[bool] = None  # continuous: also keep NULL rows
+    unionTables: Optional[List[str]] = None  # continuous: UNION tables the filter applies to
     startDate: Optional[Any] = None
     endDate: Optional[Any] = None
     dateTimePart: Optional[str] = None

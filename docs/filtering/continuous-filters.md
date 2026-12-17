@@ -27,6 +27,31 @@ Set the slider back to the full min–max extent to effectively remove the range
 
 ---
 
+## Keeping empty (NULL) values
+
+By default, a range only lets through rows that have a value in it: as soon as a minimum or maximum is set, rows where the field is empty (NULL) are filtered out.
+
+Tick **Keep NULL** below the min / max inputs to let those rows through as well. This is useful with stacked or joined tables, where rows coming from a table that does not have the field are empty in that column and would otherwise disappear. The filter pill then reads `[min - max] + NULL`.
+
+!!! note
+    If the same field is also placed on an axis as a continuous dimension, rows without a value still cannot be drawn on that axis and are left out of the chart.
+
+---
+
+## Stacked tables: choosing which tables a filter applies to
+
+On stacked (union) tables, a continuous filter only constrains the tables that have the field; the others keep all their rows. Some tables, however, carry a column without real values in it — ClickHouse columns are usually not nullable, so a column that does not apply to a table is often filled with a placeholder such as `0`. A range filter on that column would then remove every row of such a table, and **Keep NULL** does not help because the values are not empty.
+
+In the **Filters** panel, the expanded filter shows a small **Tables: all** button next to **Keep NULL**. Click it to open the list of stacked tables, and untick the tables the filter should not touch: they keep all their rows, whatever the column holds. At least one table stays ticked; ticking all of them again applies the filter to every table that has the field. While the list is closed, the button shows how many tables the filter applies to (e.g. **Tables: 2 of 4**). Tables are matched by name, so the choice also covers a table of the same name stacked from another database.
+
+!!! example "RNTI filter on scheduling tables only"
+    `dlFdSchedData`, `ulFdSchedData`, `dlLoadControlData` and `ulLoadControlData` are stacked. All of them have an `rnti` column, but the load-control tables hold `0` in every row. Filter `rnti` to the wanted range, click **Tables: all** and untick `dlLoadControlData` and `ulLoadControlData`. The scheduling tables are filtered by RNTI; the load-control tables keep all their rows.
+
+!!! note
+    A filter limited to some tables is always evaluated by the backend, never on the locally cached data, because cached rows do not record which table they came from.
+
+---
+
 ## Removing a continuous filter
 
 Click the **×** on the filter pill in the filter bar.

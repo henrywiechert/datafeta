@@ -85,6 +85,72 @@
   user-select: none;
 }
 
+.compactToggle {
+  margin: 0 !important;
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+.compactToggle :global(.MuiCheckbox-root) {
+  padding: 2px;
+}
+
+.compactToggle :global(.MuiSvgIcon-root) {
+  font-size: 1rem;
+}
+
+.compactToggle :global(.MuiFormControlLabel-label) {
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--df-text-label);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.optionsRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Disclosure button for the rarely used table list; mirrors the discrete filter's group header. */
+.tablesToggle {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  margin: 0 0 0 auto !important;
+  padding: 0 !important;
+  height: 18px;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font: inherit;
+  font-size: 11px;
+  color: var(--df-text-label) !important;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.tablesToggle:hover {
+  color: var(--df-text-primary) !important;
+}
+
+.tablesToggleIcon {
+  font-size: 14px !important;
+}
+
+.tableScope {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding-left: 12px;
+  min-width: 0;
+}
+
 /* Shown instead of the slider when the column holds a single distinct value. */
 .singleValue {
   flex: 1 1 auto;

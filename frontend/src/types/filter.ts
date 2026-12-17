@@ -68,6 +68,17 @@ export interface ContinuousFilterConfig extends BaseFilterConfig {
    * existed — and zoom filters, which always pin both ends — keep their behaviour.
    */
   adaptToRange?: boolean;
+  /**
+   * Also keep rows where the column is NULL, e.g. rows of stacked or joined
+   * tables that do not carry the column. Missing ⇒ NULL rows are filtered out.
+   */
+  includeNulls?: boolean;
+  /**
+   * Stacked (union) tables only: names of the tables the filter applies to. The
+   * others skip it even when they carry the column. Missing ⇒ every table that
+   * has the column.
+   */
+  unionTables?: string[];
 }
 
 // DateTime filter: user sets date range

@@ -235,6 +235,7 @@ export function useBrushZoom({
           dispatch,
           field.dateTimePart,
           field.dateTimeMode,
+          existing.config,
         );
       } else {
         addFieldAsContinuousFilter(field, selection.min, selection.max, filterFields, dispatch);
@@ -244,8 +245,8 @@ export function useBrushZoom({
   );
 
   const writeGlobalZoom = useCallback(
-    (fieldId: string, isNew: boolean, field: Field, selection: ZoomSelection) => {
-      if (isNew) {
+    (fieldId: string, existing: FilterConfig | undefined, field: Field, selection: ZoomSelection) => {
+      if (!existing) {
         addSessionFilterField({
           ...field,
           id: fieldId,
@@ -254,7 +255,7 @@ export function useBrushZoom({
       }
       setAndApplySessionFilterConfiguration(
         fieldId,
-        buildZoomFilterConfig(fieldId, field.columnName, selection, field.dateTimePart, field.dateTimeMode),
+        buildZoomFilterConfig(fieldId, field.columnName, selection, field.dateTimePart, field.dateTimeMode, existing),
       );
 
       // This sheet's own zoom on the column would AND with the global one.
@@ -300,7 +301,7 @@ export function useBrushZoom({
       onClearViewport?.([field.columnName, getResultColumnName(field)]);
 
       if (brush.global) {
-        writeGlobalZoom(globalFieldId, !existingGlobal, field, selection);
+        writeGlobalZoom(globalFieldId, existingGlobal?.config, field, selection);
       } else {
         writeSheetZoom(field, selection);
       }
@@ -320,7 +321,7 @@ export function useBrushZoom({
       const selection = widenedSelection(cfg, filterMetadata[fieldId]);
       if (!selection) continue;
       if (selection.type === 'continuous') {
-        updateExistingContinuousFilter(fieldId, cfg.columnName, selection.min, selection.max, dispatch, cfg.dateTimePart, cfg.dateTimeMode);
+        updateExistingContinuousFilter(fieldId, cfg.columnName, selection.min, selection.max, dispatch, cfg.dateTimePart, cfg.dateTimeMode, cfg);
       } else if (selection.type === 'datetime') {
         updateExistingDateTimeFilter(fieldId, cfg.columnName, selection.startDate, selection.endDate, dispatch);
       } else {
@@ -335,7 +336,7 @@ export function useBrushZoom({
       if (!selection) continue;
       setAndApplySessionFilterConfiguration(
         fieldId,
-        buildZoomFilterConfig(fieldId, cfg.columnName, selection, cfg.dateTimePart, cfg.dateTimeMode),
+        buildZoomFilterConfig(fieldId, cfg.columnName, selection, cfg.dateTimePart, cfg.dateTimeMode, cfg),
       );
       globalChanged = true;
     }

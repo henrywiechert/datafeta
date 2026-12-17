@@ -230,6 +230,31 @@ def test_only_shared_fields_keep_every_table(connector):
     assert _branch(sql, "tabB") is not None
 
 
+def test_filter_limited_to_one_table_skips_the_others_even_if_they_have_the_field(connector):
+    """A column every table carries can be meaningful in only some of them (e.g. a
+    placeholder 0 elsewhere); the filter's table list decides where it applies."""
+    sql = _translate(
+        connector,
+        dimensions=_both_y_dimensions(),
+        filters=[Filter(field="cellId", operator=">=", value=2, tables=["tabA"])],
+    )
+
+    branch_a, branch_b = _branch(sql, "tabA"), _branch(sql, "tabB")
+    assert branch_a is not None and branch_b is not None
+    assert '"cellId">=2' in branch_a
+    assert "cellId" not in branch_b.split("WHERE", 1)[1]
+
+
+def test_null_excluding_filter_limited_to_other_tables_does_not_skip_this_one(connector):
+    sql = _translate(
+        connector,
+        dimensions=_both_y_dimensions(),
+        filters=[Filter(field="a_metric", operator="is not null", value=None, tables=["tabA"])],
+    )
+
+    assert _branch(sql, "tabB") is not None
+
+
 def test_filter_on_virtual_column_computable_in_one_table_only(connector):
     """A virtual column is filterable wherever its source fields exist."""
     sql = _translate(
@@ -336,6 +361,18 @@ def test_execution_filter_on_shared_field_filters_both_series(connector, con):
     rows = {(row[1], row[2]) for row in con.execute(sql).fetchall()}
 
     assert rows == {(10.0, None), (None, 100.0)}
+
+
+def test_execution_filter_limited_to_one_table_keeps_the_other_tables_rows(connector, con):
+    sql = _translate(
+        connector,
+        dimensions=_exec_dimensions(),
+        filters=[Filter(field="cellId", operator=">=", value=2, tables=["tabA"])],
+    )
+    rows = {(row[1], row[2]) for row in con.execute(sql).fetchall()}
+
+    # tabA keeps only cellId 2; tabB is not filtered at all
+    assert rows == {(20.0, None), (None, 100.0), (None, 200.0)}
 
 
 def test_execution_shared_discrete_field_adds_no_null_rows(connector, con):

@@ -46,6 +46,10 @@ export interface Filter {
   date_mode?: DateTimeMode;
   /** 'row' → WHERE clause (default); 'group' → HAVING clause (measure/aggregation filters) */
   scope?: 'row' | 'group';
+  /** Also let NULL rows through (comparison operators only). */
+  include_nulls?: boolean;
+  /** UNION only: tables the filter applies to; missing ⇒ every table that has the field. */
+  tables?: string[];
 }
 
 export interface OrderBy {

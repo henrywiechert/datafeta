@@ -148,4 +148,112 @@ describe('ContinuousFilterControl', () => {
     expect(onChange).not.toHaveBeenCalled();
     expect(minInput().value).toBe('4');
   });
+
+  it('reports the Keep NULL toggle', () => {
+    const onIncludeNullsChange = jest.fn();
+    render(
+      <ContinuousFilterControl
+        metadata={buildMetadata(0, 10)}
+        min={2}
+        max={8}
+        onChange={jest.fn()}
+        includeNulls={false}
+        onIncludeNullsChange={onIncludeNullsChange}
+      />,
+    );
+
+    fireEvent.click(screen.getByLabelText('Keep NULL'));
+
+    expect(onIncludeNullsChange).toHaveBeenCalledWith(true);
+  });
+
+  it('hides the Keep NULL toggle without a handler', () => {
+    render(<Harness metadata={buildMetadata(0, 10)} initialMin={2} initialMax={8} />);
+
+    expect(screen.queryByLabelText('Keep NULL')).not.toBeInTheDocument();
+  });
+
+  describe('Apply to tables', () => {
+    const tables = ['dlFdSchedData', 'ulFdSchedData', 'dlLoadControlData'];
+
+    const toggle = () => screen.getByRole('button', { name: /^Tables:/ });
+
+    const renderScope = (unionTables?: string[], unionTableNames: string[] = tables, open = true) => {
+      const onUnionTablesChange = jest.fn();
+      render(
+        <ContinuousFilterControl
+          metadata={buildMetadata(0, 10)}
+          min={2}
+          max={8}
+          onChange={jest.fn()}
+          unionTableNames={unionTableNames}
+          unionTables={unionTables}
+          onUnionTablesChange={onUnionTablesChange}
+        />,
+      );
+      if (open && unionTableNames.length > 1) fireEvent.click(toggle());
+      return onUnionTablesChange;
+    };
+    const tableBox = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
+
+    it('starts closed, with a toggle that summarises the selection', () => {
+      renderScope(undefined, tables, false);
+
+      expect(toggle()).toHaveTextContent('Tables: all');
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByRole('group', { name: 'Apply to tables' })).not.toBeInTheDocument();
+    });
+
+    it('summarises a limited selection on the closed toggle', () => {
+      renderScope(['dlFdSchedData'], tables, false);
+
+      expect(toggle()).toHaveTextContent('Tables: 1 of 3');
+    });
+
+    it('opens and closes the table list', () => {
+      renderScope(undefined, tables, false);
+
+      fireEvent.click(toggle());
+      expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByRole('group', { name: 'Apply to tables' })).toBeInTheDocument();
+
+      fireEvent.click(toggle());
+      expect(screen.queryByRole('group', { name: 'Apply to tables' })).not.toBeInTheDocument();
+    });
+
+    it('ticks every table while the filter is not limited', () => {
+      renderScope();
+
+      expect(tables.map((name) => tableBox(name).checked)).toEqual([true, true, true]);
+    });
+
+    it('reports the remaining tables when one is unticked', () => {
+      const onUnionTablesChange = renderScope();
+
+      fireEvent.click(tableBox('dlLoadControlData'));
+
+      expect(onUnionTablesChange).toHaveBeenCalledWith(['dlFdSchedData', 'ulFdSchedData']);
+    });
+
+    it('clears the limit when every table is ticked again', () => {
+      const onUnionTablesChange = renderScope(['dlFdSchedData', 'ulFdSchedData']);
+
+      fireEvent.click(tableBox('dlLoadControlData'));
+
+      expect(onUnionTablesChange).toHaveBeenCalledWith(undefined);
+    });
+
+    it('keeps the last ticked table from being unticked', () => {
+      renderScope(['ulFdSchedData']);
+
+      expect(tableBox('ulFdSchedData')).toBeDisabled();
+      expect(tableBox('dlFdSchedData')).not.toBeDisabled();
+    });
+
+    it('is hidden for a single table', () => {
+      renderScope(undefined, ['dlFdSchedData']);
+
+      expect(screen.queryByRole('button', { name: /^Tables:/ })).not.toBeInTheDocument();
+    });
+  });
 });

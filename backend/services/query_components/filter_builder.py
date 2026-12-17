@@ -101,7 +101,10 @@ class FilterBuilder:
                 )
             else:
                 wrapped_value = self._wrap_datetime_value_if_needed(value, dialect)
-                criteria.append(operator_func(field, wrapped_value))
+                criterion = operator_func(field, wrapped_value)
+                if definition.include_nulls:
+                    criterion = criterion | field.isnull()
+                criteria.append(criterion)
 
         # Automatic NULL filtering for continuous dimensions
         if query_desc.dimensions and not query_desc.keep_null_rows:

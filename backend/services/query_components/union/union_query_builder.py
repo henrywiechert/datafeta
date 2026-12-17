@@ -106,6 +106,7 @@ class UnionQueryBuilder:
                 name in vc_source_map
                 and can_compute_virtual_column(name, vc_source_map, table_columns)
             ),
+            table_name=table_name,
         )
 
         if scoped.blocking_fields:
@@ -118,8 +119,8 @@ class UnionQueryBuilder:
 
         if scoped.ignored_fields:
             self._logger.info(
-                "Table %s.%s: filter(s) on %s not applied — field absent from this table, so "
-                "the filter only scopes the tables that have it",
+                "Table %s.%s: filter(s) on %s not applied — field absent from this table or "
+                "the filter is limited to other tables",
                 database, table_name, scoped.ignored_fields,
             )
 

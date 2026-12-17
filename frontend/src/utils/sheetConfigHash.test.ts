@@ -128,5 +128,24 @@ describe('sheetConfigHash', () => {
       expect(excludeConfig(['West', 'East'])).not.toBe(excludeConfig(['West']));
       expect(excludeConfig(['East', 'West'])).toBe(excludeConfig(['West', 'East']));
     });
+
+    it('distinguishes a continuous filter that keeps NULL rows', () => {
+      const rangeConfig = (includeNulls?: boolean) =>
+        filtersToHashKey({
+          price: { fieldId: 'price', columnName: 'price', type: 'continuous', min: 1, max: 5, includeNulls },
+        });
+
+      expect(rangeConfig(true)).not.toBe(rangeConfig(undefined));
+    });
+
+    it('distinguishes a continuous filter limited to some stacked tables', () => {
+      const rangeConfig = (unionTables?: string[]) =>
+        filtersToHashKey({
+          rnti: { fieldId: 'rnti', columnName: 'rnti', type: 'continuous', min: 1, max: 5, unionTables },
+        });
+
+      expect(rangeConfig(['dlFdSchedData'])).not.toBe(rangeConfig(undefined));
+      expect(rangeConfig(['b', 'a'])).toBe(rangeConfig(['a', 'b']));
+    });
   });
 });

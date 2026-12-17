@@ -20,13 +20,18 @@ export type ZoomSelection =
   | { type: 'continuous'; min: number; max: number }
   | { type: 'datetime'; startDate: string; endDate: string };
 
-/** Zoom filter config for a selection; datetime ranges carry no date part. */
+/**
+ * Zoom filter config for a selection; datetime ranges carry no date part.
+ * `previous` is the filter being re-zoomed: a new range replaces its bounds
+ * but keeps what the user set on the filter itself (Keep NULL, table choice).
+ */
 export function buildZoomFilterConfig(
   fieldId: string,
   columnName: string,
   selection: ZoomSelection,
   dateTimePart?: Field['dateTimePart'],
   dateTimeMode?: Field['dateTimeMode'],
+  previous?: FilterConfig,
 ): FilterConfig {
   switch (selection.type) {
     case 'discrete':
@@ -50,6 +55,10 @@ export function buildZoomFilterConfig(
         isZoomFilter: true,
         dateTimePart,
         dateTimeMode,
+        ...(previous?.type === 'continuous' && {
+          includeNulls: previous.includeNulls,
+          unionTables: previous.unionTables,
+        }),
       };
     case 'datetime':
       return {
@@ -212,6 +221,7 @@ export function addFieldAsContinuousFilter(
 /**
  * Update an existing continuous filter's range and auto-apply.
  * Used by the chart zoom brush when narrowing an existing zoom, or by zoom-out.
+ * `previous` is the filter's current config; see buildZoomFilterConfig.
  */
 export function updateExistingContinuousFilter(
   existingFilterFieldId: string,
@@ -221,6 +231,7 @@ export function updateExistingContinuousFilter(
   dispatch: Dispatch,
   dateTimePart?: Field['dateTimePart'],
   dateTimeMode?: Field['dateTimeMode'],
+  previous?: FilterConfig,
 ): void {
   const config = buildZoomFilterConfig(
     existingFilterFieldId,
@@ -228,6 +239,7 @@ export function updateExistingContinuousFilter(
     { type: 'continuous', min, max },
     dateTimePart,
     dateTimeMode,
+    previous,
   );
 
   dispatch({

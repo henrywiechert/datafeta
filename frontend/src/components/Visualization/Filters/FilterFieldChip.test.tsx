@@ -2,14 +2,22 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import FilterFieldChip from './FilterFieldChip';
-import { DiscreteFilterConfig, DiscreteFilterMetadata, Field } from '../../../types';
+import {
+  ContinuousFilterMetadata,
+  DiscreteFilterConfig,
+  DiscreteFilterMetadata,
+  Field,
+  VirtualTableDefinition,
+} from '../../../types';
 
 jest.mock('../../../contexts/VisualizationContext', () => ({
   useVisualizationContext: () => ({ dispatch: jest.fn() }),
 }));
 
+let mockVirtualTable: VirtualTableDefinition | null = null;
+
 jest.mock('../../../contexts/DataSourceContext', () => ({
-  useDataSource: () => ({ dataSource: { fieldDisplayAliases: {} } }),
+  useDataSource: () => ({ dataSource: { fieldDisplayAliases: {}, virtualTable: mockVirtualTable } }),
 }));
 
 // FieldChip's label truncation detection observes the DOM; jsdom has no ResizeObserver.
@@ -113,5 +121,68 @@ describe('FilterFieldChip discrete cardinality hints', () => {
         excludedValues: undefined,
       }),
     );
+  });
+});
+
+describe('FilterFieldChip stacked tables', () => {
+  afterEach(() => {
+    mockVirtualTable = null;
+  });
+
+  const rntiField: Field = {
+    id: 'rnti',
+    columnName: 'rnti',
+    type: 'dimension',
+    flavour: 'continuous',
+    dataType: 'integer',
+  };
+  const rntiMetadata: ContinuousFilterMetadata = {
+    fieldId: 'rnti',
+    columnName: 'rnti',
+    type: 'continuous',
+    loading: false,
+    min: 0,
+    max: 65535,
+  };
+
+  const renderRntiChip = () => {
+    render(
+      <FilterFieldChip
+        field={rntiField}
+        filterConfig={{ fieldId: 'rnti', columnName: 'rnti', type: 'continuous', min: 1, max: 5 }}
+        filterMetadata={rntiMetadata}
+        onConfigChange={jest.fn()}
+        onRemove={jest.fn()}
+        onRefetchValues={jest.fn().mockResolvedValue(undefined)}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Expand filter' }));
+  };
+
+  test('offers each stacked table once, by table name', () => {
+    mockVirtualTable = {
+      primary_table: 'dlFdSchedData',
+      mode: 'union',
+      joined_tables: [],
+      union_tables: [
+        { table_name: 'dlLoadControlData' },
+        { table_name: 'other_db/dlFdSchedData' },
+      ],
+    };
+
+    renderRntiChip();
+    fireEvent.click(screen.getByRole('button', { name: /^Tables:/ }));
+
+    const group = screen.getByRole('group', { name: 'Apply to tables' });
+    expect(Array.from(group.querySelectorAll('label')).map((l) => l.textContent)).toEqual([
+      'dlFdSchedData',
+      'dlLoadControlData',
+    ]);
+  });
+
+  test('offers no table choice outside a union', () => {
+    renderRntiChip();
+
+    expect(screen.queryByRole('button', { name: /^Tables:/ })).not.toBeInTheDocument();
   });
 });

@@ -80,6 +80,8 @@ export function filtersToHashKey(filters: Record<string, FilterConfig>): string 
         ...base,
         min: config.min,
         max: config.max,
+        includeNulls: config.includeNulls,
+        unionTables: config.unionTables ? [...config.unionTables].sort() : undefined,
       };
     } else if (config.type === 'datetime') {
       return {

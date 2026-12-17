@@ -17,6 +17,11 @@ We use per-table scope, with one exception: a filter that explicitly excludes NU
 having a value at all, which no row of a table lacking the column can satisfy.  Such
 a table is skipped, as it was before per-table scoping existed.
 
+A filter can also name the tables it applies to (`Filter.tables`): a column several
+tables carry may hold real values in some of them and only a placeholder (e.g. 0 in
+a non-Nullable ClickHouse column) in others.  Tables not named skip the filter as if
+they lacked the column, and are never blocked by it.
+
 Group-scoped (HAVING) filters carry a measure alias rather than a column name, so
 they are matched against this branch's measures — and, when the measure is no longer
 in the view, against the column inside the alias.
@@ -66,6 +71,7 @@ def scope_filters_to_union_branch(
     table_columns: Dict[str, str],
     measure_aliases: Set[str],
     is_computable_virtual_column: Callable[[str], bool],
+    table_name: Optional[str] = None,
 ) -> ScopedFilters:
     """Restrict `filters` to what one UNION branch can evaluate.
 
@@ -76,6 +82,7 @@ def scope_filters_to_union_branch(
         measure_aliases: Aliases of the measures this branch computes, for HAVING filters.
         is_computable_virtual_column: True when a name is a virtual column whose source
             fields all exist in this table.
+        table_name: This branch's table, matched against each filter's `tables`.
 
     Returns:
         ScopedFilters with the filters to apply, the ones scoped out, and the ones
@@ -83,11 +90,15 @@ def scope_filters_to_union_branch(
     """
     if not filters:
         return ScopedFilters([], [], [])
+
+    ignored_fields: List[str] = [
+        filt.field for filt in filters if not _filter_targets_table(filt, table_name)
+    ]
+    filters = [filt for filt in filters if _filter_targets_table(filt, table_name)]
     if not table_columns:
-        return ScopedFilters(list(filters), [], [])
+        return ScopedFilters(list(filters), ignored_fields, [])
 
     kept: List[Any] = []
-    ignored_fields: List[str] = []
     blocking_fields: List[str] = []
 
     for filt in filters:
@@ -110,6 +121,12 @@ def scope_filters_to_union_branch(
             ignored_fields.append(filt.field)
 
     return ScopedFilters(kept, ignored_fields, blocking_fields)
+
+
+def _filter_targets_table(filt: Any, table_name: Optional[str]) -> bool:
+    """False when `filt` names the tables it applies to and `table_name` is not one."""
+    tables = getattr(filt, 'tables', None)
+    return not tables or table_name is None or table_name in tables
 
 
 def _group_filter_is_evaluable(

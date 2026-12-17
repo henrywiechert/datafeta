@@ -3,7 +3,13 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import FilterControl from './FilterControl';
 import { convertFilterConfigsToFilters } from '../../../queryBuilder/queryBuilder';
-import type { DiscreteFilterConfig, DiscreteFilterMetadata, Field } from '../../../types';
+import type {
+  ContinuousFilterConfig,
+  ContinuousFilterMetadata,
+  DiscreteFilterConfig,
+  DiscreteFilterMetadata,
+  Field,
+} from '../../../types';
 
 const field = {
   id: 'f1',
@@ -96,5 +102,163 @@ describe('FilterControl discrete exclude mode', () => {
     const config = onConfigChange.mock.calls[0][0] as DiscreteFilterConfig;
     expect(config).toMatchObject({ selectedValues: [], excludedValues: [], selectionMode: 'exclude' });
     expect(convertFilterConfigsToFilters({ f1: config })).toEqual([]);
+  });
+});
+
+describe('FilterControl continuous Keep NULL', () => {
+  const priceField = {
+    id: 'p1',
+    columnName: 'price',
+    type: 'dimension',
+    flavour: 'continuous',
+    dataType: 'float',
+  } as unknown as Field;
+
+  const priceMetadata: ContinuousFilterMetadata = {
+    fieldId: 'p1',
+    columnName: 'price',
+    type: 'continuous',
+    loading: false,
+    min: 0,
+    max: 10,
+  };
+
+  const renderRange = (filterConfig: ContinuousFilterConfig, unionTableNames?: string[]) => {
+    const onConfigChange = jest.fn();
+    render(
+      <FilterControl
+        field={priceField}
+        filterConfig={filterConfig}
+        filterMetadata={priceMetadata}
+        onConfigChange={onConfigChange}
+        onRefetchValues={jest.fn().mockResolvedValue(undefined)}
+        unionTableNames={unionTableNames}
+      />,
+    );
+    return onConfigChange;
+  };
+
+  test('switching it on keeps the bounds and lets NULL rows through', () => {
+    const onConfigChange = renderRange({ fieldId: 'p1', columnName: 'price', type: 'continuous', min: 2, max: 8 });
+
+    fireEvent.click(screen.getByLabelText('Keep NULL'));
+
+    const config = onConfigChange.mock.calls[0][0] as ContinuousFilterConfig;
+    expect(config).toMatchObject({ min: 2, max: 8, includeNulls: true });
+    expect(convertFilterConfigsToFilters({ p1: config })).toEqual([
+      { field: 'price', operator: '>=', value: 2, include_nulls: true },
+      { field: 'price', operator: '<=', value: 8, include_nulls: true },
+    ]);
+  });
+
+  test('switching it off removes the flag instead of storing false', () => {
+    const onConfigChange = renderRange({
+      fieldId: 'p1', columnName: 'price', type: 'continuous', min: 2, max: 8, includeNulls: true,
+    });
+
+    fireEvent.click(screen.getByLabelText('Keep NULL'));
+
+    const config = onConfigChange.mock.calls[0][0] as ContinuousFilterConfig;
+    expect(config.includeNulls).toBeUndefined();
+    expect(convertFilterConfigsToFilters({ p1: config })).toEqual([
+      { field: 'price', operator: '>=', value: 2 },
+      { field: 'price', operator: '<=', value: 8 },
+    ]);
+  });
+
+  test('changing the bounds keeps the flag', () => {
+    const onConfigChange = renderRange({
+      fieldId: 'p1', columnName: 'price', type: 'continuous', min: 2, max: 8, includeNulls: true,
+    });
+
+    const maxInput = screen.getByLabelText('Max');
+    fireEvent.change(maxInput, { target: { value: '6' } });
+    fireEvent.blur(maxInput);
+
+    expect(onConfigChange.mock.calls[0][0]).toMatchObject({ min: 2, max: 6, includeNulls: true });
+  });
+});
+
+describe('FilterControl continuous Apply to tables', () => {
+  const rntiField = {
+    id: 'r1',
+    columnName: 'rnti',
+    type: 'dimension',
+    flavour: 'continuous',
+    dataType: 'integer',
+  } as unknown as Field;
+
+  const rntiMetadata: ContinuousFilterMetadata = {
+    fieldId: 'r1',
+    columnName: 'rnti',
+    type: 'continuous',
+    loading: false,
+    min: 0,
+    max: 65535,
+  };
+
+  const tables = ['dlFdSchedData', 'ulFdSchedData', 'dlLoadControlData'];
+  const baseRange: ContinuousFilterConfig = {
+    fieldId: 'r1', columnName: 'rnti', type: 'continuous', min: 100, max: 200,
+  };
+
+  test('unticking a table limits the filter to the remaining tables', () => {
+    const onConfigChange = jest.fn();
+    render(
+      <FilterControl
+        field={rntiField}
+        filterConfig={{ ...baseRange, includeNulls: true }}
+        filterMetadata={rntiMetadata}
+        onConfigChange={onConfigChange}
+        onRefetchValues={jest.fn().mockResolvedValue(undefined)}
+        unionTableNames={tables}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /^Tables:/ }));
+    fireEvent.click(screen.getByLabelText('dlLoadControlData'));
+
+    const config = onConfigChange.mock.calls[0][0] as ContinuousFilterConfig;
+    expect(config).toMatchObject({
+      min: 100, max: 200, includeNulls: true, unionTables: ['dlFdSchedData', 'ulFdSchedData'],
+    });
+    expect(convertFilterConfigsToFilters({ r1: config })).toEqual([
+      { field: 'rnti', operator: '>=', value: 100, include_nulls: true, tables: ['dlFdSchedData', 'ulFdSchedData'] },
+      { field: 'rnti', operator: '<=', value: 200, include_nulls: true, tables: ['dlFdSchedData', 'ulFdSchedData'] },
+    ]);
+  });
+
+  test('changing the bounds keeps the table limit', () => {
+    const onConfigChange = jest.fn();
+    render(
+      <FilterControl
+        field={rntiField}
+        filterConfig={{ ...baseRange, unionTables: ['dlFdSchedData'] }}
+        filterMetadata={rntiMetadata}
+        onConfigChange={onConfigChange}
+        onRefetchValues={jest.fn().mockResolvedValue(undefined)}
+        unionTableNames={tables}
+      />,
+    );
+
+    const maxInput = screen.getByLabelText('Max');
+    fireEvent.change(maxInput, { target: { value: '150' } });
+    fireEvent.blur(maxInput);
+
+    expect(onConfigChange.mock.calls[0][0]).toMatchObject({ max: 150, unionTables: ['dlFdSchedData'] });
+  });
+
+  test('the filter cards next to the chart do not offer the table choice', () => {
+    render(
+      <FilterControl
+        field={rntiField}
+        filterConfig={baseRange}
+        filterMetadata={rntiMetadata}
+        onConfigChange={jest.fn()}
+        variant="list"
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: /^Tables:/ })).not.toBeInTheDocument();
   });
 });

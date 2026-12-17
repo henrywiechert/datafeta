@@ -122,6 +122,8 @@ class FilterConversionService:
                 max_val = cfg.get('maxValue')
                 if max_val is None:
                     max_val = cfg.get('max')
+                include_nulls = bool(cfg.get('includeNulls'))
+                tables = cfg.get('unionTables') or None
                 
                 if min_val is not None:
                     query_filters.append(
@@ -130,7 +132,9 @@ class FilterConversionService:
                             operator='>=',
                             value=min_val,
                             date_part=date_part,
-                            date_mode=date_mode
+                            date_mode=date_mode,
+                            include_nulls=include_nulls,
+                            tables=tables,
                         )
                     )
                 if max_val is not None:
@@ -140,7 +144,9 @@ class FilterConversionService:
                             operator='<=',
                             value=max_val,
                             date_part=date_part,
-                            date_mode=date_mode
+                            date_mode=date_mode,
+                            include_nulls=include_nulls,
+                            tables=tables,
                         )
                     )
 

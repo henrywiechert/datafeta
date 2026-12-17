@@ -69,7 +69,7 @@ export function useQueryFingerprint({
         }
         return `${k}:discrete:${(cfg.selectedValues || []).length}`; // length enough; values change implies length change mostly; refine if necessary
       } else if (cfg.type === 'continuous') {
-        return `${k}:continuous:${cfg.min ?? ''}:${cfg.max ?? ''}`;
+        return `${k}:continuous:${cfg.min ?? ''}:${cfg.max ?? ''}:${cfg.includeNulls ? 'nulls' : ''}:${(cfg.unionTables || []).join('|')}`;
       } else if (cfg.type === 'datetime') {
         return `${k}:datetime:${cfg.startDate ?? ''}:${cfg.endDate ?? ''}`;
       } else if (cfg.type === 'measure') {

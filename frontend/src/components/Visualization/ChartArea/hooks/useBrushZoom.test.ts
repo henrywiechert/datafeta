@@ -1,7 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { renderHook, act } from '@testing-library/react';
 import { useBrushZoom } from './useBrushZoom';
-import type { Field, FilterConfig } from '../../../../types';
+import type { ContinuousFilterConfig, Field, FilterConfig } from '../../../../types';
 import type { PlotBrushEvent } from '../../ChartGrid/PlotArea';
 
 const mockRecordUndoPoint = jest.fn();
@@ -39,7 +39,7 @@ const bill: Field = {
   dataType: 'float',
 };
 
-const zoomConfig = (fieldId: string, min: number, max: number): FilterConfig => ({
+const zoomConfig = (fieldId: string, min: number, max: number): ContinuousFilterConfig => ({
   fieldId,
   columnName: 'bill_length',
   type: 'continuous',
@@ -133,6 +133,36 @@ describe('useBrushZoom brush scope', () => {
     expect(actionTypes(dispatch)).not.toContain('FORCE_QUERY_REFRESH');
   });
 
+  it('a Shift brush on an existing global zoom keeps its table choice and Keep NULL', () => {
+    const globalField = { ...bill, id: 'global-zoom' };
+    mockUseDataSourceSessionFilters.mockReturnValue(
+      sessionFilters([globalField], {
+        'global-zoom': { ...zoomConfig('global-zoom', 0, 80), includeNulls: true, unionTables: ['dlFdSchedData', 'ulFdSchedData'] },
+      }),
+    );
+    const { result } = setup();
+    act(() => result.current.handleBrushEnd(brushEvent(true)));
+
+    expect(mockSetAndApplySessionFilterConfiguration).toHaveBeenCalledWith(
+      'global-zoom',
+      expect.objectContaining({ min: 20, max: 40, includeNulls: true, unionTables: ['dlFdSchedData', 'ulFdSchedData'] }),
+    );
+  });
+
+  it('a brush on an existing sheet zoom keeps its table choice and Keep NULL', () => {
+    const sheetField = { ...bill, id: 'sheet-zoom' };
+    const { result, dispatch } = setup([sheetField], {
+      'sheet-zoom': { ...zoomConfig('sheet-zoom', 0, 80), includeNulls: true, unionTables: ['dlFdSchedData'] },
+    });
+    act(() => result.current.handleBrushEnd(brushEvent(false)));
+
+    const configAction = dispatch.mock.calls.find(([a]) => a.type === 'SET_FILTER_CONFIGURATION')![0];
+    expect(configAction.payload).toEqual({
+      fieldId: 'sheet-zoom',
+      config: expect.objectContaining({ min: 20, max: 40, includeNulls: true, unionTables: ['dlFdSchedData'] }),
+    });
+  });
+
   it('records no undo point for a brush that selects nothing', () => {
     const { result, dispatch } = setup();
     const empty = brushEvent(true);
@@ -168,6 +198,28 @@ describe('useBrushZoom zoom-out and reset with global zoom filters', () => {
     );
     expect(mockRecordUndoPoint).toHaveBeenCalledWith(expect.objectContaining({ fieldId: 'global-zoom' }));
     expect(actionTypes(dispatch)).toEqual(['FORCE_QUERY_REFRESH']);
+  });
+
+  it('zoom-out keeps the table choice of both the global and the sheet zoom filter', () => {
+    mockUseDataSourceSessionFilters.mockReturnValue(
+      sessionFilters([globalField], {
+        'global-zoom': { ...zoomConfig('global-zoom', 40, 60), unionTables: ['dlFdSchedData'] },
+      }),
+    );
+    const sheetField = { ...bill, id: 'sheet-zoom' };
+    const { result, dispatch } = setup([sheetField], {
+      'sheet-zoom': { ...zoomConfig('sheet-zoom', 40, 60), unionTables: ['ulFdSchedData'] },
+    });
+    act(() => result.current.handleZoomOut());
+
+    expect(mockSetAndApplySessionFilterConfiguration).toHaveBeenCalledWith(
+      'global-zoom',
+      expect.objectContaining({ min: 30, max: 70, unionTables: ['dlFdSchedData'] }),
+    );
+    const configAction = dispatch.mock.calls.find(([a]) => a.type === 'SET_FILTER_CONFIGURATION')![0];
+    expect(configAction.payload.config).toEqual(
+      expect.objectContaining({ min: 30, max: 70, unionTables: ['ulFdSchedData'] }),
+    );
   });
 
   it('reset removes both the sheet and the global zoom filters', () => {

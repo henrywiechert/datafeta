@@ -1,7 +1,14 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React, { useCallback, useMemo } from 'react';
 import { Box, TextField } from '@mui/material';
-import { Field, FilterConfig, FilterMetadata, DiscreteValueListMode, DiscreteSelectionMode } from '../../../types';
+import {
+  ContinuousFilterConfig,
+  Field,
+  FilterConfig,
+  FilterMetadata,
+  DiscreteValueListMode,
+  DiscreteSelectionMode,
+} from '../../../types';
 import DiscreteFilterControl from './DiscreteFilterControl';
 import DiscreteValueList from './DiscreteValueList';
 import ContinuousFilterControl from './ContinuousFilterControl';
@@ -27,6 +34,8 @@ interface FullFilterControlProps extends BaseFilterControlProps {
     options?: FilterValueListFetchOptions,
   ) => Promise<void>;
   onValueListModeChange?: (mode: DiscreteValueListMode) => void;
+  /** Stacked (union) tables a continuous filter can be limited to; omit outside a union. */
+  unionTableNames?: string[];
 }
 
 /** Next to the chart: a discrete filter is a plain multi-select value list. */
@@ -202,21 +211,38 @@ const FilterControl: React.FC<FilterControlProps> = (props) => {
     discreteExcludedValues,
   ]);
 
+  const updateContinuous = useCallback((changes: Partial<ContinuousFilterConfig>) => {
+    const current = filterConfig?.type === 'continuous' ? filterConfig : undefined;
+    onConfigChange({
+      fieldId: field.id,
+      columnName: field.columnName,
+      type: 'continuous',
+      min: current?.min ?? null,
+      max: current?.max ?? null,
+      adaptToRange: current?.adaptToRange,
+      includeNulls: current?.includeNulls,
+      unionTables: current?.unionTables,
+      isZoomFilter: filterConfig?.isZoomFilter,
+      ...changes,
+    });
+  }, [field.id, field.columnName, onConfigChange, filterConfig]);
+
   const handleContinuousChange = useCallback((
     newMin: number | null,
     newMax: number | null,
     adaptToRange: boolean,
   ) => {
-    onConfigChange({
-      fieldId: field.id,
-      columnName: field.columnName,
-      type: 'continuous',
-      min: newMin,
-      max: newMax,
-      adaptToRange,
-      isZoomFilter: filterConfig?.isZoomFilter,
-    });
-  }, [field.id, field.columnName, onConfigChange, filterConfig?.isZoomFilter]);
+    updateContinuous({ min: newMin, max: newMax, adaptToRange });
+  }, [updateContinuous]);
+
+  // Unset rather than false, so switching it back off restores the original config.
+  const handleIncludeNullsChange = useCallback((includeNulls: boolean) => {
+    updateContinuous({ includeNulls: includeNulls || undefined });
+  }, [updateContinuous]);
+
+  const handleUnionTablesChange = useCallback((unionTables: string[] | undefined) => {
+    updateContinuous({ unionTables });
+  }, [updateContinuous]);
 
   const handleMeasureChange = useCallback((newMin: number | null, newMax: number | null) => {
     onConfigChange({
@@ -373,7 +399,12 @@ const FilterControl: React.FC<FilterControlProps> = (props) => {
         min={min}
         max={max}
         adaptToRange={filterConfig && filterConfig.type === 'continuous' ? filterConfig.adaptToRange : undefined}
+        includeNulls={filterConfig?.type === 'continuous' && filterConfig.includeNulls === true}
         onChange={handleContinuousChange}
+        onIncludeNullsChange={handleIncludeNullsChange}
+        unionTableNames={props.variant === 'list' ? undefined : props.unionTableNames}
+        unionTables={filterConfig?.type === 'continuous' ? filterConfig.unionTables : undefined}
+        onUnionTablesChange={handleUnionTablesChange}
       />
     );
   }
