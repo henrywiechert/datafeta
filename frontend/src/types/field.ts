@@ -11,7 +11,7 @@ import type { ColumnCastConfig } from './query';
 export type { Aggregation } from '../aggregations';
 
 export type FieldType = 'dimension' | 'measure';
-export type WindowCalcType = 'difference' | 'percent_difference' | 'running_sum';
+export type WindowCalcType = 'difference' | 'percent_difference' | 'running_sum' | 'first_only';
 export type Flavour = 'discrete' | 'continuous';
 export type DataType = 'string' | 'integer' | 'float' | 'datetime';
 export type DateTimePart = 'year' | 'month' | 'week' | 'day' | 'weekday' | 'hour' | 'minute' | 'second' | 'millisecond' | 'microsecond' | 'nanosecond';

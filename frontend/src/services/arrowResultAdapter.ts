@@ -17,7 +17,7 @@ function isAggregateField(name?: string): boolean {
   if (!name) return false;
   const n = name.toLowerCase();
   return n.startsWith('sum(') || n.startsWith('avg(') || n.startsWith('count(') || n.startsWith('min(') || n.startsWith('max(')
-    || n.startsWith('diff(') || n.startsWith('running_sum(');
+    || n.startsWith('diff(') || n.startsWith('running_sum(') || n.startsWith('first_only(');
 }
 
 // Remove one or more layers of quotes (including escaped quotes) around a value

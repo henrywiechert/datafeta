@@ -2,8 +2,8 @@
 """Post-aggregation window calculation wrapper (table calculations).
 
 Measures can carry a :class:`~backend.models.query.WindowCalc` describing a
-calculation (per-bucket difference, percent difference, running sum) computed
-over the *aggregated* result.  Window functions run after GROUP BY, so this
+calculation (per-bucket difference, percent difference, running sum, first
+bucket only) computed over the *aggregated* result.  Window functions run after GROUP BY, so this
 module wraps the fully compiled aggregated SQL in an outer SELECT:
 
     SELECT
@@ -28,6 +28,8 @@ Invariants / guards:
   sub-queries are translated with window calcs stripped).
 - First row of each partition yields NULL for 'difference' and
   'percent_difference' (and the latter also when the previous value is 0).
+- 'first_only' keeps the value on the first row of each partition and yields
+  NULL on every later row.
 """
 
 from __future__ import annotations
@@ -116,6 +118,14 @@ def _windowed_measure_expr(
         return (
             f"sum({quoted_alias}) OVER ({over_content} "
             f"ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS {quoted_alias}"
+        )
+
+    if calc.function == "first_only":
+        # row_number() ignores the window frame, so no ClickHouse-specific frame
+        # is needed (unlike lagInFrame).
+        return (
+            f"CASE WHEN row_number() OVER ({over_content}) = 1 "
+            f"THEN {quoted_alias} END AS {quoted_alias}"
         )
 
     logger.warning("Unknown window calc function '%s' on measure '%s'; skipped",

@@ -21,7 +21,7 @@ export type ColumnCasts = Record<string, ColumnCastConfig>;
 // --- Query Building Types --- //
 
 export interface WindowCalc {
-  function: 'difference' | 'percent_difference' | 'running_sum';
+  function: 'difference' | 'percent_difference' | 'running_sum' | 'first_only';
   /** Output alias of the ordering dimension (e.g. "ts_day_timeline") */
   order_by_field: string;
   /** Output aliases of the partitioning dimensions (all other dims) */

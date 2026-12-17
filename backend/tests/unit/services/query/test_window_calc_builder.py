@@ -137,6 +137,34 @@ def test_running_sum_sql_shape():
            'ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS "RUNNING_SUM(SUM(w))"' in sql
 
 
+def test_first_only_duckdb_sql_shape():
+    desc = _desc(
+        dimensions=[
+            Dimension(field="category", flavour="discrete"),
+            Dimension(field="day", flavour="continuous"),
+        ],
+        measures=[_diff_measure(alias="FIRST_ONLY(MAX(weight))", function="first_only",
+                                partition_by=["category"])],
+    )
+    sql = apply_window_calcs("SELECT 1", desc, dialect=DuckDbDialect())
+    assert (
+        'CASE WHEN row_number() OVER (PARTITION BY "category" ORDER BY "day") = 1 '
+        'THEN "FIRST_ONLY(MAX(weight))" END AS "FIRST_ONLY(MAX(weight))"'
+    ) in sql
+
+
+def test_first_only_clickhouse_sql_shape():
+    desc = _desc(
+        dimensions=[Dimension(field="day", flavour="continuous")],
+        measures=[_diff_measure(alias="FIRST_ONLY(MAX(weight))", function="first_only")],
+    )
+    sql = apply_window_calcs("SELECT 1", desc, dialect=ClickHouseDialect())
+    assert (
+        "CASE WHEN row_number() OVER (ORDER BY `day`) = 1 "
+        "THEN `FIRST_ONLY(MAX(weight))` END AS `FIRST_ONLY(MAX(weight))`"
+    ) in sql
+
+
 def test_percent_difference_duckdb_sql_shape():
     desc = _desc(
         dimensions=[Dimension(field="day", flavour="continuous")],
@@ -339,3 +367,54 @@ def test_percent_difference_execution(qs: QueryService, con):
     assert rows[2][2] == pytest.approx(15 / 35)           # (50-35)/35
     assert rows[3] == ("B", 1, None)
     assert rows[4][2] == pytest.approx(2.0)               # (15-5)/5
+
+
+def test_first_only_execution_keeps_earliest_value_of_first_day(qs: QueryService):
+    con = duckdb.connect()
+    con.execute(
+        """
+        CREATE TABLE dbs (database_name VARCHAR, modification_time TIMESTAMP, size INTEGER);
+        INSERT INTO dbs VALUES
+            ('a', '2026-01-01 12:00', 110), ('a', '2026-01-01 08:00', 100),
+            ('a', '2026-01-02 09:00', 120), ('a', '2026-01-04 09:00', 130),
+            ('b', '2026-01-02 10:00', 7),   ('b', '2026-01-03 10:00', 8);
+        """
+    )
+    desc = _desc(
+        target_table="dbs",
+        dimensions=[
+            Dimension(field="database_name", flavour="discrete"),
+            Dimension(field="modification_time", flavour="discrete",
+                      date_part="day", date_mode="timeline"),
+        ],
+        measures=[
+            Measure(
+                field="size",
+                aggregation="arg_min",
+                aggregation_arg="modification_time",
+                alias="FIRST_ONLY(EARLIEST(size))",
+                window_calc=WindowCalc(
+                    function="first_only",
+                    order_by_field="modification_time_day_timeline",
+                    partition_by=["database_name"],
+                ),
+            )
+        ],
+        orderBy=[OrderBy(field="database_name"), OrderBy(field="modification_time_day_timeline")],
+    )
+    # The day bucket is a TIMESTAMPTZ; fetching it into Python would need pytz.
+    sql = (
+        f'SELECT "database_name", "FIRST_ONLY(EARLIEST(size))" FROM ({_translate(qs, desc)}) '
+        'ORDER BY "database_name", "modification_time_day_timeline"'
+    )
+    try:
+        rows = con.execute(sql).fetchall()
+    finally:
+        con.close()
+    assert rows == [
+        ("a", 100),   # earliest row of the first day, not 110
+        ("a", None),
+        ("a", None),
+        ("b", 7),     # first day of 'b' is 2026-01-02
+        ("b", None),
+    ]

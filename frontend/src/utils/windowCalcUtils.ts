@@ -2,7 +2,7 @@
 /**
  * Window Calculation (Table Calc) Utilities
  *
- * Window calcs (difference, percent difference, running sum) are computed by
+ * Window calcs (difference, percent difference, running sum, first only) are computed by
  * the backend in an outer window-function SELECT over the aggregated result.
  * They require an ordering dimension (ideally a timeline datetime bucket) on
  * the shelf (axes or tooltip); all other dimensions become the PARTITION BY.
@@ -14,6 +14,7 @@ export const WINDOW_CALC_OPTIONS: { value: WindowCalcType; label: string }[] = [
   { value: 'difference', label: 'Difference' },
   { value: 'percent_difference', label: '% Difference' },
   { value: 'running_sum', label: 'Running Sum' },
+  { value: 'first_only', label: 'First Only' },
 ];
 
 /**

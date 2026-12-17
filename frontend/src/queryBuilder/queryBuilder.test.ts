@@ -319,4 +319,40 @@ describe('buildQuery', () => {
       { field: 'sales', aggregation: 'avg', alias: 'AVG(sales)' },
     ]);
   });
+
+  test('orders a first-only table calculation by the day bucket and partitions by the other dimensions', () => {
+    const day = field('modification_time', {
+      dataType: 'datetime',
+      dateTimePart: 'day',
+      dateTimeMode: 'timeline',
+    });
+    const size = field('size', {
+      type: 'measure',
+      flavour: 'continuous',
+      dataType: 'integer',
+      aggregation: 'arg_min',
+      aggregationArg: 'modification_time',
+      windowCalc: 'first_only',
+    });
+
+    const query = buildQuery({
+      fields: [day, size, field('database_name')],
+      selectedTable: 'dbs',
+      queryMode: 'aggregated',
+    });
+
+    expect(query?.measures).toEqual([
+      {
+        field: 'size',
+        aggregation: 'arg_min',
+        aggregation_arg: 'modification_time',
+        alias: 'FIRST_ONLY(EARLIEST(size))',
+        window_calc: {
+          function: 'first_only',
+          order_by_field: 'modification_time_day_timeline',
+          partition_by: ['database_name'],
+        },
+      },
+    ]);
+  });
 });

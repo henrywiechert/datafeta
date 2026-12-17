@@ -20,11 +20,12 @@ const FieldChipLabel = forwardRef<HTMLSpanElement, FieldChipLabelProps>(
     const aggregationText = field.aggregation
       ? ` (${aggregationLabel(field.aggregation)})`
       : '';
-    // Table calculation marker: Δ = difference, %Δ = percent difference, ∑ = running sum
+    // Table calculation marker: Δ = difference, %Δ = percent difference, ∑ = running sum, 1st = first only
     const WINDOW_CALC_GLYPHS: Record<string, string> = {
       difference: 'Δ',
       percent_difference: '%Δ',
       running_sum: '∑',
+      first_only: '1st',
     };
     const windowCalcText = field.windowCalc
       ? ` ${WINDOW_CALC_GLYPHS[field.windowCalc] ?? ''}`

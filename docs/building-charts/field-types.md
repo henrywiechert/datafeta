@@ -91,6 +91,7 @@ A measure on an axis can carry a **table calculation** — a second computation 
 - **Difference** — the change relative to the previous bucket. Useful for cumulative columns (e.g. an ever-increasing `weight` gauge): bucket the time axis by day or week and the chart shows the *increase per day/week*. The first bucket of each series is empty (there is no previous value).
 - **% Difference** — the change relative to the previous bucket as a fraction of that bucket's value (`0.05` = +5 %). Empty for the first bucket of each series and when the previous value is 0.
 - **Running Sum** — the cumulative total up to and including each bucket.
+- **First Only** — keeps the value of the first bucket of each series and leaves every later bucket empty. Useful when rows keep being updated after they were created and only the original value matters. Combine it with **Earliest value (by …)** so the first bucket shows the very first row rather than, say, a sum of that bucket.
 
 Right-click a measure chip on an axis and choose **Table Calculation**. The option requires an ordering dimension on the shelf — typically a datetime field with a timeline bucket (day, week, month, …); any other dimensions (colour, facets) each get their own independent series. The ordering dimension may also live on the **Tooltip** shelf — handy for measure-vs-measure scatter plots where the time bucket defines the grain but is not plotted. If the ordering dimension is later removed, the calculation is ignored until one is added again.
 
@@ -102,6 +103,15 @@ Right-click a measure chip on an axis and choose **Table Calculation**. The opti
     3. Drag `temperature` to **Y**, choose **max**.
 
     Each point is one day; hovering shows the date.
+
+!!! example "Size of each database on the day it first appeared"
+    A table has one row per change of a database, with `modification_time`, `size` and `database_name`. To show only each database's initial size:
+
+    1. Drag `modification_time` to **X** and set it to **Day** (timeline).
+    2. Drag `size` to **X**, choose **Earliest value (by modification_time)**, then **Table Calculation → First Only**.
+    3. Drag `database_name` to **Y**.
+
+    Each database shows a bar only on its first day; later days are empty.
 
 !!! note
     Gaps in the time series are not filled in: if a bucket has no data, **Difference** compares against the last bucket that *does* have data.

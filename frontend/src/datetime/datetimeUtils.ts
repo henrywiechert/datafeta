@@ -93,6 +93,9 @@ export function getResultColumnNameForDateTime(field: Field): string {
     if (field.windowCalc === 'running_sum') {
       return `RUNNING_SUM(${base})`;
     }
+    if (field.windowCalc === 'first_only') {
+      return `FIRST_ONLY(${base})`;
+    }
     return base;
   }
   

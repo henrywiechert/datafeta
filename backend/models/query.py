@@ -13,7 +13,7 @@ class WindowCalc(BaseModel):
     query's dimensions (e.g. ``ts_day_timeline``), not raw column names, because
     the calculation runs in an outer SELECT wrapped around the aggregated query.
     """
-    function: Literal['difference', 'percent_difference', 'running_sum']
+    function: Literal['difference', 'percent_difference', 'running_sum', 'first_only']
     order_by_field: str
     partition_by: List[str] = []
 
