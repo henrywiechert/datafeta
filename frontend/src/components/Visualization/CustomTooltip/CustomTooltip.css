@@ -245,6 +245,19 @@ line.chart-mark--highlighted {
   color: var(--df-inverse-accent); /* Blue tint for "filter visible" */
 }
 
+/* ≤ / = / ≥ are text glyphs, so they need a line box the icon buttons do without. */
+.custom-tooltip__action-btn--range {
+  min-width: 16px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: bold;
+  line-height: 14px;
+}
+
+.custom-tooltip__action-btn--range:hover {
+  color: var(--df-inverse-accent);
+}
+
 /* Held platform modifier: these clicks write a global (session) filter.
    The violet matches the scope toggle, and it has to win over the per-action
    hover tints above or the preview disappears under the cursor. */

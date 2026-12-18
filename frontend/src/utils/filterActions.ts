@@ -8,8 +8,16 @@
  */
 
 import { v4 as uuidv4 } from 'uuid';
-import { Field, FilterConfig, DiscreteFilterConfig } from '../types';
+import {
+  Field,
+  FilterConfig,
+  DiscreteFilterConfig,
+  ContinuousFilterConfig,
+  MeasureFilterConfig,
+  TooltipRangeAction,
+} from '../types';
 import { VisualizationAction } from '../contexts/VisualizationContext';
+import { getResultColumnName } from './fieldUtils';
 
 // Re-export for convenience so callers don't need an extra import
 export type Dispatch = React.Dispatch<VisualizationAction>;
@@ -94,6 +102,68 @@ export function findDiscreteFilterFor(
   const samePart = candidates.find((f) => f.dateTimePart === sourceField.dateTimePart);
   if (samePart || sourceField.dateTimePart) return samePart;
   return candidates[0];
+}
+
+/** An aggregated measure filters its aggregate (HAVING), anything else its rows. */
+function filtersAggregate(field: Field): boolean {
+  return field.type === 'measure' && !!field.aggregation;
+}
+
+/**
+ * Find the range filter that a tooltip comparison on `sourceField` should
+ * update, or undefined when a new filter must be added. An aggregated measure
+ * matches a measure filter on its alias, anything else a continuous filter on
+ * its column.
+ */
+export function findRangeFilterFor(
+  sourceField: Field,
+  filterFields: Field[],
+  filterConfigurations: Record<string, FilterConfig>,
+): Field | undefined {
+  if (filtersAggregate(sourceField)) {
+    const alias = getResultColumnName(sourceField);
+    return filterFields.find((f) => {
+      const config = filterConfigurations[f.id];
+      return config?.type === 'measure' && config.columnName === alias;
+    });
+  }
+  return filterFields.find(
+    (f) => f.columnName === sourceField.columnName && filterConfigurations[f.id]?.type === 'continuous',
+  );
+}
+
+/**
+ * Range filter config for a tooltip comparison. `lte` and `gte` move one bound
+ * and keep the other, so two clicks build a range; `eq` sets both. Whatever
+ * else the user set on `existing` (Keep NULL, table choice) is kept.
+ */
+export function buildRangeFilterConfig(
+  fieldId: string,
+  sourceField: Field,
+  action: TooltipRangeAction,
+  value: number,
+  existing: ContinuousFilterConfig | MeasureFilterConfig | undefined,
+): ContinuousFilterConfig | MeasureFilterConfig {
+  const min = action === 'lte' ? existing?.min ?? null : value;
+  const max = action === 'gte' ? existing?.max ?? null : value;
+  if (filtersAggregate(sourceField)) {
+    return {
+      ...existing,
+      fieldId,
+      columnName: getResultColumnName(sourceField),
+      type: 'measure',
+      min,
+      max,
+    };
+  }
+  return {
+    ...existing,
+    fieldId,
+    columnName: sourceField.columnName,
+    type: 'continuous',
+    min,
+    max,
+  };
 }
 
 /**

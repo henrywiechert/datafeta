@@ -5,6 +5,7 @@
  * Encapsulates:
  *  • Legend "Keep only" / "Exclude" from discrete colour legend
  *  • Tooltip-initiated keep / exclude (with datetime-part normalisation)
+ *  • Tooltip-initiated ≤ / = / ≥ on continuous fields and aggregated measures
  *  • The same tooltip actions written to the session (global) filter store
  *  • Injection of the tooltip callback into the chart grid
  */
@@ -18,17 +19,22 @@ import { useRecordUndoPoint } from '../../../../hooks/useRecordUndoPoint';
 import { toDatePartInteger } from '../utils/dateTimeConversion';
 import {
   addFieldAsDiscreteFilter,
+  buildRangeFilterConfig,
   findDiscreteFilterFor,
+  findRangeFilterFor,
   updateExistingDiscreteFilter,
 } from '../../../../utils/filterActions';
 import { getResultColumnName } from '../../../../utils/fieldUtils';
 import type {
+  ContinuousFilterConfig,
   DateTimePart,
   DiscreteFilterConfig,
   Field,
   FilterScope,
+  MeasureFilterConfig,
   TooltipField,
   TooltipFilterAction,
+  TooltipRangeAction,
   VirtualColumnDefinition,
 } from '../../../../types';
 import type { LegendFilterAction } from '../../Legend/LegendPanel';
@@ -231,11 +237,78 @@ export function useFilterActions({
     [applyDiscreteLegendFilterAction, sizeField],
   );
 
+  // ── Tooltip comparison → range filter ────────────────────────────────
+  const applyTooltipRangeAction = useCallback(
+    (action: TooltipRangeAction, sourceField: Field, value: number, scope: FilterScope) => {
+      const { filterFields, filterConfigurations } = latest.current;
+      const sheetMatch = findRangeFilterFor(sourceField, filterFields, filterConfigurations);
+
+      if (scope === 'session') {
+        const {
+          sessionFilterFields: sessionFields,
+          sessionFilterConfigurations: sessionConfigs,
+          sessionAppliedFilterConfigurations: sessionApplied,
+          addSessionFilterField: addSessionField,
+          setAndApplySessionFilterConfiguration: applySessionConfig,
+        } = sessionLatest.current;
+
+        const sessionMatch = findRangeFilterFor(sourceField, sessionFields, sessionConfigs);
+        const fieldId = sessionMatch?.id ?? uuidv4();
+        recordUndoPoint(captureSessionFilterUndo(fieldId, sessionFields, sessionApplied, sessionConfigs));
+        if (!sessionMatch) addSessionField({ ...sourceField, id: fieldId, flavour: 'continuous' });
+        const existing = sessionMatch
+          ? sessionConfigs[sessionMatch.id] as ContinuousFilterConfig | MeasureFilterConfig
+          : undefined;
+        applySessionConfig(fieldId, {
+          ...buildRangeFilterConfig(fieldId, sourceField, action, value, existing),
+          scope: 'session',
+        });
+
+        // The sheet's own range filter on the column would AND with the global one.
+        // Removing it re-queries the sheet; otherwise nothing else would.
+        if (sheetMatch) {
+          dispatch({
+            type: 'SET_FILTER_FIELDS',
+            payload: filterFields.filter((candidate) => candidate.id !== sheetMatch.id),
+          });
+          dispatch({ type: 'REMOVE_FILTER_CONFIGURATION', payload: sheetMatch.id });
+        } else {
+          dispatch({ type: 'FORCE_QUERY_REFRESH' });
+        }
+        return;
+      }
+
+      recordUndoPoint();
+      const fieldId = sheetMatch?.id ?? uuidv4();
+      if (!sheetMatch) {
+        dispatch({
+          type: 'SET_FILTER_FIELDS',
+          payload: [...filterFields, { ...sourceField, id: fieldId, flavour: 'continuous' }],
+        });
+      }
+      const existing = sheetMatch
+        ? filterConfigurations[sheetMatch.id] as ContinuousFilterConfig | MeasureFilterConfig
+        : undefined;
+      dispatch({
+        type: 'SET_FILTER_CONFIGURATION',
+        payload: { fieldId, config: buildRangeFilterConfig(fieldId, sourceField, action, value, existing) },
+      });
+      dispatch({ type: 'APPLY_FILTERS' });
+    },
+    [dispatch, recordUndoPoint],
+  );
+
   // ── Tooltip → Filter bridge ──────────────────────────────────────────
   const handleTooltipFilterAction = useCallback(
     (action: TooltipFilterAction, field: TooltipField, scope: FilterScope = 'sheet') => {
       const sourceField = field.sourceField;
       if (!sourceField) return;
+      if (action === 'lte' || action === 'eq' || action === 'gte') {
+        if (typeof field.rawValue === 'number') {
+          applyTooltipRangeAction(action, sourceField, field.rawValue, scope);
+        }
+        return;
+      }
       // 'keep' and 'exclude' require a concrete rawValue; 'filter-visible' does not
       if (action !== 'filter-visible' && field.rawValue == null) return;
 
@@ -374,7 +447,7 @@ export function useFilterActions({
         );
       }
     },
-    [dispatch, recordUndoPoint],
+    [dispatch, recordUndoPoint, applyTooltipRangeAction],
   );
 
   // ── Inject tooltip filter callback + link columns into each cell ─────

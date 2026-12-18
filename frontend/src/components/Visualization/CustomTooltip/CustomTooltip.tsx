@@ -1,6 +1,12 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { FilterScope, TooltipField, TooltipFilterAction, PinnedTooltipComparison } from '../../../types';
+import {
+  FilterScope,
+  TooltipField,
+  TooltipFilterAction,
+  TooltipRangeAction,
+  PinnedTooltipComparison,
+} from '../../../types';
 import { sanitizeLinkHref } from '../../../utils/linkColumnUrl';
 import { useTooltipPreferencesStore } from '../../../stores/tooltipPreferencesStore';
 import './CustomTooltip.css';
@@ -56,6 +62,12 @@ const FilterVisibleIcon: React.FC = () => (
   </svg>
 );
 
+const RANGE_ACTIONS: { action: TooltipRangeAction; glyph: string }[] = [
+  { action: 'lte', glyph: '≤' },
+  { action: 'eq', glyph: '=' },
+  { action: 'gte', glyph: '≥' },
+];
+
 /** Inline SVG external-link icon – 11×11 */
 const ExternalLinkIcon: React.FC = () => (
   <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -92,7 +104,7 @@ const CloseIconSvg: React.FC = () => (
  * Replaces Observable Plot's built-in SVG tooltips for better formatting.
  * Supports both normal and fullscreen modes.
  * When pinned, displays inline "keep only" / "exclude" filter action icons
- * for discrete fields.
+ * for discrete fields and ≤ / = / ≥ buttons for continuous numeric fields.
  */
 export const CustomTooltip: React.FC<CustomTooltipProps> = ({ 
   x, 
@@ -202,6 +214,18 @@ export const CustomTooltip: React.FC<CustomTooltipProps> = ({
   /** Whether a field row should show filter action buttons */
   const isFilterable = (field: TooltipField) =>
     pinned && onFilterAction && field.sourceField?.flavour === 'discrete' && field.rawValue != null;
+
+  /**
+   * Whether a field row should show the ≤ / = / ≥ buttons.
+   * Datetimes are left out: their range filter compares dates, not the number the row carries.
+   * Synthetic Measure Values and table calculations have no column or alias a filter can target.
+   */
+  const isRangeFilterable = (field: TooltipField) => {
+    const source = field.sourceField;
+    return pinned && onFilterAction && source?.flavour === 'continuous'
+      && source.dataType !== 'datetime' && !source.isSynthetic && !source.windowCalc
+      && typeof field.rawValue === 'number' && Number.isFinite(field.rawValue);
+  };
 
   const linkColumnSet = useMemo(() => new Set(linkColumns ?? []), [linkColumns]);
 
@@ -400,6 +424,22 @@ export const CustomTooltip: React.FC<CustomTooltipProps> = ({
                   <FilterVisibleIcon />
                 </button>
               )}
+            </span>
+          )}
+          {isRangeFilterable(field) && (
+            <span className={`custom-tooltip__actions${globalModifier ? ' custom-tooltip__actions--global' : ''}`}>
+              {RANGE_ACTIONS.map(({ action, glyph }) => (
+                <button
+                  key={action}
+                  className="custom-tooltip__action-btn custom-tooltip__action-btn--range"
+                  title={`Keep values ${glyph} ${displayValue}${globalModifier ? ', all sheets' : ''}`}
+                  type="button"
+                  onClick={(event) => handleFilterActionClick(action, field, event)}
+                  onMouseDown={stopTooltipControlPropagation}
+                >
+                  {glyph}
+                </button>
+              ))}
             </span>
           )}
         </div>

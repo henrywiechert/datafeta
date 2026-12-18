@@ -83,6 +83,24 @@ distinct values. Anything that fails validation degrades to plain text.
 
 ---
 
+### **Filter Actions**
+
+While pinned, a row whose `sourceField` is discrete shows **Keep only** /
+**Exclude** (and **Filter to all visible values** when `allowFilterVisible` is
+set). A row whose `sourceField` is continuous and whose `rawValue` is a finite
+number shows **≤ / = / ≥** (`lte` / `eq` / `gte`). Datetimes, table
+calculations (`windowCalc`) and synthetic Measure Values rows get no
+comparison buttons. Each click calls `onFilterAction(action, field, scope)`,
+where `scope` is `session` when the platform modifier (Cmd on Mac, Ctrl
+elsewhere) is held.
+
+`useFilterActions` turns a comparison into an inclusive range filter: a
+`continuous` filter on the column, or a `measure` (HAVING) filter on the alias
+for an aggregated measure. `lte` moves only `max`, `gte` only `min`, `eq` sets
+both; everything else on an existing filter is kept.
+
+---
+
 ### **Visual Design**
 
 ```
@@ -151,6 +169,7 @@ Values: Normal, light gray (#e0e0e0)
 | `.custom-tooltip__link` | Clickable anchor, rendered only while pinned |
 | `.custom-tooltip__link-hint` | Unpinned link affordance (dotted underline, not clickable) |
 | `.custom-tooltip__link-text` | Ellipsised link text |
+| `.custom-tooltip__action-btn--range` | Text-glyph ≤ / = / ≥ button on continuous rows |
 | `.chart-mark--highlighted` | Applied to hovered chart marks (brightness filter) |
 
 ---

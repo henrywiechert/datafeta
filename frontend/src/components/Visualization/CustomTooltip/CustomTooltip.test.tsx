@@ -2,7 +2,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { CustomTooltip } from './CustomTooltip';
-import { PinnedTooltipComparison } from '../../../types';
+import { Field, PinnedTooltipComparison } from '../../../types';
 import { useTooltipPreferencesStore } from '../../../stores/tooltipPreferencesStore';
 
 describe('CustomTooltip', () => {
@@ -274,5 +274,75 @@ describe('CustomTooltip filter actions', () => {
     fireEvent.keyDown(window, { key: 'Meta' });
     fireEvent.click(screen.getByTitle('Keep only, all sheets'));
     expect(onFilterAction).toHaveBeenCalledWith('keep', discreteField, 'sheet');
+  });
+});
+
+describe('CustomTooltip range filter actions', () => {
+  const originalPlatform = navigator.platform;
+
+  afterEach(() => {
+    setPlatform(originalPlatform);
+  });
+
+  const continuousField = {
+    label: 'Latency',
+    value: 12.5,
+    formattedValue: '12.50',
+    rawValue: 12.5,
+    sourceField: {
+      id: 'latency',
+      columnName: 'latency',
+      type: 'dimension' as const,
+      flavour: 'continuous' as const,
+      dataType: 'float' as const,
+    },
+  };
+
+  const withSource = (overrides: Partial<Field>, rawValue: unknown = 12.5) => ({
+    ...continuousField,
+    rawValue,
+    sourceField: { ...continuousField.sourceField, ...overrides },
+  });
+
+  test('shows ≤ = ≥ on a pinned continuous row and sends the comparison', () => {
+    const onFilterAction = jest.fn();
+    render(<CustomTooltip x={10} y={20} fields={[continuousField]} visible pinned onFilterAction={onFilterAction} />);
+
+    expect(screen.queryByTitle('Keep only')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTitle('Keep values ≤ 12.50'));
+    fireEvent.click(screen.getByTitle('Keep values = 12.50'));
+    fireEvent.click(screen.getByTitle('Keep values ≥ 12.50'));
+
+    expect(onFilterAction.mock.calls).toEqual([
+      ['lte', continuousField, 'sheet'],
+      ['eq', continuousField, 'sheet'],
+      ['gte', continuousField, 'sheet'],
+    ]);
+  });
+
+  test('hides the comparisons while the tooltip is not pinned', () => {
+    render(<CustomTooltip x={10} y={20} fields={[continuousField]} visible onFilterAction={jest.fn()} />);
+    expect(screen.queryByTitle('Keep values ≤ 12.50')).not.toBeInTheDocument();
+  });
+
+  test.each([
+    ['a datetime', withSource({ dataType: 'datetime' })],
+    ['a table calculation', withSource({ type: 'measure', aggregation: 'sum', windowCalc: 'running_sum' })],
+    ['Measure Values', withSource({ isSynthetic: true, syntheticType: 'MeasureValues' })],
+    ['a value that is not a number', withSource({}, '18446744073709551615')],
+  ])('shows no comparisons for %s', (_name, field) => {
+    render(<CustomTooltip x={10} y={20} fields={[field]} visible pinned onFilterAction={jest.fn()} />);
+    expect(document.querySelector('.custom-tooltip__action-btn--range')).toBeNull();
+  });
+
+  test('the platform modifier writes a global comparison', () => {
+    setPlatform('Win32');
+    const onFilterAction = jest.fn();
+    render(<CustomTooltip x={10} y={20} fields={[continuousField]} visible pinned onFilterAction={onFilterAction} />);
+
+    fireEvent.keyDown(window, { key: 'Control', ctrlKey: true });
+    fireEvent.click(screen.getByTitle('Keep values ≥ 12.50, all sheets'), { ctrlKey: true });
+
+    expect(onFilterAction).toHaveBeenCalledWith('gte', continuousField, 'session');
   });
 });

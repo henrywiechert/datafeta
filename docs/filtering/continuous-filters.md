@@ -52,6 +52,26 @@ In the **Filters** panel, the expanded filter shows a small **Tables: all** butt
 
 ---
 
+## Quick filter from a chart tooltip
+
+Click a mark to pin its tooltip. Each row that shows a continuous number gets three buttons next to its value:
+
+| Button | Keeps |
+|---|---|
+| **≤** | values up to and including the hovered value |
+| **=** | exactly the hovered value |
+| **≥** | the hovered value and above |
+
+The click adds a range filter for that field, or changes the one already there. **≤** only moves the maximum and **≥** only moves the minimum, so **≥** on one mark followed by **≤** on another narrows the filter to the range between them. **Keep NULL** and the table choice stay as they were.
+
+On a measure such as `revenue(sum)` the filter applies to the aggregated value, as if the measure had been dropped onto the **Filters** drop zone.
+
+Hold **Cmd** (Mac) or **Ctrl** (Windows, Linux) while clicking to make it a [global filter](global-filters.md) that applies to all sheets.
+
+Datetime fields, table calculations and Measure Values rows have no buttons.
+
+---
+
 ## Removing a continuous filter
 
 Click the **×** on the filter pill in the filter bar.

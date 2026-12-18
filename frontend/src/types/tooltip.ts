@@ -76,8 +76,14 @@ export interface PinnedTooltipComparison {
   items: PinnedTooltipComparisonItem[];
 }
 
+/**
+ * Comparison on a continuous tooltip row: keep values at most, equal to, or at
+ * least the hovered value. Bounds are inclusive, as in the range filter.
+ */
+export type TooltipRangeAction = 'lte' | 'eq' | 'gte';
+
 /** Action type for tooltip-initiated filtering */
-export type TooltipFilterAction = 'keep' | 'exclude' | 'filter-visible';
+export type TooltipFilterAction = 'keep' | 'exclude' | 'filter-visible' | TooltipRangeAction;
 
 /**
  * Configuration for custom tooltip behaviour on a chart.

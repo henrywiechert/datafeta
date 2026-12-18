@@ -3,8 +3,10 @@ import {
   addFieldAsContinuousFilter,
   updateExistingContinuousFilter,
   addFieldAsDiscreteZoomFilter,
+  buildRangeFilterConfig,
+  findRangeFilterFor,
 } from './filterActions';
-import { Field } from '../types';
+import { Field, FilterConfig } from '../types';
 
 const makeField = (columnName: string, overrides?: Partial<Field>): Field => ({
   id: 'src-1',
@@ -118,5 +120,84 @@ describe('addFieldAsDiscreteZoomFilter', () => {
     expect(dispatch.mock.calls[2][0].type).toBe('APPLY_FILTERS');
 
     expect(result.columnName).toBe('category');
+  });
+});
+
+describe('findRangeFilterFor', () => {
+  const revenueSum = makeField('revenue', { type: 'measure', aggregation: 'sum' });
+  const fields = [
+    makeField('revenue', { id: 'f-discrete', flavour: 'discrete' }),
+    makeField('revenue', { id: 'f-range' }),
+    makeField('revenue', { id: 'f-measure', type: 'measure', aggregation: 'sum' }),
+  ];
+  const configs: Record<string, FilterConfig> = {
+    'f-discrete': { fieldId: 'f-discrete', columnName: 'revenue', type: 'discrete', selectedValues: [1] },
+    'f-range': { fieldId: 'f-range', columnName: 'revenue', type: 'continuous', min: 0, max: 10 },
+    'f-measure': { fieldId: 'f-measure', columnName: 'SUM(revenue)', type: 'measure', min: 5, max: null },
+  };
+
+  it('matches a continuous filter on the column for a dimension', () => {
+    expect(findRangeFilterFor(makeField('revenue'), fields, configs)?.id).toBe('f-range');
+  });
+
+  it('matches a measure filter on the alias for an aggregated measure', () => {
+    expect(findRangeFilterFor(revenueSum, fields, configs)?.id).toBe('f-measure');
+  });
+
+  it('does not match a measure filter with another aggregation', () => {
+    const revenueAvg = makeField('revenue', { type: 'measure', aggregation: 'avg' });
+    expect(findRangeFilterFor(revenueAvg, fields, configs)).toBeUndefined();
+  });
+});
+
+describe('buildRangeFilterConfig', () => {
+  const existing = {
+    fieldId: 'f-1',
+    columnName: 'rnti',
+    type: 'continuous' as const,
+    min: 10,
+    max: 100,
+    includeNulls: true,
+    unionTables: ['dlFdSchedData'],
+  };
+
+  it('moves only the upper bound for lte and keeps the rest of the filter', () => {
+    expect(buildRangeFilterConfig('f-1', makeField('rnti'), 'lte', 40, existing)).toEqual({
+      ...existing,
+      max: 40,
+    });
+  });
+
+  it('moves only the lower bound for gte', () => {
+    expect(buildRangeFilterConfig('f-1', makeField('rnti'), 'gte', 40, existing)).toEqual(
+      expect.objectContaining({ min: 40, max: 100 }),
+    );
+  });
+
+  it('sets both bounds for eq', () => {
+    expect(buildRangeFilterConfig('f-1', makeField('rnti'), 'eq', 40, existing)).toEqual(
+      expect.objectContaining({ min: 40, max: 40 }),
+    );
+  });
+
+  it('leaves the other bound open on a new filter', () => {
+    expect(buildRangeFilterConfig('f-2', makeField('rnti'), 'gte', 7, undefined)).toEqual({
+      fieldId: 'f-2',
+      columnName: 'rnti',
+      type: 'continuous',
+      min: 7,
+      max: null,
+    });
+  });
+
+  it('builds a measure filter on the alias for an aggregated measure', () => {
+    const revenueSum = makeField('revenue', { type: 'measure', aggregation: 'sum' });
+    expect(buildRangeFilterConfig('f-3', revenueSum, 'lte', 500, undefined)).toEqual({
+      fieldId: 'f-3',
+      columnName: 'SUM(revenue)',
+      type: 'measure',
+      min: null,
+      max: 500,
+    });
   });
 });

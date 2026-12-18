@@ -26,6 +26,8 @@ jest.mock('../../../../hooks/useRecordUndoPoint', () => ({
 
 jest.mock('../../../../utils/filterActions', () => ({
   findDiscreteFilterFor: jest.requireActual('../../../../utils/filterActions').findDiscreteFilterFor,
+  findRangeFilterFor: jest.requireActual('../../../../utils/filterActions').findRangeFilterFor,
+  buildRangeFilterConfig: jest.requireActual('../../../../utils/filterActions').buildRangeFilterConfig,
   addFieldAsDiscreteFilter: (...args: any[]) => mockAddFieldAsDiscreteFilter(...args),
   updateExistingDiscreteFilter: (...args: any[]) => mockUpdateExistingDiscreteFilter(...args),
 }));
@@ -512,5 +514,157 @@ describe('useFilterActions tooltip session scope', () => {
     rerender();
 
     expect(result.current.gridWithTooltipAction).toBe(injected);
+  });
+});
+
+describe('useFilterActions tooltip range actions', () => {
+  const dispatch = jest.fn();
+  const grid = {
+    layout: { rows: 1, columns: 1 },
+    cells: [{ id: 'c', content: { kind: 'plot', options: { __customTooltip: { enabled: true } } } }],
+  } as any;
+
+  const rnti = makeField('rnti', { flavour: 'continuous', dataType: 'integer' });
+  const revenueSum = makeField('revenue', {
+    type: 'measure',
+    aggregation: 'sum',
+    flavour: 'continuous',
+    dataType: 'float',
+  });
+  const row = (sourceField: Field, rawValue: any) => ({ label: sourceField.columnName, value: rawValue, rawValue, sourceField });
+
+  const sheetState = (filterFields: Field[] = [], filterConfigurations: Record<string, any> = {}) => ({
+    dispatch,
+    state: { colorField: null, shapeField: null, filterFields, filterConfigurations, queryResult: null },
+  });
+
+  const onFilterAction = () => {
+    const { result } = renderHook(() => useFilterActions({ grid }));
+    return (result.current.gridWithTooltipAction as any).cells[0].content.options.__customTooltip.onFilterAction as (
+      action: string,
+      field: any,
+      scope?: string,
+    ) => void;
+  };
+
+  const dispatched = (type: string) => dispatch.mock.calls.map(([a]) => a).filter((a) => a.type === type);
+
+  beforeEach(() => jest.clearAllMocks());
+
+  it('adds a continuous sheet filter with an open lower bound for lte', () => {
+    mockUseVisualizationContext.mockReturnValue(sheetState());
+
+    const action = onFilterAction();
+    act(() => action('lte', row(rnti, 42)));
+
+    expect(mockRecordUndoPoint).toHaveBeenCalledWith();
+    const [fieldsAction] = dispatched('SET_FILTER_FIELDS');
+    const created = fieldsAction.payload[0];
+    expect(created).toEqual(expect.objectContaining({ columnName: 'rnti', flavour: 'continuous' }));
+    expect(created.id).not.toBe(rnti.id);
+    expect(dispatched('SET_FILTER_CONFIGURATION')[0].payload).toEqual({
+      fieldId: created.id,
+      config: { fieldId: created.id, columnName: 'rnti', type: 'continuous', min: null, max: 42 },
+    });
+    expect(dispatched('APPLY_FILTERS')).toHaveLength(1);
+    expect(mockAddFieldAsDiscreteFilter).not.toHaveBeenCalled();
+  });
+
+  it('moves only the lower bound of an existing range filter for gte', () => {
+    const existing = makeField('rnti', { id: 'filter-rnti', flavour: 'continuous' });
+    mockUseVisualizationContext.mockReturnValue(sheetState([existing], {
+      [existing.id]: {
+        fieldId: existing.id,
+        columnName: 'rnti',
+        type: 'continuous',
+        min: 10,
+        max: 100,
+        includeNulls: true,
+      },
+    }));
+
+    const action = onFilterAction();
+    act(() => action('gte', row(rnti, 42)));
+
+    expect(dispatched('SET_FILTER_FIELDS')).toHaveLength(0);
+    expect(dispatched('SET_FILTER_CONFIGURATION')[0].payload.config).toEqual(expect.objectContaining({
+      fieldId: 'filter-rnti',
+      min: 42,
+      max: 100,
+      includeNulls: true,
+    }));
+  });
+
+  it('writes a measure filter on the alias for an aggregated measure', () => {
+    mockUseVisualizationContext.mockReturnValue(sheetState());
+
+    const action = onFilterAction();
+    act(() => action('eq', row(revenueSum, 1234.5)));
+
+    const created = dispatched('SET_FILTER_FIELDS')[0].payload[0];
+    expect(dispatched('SET_FILTER_CONFIGURATION')[0].payload.config).toEqual({
+      fieldId: created.id,
+      columnName: 'SUM(revenue)',
+      type: 'measure',
+      min: 1234.5,
+      max: 1234.5,
+    });
+  });
+
+  it('ignores a row whose value is not a number', () => {
+    mockUseVisualizationContext.mockReturnValue(sheetState());
+
+    const action = onFilterAction();
+    act(() => action('lte', row(rnti, '18446744073709551615')));
+
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(mockRecordUndoPoint).not.toHaveBeenCalled();
+  });
+
+  it('creates a session range filter and re-queries when the sheet has none on the column', () => {
+    mockUseVisualizationContext.mockReturnValue(sheetState());
+
+    const action = onFilterAction();
+    act(() => action('gte', row(rnti, 42), 'session'));
+
+    const created = mockAddSessionFilterField.mock.calls[0][0];
+    expect(created).toEqual(expect.objectContaining({ columnName: 'rnti', flavour: 'continuous' }));
+    expect(mockRecordUndoPoint).toHaveBeenCalledWith({ fieldId: created.id, field: null, config: null });
+    expect(mockSetAndApplySessionFilterConfiguration).toHaveBeenCalledWith(created.id, {
+      fieldId: created.id,
+      columnName: 'rnti',
+      type: 'continuous',
+      min: 42,
+      max: null,
+      scope: 'session',
+    });
+    expect(dispatch).toHaveBeenCalledWith({ type: 'FORCE_QUERY_REFRESH' });
+  });
+
+  it('updates the session range filter and removes the sheet one on the same column', () => {
+    const sessionField = makeField('rnti', { id: 'session-rnti', flavour: 'continuous' });
+    const sheetField = makeField('rnti', { id: 'sheet-rnti', flavour: 'continuous' });
+    mockUseDataSourceSessionFilters.mockReturnValue({
+      ...emptySessionFilters(),
+      sessionFilterFields: [sessionField],
+      sessionFilterConfigurations: {
+        [sessionField.id]: { fieldId: sessionField.id, columnName: 'rnti', type: 'continuous', min: 0, max: 100, scope: 'session' },
+      },
+    });
+    mockUseVisualizationContext.mockReturnValue(sheetState([sheetField], {
+      [sheetField.id]: { fieldId: sheetField.id, columnName: 'rnti', type: 'continuous', min: 20, max: 50 },
+    }));
+
+    const action = onFilterAction();
+    act(() => action('lte', row(rnti, 42), 'session'));
+
+    expect(mockAddSessionFilterField).not.toHaveBeenCalled();
+    expect(mockSetAndApplySessionFilterConfiguration).toHaveBeenCalledWith(
+      'session-rnti',
+      expect.objectContaining({ min: 0, max: 42, scope: 'session' }),
+    );
+    expect(dispatch).toHaveBeenCalledWith({ type: 'SET_FILTER_FIELDS', payload: [] });
+    expect(dispatch).toHaveBeenCalledWith({ type: 'REMOVE_FILTER_CONFIGURATION', payload: 'sheet-rnti' });
+    expect(dispatch).not.toHaveBeenCalledWith({ type: 'FORCE_QUERY_REFRESH' });
   });
 });

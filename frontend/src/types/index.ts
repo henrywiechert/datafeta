@@ -194,6 +194,7 @@ export type {
 export type {
   TooltipField,
   TooltipFilterAction,
+  TooltipRangeAction,
   CustomTooltipConfig,
   PinnedTooltipComparison,
   PinnedTooltipComparisonItem,
