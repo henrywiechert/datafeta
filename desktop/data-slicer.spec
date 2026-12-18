@@ -154,6 +154,13 @@ def _trim_qt(binaries, datas):
 
 a.binaries, a.datas = _trim_qt(a.binaries, a.datas)
 
+# App icon from the datafeta logo (desktop/build-resources, generated from
+# frontend/public/datafeta-icons/datafeta-icon-1024.svg). Linux uses logo512.png in the AppImage.
+APP_ICON = {
+    "win32": str(SPECDIR / "build-resources" / "icon.ico"),
+    "darwin": str(SPECDIR / "build-resources" / "icon.icns"),
+}.get(sys.platform)
+
 pyz = PYZ(a.pure, a.zipped_data)
 
 exe = EXE(
@@ -172,7 +179,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=str(REPO_ROOT / "frontend" / "public" / "favicon.ico") if sys.platform == "win32" else None,
+    icon=APP_ICON,
 )
 
 coll = COLLECT(
@@ -189,6 +196,7 @@ if sys.platform == "darwin":
     app = BUNDLE(
         coll,
         name=f"{PRODUCT_NAME}.app",
+        icon=APP_ICON,
         bundle_identifier=BUNDLE_ID,
         version=VERSION,
         info_plist={
