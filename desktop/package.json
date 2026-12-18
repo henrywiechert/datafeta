@@ -1,6 +1,6 @@
 {
   "name": "datafeta-desktop",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "description": "Data Slicer desktop app. This file only holds the desktop version, which the build scripts read."
