@@ -16,6 +16,16 @@ jest.mock('./CustomTooltip/CustomTooltip', () => ({ CustomTooltip: () => null })
 
 const optionsFor = (marker: string) => ({ marker, width: 100, height: 80 } as any);
 
+/**
+ * Renders, then lets useElementSize's first measurement land inside act: the
+ * hook takes it in a microtask after the render, once render's own act is over.
+ */
+async function renderMeasured(ui: React.ReactElement) {
+  const result = render(ui);
+  await act(() => Promise.resolve());
+  return result;
+}
+
 function setFullscreenElement(el: Element | null) {
   Object.defineProperty(document, 'fullscreenElement', { value: el, configurable: true });
   act(() => {
@@ -44,8 +54,8 @@ describe('ObservablePlot while another element is fullscreen', () => {
     </>
   );
 
-  it('does not redraw a chart outside the fullscreen element, and catches up when fullscreen ends', () => {
-    const { getByTestId, rerender } = render(renderPair('outside-1'));
+  it('does not redraw a chart outside the fullscreen element, and catches up when fullscreen ends', async () => {
+    const { getByTestId, rerender } = await renderMeasured(renderPair('outside-1'));
     expect(mockPlotCalls.sort()).toEqual(['inside', 'outside-1']);
 
     mockPlotCalls.length = 0;
@@ -59,8 +69,8 @@ describe('ObservablePlot while another element is fullscreen', () => {
     expect(mockPlotCalls).toEqual(['outside-2']);
   });
 
-  it('draws a chart inside the fullscreen element when its options change', () => {
-    const { getByTestId, rerender } = render(
+  it('draws a chart inside the fullscreen element when its options change', async () => {
+    const { getByTestId, rerender } = await renderMeasured(
       <div data-testid="fullscreen-tile">
         <ObservablePlot options={optionsFor('a')} />
       </div>,
