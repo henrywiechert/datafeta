@@ -40,11 +40,12 @@ import {
   pickMapAxisFields,
   pickMapRegionField,
 } from '../../utils/mapUtils';
+import type { MapSpaceBounds } from '../../utils/mapUtils';
 import { getMapTileConfig, type MapTileConfig } from '../../utils/mapTiles';
 import { applyScatterPointBudget } from './scatterChart';
 import { cellViewportKey } from '../viewport/chartViewport';
 import { MAP_BIN_LAT_COLUMN, MAP_BIN_LON_COLUMN } from '../../viewPlanner/mapBinning';
-import type { ChartViewport } from '../viewport/chartViewport';
+import type { ChartViewport, ViewportRange } from '../viewport/chartViewport';
 import {
   addMapFrame,
   buildMapFacetMessageOptions,
@@ -75,6 +76,15 @@ import {
 
 export { MAP_EMPTY_VIEW_NOTE };
 
+/** Facet cells share one query, so zooming one does not fetch finer data. */
+export const MAP_FACET_ZOOM_NOTE = 'Zoom does not refine data in faceted maps';
+
+/** Whether the cell's pan/zoom view is clearly smaller than its home view. */
+function isZoomedIn(x: ViewportRange | undefined, y: ViewportRange | undefined, home: MapSpaceBounds): boolean {
+  const view = viewportOnlyView(x, y);
+  return !!view && view[2] - view[0] < (home[2] - home[0]) * 0.9;
+}
+
 export interface MapOptionsInput {
   data: any[];
   lonField: Field;
@@ -102,6 +112,8 @@ export interface MapOptionsInput {
   latDataColumn?: string;
   /** Small note in the cell's corner, e.g. the bin width. */
   note?: string;
+  /** The map has facet cells: they share one query, which a zoom does not refine. */
+  faceted?: boolean;
   /** Raster tiles instead of the country outlines and city names; null = outlines. */
   tiles?: MapTileConfig | null;
 }
@@ -127,6 +139,7 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
     lonBinWidth = null,
     latBinWidth = null,
     note,
+    faceted = false,
     tiles = null,
   } = input;
 
@@ -157,7 +170,10 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
 
   const budgeted = applyScatterPointBudget(clean, colorField);
   const homeSpace = bounds ? geoBoundsToMapSpace(bounds) : emptyView!;
-  const shownNote = emptyView ? [MAP_EMPTY_VIEW_NOTE, note].filter(Boolean).join(' · ') : note;
+  const zoomedFacet = faceted && isZoomedIn(chartViewport?.[lonKey], chartViewport?.[latKey], homeSpace);
+  const shownNote = [emptyView ? MAP_EMPTY_VIEW_NOTE : null, note, zoomedFacet ? MAP_FACET_ZOOM_NOTE : null]
+    .filter(Boolean)
+    .join(' · ');
 
   const dotConfig: any = {
     x: xColumn,
@@ -401,6 +417,7 @@ function createMapCellGenerator(
       latBinWidth,
       ...(queryWidth !== null && { lonDataColumn: MAP_BIN_LON_COLUMN, latDataColumn: MAP_BIN_LAT_COLUMN }),
       note: binNote,
+      faceted: isFaceted,
       tiles: mapTiles(context),
     });
     return mapCellResult(options);

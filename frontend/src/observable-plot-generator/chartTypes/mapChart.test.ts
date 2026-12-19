@@ -1,7 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { Field } from '../../types';
 import { ChartGenerationContext } from '../types';
-import { buildMapOptions, generateMapGrid, mapBinNote, MAP_EMPTY_VIEW_NOTE } from './mapChart';
+import { buildMapOptions, generateMapGrid, mapBinNote, MAP_EMPTY_VIEW_NOTE, MAP_FACET_ZOOM_NOTE } from './mapChart';
 import { applyChartViewport, getViewportAxes } from '../viewport/chartViewport';
 import { getBasemapLines, loadBasemap } from '../../utils/mapBasemap';
 import { loadCities } from '../../utils/mapCities';
@@ -356,5 +356,26 @@ describe('raster tiles', () => {
   test('are not drawn without a tile config', () => {
     const framed = forFrame(buildMapOptions({ ...baseInput(), tiles: null }), 800, 600);
     expect(framed.marks.some((m: any) => typeof m === 'function')).toBe(false);
+  });
+});
+
+describe('zoomed facet cells', () => {
+  beforeAll(() => Promise.all([loadBasemap('110m'), loadBasemap('50m'), loadCities()]));
+
+  const noteTexts = (opts: any) => opts.marks.filter((m: any) => m.type === 'text').flatMap((m: any) => m.data);
+  // A view far inside the home view of the sample (New York to Los Angeles).
+  const zoomed = {
+    'longitude@map': { min: -75, max: -73 },
+    'latitude@map': { min: latitudeToMapY(40), max: latitudeToMapY(41.5) },
+  };
+  const build = (extra: object) => buildMapOptions({ ...baseInput(), plotId: 'map', ...extra });
+
+  test('say a zoom does not refine the data, when zoomed in', () => {
+    expect(noteTexts(build({ faceted: true, chartViewport: zoomed }))).toContain(MAP_FACET_ZOOM_NOTE);
+  });
+
+  test('are silent at the home view, and in a map that is not faceted', () => {
+    expect(noteTexts(build({ faceted: true }))).not.toContain(MAP_FACET_ZOOM_NOTE);
+    expect(noteTexts(build({ faceted: false, chartViewport: zoomed }))).not.toContain(MAP_FACET_ZOOM_NOTE);
   });
 });
