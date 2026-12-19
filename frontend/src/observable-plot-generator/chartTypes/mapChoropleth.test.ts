@@ -118,6 +118,16 @@ describe('buildChoroplethOptions', () => {
     expect(mapYToLatitude(y.max)).toBeLessThan(65);
   });
 
+  it('opens on the matched regions in the very first draw once the tables are loaded', async () => {
+    await drawSettled(build()); // loads the tables
+    const options: any = build(); // e.g. the colour field was added: a new chart, tables cached
+    const first = options.__forFrame(800, 600);
+    expect(first.__redrawWhen).toBeUndefined();
+    const lons = first.projection.domain.geometry.coordinates.map((point: number[]) => point[0]);
+    expect(Math.min(...lons)).toBeGreaterThan(-30);
+    expect(Math.max(...lons)).toBeLessThan(40);
+  });
+
   it('keys its view by the region column and cell', () => {
     const options: any = build({ plotId: 'map' });
     expect(getViewportAxes(options)?.x?.column).toBe('country@map:x');

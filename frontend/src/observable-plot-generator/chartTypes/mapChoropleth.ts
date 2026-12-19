@@ -181,6 +181,8 @@ export function buildChoroplethOptions(input: ChoroplethOptionsInput): Plot.Plot
     return null;
   };
 
+  const isMissingShapeSet = () => regionSetting === 'custom' && !shapeSet;
+
   let fill: any;
   if (colorField && colorInfo) {
     const colorColumn = getResultColumnName(colorField);
@@ -198,14 +200,20 @@ export function buildChoroplethOptions(input: ChoroplethOptionsInput): Plot.Plot
   if (colorField && colorInfo) plotOptions.color = mapColorScaleOptions(colorField, colorInfo);
 
   addMapFrame(plotOptions, {
-    home: () => resolved?.home ?? MAP_WORLD_SPACE_BOUNDS,
+    // The frame is fitted to the home view before the data marks are drawn, so
+    // the regions must be known by now when their tables are already loaded
+    // (else the first draw after a change shows the world, with no redraw to follow).
+    home: () => {
+      if (!isMissingShapeSet()) resolveItems();
+      return resolved?.home ?? MAP_WORLD_SPACE_BOUNDS;
+    },
     xKey: cellViewportKey(regionColumn, `${plotId}:x`),
     yKey: cellViewportKey(regionColumn, `${plotId}:y`),
     chartViewport,
     tiles,
     outlineOpacity,
     dataMarks: (frame) => {
-      if (regionSetting === 'custom' && !shapeSet) return { marks: [mapNoteMark(CHOROPLETH_SHAPES_MISSING_NOTE)] };
+      if (isMissingShapeSet()) return { marks: [mapNoteMark(CHOROPLETH_SHAPES_MISSING_NOTE)] };
       const loading = resolveItems();
       if (loading) return { marks: [mapNoteMark(CHOROPLETH_LOADING_NOTE)], pending: loading };
       const notes: Plot.Markish[] = resolved?.note ? [resolved.note] : [];
