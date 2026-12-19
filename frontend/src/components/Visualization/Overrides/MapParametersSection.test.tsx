@@ -1,8 +1,15 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React from 'react';
-import { render, fireEvent, screen } from '@testing-library/react';
+import { render, fireEvent, screen, act } from '@testing-library/react';
 import MapParametersSection from './MapParametersSection';
 import type { Field } from '../../../types';
+import { registerShapeSet, removeShapeSet, listShapeSets } from '../../../utils/mapShapeSets';
+import { buildShapeSet, parseShapes } from '../../../utils/shapeImport';
+
+jest.mock('./ShapeSetDialog', () => ({
+  __esModule: true,
+  default: () => <div>shape dialog</div>,
+}));
 
 const mockDispatch = jest.fn();
 let mockState: any;
@@ -58,5 +65,41 @@ describe('MapParametersSection', () => {
     expect(picked).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'product' }));
     expect(mockDispatch).toHaveBeenCalledWith({ type: 'UPDATE_MAP_PARAMS', payload: { regionField: 'product' } });
+  });
+
+  describe('own shapes', () => {
+    const set = buildShapeSet(
+      parseShapes(JSON.stringify({
+        type: 'FeatureCollection',
+        features: [{ type: 'Feature', properties: { c: 'A' }, geometry: { type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] } }],
+      })),
+      { name: 'Areas', source: '', codeProperty: 'c', nameProperty: null },
+    );
+    afterEach(() => act(() => listShapeSets().forEach((loaded) => removeShapeSet(loaded.id))));
+
+    it('opens the load dialog when no shapes are loaded', async () => {
+      withShelves([field('country')], []);
+      render(<MapParametersSection />);
+      fireEvent.click(screen.getByText('Own shapes'));
+      expect(await screen.findByText('shape dialog')).toBeInTheDocument();
+      expect(mockDispatch).not.toHaveBeenCalled();
+    });
+
+    it('uses a loaded set at once', () => {
+      registerShapeSet(set);
+      withShelves([field('country')], []);
+      render(<MapParametersSection />);
+      fireEvent.click(screen.getByText('Own shapes'));
+      expect(mockDispatch).toHaveBeenCalledWith({ type: 'UPDATE_MAP_PARAMS', payload: { regionLevel: 'custom', shapeSetId: set.id } });
+    });
+
+    it('removing the only set goes back to auto', () => {
+      registerShapeSet(set);
+      withShelves([field('country')], [], { regionLevel: 'custom', shapeSetId: set.id });
+      render(<MapParametersSection />);
+      fireEvent.click(screen.getByText('Remove'));
+      expect(listShapeSets()).toHaveLength(0);
+      expect(mockDispatch).toHaveBeenCalledWith({ type: 'UPDATE_MAP_PARAMS', payload: { regionLevel: 'auto', shapeSetId: null } });
+    });
   });
 });

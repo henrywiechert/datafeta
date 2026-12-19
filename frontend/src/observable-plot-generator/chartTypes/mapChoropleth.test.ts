@@ -1,7 +1,9 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { Field } from '../../types';
 import { ChartGenerationContext } from '../types';
-import { buildChoroplethOptions, CHOROPLETH_LOADING_NOTE } from './mapChoropleth';
+import { buildChoroplethOptions, CHOROPLETH_LOADING_NOTE, CHOROPLETH_SHAPES_MISSING_NOTE } from './mapChoropleth';
+import { registerShapeSet, removeShapeSet } from '../../utils/mapShapeSets';
+import { buildShapeSet, parseShapes } from '../../utils/shapeImport';
 import { generateMapGrid } from './mapChart';
 import { getViewportAxes } from '../viewport/chartViewport';
 import { mapYToLatitude } from '../../utils/mapUtils';
@@ -150,6 +152,56 @@ describe('buildChoroplethOptions', () => {
     const options: any = buildChoroplethOptions({ rows: states, allRows: states, regionField: dim('st'), color: COLOR, tiles: null });
     const [fills] = geoMarks(await drawSettled(options));
     expect(fills.data.map((item: any) => item.region.id)).toEqual(['US-CA', 'US-NV', 'US-OR']);
+  });
+});
+
+describe('buildChoroplethOptions with own shapes', () => {
+  const square = (lon: number, lat: number) => [[lon, lat], [lon + 1, lat], [lon + 1, lat + 1], [lon, lat + 1], [lon, lat]];
+  const feature = (code: string, lon: number, lat: number) => ({
+    type: 'Feature', properties: { code, name: `Area ${code}` }, geometry: { type: 'Polygon', coordinates: [square(lon, lat)] },
+  });
+  const set = buildShapeSet(
+    parseShapes(JSON.stringify({ type: 'FeatureCollection', features: [feature('A1', 10, 50), feature('B2', 12, 50), feature('C3', 14, 50)] })),
+    { name: 'Sales areas', source: 'Sales dept', codeProperty: 'code', nameProperty: 'name' },
+  );
+  const rows = [{ area: 'A1', 'SUM(x)': 1 }, { area: 'B2', 'SUM(x)': 2 }, { area: 'Z9', 'SUM(x)': 3 }];
+  const build = (extra: any = {}) =>
+    buildChoroplethOptions({
+      rows, allRows: rows, regionField: dim('area'), color: COLOR, tiles: null,
+      regionSetting: 'custom', shapeSetId: set.id, ...extra,
+    });
+
+  beforeEach(() => registerShapeSet(set));
+  afterEach(() => removeShapeSet(set.id));
+
+  it('fills the matched regions, draws all of the set\'s borders, credits the source, and notes what did not match', async () => {
+    const frame = await drawSettled(build());
+    const [fills] = geoMarks(frame);
+    expect(fills.data.map((item: any) => item.region.id)).toEqual(['A1', 'B2']);
+
+    const borders = frame.marks.find((mark: any) => mark.type === 'geo' && !mark.opts.geometry && mark.data.length === 3);
+    expect(borders.opts.fill).toBe('none');
+    expect(notes(frame)).toContain('Sales dept');
+    const note = frame.marks.find((mark: any) => mark.type === 'text' && String(mark.data[0]).startsWith('area:'));
+    expect(note.data[0]).toBe('area: 1 not matched');
+    expect(note.opts.title()).toContain('Not matched as regions of "Sales areas": Z9');
+  });
+
+  it('opens on the matched regions', async () => {
+    const options: any = build();
+    await drawSettled(options);
+    const x = getViewportAxes(options)!.x!.geo!.home(800, 800);
+    expect(x.min).toBeGreaterThan(8);
+    expect(x.max).toBeLessThan(15);
+  });
+
+  it('says so, and draws no fills, when the set is not loaded', async () => {
+    removeShapeSet(set.id);
+    const options: any = build();
+    const frame = options.__forFrame(800, 600);
+    expect(notes(frame)).toContain(CHOROPLETH_SHAPES_MISSING_NOTE);
+    expect(geoMarks(frame)).toHaveLength(0);
+    expect(frame.__redrawWhen).toBeUndefined();
   });
 });
 

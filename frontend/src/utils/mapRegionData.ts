@@ -14,6 +14,7 @@ import type { MapRegionLevelSetting } from '../types';
 import { feature } from 'topojson-client';
 import type { Topology } from 'topojson-specification';
 import { getCountryShapes, loadBasemap, type BasemapDetail } from './mapBasemap';
+import { getShapeSet, getShapeSetIndex, matchShapeSet } from './mapShapeSets';
 import {
   buildAdmin1Index,
   buildCountryIndex,
@@ -98,14 +99,23 @@ const matchCache = new WeakMap<object, Map<string, RegionMatch>>();
  * result's values, so facet cells agree; admin-1 countries are ranked on them
  * too.
  */
-export function resolveRegionMatch(rows: any[], column: string, setting: MapRegionSetting): Resolved<RegionMatch> {
-  const cacheKey = `${setting}\u0000${column}`;
+export function resolveRegionMatch(
+  rows: any[],
+  column: string,
+  setting: MapRegionSetting,
+  shapeSetId?: string | null,
+): Resolved<RegionMatch> {
+  const cacheKey = `${setting}\u0000${setting === 'custom' ? shapeSetId : ''}\u0000${column}`;
   const cached = matchCache.get(rows)?.get(cacheKey);
   if (cached) return { ready: true, value: cached };
 
   const values = distinctRegionValues(rows, column);
   let match: RegionMatch;
-  if (setting === 'admin1') {
+  if (setting === 'custom') {
+    // Shapes are in memory or missing (the cell says so); nothing to load.
+    const set = getShapeSet(shapeSetId);
+    match = set ? matchShapeSet(values, getShapeSetIndex(set)) : { level: 'custom', regions: new Map(), unmatched: values };
+  } else if (setting === 'admin1') {
     const admin1 = admin1Index.get();
     if (!admin1) return waitFor([admin1Index.load()]);
     match = matchAdmin1(values, admin1);
@@ -168,6 +178,16 @@ export function resolveRegionShapes(regions: MapRegion[], detail: BasemapDetail)
         if (shape) geometries.push(shape.geometry);
       }
     }
+    if (geometries.length === 1) out.set(region.id, geometries[0]);
+    else if (geometries.length > 1) out.set(region.id, { type: 'GeometryCollection', geometries });
+  }
+
+  for (const region of regions) {
+    if (region.level !== 'custom') continue;
+    const set = getShapeSet(region.chunks[0]);
+    if (!set) continue;
+    const { features } = getShapeSetIndex(set);
+    const geometries = region.shapes.map((index) => features[Number(index)].geometry);
     if (geometries.length === 1) out.set(region.id, geometries[0]);
     else if (geometries.length > 1) out.set(region.id, { type: 'GeometryCollection', geometries });
   }

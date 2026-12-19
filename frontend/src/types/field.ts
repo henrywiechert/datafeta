@@ -132,10 +132,12 @@ export interface MapChartParams {
    */
   regionField?: string | null;
   regionLevel?: MapRegionLevelSetting;
+  /** With `regionLevel` 'custom': the user's shape set (utils/mapShapeSets) the values name. */
+  shapeSetId?: string | null;
 }
 
 /** Region level of a choropleth: fixed, or `auto` (countries, else admin-1 when it matches more values). */
-export type MapRegionLevelSetting = 'auto' | 'countries' | 'admin1';
+export type MapRegionLevelSetting = 'auto' | 'countries' | 'admin1' | 'custom';
 
 export const DEFAULT_MAP_PARAMS: MapChartParams = {
   binning: 'auto',

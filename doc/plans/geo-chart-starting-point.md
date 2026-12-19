@@ -32,7 +32,7 @@ Locked product and technical decisions for the **map** chart type. Phase 1 (poin
    - **Sampling:** label-only fields no longer decide which rows are sampled (`findStratifyField` skips dimensions that are in `label_fields` and not on an axis). Tooltip fields still can: the query description does not list them.
    - **Render stability:** `useMapAutoBinWidth` returns the same object until its status or width changes; a new object per render rebuilt the view spec and query every render, which re-rendered a zoomed map without end.
 2. **Optional raster tiles** (done). Off unless the server sets `MAP_TILE_URL` (XYZ template with `{z}/{x}/{y}`; `MAP_TILE_ATTRIBUTION`, `MAP_TILE_MAX_ZOOM`; `backend/config.py` `map_tiles_config`, published as `appConfig.mapTiles`). The frontend keeps it in `utils/mapTiles.ts` (set by `AppConfigProvider`, since chart generation is not React). With tiles, `__forFrame` draws one SVG `<image>` per tile (a Plot render-function mark, `tileLayerMark`) under the data instead of the outlines and city names, plus the attribution in the bottom-right corner. Placement is pure map-space arithmetic (`tilesForFrame`: zoom with tiles nearest 256 px, the region fitted into the frame as the projection's domain fit does); checked against a real Plot render to 0 px at tile corners (regional view, whole world in a tall cell, deep zoom). Per sheet, `chartTypeParams.map.basemap = 'tiles' | 'outlines'` (default tiles; the toggle shows only when the server offers tiles; no re-query). Do not point production at `tile.openstreetmap.org` (its usage policy forbids heavy use): a provider or own tile server, with attribution. Tiles tell the host where users look, the reason they are off by default. Not done: retina (2×) tiles, `{s}` subdomains, a tile layer for the facet zoom dialog beyond what `__forFrame` gives it.
-3. **Choropleth** (done, not yet browser-checked; § Choropleth), then **backend geo inputs** (§ Phasing, Phase 2).
+3. **Choropleth** (done, not yet browser-checked; § Choropleth), then **own shapes** (step 1 of 5 done, § Own shapes (GeoJSON)) and **backend geo inputs** (§ Phasing, Phase 2).
 
 **Open issues** (known, not fixed):
 
@@ -129,6 +129,115 @@ The four open questions were decided as proposed: region field on X/Y (no new sh
 - **Settings and persistence:** `regionField` (null = automatic pick) and `regionLevel` (`auto` | `countries` | `admin1`) are validated on sheet load like the other map params (`resolveChartTypeParams`).
 - **Tests:** `utils/mapRegions.test.ts`, `utils/mapRegionData.test.ts`, `chartTypes/mapChoropleth.test.ts`, `Overrides/MapParametersSection.test.tsx`, reducer and sheet-load tests. The Plot output (one filled path per region, tooltip indices, the note's title) was checked once against a real Plot render (esbuild bundle + jsdom), not in CI.
 - **Known limitations:** UK admin-1 is counties (no England/Scotland); French overseas departments do not match; a bare admin-1 name shared by two countries with equally many values goes to the country first by code; points on top of a choropleth and hand mapping of unmatched values are not done.
+
+---
+
+## Own shapes (GeoJSON)
+
+**Status (Dec 20, 2026):** decided (§ Decisions). Steps 1 (import), 2 (drawing) and 3 (dialog and settings) are implemented and unit-tested, **not committed**, and **not browser-checked**. Shapes live in memory only until step 4: a reload loses them (the cell then shows the missing-set note). Not yet checked: a real Plot render of an own set (tests mock Plot; ring direction is covered by the import tests), and the dialog in a browser. Next: step 4, saving.
+
+### Goal
+
+Fill regions the app does not ship: districts, postcodes, municipalities, sales territories. The user loads a GeoJSON file with the shapes; the data table has a column with their codes or names. Everything else is the existing choropleth (§ Choropleth): region field on X/Y, measure on Color, facets, tiles, the not-matched note.
+
+A GeoJSON file as a *data source* (its properties as a table) is a different feature and belongs to the backend geo inputs (§ Phasing, Phase 2).
+
+### User setup
+
+1. Map settings, **Regions:** Auto / Countries / States / **Own shapes**. With none loaded, *Own shapes* opens the load dialog; otherwise a list of loaded sets appears, with "Load shapes…" and "Remove".
+2. The dialog reads the file and shows: number of shapes, **Code** property, **Name** property (optional), a set name (from the file name) and **Source** (credit drawn on the map, as for tiles; many official sources require one).
+3. Both properties are preselected by trying every property against the region column's current values (`suggestShapeProperties`: the code has to tell every shape apart and be a code rather than a word, even when the data has names; the name is the best-matching, else most varied text). The dialog shows the result before anything is drawn: "398 of 401 values match". This is the step most likely to go wrong, so it has to be visible here.
+
+`Auto` never picks own shapes: they are used only when chosen.
+
+### Reading the file
+
+All in the browser, in a module loaded with the dialog (`utils/shapeImport.ts`). Nothing is uploaded until the user saves.
+
+| Check | Rule |
+|---|---|
+| Format | GeoJSON `FeatureCollection`, or TopoJSON (`topojson-client` already reads it; of several layers, the one with most areas). A shape's own `id` counts as a property. Shapefiles: not supported, the message names mapshaper.org. |
+| Geometry | `Polygon` and `MultiPolygon`. Other or missing geometries are skipped and counted; none left is an error. |
+| Coordinates | Must be lon/lat. Any value beyond ±180/±90 is rejected with "not in longitude/latitude (WGS84)". German official data often comes in UTM (EPSG:25832). No reprojection in this step: it would need `proj4`. |
+| Ring direction | **Always rewound**, when a set is read for drawing (`shapeSetFeatures`), because rounding can flip a sliver and saved sets are not trusted: to clockwise outer rings, counter-clockwise holes. d3 fills the rest of the world for an outer ring the other way round, and the GeoJSON standard (RFC 7946) asks for exactly that other way. Eurostat files are already clockwise, so a test with those alone would miss it. |
+| Size | File up to 50 MB; result up to 5 MB and 20,000 shapes (see below). |
+
+The result is one quantized TopoJSON (1e5) holding only the code and name properties. Other properties are dropped: they may be private, and a shared snapshot would publish them.
+
+**New dependency:** `topojson-server` (ISC, 12 KB minified, loaded with the dialog). Justification, measured on Eurostat files:
+
+| Shapes | GeoJSON file | Saved set |
+|---|---|---|
+| 401 German districts (NUTS 3, 1:1M) | 3.6 MB | 0.5 MB |
+| 1,514 European districts (NUTS 3, 1:1M) | 28.2 MB | 3.8 MB |
+| 11,001 German municipalities (LAU, 1:1M) | 13.8 MB | 3.4 MB |
+
+Conversion takes about 0.1 s. `topojson-simplify` is left out: it halves the 1:1M districts, which fit anyway, and saves only 1–11% on municipalities, whose shapes are already minimal. German postcodes (about 8,200 shapes) were not measured; municipalities suggest they fit.
+
+### Matching
+
+Same rules as the built-in tables (`normalizeRegionKey`, written-out umlauts), on an index built from the set:
+
+- Shapes with the same **code** are one region (a postcode area in two parts).
+- A **name** that belongs to several codes is ambiguous and reported as not matched. This is common: 21 base names such as Kassel, München and Rosenheim are both a city and a rural district among the 401 German districts, and 304 municipality names repeat. The dialog warns when the chosen *code* property repeats across shapes, since a name used as code would merge such pairs.
+- Leading zeros do not matter (`01001` in the file, `1001` in an integer column), which data files lose regularly. The plain-number rule for countries (§ Matching region values) does not apply: the user chose the codes.
+
+### Drawing
+
+- `MapRegionLevel` gains `custom`. `resolveRegionMatch` and `resolveRegionShapes` (`utils/mapRegionData.ts`) get a branch for it. The rest of `mapChoropleth.ts` stays as is.
+- Chart generation is not React, so loaded sets sit in a module store (`utils/mapShapeSets.ts`), as the tile config does in `utils/mapTiles.ts`.
+- The set's own borders are drawn as thin lines, so regions without data are visible. The basemap only has country borders.
+- Home view: the matched regions' full bounds. The main-part rule (§ Home view) stays with the generated tables.
+- If the set is missing (see *Page reload* below), the cell draws the basemap with the note "Shapes 'Districts' are not loaded".
+- **Speed** (step 1, measured in headless Chrome on the development Mac, 1000 × 700 px, real Plot render, fills only): fast enough, so the limit stays at 20,000 shapes.
+
+  | View | Shapes drawn | Redraw |
+  |---|---|---|
+  | 401 German districts | 401 | 60 ms |
+  | European districts, all of Europe | 1,491 | 350 ms |
+  | German municipalities, all of Germany | 11,001 | 200 ms |
+  | the same, zoomed to Bavaria | 3,085 | 70 ms |
+  | the same, zoomed to Munich | 178 | 35 ms |
+
+  The level of detail costs more than the number of shapes. Slower computers and facets (one redraw per cell) multiply these times; if that hurts, the first remedy is simplification by view.
+
+### Saving and sharing
+
+Proposal: **the shapes are saved inside the configuration**, so snapshots, share links and exported files keep working on their own, also on another server.
+
+- `SavedConfiguration.shapeSets?: { id, name, source, codeProperty, nameProperty, topology }[]`, version 1.3.0. Only sets used by a sheet are saved. The sheet holds `chartTypeParams.map.regionLevel = 'custom'` and `shapeSetId`; `resolveChartTypeParams` must let both through. An older app version ignores `shapeSets` and falls back to `auto`.
+- `id` is a hash of the content, so the same file loaded twice is one set.
+- `topology` is stored as a **string**. Both writers indent their JSON (`snapshot_service.py`, `saveConfigFile`), which would put every coordinate on its own line.
+- The unsaved-changes check serializes the whole configuration after every edit (`useCurrentSnapshot`), so it must see only the sets' ids. `topology` is added only when saving or exporting.
+- Shapes stay out of the sheets' `localStorage` copy, which is limited to about 5 MB and fails silently when full.
+- Loaded files are untrusted: a saved set goes through the same checks as a new one.
+- **Page reload:** unsaved shapes are lost, as virtual columns are today, and the cell shows the note above.
+
+Alternatives considered:
+
+| | For | Against |
+|---|---|---|
+| **In the configuration** (proposed) | No backend work; links and exports are complete | Copied into every snapshot; the gallery list reads every snapshot file in full (`list_snapshots`) |
+| Server store, snapshot refers to it | One copy, reusable by everyone | New API, deletion rules, read-only servers; exports still have to embed |
+| Ask for the file again on open, as for CSV data | Smallest change | A share link no longer opens for someone without the file |
+
+A server store can follow later without breaking saved files, once the same shapes are needed in many snapshots.
+
+### Not in this step
+
+Reprojection, shapefiles, loading from a URL, simplification, editing shapes, a shared shape library, GeoJSON points and lines.
+
+### Plan of work
+
+1. **Import** (done; `utils/shapeImport.ts`, `utils/mapShapeSets.ts`): checks, rewinding, TopoJSON, property suggestion. Verify: tests for clockwise and counter-clockwise files, UTM coordinates, holes, repeated codes. Then draw 11,001 municipalities in a browser and set the limits.
+2. **Drawing** (done; `mapShapeSets.ts` store and `buildShapeSetIndex`/`matchShapeSet`, `custom` branches in `resolveRegionMatch`/`resolveRegionShapes`, borders and source credit in `mapChoropleth.ts`). Deviation: the missing-set note is "The shapes for this map are not loaded" without the set's name, because the sheet holds only `shapeSetId` until step 4 saves the name. A shape without a code is its own region, matched by name. Verify: choropleth tests with a small set; a real Plot render shows no world-sized fill.
+3. **Dialog and settings** (done; `components/Visualization/Overrides/ShapeSetDialog.tsx`, lazy-loaded from `MapParametersSection.tsx`, which gets the *Own shapes* toggle, a set picker, *Load shapes…* and *Remove*; the store has `subscribeShapeSets`). The dialog shows one match count for code and name together; `countShapeMatches` takes several properties. Verify: the match count for codes, names and integer codes without their leading zero.
+4. **Saving:** configuration 1.3.0, unsaved-changes check, load path. Verify: save, reload and export round trips; a 1.2.0 file still loads.
+5. **User docs:** `docs/building-charts/chart-types.md` describes neither the choropleth nor own shapes yet.
+
+### Decisions (Dec 16, 2026)
+
+As proposed: shapes are saved inside the configuration (a server store can follow); up to 5 MB per set; files that are not in longitude/latitude are rejected with a hint, no reprojection.
 
 ---
 

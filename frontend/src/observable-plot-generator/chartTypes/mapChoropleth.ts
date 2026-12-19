@@ -25,14 +25,17 @@ import { computeGeoBounds, geoBoundsToMapSpace, MAP_SINGLE_PLOT_ID, MAP_WORLD_SP
 import { pickBasemapDetail, type BasemapDetail } from '../../utils/mapBasemap';
 import type { MapTileConfig } from '../../utils/mapTiles';
 import { regionValueKey, type MapRegion } from '../../utils/mapRegions';
+import { getShapeSet, getShapeSetIndex } from '../../utils/mapShapeSets';
 import { resolveRegionMatch, resolveRegionShapes, type MapRegionSetting } from '../../utils/mapRegionData';
 import { cellViewportKey } from '../viewport/chartViewport';
 import type { ChartViewport } from '../viewport/chartViewport';
 import { deriveColorScaleInfo, ColorScaleInfo } from '../utils/colorSchemeUtils';
 import { createTooltipFieldsGetter } from '../utils/tooltipUtils';
-import { addMapFrame, mapColorScaleOptions, mapNoteMark } from './mapFrame';
+import { addMapFrame, mapColorScaleOptions, mapCreditMark, mapNoteMark } from './mapFrame';
 
 export const CHOROPLETH_LOADING_NOTE = 'Loading regions…';
+/** Own shapes that are not in memory (a reloaded page: unsaved shapes are lost). */
+export const CHOROPLETH_SHAPES_MISSING_NOTE = 'The shapes for this map are not loaded';
 /** Fill opacity over raster tiles, so their place names stay readable. */
 const FILL_OPACITY_OVER_TILES = 0.7;
 /** At most this many values are listed in the note's hover text. */
@@ -45,6 +48,8 @@ export interface ChoroplethOptionsInput {
   allRows: any[];
   regionField: Field;
   regionSetting?: MapRegionSetting;
+  /** The user's shapes, for the `custom` setting. */
+  shapeSetId?: string | null;
   color?: ColorChannel;
   colorScaleInfo?: ColorScaleInfo | null;
   tooltipFields?: Field[];
@@ -98,6 +103,11 @@ function regionsHome(regions: MapRegion[]): MapSpaceBounds {
   return bounds ? geoBoundsToMapSpace(bounds) : MAP_WORLD_SPACE_BOUNDS;
 }
 
+function matchedAs(level: MapRegion['level'], shapeSetName?: string): string {
+  if (level === 'custom') return `regions of "${shapeSetName ?? 'own shapes'}"`;
+  return level === 'admin1' ? 'states or provinces' : 'countries';
+}
+
 function listed(values: string[]): string {
   const shown = values.slice(0, NOTE_LIST_MAX).join(', ');
   return values.length > NOTE_LIST_MAX ? `${shown}, … (${values.length - NOTE_LIST_MAX} more)` : shown;
@@ -109,6 +119,7 @@ export function buildChoroplethOptions(input: ChoroplethOptionsInput): Plot.Plot
     allRows,
     regionField,
     regionSetting = 'auto',
+    shapeSetId = null,
     color,
     colorScaleInfo,
     tooltipFields = [],
@@ -122,6 +133,7 @@ export function buildChoroplethOptions(input: ChoroplethOptionsInput): Plot.Plot
   const regionColumn = getResultColumnName(regionField);
   const regionLabel = getFieldDisplayName(regionField);
   const colorField = color?.field || undefined;
+  const shapeSet = regionSetting === 'custom' ? getShapeSet(shapeSetId) : null;
   const colorInfo = colorField && color ? (colorScaleInfo || deriveColorScaleInfo(rows, color)) : null;
 
   // The tooltip resolves a hovered shape by its index in this array, so it is
@@ -132,7 +144,7 @@ export function buildChoroplethOptions(input: ChoroplethOptionsInput): Plot.Plot
   /** Matches the cell's rows to regions once the tables have loaded; else the load to wait for. */
   const resolveItems = (): Promise<unknown> | null => {
     if (resolved) return null;
-    const match = resolveRegionMatch(allRows, regionColumn, regionSetting);
+    const match = resolveRegionMatch(allRows, regionColumn, regionSetting, shapeSetId);
     if (!match.ready) return match.wait;
 
     const notMatched: string[] = [];
@@ -159,7 +171,7 @@ export function buildChoroplethOptions(input: ChoroplethOptionsInput): Plot.Plot
       sameRegion.length > 0 ? `${sameRegion.length} more in a shown region` : null,
     ].filter((part): part is string => part !== null);
     const title = [
-      notMatched.length > 0 ? `Not matched as ${match.value.level === 'admin1' ? 'states or provinces' : 'countries'}: ${listed(notMatched)}` : null,
+      notMatched.length > 0 ? `Not matched as ${matchedAs(match.value.level, shapeSet?.name)}: ${listed(notMatched)}` : null,
       sameRegion.length > 0 ? `Not shown, region already shown: ${listed(sameRegion)}` : null,
     ].filter((line): line is string => line !== null).join('\n');
     resolved = {
@@ -193,9 +205,10 @@ export function buildChoroplethOptions(input: ChoroplethOptionsInput): Plot.Plot
     tiles,
     outlineOpacity,
     dataMarks: (frame) => {
+      if (regionSetting === 'custom' && !shapeSet) return { marks: [mapNoteMark(CHOROPLETH_SHAPES_MISSING_NOTE)] };
       const loading = resolveItems();
       if (loading) return { marks: [mapNoteMark(CHOROPLETH_LOADING_NOTE)], pending: loading };
-      const notes = resolved?.note ? [resolved.note] : [];
+      const notes: Plot.Markish[] = resolved?.note ? [resolved.note] : [];
 
       const detail = pickBasemapDetail(frame);
       const shapes = resolveRegionShapes(items.map((item) => item.region), detail);
@@ -219,6 +232,19 @@ export function buildChoroplethOptions(input: ChoroplethOptionsInput): Plot.Plot
           strokeWidth: 0.5,
         }),
       ];
+      if (shapeSet) {
+        // The set's own borders, so regions without data show; the basemap has country borders only.
+        const { features } = getShapeSetIndex(shapeSet);
+        fills.push(Plot.geo(features, {
+          filter: (shape: any) => intersects(geometryBounds(shape.geometry), frame),
+          stroke: T.textMuted,
+          strokeOpacity: 0.6,
+          strokeWidth: 0.4,
+          fill: 'none',
+          pointerEvents: 'none',
+        }) as any);
+        if (shapeSet.source) notes.push(mapCreditMark(shapeSet.source));
+      }
       return { fills, marks: notes };
     },
   });

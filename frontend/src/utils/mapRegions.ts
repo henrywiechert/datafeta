@@ -18,7 +18,7 @@
  */
 import type { MapViewBounds } from '../types';
 
-export type MapRegionLevel = 'countries' | 'admin1';
+export type MapRegionLevel = 'countries' | 'admin1' | 'custom';
 
 /** A region the map can fill: one or more shapes. */
 export interface MapRegion {
@@ -26,9 +26,9 @@ export interface MapRegion {
   id: string;
   label: string;
   level: MapRegionLevel;
-  /** Countries: the atlas shape name; admin-1: Natural Earth adm1_code of each shape. */
+  /** Countries: the atlas shape name; admin-1: Natural Earth adm1_code of each shape; custom: indices into the set's shapes. */
   shapes: string[];
-  /** Admin-1 shape files (Natural Earth adm0_a3) the shapes are in; none for countries. */
+  /** Admin-1 shape files (Natural Earth adm0_a3) the shapes are in; none for countries; custom: the shape set's id. */
   chunks: string[];
   /** Bounds of the region's main parts (generated; see the script). */
   bounds: MapViewBounds;
@@ -64,7 +64,7 @@ export function normalizeRegionKey(value: unknown): string {
 const UMLAUT_SPELLINGS: Record<string, string> = { ä: 'ae', ö: 'oe', ü: 'ue' };
 
 /** Keys a table name is found by: normalized, also with umlauts written out ("Thüringen", "Thueringen"). */
-function regionNameKeys(name: string | null): string[] {
+export function regionNameKeys(name: string | null): string[] {
   if (name === null) return [];
   const spelledOut = name.normalize('NFC').toLowerCase().replace(/[äöü]/g, (letter) => UMLAUT_SPELLINGS[letter]);
   return [normalizeRegionKey(name), normalizeRegionKey(spelledOut)].filter((key) => key !== '');

@@ -102,10 +102,9 @@ function mapContextMarks(frame: MapViewBounds, outlineOpacity: number): Plot.Mar
   return marks;
 }
 
-/** The tile provider's attribution in the cell's bottom-right corner. */
-function tileAttributionMarks(tiles: MapTileConfig): Plot.Markish[] {
-  if (!tiles.attribution) return [];
-  return [Plot.text([tiles.attribution], {
+/** A credit (tile provider, shape source) in the cell's bottom-right corner. */
+export function mapCreditMark(credit: string): Plot.Markish {
+  return Plot.text([credit], {
     frameAnchor: 'bottom-right',
     dx: -4,
     dy: -4,
@@ -115,7 +114,11 @@ function tileAttributionMarks(tiles: MapTileConfig): Plot.Markish[] {
     strokeWidth: 3,
     textAnchor: 'end',
     pointerEvents: 'none',
-  })];
+  });
+}
+
+function tileAttributionMarks(tiles: MapTileConfig): Plot.Markish[] {
+  return tiles.attribution ? [mapCreditMark(tiles.attribution)] : [];
 }
 
 /**

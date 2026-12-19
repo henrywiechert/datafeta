@@ -421,6 +421,7 @@ function createChoroplethCellGenerator(
       allRows: context.queryResult.rows,
       regionField,
       regionSetting: context.mapParams?.regionLevel ?? 'auto',
+      shapeSetId: context.mapParams?.shapeSetId ?? null,
       color: resolveContextColorChannel(context),
       colorScaleInfo: sharedDomains.colorScale,
       tooltipFields: context.tooltipFields,
