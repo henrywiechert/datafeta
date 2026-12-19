@@ -56,6 +56,12 @@ export interface ViewportAxisInfo {
     drawn(width: number, height: number): ViewportRange;
     /** For the home view, which a reset returns to; the axis's natural range. */
     home(width: number, height: number): ViewportRange;
+    /**
+     * What a width×height frame shows for the given viewport of both axes (the
+     * controller's, which may predate the frame's current size): the viewport
+     * widened to the frame's aspect ratio, as the map draws it.
+     */
+    fit?(width: number, height: number, x: ViewportRange | undefined, y: ViewportRange | undefined): ViewportRange;
   };
 }
 

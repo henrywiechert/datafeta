@@ -128,6 +128,24 @@ describe('buildChoroplethOptions', () => {
     expect(Math.max(...lons)).toBeLessThan(40);
   });
 
+  it('after a resize, the live view of a stored viewport is what the frame draws, so the preview does not squeeze it', async () => {
+    // A viewport set in a square frame; the frame then becomes wide.
+    const x = { min: 5, max: 15 };
+    const y = { min: 60, max: 70 };
+    const options: any = build({ plotId: 'map', chartViewport: { 'country@map:x': x, 'country@map:y': y } });
+    await drawSettled(options, 1200, 600);
+    const axes = getViewportAxes(options)!;
+    for (const axis of ['x', 'y'] as const) {
+      const fitted = axes[axis]!.geo!.fit!(1200, 600, x, y);
+      const drawn = axes[axis]!.geo!.drawn(1200, 600);
+      expect(fitted.min).toBeCloseTo(drawn.min);
+      expect(fitted.max).toBeCloseTo(drawn.max);
+    }
+    // The stored x range alone is narrower than the wide frame shows.
+    const wide = axes.x!.geo!.fit!(1200, 600, x, y);
+    expect(wide.max - wide.min).toBeGreaterThan(x.max - x.min);
+  });
+
   it('keys its view by the region column and cell', () => {
     const options: any = build({ plotId: 'map' });
     expect(getViewportAxes(options)?.x?.column).toBe('country@map:x');

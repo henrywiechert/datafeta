@@ -221,6 +221,8 @@ export function addMapFrame(plotOptions: Plot.PlotOptions, spec: MapFrameSpec): 
   const geoAxis = (axis: 'x' | 'y') => ({
     drawn: (width: number, height: number) => axisRange(fitViewToFrame(view(), height / width), axis),
     home: (width: number, height: number) => axisRange(fitViewToFrame(home(), height / width), axis),
+    fit: (width: number, height: number, x: ViewportRange | undefined, y: ViewportRange | undefined) =>
+      axisRange(fitViewToFrame(resolveMapView(home(), x, y), height / width), axis),
   });
   const [worldX0, worldY0, worldX1, worldY1] = MAP_WORLD_SPACE_BOUNDS;
   declareViewportAxis(plotOptions, 'x', { column: xKey, extent: [worldX0, worldX1], geo: geoAxis('x') });

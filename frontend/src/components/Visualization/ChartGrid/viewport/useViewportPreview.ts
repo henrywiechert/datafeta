@@ -232,8 +232,12 @@ export function useViewportPreview({
     for (const axis of ['x', 'y'] as const) {
       const info = axes[axis];
       if (!info) continue;
-      // A map's home range depends on its frame size.
-      const live = ctrl.get(info.column) ?? (info.geo && size ? info.geo.home(size.width, size.height) : info.natural);
+      // A map shows its viewport widened to the frame's aspect ratio, and the frame
+      // may have been resized since the viewport was set: compare what it shows,
+      // else the two axes would scale differently (a squeezed map).
+      const live = info.geo?.fit && size
+        ? info.geo.fit(size.width, size.height, axes.x && ctrl.get(axes.x.column), axes.y && ctrl.get(axes.y.column))
+        : ctrl.get(info.column) ?? (info.geo && size ? info.geo.home(size.width, size.height) : info.natural);
       // The domain the CURRENT svg was drawn with (it may predate `opts`); a
       // projected map has no scale domain and reports the range its frame shows.
       const drawn = domainExtent((plotElement as any).scale?.(axis)?.domain);
