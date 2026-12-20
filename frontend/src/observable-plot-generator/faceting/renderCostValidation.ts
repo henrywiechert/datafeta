@@ -17,12 +17,15 @@ export const SERIES_LIMIT = 300;
 export const CATEGORY_LIMIT = 300;
 export const PLAIN_BAR_CATEGORY_LIMIT = 50000;
 export const MARKS_LIMIT = 50000;
+/** Maps drawn at once: each cell draws its own basemap or tiles, so the limit is far below FACET_LIMIT. */
+export const MAP_CELL_LIMIT = 50;
 
 export type RenderCostExceededLimit =
   | FacetValidationResult['exceedsLimit']
   | 'series'
   | 'category'
-  | 'marks';
+  | 'marks'
+  | 'mapCells';
 
 export type RenderCostMarkFamily = 'point' | 'line' | 'bar' | 'other';
 
@@ -134,7 +137,9 @@ export function validateRenderCost(
     : totalFacets * Math.max(seriesCount, 1) * Math.max(categoryCount, 1);
 
   let exceedsLimit: RenderCostExceededLimit = facetValidation.exceedsLimit;
-  if (!exceedsLimit) {
+  if (effectiveGlobalChartType === 'map' && totalFacets > MAP_CELL_LIMIT) {
+    exceedsLimit = 'mapCells';
+  } else if (!exceedsLimit) {
     if (markFamily === 'line' && seriesCount > SERIES_LIMIT) {
       exceedsLimit = 'series';
     } else if (markFamily === 'bar' && categoryCount > categoryLimit) {

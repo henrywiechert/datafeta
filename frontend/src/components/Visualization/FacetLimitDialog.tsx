@@ -21,6 +21,7 @@ import {
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import {
   FACET_LIMIT,
+  MAP_CELL_LIMIT,
   MARKS_LIMIT,
   RenderCostValidation,
   SERIES_LIMIT,
@@ -63,6 +64,20 @@ function buildDialogCopy(validationResult: RenderCostValidation) {
     estimatedMarks,
     exceedsLimit,
   } = validationResult;
+
+  if (exceedsLimit === 'mapCells') {
+    return {
+      title: 'Many Maps',
+      message: `This would draw ${formatNumber(rowFacetCount * colFacetCount)} maps, which exceeds the recommended limit of ${formatNumber(MAP_CELL_LIMIT)}.`,
+      impact: 'Every facet draws its own map, with borders, region shapes or tiles, so this many may make your browser slow or unresponsive.',
+      suggestionsTitle: 'Suggestions to reduce the number of maps:',
+      suggestions: [
+        'Apply filters to reduce the number of unique facet values',
+        'Move discrete dimensions to color or remove them from the axes',
+        'Use a field with fewer values, such as a region group instead of single places',
+      ],
+    };
+  }
 
   if (exceedsLimit === 'series') {
     return {

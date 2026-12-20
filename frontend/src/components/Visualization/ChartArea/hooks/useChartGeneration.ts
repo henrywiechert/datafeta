@@ -11,6 +11,7 @@ import { computeOverrideTargets } from '../../../../observable-plot-generator/ut
 import { detectDefaultUserChartType } from '../../../../observable-plot-generator/helpers/chartTypeResolver';
 import { logOperationTiming } from '../utils';
 import { planFacets } from '../../../../observable-plot-generator/faceting/facetPlanner';
+import { planMapFacets } from '../../../../observable-plot-generator/chartTypes/mapChart';
 import { validateRenderCost, isWithinAcceptedRenderCost, RenderCostValidation } from '../../../../observable-plot-generator/faceting/renderCostValidation';
 import { isTablePresentation } from '../../../../observable-plot-generator/chartTypes/chartTypePresentation';
 import { useFieldAliasLookup } from '../../../../hooks/useFieldDisplayName';
@@ -354,12 +355,13 @@ export const useChartGeneration = ({
       const facetPlan = planFacets(context);
       if (
         effectiveGlobalChartType !== 'heatmap' &&
-        effectiveGlobalChartType !== 'map' &&
         !isTablePresentation(effectiveGlobalChartType)
       ) {
+        // A map draws its lon/lat or region field itself: only the other facet fields make cells.
+        const validationPlan = effectiveGlobalChartType === 'map' ? planMapFacets(context) : facetPlan;
         const validation = validateRenderCost(
           context,
-          facetPlan ?? { rowFacetFields: [], colFacetFields: [] },
+          validationPlan ?? { rowFacetFields: [], colFacetFields: [] },
           effectiveGlobalChartType,
         );
         

@@ -505,6 +505,22 @@ function layoutMapCells(
   };
 }
 
+/**
+ * The facets a map draws as cells: the facet plan without the fields the map
+ * draws itself (lon/lat, or the region field). Null when the fields give no map.
+ */
+export function planMapFacets(context: ChartGenerationContext): FacetPlan | null {
+  const picked = pickMapAxisFields(context.xFields, context.yFields, context.virtualColumns);
+  if (picked) return filterMapFacetPlan(planFacets(context), picked.latField, picked.lonField);
+  const regionField = pickMapRegionField(
+    context.xFields,
+    context.yFields,
+    context.mapParams?.regionField,
+    context.virtualColumns,
+  );
+  return regionField ? filterMapFacetPlan(planFacets(context), regionField, regionField) : null;
+}
+
 export function generateMapGrid(context: ChartGenerationContext): PlotResult {
   const picked = pickMapAxisFields(context.xFields, context.yFields, context.virtualColumns);
   if (picked) {

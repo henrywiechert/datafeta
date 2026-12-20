@@ -1,7 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { Field } from '../../types';
 import { ChartGenerationContext } from '../types';
-import { buildMapOptions, generateMapGrid, mapBinNote, MAP_EMPTY_VIEW_NOTE, MAP_FACET_ZOOM_NOTE } from './mapChart';
+import { buildMapOptions, generateMapGrid, planMapFacets, mapBinNote, MAP_EMPTY_VIEW_NOTE, MAP_FACET_ZOOM_NOTE } from './mapChart';
 import { applyChartViewport, getViewportAxes } from '../viewport/chartViewport';
 import { getBasemapLines, loadBasemap } from '../../utils/mapBasemap';
 import { loadCities } from '../../utils/mapCities';
@@ -402,5 +402,11 @@ describe('a map faceted by a field filtered down to one value', () => {
     const keys = axisKeys(rows);
     expect(keys).toHaveLength(2);
     keys.forEach((key) => expect(key).not.toBe('longitude@map'));
+  });
+
+  test('planMapFacets leaves out the fields the map draws itself', () => {
+    const rows = SAMPLE_ROWS.map((row) => ({ ...row, country: 'US' }));
+    const plan = planMapFacets(context(rows));
+    expect([...(plan?.rowFacetFields ?? []), ...(plan?.colFacetFields ?? [])].map((f) => f.columnName)).toEqual(['country']);
   });
 });
