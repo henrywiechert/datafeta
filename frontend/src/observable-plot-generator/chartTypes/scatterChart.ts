@@ -83,6 +83,18 @@ function cullToViewport(
   return rows.filter((d) => inside(d?.[xColumn], xWindow) && inside(d?.[yColumn], yWindow));
 }
 
+/**
+ * Cap rendered points for scatter-like marks. Prefer stratified sampling when
+ * a discrete color field is present so categories stay represented.
+ */
+export function applyScatterPointBudget(rows: any[], colorField?: Field): any[] {
+  const budget = computeScatterBudget(rows, colorField);
+  if (budget.stratifyBy) {
+    return stratifiedSampleRows(rows, budget.stratifyBy, budget.maxPoints, budget.minPerStratum);
+  }
+  return uniformSampleRows(rows, budget.maxPoints);
+}
+
 function stratifiedSampleRows(rows: any[], stratifyBy: string, maxPoints: number, minPerStratum: number): any[] {
   if (rows.length <= maxPoints) return rows;
   const groups = new Map<any, any[]>();
@@ -256,10 +268,7 @@ export function scatterChart(
 
   // Result budget / safeguard: avoid rendering pathological numbers of points.
   // Prefer stratified sampling when discrete color is present.
-  const budget = computeScatterBudget(visible, colorField);
-  let budgeted = budget.stratifyBy
-    ? stratifiedSampleRows(visible, budget.stratifyBy, budget.maxPoints, budget.minPerStratum)
-    : uniformSampleRows(visible, budget.maxPoints);
+  let budgeted = applyScatterPointBudget(visible, colorField);
 
   // Sort data by color field to ensure consistent z-ordering of overlapping dots.
   // This ensures the same category is always rendered on top, regardless of query result order.

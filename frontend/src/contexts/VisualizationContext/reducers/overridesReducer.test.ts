@@ -1,6 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { overridesReducer } from './overridesReducer';
 import { initialState } from '../initialState';
+import { DEFAULT_MAP_PARAMS } from '../../../types';
 
 function withTablePage(page: number) {
   return {
@@ -110,5 +111,45 @@ describe('overridesReducer SET_GLOBAL_CHART_TYPE (line style re-query)', () => {
   test('does not re-query without a line style field', () => {
     const state = { ...initialState, ...lineAxes, globalChartType: 'line' as const, queryVersion: 5 };
     expect(at(state, 'bar')!.queryVersion).toBe(5);
+  });
+});
+
+describe('overridesReducer UPDATE_MAP_PARAMS', () => {
+  const update = (payload: any) =>
+    overridesReducer({ ...initialState, queryVersion: 3 }, { type: 'UPDATE_MAP_PARAMS', payload });
+
+  test('a binning change re-runs the query', () => {
+    const next = update({ binning: 'points' })!;
+    expect(next.chartTypeParams.map).toEqual({ ...DEFAULT_MAP_PARAMS, binning: 'points' });
+    expect(next.queryVersion).toBe(4);
+    expect(update({ binWidth: 0.5 })!.queryVersion).toBe(4);
+  });
+
+  test('a basemap change redraws without re-running the query', () => {
+    const next = update({ basemap: 'outlines' })!;
+    expect(next.chartTypeParams.map.basemap).toBe('outlines');
+    expect(next.queryVersion).toBe(3);
+  });
+
+  test('a region field or level change redraws without re-running the query', () => {
+    const field = update({ regionField: 'country' })!;
+    expect(field.chartTypeParams.map.regionField).toBe('country');
+    expect(field.queryVersion).toBe(3);
+    const level = update({ regionLevel: 'admin1' })!;
+    expect(level.chartTypeParams.map.regionLevel).toBe('admin1');
+    expect(level.queryVersion).toBe(3);
+  });
+
+  test('an unchanged value leaves the state alone', () => {
+    const state = { ...initialState, queryVersion: 3 };
+    expect(overridesReducer(state, { type: 'UPDATE_MAP_PARAMS', payload: { binning: 'auto' } })).toBe(state);
+  });
+
+  test('entering or leaving the map re-runs the query (its bins come and go)', () => {
+    const enter = overridesReducer(
+      { ...initialState, globalChartType: 'scatter', queryVersion: 3 },
+      { type: 'SET_GLOBAL_CHART_TYPE', payload: 'map' },
+    )!;
+    expect(enter.queryVersion).toBe(4);
   });
 });

@@ -1,7 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { Field } from '../../../types';
 import { ChartGenerationContext } from '../../types';
-import { validateRenderCost, isWithinAcceptedRenderCost, RenderCostValidation } from '../renderCostValidation';
+import { validateRenderCost, isWithinAcceptedRenderCost, RenderCostValidation, MAP_CELL_LIMIT } from '../renderCostValidation';
 
 function discreteDimension(columnName: string): Field {
   return {
@@ -239,5 +239,33 @@ describe('isWithinAcceptedRenderCost', () => {
     expect(isWithinAcceptedRenderCost(cost({ estimatedMarks: 90_000 }), cost())).toBe(false);
     expect(isWithinAcceptedRenderCost(cost({ rowFacetCount: 3 }), cost())).toBe(false);
     expect(isWithinAcceptedRenderCost(cost({ seriesCount: 2 }), cost())).toBe(false);
+  });
+});
+
+describe('validateRenderCost for maps', () => {
+  const facet = discreteDimension('district');
+  const mapContext = (cells: number) => {
+    const rows = Array.from({ length: cells }, (_, i) => ({ district: `D${i}`, lon: i, lat: i }));
+    return context({
+      xFields: [facet, continuousDimension('lon')],
+      yFields: [continuousDimension('lat')],
+      queryResult: { columns: [], rows, row_count: rows.length },
+    });
+  };
+  const plan = { rowFacetFields: [], colFacetFields: [facet] };
+
+  test(`warns above ${MAP_CELL_LIMIT} maps, far below the general facet limit`, () => {
+    const result = validateRenderCost(mapContext(MAP_CELL_LIMIT + 1), plan, 'map');
+    expect(result.isValid).toBe(false);
+    expect(result.exceedsLimit).toBe('mapCells');
+    expect(result.colFacetCount).toBe(MAP_CELL_LIMIT + 1);
+  });
+
+  test('does not warn at the limit', () => {
+    expect(validateRenderCost(mapContext(MAP_CELL_LIMIT), plan, 'map').isValid).toBe(true);
+  });
+
+  test('other chart types keep the general facet limit', () => {
+    expect(validateRenderCost(mapContext(MAP_CELL_LIMIT + 1), plan, 'scatter').isValid).toBe(true);
   });
 });

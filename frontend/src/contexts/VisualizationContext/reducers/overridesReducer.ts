@@ -168,6 +168,23 @@ export function overridesReducer(state: VisualizationState, action: Visualizatio
           density: { ...state.chartTypeParams.density, ...action.payload },
         },
       };
+    case 'UPDATE_MAP_PARAMS': {
+      const previous = state.chartTypeParams.map;
+      const map = { ...previous, ...action.payload };
+      const binningChanged = map.binning !== previous.binning || map.binWidth !== previous.binWidth;
+      const drawingChanged =
+        map.basemap !== previous.basemap ||
+        map.regionField !== previous.regionField ||
+        map.regionLevel !== previous.regionLevel ||
+        map.shapeSetId !== previous.shapeSetId;
+      if (!binningChanged && !drawingChanged) return state;
+      return {
+        ...state,
+        chartTypeParams: { ...state.chartTypeParams, map },
+        // Binning changes the map's query; the basemap and the region setting only its drawing.
+        queryVersion: binningChanged ? state.queryVersion + 1 : state.queryVersion,
+      };
+    }
     default:
       return null; // Not handled by this reducer
   }

@@ -158,3 +158,14 @@ describe('Full DateTime is a continuous axis, not a discrete stratum', () => {
     expect(faceted.maxPoints).toBe(single.maxPoints);
   });
 });
+
+describe('findStratifyField ignores label-only dimensions', () => {
+  it('does not stratify a map by its Label field', () => {
+    const q = { ...qd([dim('lon', 'continuous', 'x'), dim('lat', 'continuous', 'y'), dim('city', 'discrete')]), label_fields: ['city'] } as QueryDescription;
+    expect(findStratifyField(q)).toBeUndefined();
+  });
+  it('keeps a label that is also on an axis', () => {
+    const q = { ...qd([dim('lon', 'continuous', 'x'), dim('city', 'discrete', 'y')]), label_fields: ['city'] } as QueryDescription;
+    expect(findStratifyField(q)).toBe('city');
+  });
+});

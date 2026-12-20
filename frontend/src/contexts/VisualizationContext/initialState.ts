@@ -5,7 +5,7 @@ import { DEFAULT_MANUAL_COLOR } from '../../config/colorSchemes';
 import { DEFAULT_MANUAL_SHAPE } from '../../observable-plot-generator/utils/shapeUtils';
 import { DEFAULT_MANUAL_LINE_STYLE } from '../../observable-plot-generator/utils/lineStyleUtils';
 import { DEFAULT_OVERLAYS } from '../../observable-plot-generator/overlays/types';
-import { DEFAULT_DENSITY_PARAMS } from '../../types';
+import { DEFAULT_DENSITY_PARAMS, DEFAULT_MAP_PARAMS } from '../../types';
 import { createMeasureGroup } from '../../utils/syntheticFields';
 
 // Note: Metadata (databases, tables, selectedDatabase, selectedTable, availableFields,
@@ -162,6 +162,7 @@ export const initialState: VisualizationState = {
     line: { variant: 'line', areaFillOpacity: DEFAULT_AREA_FILL_OPACITY, colorMode: 'alongPath', seriesLabels: 'off' },
     distribution: { variant: 'tick-strip' },
     table: { page: 0 },
+    map: DEFAULT_MAP_PARAMS,
   },
 };
 

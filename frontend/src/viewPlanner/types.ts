@@ -4,8 +4,10 @@ import {
   Field,
   FieldOverrideState,
   FilterConfig,
+  MapChartParams,
   UserChartType,
 } from '../types';
+import type { MapBinningSpec, MapViewBinning } from './mapBinning';
 import type { EncodingFields } from '../utils/encodingFields';
 
 export type ViewGrain =
@@ -117,6 +119,18 @@ export interface ViewSpec {
   selections: SelectionSpec[];
   queryFields: Field[];
   queryMode: 'raw' | 'aggregated' | 'cdf' | 'box_plot';
+  /**
+   * Map only: lon/lat are binned in the query (see mapBinning.ts). With a
+   * width, `queryFields` group by the hidden bin columns instead of lon/lat;
+   * a null width is not known yet, and the query waits for it.
+   */
+  mapBinning?: MapBinningSpec;
+  /**
+   * Map only, not binned: the lon/lat of its points. A zoomed-in view carries a
+   * region (and a width, only for identity) that limits the query to what is
+   * visible, so the point budget is spent there instead of on the whole data.
+   */
+  mapPoints?: MapBinningSpec;
   chart: {
     globalChartType?: UserChartType | null;
     distributionVariant?: DistributionVariant;
@@ -140,6 +154,15 @@ export interface BuildViewSpecInput extends EncodingFields {
   globalChartType?: UserChartType | null;
   distributionVariant?: DistributionVariant;
   independentDomains?: { x?: boolean; y?: boolean };
+  /** Map chart settings (binning mode and fixed width). */
+  mapParams?: MapChartParams;
+  /** Automatic map bin width once known (from the data's extent); ignored for a fixed width. */
+  mapAutoBinWidth?: number | null;
+  /**
+   * A zoomed-in map's finer automatic bins (from the view): replaces the
+   * automatic width and limits the query to the region. Ignored for a fixed width.
+   */
+  mapViewBinning?: MapViewBinning | null;
 }
 
 export interface RenderPlan {

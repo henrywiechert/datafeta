@@ -145,6 +145,37 @@ def demo_clickhouse_connection() -> Optional[Dict[str, Any]]:
     }
 
 
+DEFAULT_MAP_TILE_MAX_ZOOM = 19
+
+
+def map_tiles_config() -> Optional[Dict[str, Any]]:
+    """Raster tiles under maps, or None (the default: vector outlines only).
+
+    ``MAP_TILE_URL`` is an http(s) URL template with ``{z}``, ``{x}`` and ``{y}``
+    (XYZ / Web Mercator tiles). Point it at a tile provider or your own tile
+    server, not at tile.openstreetmap.org, whose usage policy forbids heavy use.
+    Every map view then requests tiles from that host, so the host sees where
+    users look. ``MAP_TILE_ATTRIBUTION`` is shown on every map; most providers
+    require it. ``MAP_TILE_MAX_ZOOM`` caps the zoom level requested.
+    """
+    url = (os.environ.get("MAP_TILE_URL") or "").strip()
+    if not url:
+        return None
+    if not url.lower().startswith(("https://", "http://")) or not all(
+        part in url for part in ("{z}", "{x}", "{y}")
+    ):
+        return None
+    try:
+        max_zoom = int(os.environ.get("MAP_TILE_MAX_ZOOM") or DEFAULT_MAP_TILE_MAX_ZOOM)
+    except ValueError:
+        max_zoom = DEFAULT_MAP_TILE_MAX_ZOOM
+    return {
+        "url": url,
+        "attribution": (os.environ.get("MAP_TILE_ATTRIBUTION") or "").strip(),
+        "maxZoom": max(0, min(max_zoom, 24)),
+    }
+
+
 def public_app_config() -> Dict[str, Any]:
     allowed = connector_allowlist()
     return {
@@ -164,6 +195,7 @@ def public_app_config() -> Dict[str, Any]:
             "enabled": demo_datasets_enabled(),
             "available": bool(demo_dataset_catalog()),
         },
+        "mapTiles": map_tiles_config(),
     }
 
 

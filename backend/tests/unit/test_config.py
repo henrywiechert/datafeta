@@ -53,3 +53,26 @@ def test_demo_dataset_catalog_accepts_optional_snapshot_id(monkeypatch):
     )
 
     assert config.demo_dataset_catalog()[0]["snapshotId"] == "snapshot-1"
+
+def test_map_tiles_are_off_unless_a_tile_url_template_is_set(monkeypatch):
+    monkeypatch.delenv("MAP_TILE_URL", raising=False)
+    assert config.map_tiles_config() is None
+    assert config.public_app_config()["mapTiles"] is None
+
+    for bad in ("tiles.example.com/{z}/{x}/{y}.png", "https://tiles.example.com/{z}/{x}.png", "javascript:{z}{x}{y}"):
+        monkeypatch.setenv("MAP_TILE_URL", bad)
+        assert config.map_tiles_config() is None
+
+
+def test_map_tiles_config(monkeypatch):
+    monkeypatch.setenv("MAP_TILE_URL", "https://tiles.example.com/{z}/{x}/{y}.png")
+    monkeypatch.setenv("MAP_TILE_ATTRIBUTION", "© Example, © OpenStreetMap contributors")
+    monkeypatch.setenv("MAP_TILE_MAX_ZOOM", "not a number")
+
+    assert config.public_app_config()["mapTiles"] == {
+        "url": "https://tiles.example.com/{z}/{x}/{y}.png",
+        "attribution": "© Example, © OpenStreetMap contributors",
+        "maxZoom": 19,
+    }
+    monkeypatch.setenv("MAP_TILE_MAX_ZOOM", "12")
+    assert config.map_tiles_config()["maxZoom"] == 12

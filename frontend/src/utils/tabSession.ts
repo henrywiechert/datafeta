@@ -82,7 +82,6 @@ export function regenerateTabId(): string {
   const newTabId = generateTabId();
   storage?.setItem(TAB_ID_KEY, newTabId);
   inMemoryTabId = newTabId;
-  console.debug('[tabSession] Regenerated tab ID:', newTabId);
   return newTabId;
 }
 
@@ -93,7 +92,6 @@ export function clearTabId(): void {
   const storage = getSessionStorageSafely();
   storage?.removeItem(TAB_ID_KEY);
   inMemoryTabId = null;
-  console.debug('[tabSession] Cleared tab ID');
 }
 
 /**
@@ -120,18 +118,14 @@ export function setupTabCloseCleanup(): void {
     const tabId = getSessionStorageSafely()?.getItem(TAB_ID_KEY) || inMemoryTabId;
     if (!tabId) return; // No tab ID, nothing to clean up
 
-    if (typeof navigator?.sendBeacon !== 'function') {
-      console.debug('[tabSession] sendBeacon not supported, skipping disconnect beacon');
-      return;
-    }
+    if (typeof navigator?.sendBeacon !== 'function') return;
 
     // Use sendBeacon for reliable delivery during page unload
     const beaconUrl = `${getBeaconUrl()}/disconnect-beacon`;
     const data = new Blob([JSON.stringify({ tab_id: tabId })], { type: 'application/json' });
 
     try {
-      const success = navigator.sendBeacon(beaconUrl, data);
-      console.debug('[tabSession] Sent disconnect beacon:', success);
+      navigator.sendBeacon(beaconUrl, data);
     } catch (error) {
       console.warn('[tabSession] Failed to send disconnect beacon:', error);
     }
@@ -139,8 +133,6 @@ export function setupTabCloseCleanup(): void {
 
   // Register the cleanup handler
   window.addEventListener('beforeunload', handleBeforeUnload);
-  
-  console.debug('[tabSession] Tab close cleanup registered');
 }
 
 /**

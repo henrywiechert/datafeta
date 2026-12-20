@@ -1,6 +1,9 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Mouse pan/zoom on one plot cell:
+ * - A map without facets also zooms on the plain wheel and on a trackpad
+ *   pinch, as map apps do (see plainWheelZoomCell). In a faceted map the grid
+ *   has to stay scrollable, so it takes the modifier, with a one-time hint.
  * - Alt/Option + wheel (Cmd + wheel on Mac) zooms around the pointer; a
  *   horizontal wheel delta with the modifier pans x. Ctrl+wheel and trackpad pinch are left to the
  *   browser's page zoom, so the gesture never means two things depending on
@@ -21,14 +24,19 @@ import {
   type ViewportRange,
 } from '../../../../observable-plot-generator/viewport/chartViewport';
 import type { CellViewportAxis, ViewportController, ViewportPatch } from './viewportController';
-import { minSpanFor, panBy, zoomAt } from './viewportMath';
+import { lockedZoomFactor, minSpanFor, panBy, panLocked, zoomAt, zoomLocked } from './viewportMath';
 import { previewHostOf } from './previewLayer';
 import { lockedAxisMessage, showLockedAxisHint } from './lockedAxisHint';
+import { isSingleMapViewportKey } from '../../../../utils/mapUtils';
 
 /** Pointer travel before a plain drag becomes a pan (px). */
 const PAN_THRESHOLD_PX = 5;
 /** Zoom factor per wheel pixel: exp(deltaY * k). ~100px notch → ~1.22x. */
 const WHEEL_ZOOM_SPEED = 0.002;
+/** Zoom factor per pixel of a trackpad pinch, whose events carry small deltas. */
+const PINCH_ZOOM_SPEED = 0.01;
+/** Below this a ctrl+wheel delta is a pinch, not a mouse-wheel notch. */
+const PINCH_MAX_DELTA_PX = 30;
 /** Elements (e.g. measurement grips) that own their own drag. */
 export const NO_PAN_ATTRIBUTE = 'data-viewport-no-pan';
 
@@ -61,7 +69,14 @@ export function isViewportZoomWheel(e: WheelEvent): boolean {
  * elsewhere, pointer not moved since) only attaches the listener for the
  * notches that follow.
  */
-let wheelCell: { wrapper: Element; onWheel: (e: WheelEvent) => void } | null = null;
+let wheelCell: {
+  wrapper: Element;
+  onWheel: (e: WheelEvent) => void;
+  /** The cell zooms on the plain wheel (a map without facets): claimed on hover, no modifier needed. */
+  plain: () => boolean;
+  /** A faceted map: a plain wheel scrolls, once per hover it says how to zoom. */
+  hintsModifier: () => boolean;
+} | null = null;
 let zoomModifierHeld = false;
 let claimingWheel = false;
 /** Alt was used for a zoom wheel, so its release must not reach the browser menu bar. */
@@ -72,7 +87,7 @@ const dispatchWheel = (e: WheelEvent) => {
 };
 
 function syncWheelClaim(): void {
-  const claim = wheelCell !== null && zoomModifierHeld;
+  const claim = wheelCell !== null && (zoomModifierHeld || wheelCell.plain());
   if (claim === claimingWheel) return;
   claimingWheel = claim;
   // Capture phase, so claiming the event still stops it before any listener inside the cell.
@@ -83,6 +98,17 @@ function syncWheelClaim(): void {
 const trackZoomModifier = (e: KeyboardEvent | MouseEvent) => {
   zoomModifierHeld = e.altKey || (IS_MAC && e.metaKey);
   syncWheelClaim();
+};
+
+let hintShownThisHover = false;
+const ZOOM_MODIFIER_HINT = `Hold ${IS_MAC ? '⌘ or ⌥' : 'Alt'} and scroll to zoom this map.`;
+
+/** Passive: a plain wheel over a faceted map still scrolls the page; the cell only says how to zoom. */
+const hintZoomModifier = (e: WheelEvent) => {
+  if (hintShownThisHover || e.altKey || e.ctrlKey || e.metaKey || !wheelCell?.hintsModifier()) return;
+  if (!(e.target instanceof Node) || !wheelCell.wrapper.contains(e.target)) return;
+  hintShownThisHover = true;
+  showLockedAxisHint(e.clientX, e.clientY, ZOOM_MODIFIER_HINT);
 };
 
 const releaseZoomModifier = () => {
@@ -98,6 +124,7 @@ function setWheelCell(cell: typeof wheelCell): void {
     window.addEventListener('blur', releaseZoomModifier);
     document.addEventListener('pointermove', trackZoomModifier, { capture: true, passive: true });
     document.addEventListener('wheel', trackZoomModifier, { capture: true, passive: true });
+    document.addEventListener('wheel', hintZoomModifier, { capture: true, passive: true });
   }
   if (!cell && wheelCell) {
     window.removeEventListener('keydown', trackZoomModifier, { capture: true });
@@ -105,6 +132,7 @@ function setWheelCell(cell: typeof wheelCell): void {
     window.removeEventListener('blur', releaseZoomModifier);
     document.removeEventListener('pointermove', trackZoomModifier, { capture: true });
     document.removeEventListener('wheel', trackZoomModifier, { capture: true });
+    document.removeEventListener('wheel', hintZoomModifier, { capture: true });
     zoomModifierHeld = false;
   }
   wheelCell = cell;
@@ -124,23 +152,38 @@ export interface IndependentAxes {
   y?: boolean;
 }
 
-/** Pannable axes of a cell; axes with independent per-facet domains are excluded. */
+/** Size of the rendered plot in SVG units, or null before it has one. */
+export function plotSvgSize(plotElement: Element | undefined): { width: number; height: number } | null {
+  if (!plotElement) return null;
+  const svg = plotElement instanceof SVGSVGElement ? plotElement : plotElement.querySelector('svg');
+  const width = Number(svg?.getAttribute('width'));
+  const height = Number(svg?.getAttribute('height'));
+  return width > 0 && height > 0 ? { width, height } : null;
+}
+
+/**
+ * Pannable axes of a cell; axes with independent per-facet domains are
+ * excluded, except map axes, which pan per cell anyway. A map's natural
+ * (home) range depends on the frame, so it needs the plot's `frame` size.
+ */
 export function resolveCellViewportAxes(
   options: Plot.PlotOptions | undefined,
   independentDomains: IndependentAxes | undefined,
+  frame?: { width: number; height: number } | null,
 ): CellViewportAxis[] {
   const axes = getViewportAxes(options);
   if (!axes) return [];
   const out: CellViewportAxis[] = [];
   for (const axis of ['x', 'y'] as const) {
     const info = axes[axis];
-    if (!info?.bounds || independentDomains?.[axis]) continue;
+    if (!info?.bounds || (independentDomains?.[axis] && !info.geo)) continue;
     out.push({
       axis,
       column: info.column,
       bounds: info.bounds,
       temporal: !!info.temporal,
-      natural: info.natural ?? info.bounds,
+      natural: info.geo && frame ? info.geo.home(frame.width, frame.height) : (info.natural ?? info.bounds),
+      lockAspect: !!info.geo,
     });
   }
   return out;
@@ -153,7 +196,25 @@ export function lockedViewportAxes(
 ): Array<'x' | 'y'> {
   const axes = getViewportAxes(options);
   if (!axes) return [];
-  return (['x', 'y'] as const).filter((axis) => axes[axis]?.bounds && independentDomains?.[axis]);
+  return (['x', 'y'] as const).filter((axis) => axes[axis]?.bounds && !axes[axis]?.geo && independentDomains?.[axis]);
+}
+
+/** Zoom factor shared by a cell's aspect-locked axes (see lockedZoomFactor). */
+export function lockedAxesZoomFactor(
+  controller: ViewportController,
+  axes: CellViewportAxis[],
+  factor: number,
+): number {
+  return lockedZoomFactor(
+    axes
+      .filter((axis) => axis.lockAspect)
+      .map((axis) => ({
+        range: currentRange(controller, axis),
+        bounds: axis.bounds,
+        minSpan: minSpanFor(axis.bounds, axis.temporal),
+      })),
+    factor,
+  );
 }
 
 /** Live viewport of the axis; without one the axis shows its natural domain. */
@@ -175,13 +236,20 @@ export interface AxisFrame {
   scale: number;
 }
 
-export function axisFrame(plotElement: Element | undefined, axis: 'x' | 'y'): AxisFrame | null {
+export function axisFrame(
+  plotElement: Element | undefined,
+  axis: 'x' | 'y',
+  options?: Plot.PlotOptions,
+): AxisFrame | null {
   if (!plotElement) return null;
-  const scaleDesc = (plotElement as any).scale?.(axis);
-  const range = scaleDesc?.range;
-  if (!Array.isArray(range) || range.length !== 2 || range[0] === range[1]) return null;
   const svg = plotElement instanceof SVGSVGElement ? plotElement : plotElement.querySelector('svg');
   if (!svg) return null;
+  // A projected map has no x/y scale; it fills its frame (y runs bottom → top).
+  const range = (plotElement as any).scale?.(axis)?.range
+    ?? (getViewportAxes(options)?.[axis]?.geo
+      ? (axis === 'x' ? [0, Number(svg.getAttribute('width'))] : [Number(svg.getAttribute('height')), 0])
+      : undefined);
+  if (!Array.isArray(range) || range.length !== 2 || range[0] === range[1]) return null;
   // Geometry must ignore the live preview's CSS transform (useViewportPreview):
   // getBoundingClientRect() of the svg or its layer would return the
   // transformed box. The svg sits at the top-left of its (untransformed)
@@ -268,7 +336,7 @@ export function useAxisGutterZoom({ gutterRef, options, axis, controller, indepe
     };
 
     const onPointerEnter = (e: PointerEvent) => {
-      setWheelCell({ wrapper: gutter, onWheel });
+      setWheelCell({ wrapper: gutter, onWheel, plain: () => false, hintsModifier: () => false });
       trackZoomModifier(e);
     };
     const onPointerLeave = () => {
@@ -302,6 +370,27 @@ interface UseViewportGesturesArgs {
   independentDomains?: IndependentAxes;
 }
 
+/** The cell's own geo axes: those of a map (the chart type declares them via `geo`). */
+function mapAxisKeys(options: Plot.PlotOptions | undefined): string[] {
+  const axes = getViewportAxes(options);
+  return (['x', 'y'] as const).flatMap((axis) => (axes?.[axis]?.geo ? [axes[axis]!.column] : []));
+}
+
+/**
+ * A map without facets is the whole view, like in a map app, so its plain
+ * wheel zooms. Other charts, and faceted maps (cells in a grid that scrolls),
+ * keep the modifier.
+ */
+export function plainWheelZoomCell(options: Plot.PlotOptions | undefined): boolean {
+  const keys = mapAxisKeys(options);
+  return keys.length > 0 && keys.every(isSingleMapViewportKey);
+}
+
+function facetedMapCell(options: Plot.PlotOptions | undefined): boolean {
+  const keys = mapAxisKeys(options);
+  return keys.length > 0 && !keys.every(isSingleMapViewportKey);
+}
+
 export function useViewportGestures({
   wrapperRef,
   options,
@@ -323,11 +412,16 @@ export function useViewportGestures({
     const wrapper = wrapperRef.current;
     if (!wrapper || !hasAxes) return;
 
-    const resolveAxes = () => resolveCellViewportAxes(latest.current.options, latest.current.independentDomains);
+    const resolveAxes = () => resolveCellViewportAxes(
+      latest.current.options,
+      latest.current.independentDomains,
+      plotSvgSize(latest.current.getPlotElement()),
+    );
     const target = { resolveAxes };
 
     const onWheel = (e: WheelEvent) => {
-      if (!isViewportZoomWheel(e)) return;
+      const plain = !isViewportZoomWheel(e) && plainWheelZoomCell(latest.current.options);
+      if (!plain && !isViewportZoomWheel(e)) return;
       const ctrl = latest.current.controller;
       const plotElement = latest.current.getPlotElement();
       const axes = resolveAxes();
@@ -346,22 +440,31 @@ export function useViewportGestures({
       let dy = e.deltaY * unit;
       let dx = e.deltaX * unit;
       // macOS reports a modifier-held mouse wheel on the x axis; a purely horizontal delta zooms there.
-      if (IS_MAC && dy === 0 && dx !== 0) {
+      // A plain wheel's horizontal delta (a trackpad swipe) pans instead.
+      if (IS_MAC && !plain && dy === 0 && dx !== 0) {
         dy = dx;
         dx = 0;
       }
       const patch: ViewportPatch = {};
+      // A trackpad pinch (ctrl+wheel with small, fractional deltas) moves a few px
+      // per event; a ctrl+mouse-wheel notch is ~100 px and keeps the wheel speed.
+      const pinch = plain && e.ctrlKey && Math.abs(dy) < PINCH_MAX_DELTA_PX;
+      const factor = Math.exp(dy * (pinch ? PINCH_ZOOM_SPEED : WHEEL_ZOOM_SPEED));
+      const lockedFactor = lockedAxesZoomFactor(ctrl, axes, factor);
       for (const axis of axes) {
-        const frame = axisFrame(plotElement, axis.axis);
+        const frame = axisFrame(plotElement, axis.axis, latest.current.options);
         if (!frame) continue;
         let range: ViewportRange | null = currentRange(ctrl, axis);
         if (dy !== 0) {
           const anchor = valueAt(frame, frame.toSvg(e.clientX, e.clientY), range);
-          range = zoomAt(range, anchor, Math.exp(dy * WHEEL_ZOOM_SPEED), axis.bounds, minSpanFor(axis.bounds, axis.temporal));
+          range = axis.lockAspect
+            ? zoomLocked(range, anchor, lockedFactor, axis.bounds)
+            : zoomAt(range, anchor, factor, axis.bounds, minSpanFor(axis.bounds, axis.temporal));
         }
         if (dx !== 0 && axis.axis === 'x') {
           const base = range ?? axis.bounds;
-          range = panBy(base, -panDelta(frame, dx * frame.scale, base), axis.bounds);
+          const delta = -panDelta(frame, dx * frame.scale, base);
+          range = axis.lockAspect ? panLocked(base, delta, axis.bounds) : panBy(base, delta, axis.bounds);
         }
         patch[axis.column] = range;
       }
@@ -412,7 +515,8 @@ export function useViewportGestures({
       const patch: ViewportPatch = {};
       for (const { axis, frame, start } of s.axes) {
         const clientDelta = axis.axis === 'x' ? e.clientX - s.startX : e.clientY - s.startY;
-        patch[axis.column] = panBy(start, panDelta(frame, clientDelta * frame.scale, start), axis.bounds);
+        const delta = panDelta(frame, clientDelta * frame.scale, start);
+        patch[axis.column] = axis.lockAspect ? panLocked(start, delta, axis.bounds) : panBy(start, delta, axis.bounds);
       }
       // Committed on release (flush below), however long the drag pauses.
       ctrl.set(patch, { holdCommit: true });
@@ -449,7 +553,11 @@ export function useViewportGestures({
       const plotElement = latest.current.getPlotElement();
       if (!ctrl || !plotElement) return;
       const axes = resolveAxes()
-        .map((axis) => ({ axis, frame: axisFrame(plotElement, axis.axis), start: currentRange(ctrl, axis) }))
+        .map((axis) => ({
+          axis,
+          frame: axisFrame(plotElement, axis.axis, latest.current.options),
+          start: currentRange(ctrl, axis),
+        }))
         .filter((a): a is PanSession['axes'][number] => a.frame !== null);
       if (axes.length === 0) return;
 
@@ -495,7 +603,13 @@ export function useViewportGestures({
 
     const onPointerEnter = (e?: PointerEvent) => {
       latest.current.controller?.setHoveredCell(target);
-      setWheelCell({ wrapper, onWheel });
+      hintShownThisHover = false;
+      setWheelCell({
+        wrapper,
+        onWheel,
+        plain: () => plainWheelZoomCell(latest.current.options),
+        hintsModifier: () => facetedMapCell(latest.current.options),
+      });
       if (e) trackZoomModifier(e);
     };
     const onPointerLeave = () => {

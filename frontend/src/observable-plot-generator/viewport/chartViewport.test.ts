@@ -1,11 +1,13 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import {
   applyChartViewport,
+  cellViewportKey,
   cullRange,
   declareViewportAxis,
   getViewportAxes,
   sameChartViewport,
   toViewportNumber,
+  viewportKeyColumn,
 } from './chartViewport';
 import { epochUnitToPreciseDate } from '../../datetime/datetimeDisplayFormat';
 
@@ -61,6 +63,32 @@ describe('applyChartViewport', () => {
     applyChartViewport([p], {});
     expect((p.options as any).y.domain).toEqual([5, 9]);
     expect(getViewportAxes(p.options)?.y?.bounds).toEqual({ min: 5, max: 9 });
+  });
+
+  test('geo axes get bounds, but no scale domain', () => {
+    const options: any = { projection: { type: 'mercator', domain: { type: 'Sphere' } } };
+    const geo = {
+      drawn: () => ({ min: -180, max: 180 }),
+      home: () => ({ min: -20, max: 20 }),
+    };
+    declareViewportAxis(options, 'x', { column: 'lon@map', extent: [-180, 180], geo });
+    applyChartViewport([{ options }], { 'lon@map': { min: -10, max: 10 } });
+
+    expect(getViewportAxes(options)?.x?.bounds).toEqual({ min: -180, max: 180 });
+    expect(options.x).toBeUndefined();
+    expect(options.projection.domain).toEqual({ type: 'Sphere' });
+  });
+});
+
+describe('cell viewport keys', () => {
+  test('round-trip to their result column', () => {
+    expect(cellViewportKey('lon', 'map-r0-c1')).toBe('lon@map-r0-c1');
+    expect(viewportKeyColumn(cellViewportKey('lon', 'map-r0-c1'))).toBe('lon');
+    expect(viewportKeyColumn(cellViewportKey('geo.lon', 'map'))).toBe('geo.lon');
+  });
+
+  test('plain column keys map to themselves', () => {
+    expect(viewportKeyColumn('SUM(sales)')).toBe('SUM(sales)');
   });
 });
 

@@ -18,6 +18,7 @@ import { generateFacetedGrid, generateCdfGrid, generateDensityGrid } from './fac
 import { ganttChart } from './chartTypes/ganttChart';
 import { generatePieGrid } from './chartTypes/pieChart';
 import { generateHeatmapGrid } from './chartTypes/heatmapChart';
+import { generateMapGrid } from './chartTypes/mapChart';
 import { generateTableGrid, TableGridInput } from './chartTypes/tableGrid';
 import { isTablePresentation } from './chartTypes/chartTypePresentation';
 import { resolveContextColorChannel } from './utils/colorSchemeUtils';
@@ -39,6 +40,7 @@ const GRID_PLOT_GENERATORS: Partial<Record<string, (ctx: ChartGenerationContext)
   density: generateDensityGrid,
   pie: generatePieGrid,
   heatmap: generateHeatmapGrid,
+  map: generateMapGrid,
 };
 
 function tableGridInputFromContext(context: ChartGenerationContext): TableGridInput {
@@ -392,7 +394,11 @@ function generatePlotAsResult(context: ChartGenerationContext, overrides?: Chart
     return createMessageChart('Drag fields to the axes to create a chart.');
   }
 
-  if (!queryResult?.rows || queryResult.rows.length === 0) {
+  // A map limited to a zoomed-in region still draws that view when it has no
+  // rows, so the user can zoom back out of it.
+  const mapRegion = context.viewSpec?.mapPoints?.region ?? context.viewSpec?.mapBinning?.region;
+  const emptyMapView = context.globalChartType === 'map' && !!mapRegion && Array.isArray(queryResult?.rows);
+  if ((!queryResult?.rows || queryResult.rows.length === 0) && !emptyMapView) {
     return createMessageChart('No data available.');
   }
 
@@ -455,7 +461,9 @@ function generatePlotAsResult(context: ChartGenerationContext, overrides?: Chart
         generator &&
         descriptor.isAllowed(effectiveContext.xFields, effectiveContext.yFields, effectiveContext.color?.field)
       ) {
-        return generator(effectiveContext);
+        const gridResult = generator(effectiveContext);
+        applyChartViewport(gridResult.plots, effectiveContext.chartViewport);
+        return gridResult;
       }
       if (descriptor?.clearWhenNotAllowed) {
         effectiveContext = { ...effectiveContext, globalChartType: null };

@@ -7,6 +7,7 @@ import ScatterPlotIcon from '@mui/icons-material/ScatterPlot';
 import BarChartIcon from '@mui/icons-material/BarChart';
 import PieChartIcon from '@mui/icons-material/PieChart';
 import GridOnIcon from '@mui/icons-material/GridOn';
+import PublicIcon from '@mui/icons-material/Public';
 import AutoModeIcon from '@mui/icons-material/AutoMode';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import SvgIcon, { SvgIconProps } from '@mui/material/SvgIcon';
@@ -321,6 +322,20 @@ const ChartTypeControl: React.FC<ChartTypeControlProps> = ({
               placement="top"
             >
               <GridOnIcon sx={{ fontSize: 16 }} />
+            </Tooltip>
+          </ToggleButton>
+          <ToggleButton value="map" aria-label="map chart" sx={getAutoHighlightSx('map')}>
+            <Tooltip
+              title={(
+                <>
+                  <ExperimentalBadge /><br/>
+                  Map<br/>
+                  Longitude on <b>X</b>, latitude on <b>Y</b>.
+                </>
+              )}
+              placement="top"
+            >
+              <PublicIcon sx={{ fontSize: 16 }} />
             </Tooltip>
           </ToggleButton>
           {/* The table is auto-only (Tableau-style): there is no manual table

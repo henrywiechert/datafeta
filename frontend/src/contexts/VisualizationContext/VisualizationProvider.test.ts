@@ -1,6 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { resolveChartTypeParams, LegacyChartTypeParamFields } from './VisualizationProvider';
 import { initialState } from './initialState';
+import { DEFAULT_MAP_PARAMS } from '../../types';
 
 describe('resolveChartTypeParams', () => {
   const base = initialState.chartTypeParams;
@@ -108,5 +109,34 @@ describe('resolveChartTypeParams', () => {
 
     expect(base).toEqual(baseClone);
     expect(source).toEqual(sourceClone);
+  });
+});
+
+describe('resolveChartTypeParams: map', () => {
+  const base = initialState.chartTypeParams;
+
+  it('defaults to automatic binning when a sheet has no map params', () => {
+    expect(resolveChartTypeParams(base, {}).map).toEqual({ ...DEFAULT_MAP_PARAMS });
+  });
+
+  it('ignores the old extentMode and keeps saved binning', () => {
+    const legacy = { chartTypeParams: { map: { extentMode: 'world' } } } as any;
+    expect(resolveChartTypeParams(base, legacy).map).toEqual({ ...DEFAULT_MAP_PARAMS });
+    const saved = { chartTypeParams: { map: { binning: 'points', binWidth: 0.5 } } } as any;
+    expect(resolveChartTypeParams(base, saved).map).toEqual({ ...DEFAULT_MAP_PARAMS, binning: 'points', binWidth: 0.5 });
+  });
+
+  it('keeps a saved outlines basemap and ignores unknown values', () => {
+    const outlines = { chartTypeParams: { map: { basemap: 'outlines' } } } as any;
+    expect(resolveChartTypeParams(base, outlines).map.basemap).toBe('outlines');
+    const unknown = { chartTypeParams: { map: { basemap: 'satellite' } } } as any;
+    expect(resolveChartTypeParams(base, unknown).map.basemap).toBe('tiles');
+  });
+
+  it('keeps a saved region field and level and ignores unknown values', () => {
+    const saved = { chartTypeParams: { map: { regionField: 'country', regionLevel: 'admin1' } } } as any;
+    expect(resolveChartTypeParams(base, saved).map).toMatchObject({ regionField: 'country', regionLevel: 'admin1' });
+    const unknown = { chartTypeParams: { map: { regionField: 7, regionLevel: 'districts' } } } as any;
+    expect(resolveChartTypeParams(base, unknown).map).toMatchObject({ regionField: null, regionLevel: 'auto' });
   });
 });

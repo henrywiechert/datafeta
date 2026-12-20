@@ -10,8 +10,8 @@
 import { useEffect, type RefObject } from 'react';
 import type { ViewportRange } from '../../../../observable-plot-generator/viewport/chartViewport';
 import type { CellViewportAxis, ViewportController, ViewportPatch } from './viewportController';
-import { currentRange } from './useViewportGestures';
-import { minSpanFor, panBy, zoomAt } from './viewportMath';
+import { currentRange, lockedAxesZoomFactor } from './useViewportGestures';
+import { minSpanFor, panBy, panLocked, zoomAt, zoomLocked } from './viewportMath';
 
 /** Zoom/pan factor per key press (20%) */
 const ZOOM_PAN_FACTOR = 0.2;
@@ -28,20 +28,28 @@ const KEY_ACTIONS: Record<string, KeyAction> = {
   d: 'panRight',
 };
 
-function applyAction(range: ViewportRange, axis: CellViewportAxis, action: KeyAction): ViewportRange | null {
+const ZOOM_FACTOR: Partial<Record<KeyAction, number>> = {
+  zoomIn: 1 - ZOOM_PAN_FACTOR,
+  zoomOut: 1 + ZOOM_PAN_FACTOR,
+};
+
+/** `lockedFactor`: the zoom factor shared by the cell's aspect-locked axes. */
+function applyAction(
+  range: ViewportRange,
+  axis: CellViewportAxis,
+  action: KeyAction,
+  lockedFactor: number,
+): ViewportRange | null {
   const span = range.max - range.min;
   const center = (range.min + range.max) / 2;
-  const minSpan = minSpanFor(axis.bounds, axis.temporal);
-  switch (action) {
-    case 'zoomIn':
-      return zoomAt(range, center, 1 - ZOOM_PAN_FACTOR, axis.bounds, minSpan);
-    case 'zoomOut':
-      return zoomAt(range, center, 1 + ZOOM_PAN_FACTOR, axis.bounds, minSpan);
-    case 'panLeft':
-      return panBy(range, -span * ZOOM_PAN_FACTOR, axis.bounds);
-    case 'panRight':
-      return panBy(range, span * ZOOM_PAN_FACTOR, axis.bounds);
+  const factor = ZOOM_FACTOR[action];
+  if (factor !== undefined) {
+    return axis.lockAspect
+      ? zoomLocked(range, center, lockedFactor, axis.bounds)
+      : zoomAt(range, center, factor, axis.bounds, minSpanFor(axis.bounds, axis.temporal));
   }
+  const delta = (action === 'panLeft' ? -span : span) * ZOOM_PAN_FACTOR;
+  return axis.lockAspect ? panLocked(range, delta, axis.bounds) : panBy(range, delta, axis.bounds);
 }
 
 /** Pans act on one axis (x preferred); zooms act on every pannable axis of the cell. */
@@ -50,9 +58,10 @@ function runAction(controller: ViewportController, action: KeyAction): void {
   if (axes.length === 0) return;
   const isPan = action === 'panLeft' || action === 'panRight';
   const targets = isPan ? [axes.find((a) => a.axis === 'x') ?? axes[0]] : axes;
+  const lockedFactor = lockedAxesZoomFactor(controller, targets, ZOOM_FACTOR[action] ?? 1);
   const patch: ViewportPatch = {};
   for (const axis of targets) {
-    patch[axis.column] = applyAction(currentRange(controller, axis), axis, action);
+    patch[axis.column] = applyAction(currentRange(controller, axis), axis, action, lockedFactor);
   }
   controller.set(patch);
 }

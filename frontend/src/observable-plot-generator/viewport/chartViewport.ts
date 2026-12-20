@@ -13,6 +13,10 @@
  *   declared axis with the viewport range, clamped to those bounds.
  * - Gesture handlers read the declaration back from the cell options
  *   (`getViewportAxes`) to know which axes are pannable and how far.
+ * - Maps declare `geo` axes under per-cell keys (`cellViewportKey`), so each
+ *   facet pans on its own, and set their projection domain from the viewport
+ *   themselves; `applyChartViewport` only fills in their bounds. Their axes
+ *   zoom together (`lockAspect`) so the view keeps the frame's aspect ratio.
  */
 import type * as Plot from '@observablehq/plot';
 import { epochUnitToPreciseDate } from '../../datetime/datetimeDisplayFormat';
@@ -41,11 +45,41 @@ export interface ViewportAxisInfo {
   bounds?: ViewportRange;
   /** The axis domain before the viewport was applied; set by applyChartViewport. */
   natural?: ViewportRange;
+  /**
+   * Axis of a map (longitude on x, Mercator y of the latitude on y). The map
+   * fills its frame and applies the viewport to its projection itself. A
+   * projection has no x/y scale, so these give the range a width×height frame
+   * shows; the frame spans it end to end.
+   */
+  geo?: {
+    /** For the view this plot was drawn with. */
+    drawn(width: number, height: number): ViewportRange;
+    /** For the home view, which a reset returns to; the axis's natural range. */
+    home(width: number, height: number): ViewportRange;
+    /**
+     * What a width×height frame shows for the given viewport of both axes (the
+     * controller's, which may predate the frame's current size): the viewport
+     * widened to the frame's aspect ratio, as the map draws it.
+     */
+    fit?(width: number, height: number, x: ViewportRange | undefined, y: ViewportRange | undefined): ViewportRange;
+  };
 }
 
 export type ViewportAxes = Partial<Record<ViewportAxis, ViewportAxisInfo>>;
 
 const VIEWPORT_KEY = '__viewport';
+const CELL_KEY_SEPARATOR = '@';
+
+/** Viewport key of an axis that pans per cell (map facets) instead of per column. */
+export function cellViewportKey(column: string, cellId: string): string {
+  return `${column}${CELL_KEY_SEPARATOR}${cellId}`;
+}
+
+/** Result column of a viewport key: the key itself unless it is a cell key. */
+export function viewportKeyColumn(key: string): string {
+  const at = key.lastIndexOf(CELL_KEY_SEPARATOR);
+  return at < 0 ? key : key.slice(0, at);
+}
 
 export function declareViewportAxis(
   options: Plot.PlotOptions,
@@ -139,6 +173,9 @@ export function applyChartViewport(
       info.temporal = temporal;
       const natural = domainExtent((plot.options as any)[axis]?.domain);
       info.natural = natural ? { min: natural[0], max: natural[1] } : bounds;
+      // Maps set their projection from the viewport themselves; their natural
+      // range depends on the frame (geo.home).
+      if (info.geo) continue;
 
       const range = viewport?.[info.column];
       if (!range) continue;

@@ -92,7 +92,7 @@ export interface MeasureGroup {
 
 // Per-field chart override configuration
 export type DataLabelMode = 'inherit' | 'on' | 'off';
-export type UserChartType = 'line' | 'scatter' | 'tick' | 'bar' | 'gantt' | 'cdf' | 'density' | 'pie' | 'table-refactor' | 'heatmap';
+export type UserChartType = 'line' | 'scatter' | 'tick' | 'bar' | 'gantt' | 'cdf' | 'density' | 'pie' | 'table-refactor' | 'heatmap' | 'map';
 
 /** KDE parameters for the density chart type (mirrors overlay density params). */
 export interface DensityParams {
@@ -110,6 +110,42 @@ export const DEFAULT_DENSITY_PARAMS: DensityParams = {
   opacity: 0.3,
   strokeWidth: 1.5,
 };
+
+/**
+ * Map chart settings. `auto` bins lon/lat in the query whenever the map's query
+ * aggregates (a measure on color/size/...); `points` never bins. A null width
+ * is chosen from the data's extent.
+ */
+export interface MapChartParams {
+  binning: 'auto' | 'points';
+  binWidth: number | null;
+  /**
+   * What the map draws under the data: raster tiles when the server offers
+   * them (`appConfig.mapTiles`), else always the bundled country outlines.
+   */
+  basemap: 'tiles' | 'outlines';
+  /**
+   * Choropleth (a region field instead of lon/lat): the field whose values name
+   * the regions (column name; null picks one, see pickMapRegionField), and
+   * whether they are countries or admin-1 regions (states, provinces);
+   * `auto` tries countries first. Sheets saved before these existed lack them.
+   */
+  regionField?: string | null;
+  regionLevel?: MapRegionLevelSetting;
+  /** With `regionLevel` 'custom': the user's shape set (utils/mapShapeSets) the values name. */
+  shapeSetId?: string | null;
+}
+
+/** Region level of a choropleth: fixed, or `auto` (countries, else admin-1 when it matches more values). */
+export type MapRegionLevelSetting = 'auto' | 'countries' | 'admin1' | 'custom';
+
+export const DEFAULT_MAP_PARAMS: MapChartParams = {
+  binning: 'auto',
+  binWidth: null,
+  basemap: 'tiles',
+  regionField: null,
+  regionLevel: 'auto',
+};
 export type LineVariant = 'line' | 'area';
 
 /** How a continuous color field is encoded on line charts. */
@@ -117,6 +153,9 @@ export type LineColorMode = 'alongPath' | 'bySeries';
 
 /** Direct labelling of line ends with the color category value. */
 export type LineSeriesLabelMode = 'off' | 'end' | 'endInside';
+
+/** Geographic lon/lat bbox (WGS84) for map home or pan/zoom view overrides. */
+export type MapViewBounds = [lonMin: number, latMin: number, lonMax: number, latMax: number];
 
 export interface FieldOverrideState {
   // Color overrides

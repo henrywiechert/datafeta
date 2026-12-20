@@ -53,6 +53,7 @@ This directory contains chart generators for Observable Plot. Each chart type is
 | `boxPlot.ts` | 388 | Box plot generator with client-side summary statistics |
 | `cdfChart.ts` | 198 | CDF curve generator (pre-computed CDF columns) |
 | `ganttChart.ts` | 604 | Gantt/interval chart generator with intrinsic sizing |
+| `mapChart.ts` | 450 | Grid-level point map (Mercator projection, country linework, per-cell pan/zoom) |
 | `measureValuesMultiMark.ts` | 453 | Multi-mark generator for MeasureValues with per-measure overrides |
 | `barChart.test.ts` | 234 | Test suite for bar chart functionality |
 | `lineChart.test.ts` | 226 | Test suite for line chart functionality |
@@ -250,6 +251,22 @@ CDF (Cumulative Distribution Function) curve generator. Expects pre-computed CDF
 - Supports multi-curve CDFs via a discrete `colorField` (uses `stroke`/`z` partitioning).
 - Invisible hover dots (r=6, transparent) for tooltip detection.
 - Filters out non-finite rows before rendering.
+
+---
+
+### mapChart.ts
+
+Grid-level point map (`globalChartType: 'map'`), dispatched from `GRID_PLOT_GENERATORS` like the heatmap.
+
+**Key Exports:**
+- `generateMapGrid()` — Picks the innermost continuous numeric dimension on X (longitude) and Y (latitude); other discrete dimensions facet via `coordinateFacetedGrid`
+- `buildMapOptions()` — One map cell: `Plot.dot` points with `projection: { type: 'mercator', domain }`. `__forFrame(width, height)` (merged in by `ObservablePlot`) fits the domain to the frame and adds `Plot.geo` country borders and coasts (Natural Earth 110m/50m, culled to the frame, via `getBasemapLines`) and `Plot.text` city names (`citiesInView`, capped) under the points
+
+**Features:**
+- The map fills its cell: the view (home: the padded data bounds) is widened to the cell's aspect ratio (`fitViewToFrame` in `utils/mapProjectionFit.ts`). The projection domain is a MultiPoint of that region's bbox corners (`boundsToProjectionDomain` in `utils/mapUtils.ts`); `margin: 0` makes the frame show exactly that region.
+- Point budget and stratified sampling are shared with scatter (`applyScatterPointBudget`).
+- `__hideExternalAxes` removes the axis gutters.
+- **Pan/zoom:** declares `geo` viewport axes (lon on x, lat on y) under per-cell keys `cellViewportKey(column, plotId)`, so each facet pans on its own. The lat entries are Mercator y (`latitudeToMapY`), so pan/zoom is linear. The axes zoom together (`lockAspect`) and stop when the world fills the cell. The cell narrows its projection domain to its viewport entries itself; the axis declaration supplies `geo.drawn` and `geo.home` (the range a frame shows), since a projected plot has no x/y scale for the gestures to read.
 
 ---
 

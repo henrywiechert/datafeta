@@ -141,6 +141,7 @@ const SIZE_LEGEND_GLYPH_BY_CHART_TYPE: Record<UserChartType, SizeLegendGlyph | n
   'table-refactor': 'circle',
   line: 'stroke',
   heatmap: 'square',
+  map: 'circle',
   bar: null,
   tick: null,
   gantt: null,

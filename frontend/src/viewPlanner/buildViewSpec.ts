@@ -5,6 +5,7 @@ import { getQueryTypeFromFields } from '../queryBuilder/queryBuilder';
 import { getResultColumnName } from '../utils/fieldUtils';
 import { listEncodingFields } from '../utils/encodingFields';
 import { Field } from '../types';
+import { mapBinField, mapBinningFields, mapContinuousLonLat, MapBinningSpec } from './mapBinning';
 import {
   BuildViewSpecInput,
   DomainPolicyMode,
@@ -179,6 +180,41 @@ function deriveGrain(input: BuildViewSpecInput, queryFields: Field[]): ViewGrain
   }
 
   return getQueryTypeFromFields(queryFields) === 'aggregated' ? 'grouped' : 'rawRows';
+}
+
+function planMapBinning(input: BuildViewSpecInput, grain: ViewGrain): MapBinningSpec | undefined {
+  const fields = mapBinningFields({
+    globalChartType: input.globalChartType,
+    xAxisFields: input.xAxisFields,
+    yAxisFields: input.yAxisFields,
+    mapParams: input.mapParams,
+    aggregates: grain === 'grouped',
+  });
+  if (!fields) return undefined;
+  const fixedWidth = input.mapParams?.binWidth ?? null;
+  if (fixedWidth !== null) return { ...fields, width: fixedWidth };
+  if (input.mapViewBinning) {
+    return { ...fields, width: input.mapViewBinning.width, region: input.mapViewBinning.region };
+  }
+  return { ...fields, width: input.mapAutoBinWidth ?? null };
+}
+
+/** A map that is not binned: its points, limited to the view's region when zoomed in. */
+function planMapPoints(input: BuildViewSpecInput): MapBinningSpec | undefined {
+  const fields = mapContinuousLonLat(input);
+  if (!fields) return undefined;
+  const view = input.mapViewBinning;
+  return view ? { ...fields, width: view.width, region: view.region } : { ...fields, width: null };
+}
+
+/** Query fields with lon/lat replaced by the hidden bin columns, once the width is known. */
+function withMapBinFields(queryFields: Field[], binning: MapBinningSpec): Field[] {
+  if (binning.width === null) return queryFields;
+  return queryFields.map((field) => {
+    if (field.id === binning.lonField.id) return mapBinField('lon', binning.lonField);
+    if (field.id === binning.latField.id) return mapBinField('lat', binning.latField);
+    return field;
+  });
 }
 
 function queryModeForGrain(grain: ViewGrain): ViewSpec['queryMode'] {
@@ -368,9 +404,12 @@ export function buildViewSpec(input: BuildViewSpecInput): ViewSpec {
   const yDiscrete = activeInput.yAxisFields.filter((field) => field.flavour === 'discrete');
   const xInPane = activeInput.xAxisFields.filter((field) => field.flavour === 'continuous');
   const yInPane = activeInput.yAxisFields.filter((field) => field.flavour === 'continuous');
-  const queryFields = buildQueryFieldsFromViewInput(activeInput);
   const measureGroups = buildMeasureGroupSpec(activeInput);
-  const grain = deriveGrain(activeInput, queryFields);
+  const plannedQueryFields = buildQueryFieldsFromViewInput(activeInput);
+  const grain = deriveGrain(activeInput, plannedQueryFields);
+  const mapBinning = planMapBinning(activeInput, grain);
+  const mapPoints = mapBinning ? undefined : planMapPoints(activeInput);
+  const queryFields = mapBinning ? withMapBinFields(plannedQueryFields, mapBinning) : plannedQueryFields;
 
   return {
     axes: {
@@ -399,6 +438,8 @@ export function buildViewSpec(input: BuildViewSpecInput): ViewSpec {
     selections: buildSelectionSpecs(activeInput),
     queryFields,
     queryMode: queryModeForGrain(grain),
+    ...(mapBinning && { mapBinning }),
+    ...(mapPoints && { mapPoints }),
     chart: {
       globalChartType: activeInput.globalChartType,
       distributionVariant: activeInput.distributionVariant,

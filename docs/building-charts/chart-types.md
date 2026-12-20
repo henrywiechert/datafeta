@@ -91,6 +91,39 @@ stays small almost everywhere, so the few points from an error burst stand out a
 
 ---
 
+## Map
+
+**Best for:** where rows are, given longitude and latitude columns.
+
+- Place a numeric **longitude** Dimension on X and a numeric **latitude** Dimension on Y (both
+  continuous), then choose **Map** as the chart type. Each row becomes a point over country outlines.
+- Color, Size, Shape and Tooltip work as in a scatter plot. Discrete Dimensions on the shelves become
+  facets; each facet is its own map.
+- **Bins:** with a Measure on the map (for example the count of rows on Size, or the sum of revenue on
+  Color), DataSlicer groups the rows into longitude/latitude squares and draws one point per square,
+  at its centre. Every row counts, however many there are. The width is chosen from the data's extent
+  under the current filters and shown in the map's corner ("Binned 0.5°"). In the chart type settings,
+  **Bin width** fixes a width instead, and **Points** groups by exact coordinates.
+- With an automatic width, zooming in gives finer squares for the area you look at: once you stop
+  zooming, DataSlicer queries the area in view (and a little around it) again. Back at the start view,
+  the whole data is binned again. Maps with facets keep one width for all cells.
+- **Background:** maps show country outlines and city names. If your administrator has set up map
+  tiles, maps show those instead, with the tile provider's credit in the corner; **Background** in the
+  chart type settings switches between **Tiles** and **Outlines**.
+- You can also bin longitude and latitude yourself (**Create Bins…** on each field); the map then
+  draws those bins at their centres.
+- Each map fills its area and starts framed on its own points. The map uses the Mercator projection,
+  so places near the poles (beyond 85° latitude) are not shown.
+- **Pan and zoom:** drag to pan; the mouse wheel and a trackpad pinch zoom a map without facets, and Alt + wheel (Cmd + wheel on Mac) zooms a faceted map, so the page can still scroll; double-click to go back to
+  the starting view. Zooming out stops when the world fills the map's width or height; in a wide map,
+  pan up or down to reach the far north or south. Each facet pans on its own. The view is not saved
+  with the sheet.
+- With longitude/latitude on both axes but another chart type, DataSlicer shows a hint suggesting Map.
+
+Country borders, coastlines and city names: [Natural Earth](https://www.naturalearthdata.com/) 1:110 million and 1:50 million (public domain). A wide view shows the largest cities; zooming in shows more.
+
+---
+
 ## Overriding the chart type
 
 In the **Properties** panel → **Chart Type**, use the dropdown to force a specific type. Choosing **Auto** returns control to DataSlicer's automatic selection.

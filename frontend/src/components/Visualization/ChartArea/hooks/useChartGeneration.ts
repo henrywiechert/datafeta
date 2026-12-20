@@ -6,11 +6,12 @@ import type { ViewportController } from '../../ChartGrid/viewport/viewportContro
 import { sameChartViewport } from '../../../../observable-plot-generator/viewport/chartViewport';
 import { GridResultModel } from '../../../../observable-plot-generator/gridModel';
 import { OverlayConfig } from '../../../../observable-plot-generator/overlays/types';
-import { Field, FieldOverrideState, UserChartType, Channels, DistributionVariant, LineVariant, DensityParams } from '../../../../types';
+import { Field, FieldOverrideState, UserChartType, Channels, DistributionVariant, LineVariant, DensityParams, MapChartParams, VirtualColumnDefinition } from '../../../../types';
 import { computeOverrideTargets } from '../../../../observable-plot-generator/utils/fieldOverrides';
 import { detectDefaultUserChartType } from '../../../../observable-plot-generator/helpers/chartTypeResolver';
 import { logOperationTiming } from '../utils';
 import { planFacets } from '../../../../observable-plot-generator/faceting/facetPlanner';
+import { planMapFacets } from '../../../../observable-plot-generator/chartTypes/mapChart';
 import { validateRenderCost, isWithinAcceptedRenderCost, RenderCostValidation } from '../../../../observable-plot-generator/faceting/renderCostValidation';
 import { isTablePresentation } from '../../../../observable-plot-generator/chartTypes/chartTypePresentation';
 import { useFieldAliasLookup } from '../../../../hooks/useFieldDisplayName';
@@ -63,9 +64,13 @@ interface UseChartGenerationProps {
   rebaseSeries?: boolean;
   overlays?: OverlayConfig[];
   densityParams?: DensityParams;
+  /** Map settings; the map draws with its basemap choice (binning reaches it via viewSpec). */
+  mapParams?: MapChartParams;
   viewSpec?: ViewSpec | null;
   xAxisTickHeightPx?: number | null;
   yAxisTickWidthPx?: number | null;
+  /** Bin widths of binned virtual columns (map bin centres). */
+  virtualColumns?: VirtualColumnDefinition[];
 }
 
 interface UseChartGenerationReturn {
@@ -106,9 +111,11 @@ export const useChartGeneration = ({
   rebaseSeries = false,
   overlays,
   densityParams,
+  mapParams,
   viewSpec,
   xAxisTickHeightPx,
   yAxisTickWidthPx,
+  virtualColumns,
 }: UseChartGenerationProps): UseChartGenerationReturn => {
   const {
     field: colorField,
@@ -322,6 +329,7 @@ export const useChartGeneration = ({
         independentDomains,
         chartViewport: viewportController?.getCommitted(),
         rebaseSeries,
+        virtualColumns,
         fieldAliasLookup,
         // Facet background encoding
         facetBackgroundField: facetBackgroundField || undefined,
@@ -329,6 +337,7 @@ export const useChartGeneration = ({
         facetBackgroundOpacity,
         overlays,
         densityParams,
+        mapParams,
         viewSpec,
         xAxisTickHeightPx,
         yAxisTickWidthPx,
@@ -348,9 +357,11 @@ export const useChartGeneration = ({
         effectiveGlobalChartType !== 'heatmap' &&
         !isTablePresentation(effectiveGlobalChartType)
       ) {
+        // A map draws its lon/lat or region field itself: only the other facet fields make cells.
+        const validationPlan = effectiveGlobalChartType === 'map' ? planMapFacets(context) : facetPlan;
         const validation = validateRenderCost(
           context,
-          facetPlan ?? { rowFacetFields: [], colFacetFields: [] },
+          validationPlan ?? { rowFacetFields: [], colFacetFields: [] },
           effectiveGlobalChartType,
         );
         
@@ -417,7 +428,9 @@ export const useChartGeneration = ({
     fieldAliasLookup,
     overlays,
     densityParams,
+    mapParams,
     viewSpec,
+    virtualColumns,
     colorField,
     colorScheme,
     colorBias,

@@ -15,6 +15,7 @@ import { useAdditionalFields } from './hooks/useAdditionalFields';
 import { useResultPairedViewSpec } from './hooks/useResultPairedViewSpec';
 import { useTablePageSize } from '../../../hooks/useTablePageSize';
 import { useViewportController } from './hooks/useViewportController';
+import { mapRegionKey } from '../../../viewPlanner/mapBinning';
 import { useFilterActions } from './hooks/useFilterActions';
 import { useTableRowsFilterActions } from './hooks/useTableRowsFilterActions';
 import { useBrushZoom } from './hooks/useBrushZoom';
@@ -158,6 +159,13 @@ export function useChartPipeline(
     [forceRemote, optimizationSettings],
   );
 
+  // Created before the query: a zoomed-in binned map queries finer bins for its view.
+  const { controller: viewportController, hasViewport } = useViewportController({
+    xAxisFields,
+    yAxisFields,
+    globalChartType,
+  });
+
   const { queryDescription, optimizationHints, viewSpec, lastQueryDecision } = useQueryExecution({
     selectedTable,
     selectedDatabase,
@@ -171,6 +179,7 @@ export function useChartPipeline(
     additionalSizeFields,
     additionalLabelFields,
     optimizationSettings: queryOptimizationSettings,
+    viewportController,
   });
 
   // Chart type actually rendered: user pick, or auto-default from the planner
@@ -202,11 +211,6 @@ export function useChartPipeline(
     });
   }, []);
 
-  const { controller: viewportController, hasViewport } = useViewportController({
-    xAxisFields,
-    yAxisFields,
-  });
-
   // Line series rebase (index to first visible = 100): chart-only view state,
   // never queried or persisted. The toggle shows only when a line cell exists.
   const [rebaseSeries, setRebaseSeries] = useState(false);
@@ -222,7 +226,13 @@ export function useChartPipeline(
 
   // A filter change moves the view spec before the re-query returns; keep
   // drawing the old result with its own spec until the new result arrives.
-  const chartViewSpec = useResultPairedViewSpec(viewSpec, queryResult, effectiveFilterHash);
+  // A zoomed-in map's region and bin width count as filters here: its old rows
+  // are drawn with the old width until the re-query returns.
+  const chartViewSpec = useResultPairedViewSpec(
+    viewSpec,
+    queryResult,
+    effectiveFilterHash + mapRegionKey(viewSpec?.mapBinning ?? viewSpec?.mapPoints),
+  );
 
   const { grid, chartInfo, renderingError, facetLimitWarning, onFacetLimitProceed, onFacetLimitCancel } =
     useChartGeneration({
@@ -249,9 +259,11 @@ export function useChartPipeline(
       rebaseSeries,
       overlays,
       densityParams: chartTypeParams?.density,
+      mapParams: chartTypeParams?.map,
       viewSpec: chartViewSpec,
       xAxisTickHeightPx: categoryTickStyles.xHeightPx ?? autoCategoryTickStyles.xHeightPx,
       yAxisTickWidthPx: categoryTickStyles.yWidthPx ?? autoCategoryTickStyles.yWidthPx,
+      virtualColumns,
     });
 
   const {
@@ -480,8 +492,11 @@ export function useChartPipeline(
     [viewportController, independentDomains],
   );
   const brushProps = useMemo<ChartGridBrushProps>(
-    () => ({ onBrushEnd: handleBrushEnd }),
-    [handleBrushEnd],
+    () => ({
+      disabled: globalChartType === 'map',
+      onBrushEnd: handleBrushEnd,
+    }),
+    [handleBrushEnd, globalChartType],
   );
   const labelStylesProps = useMemo<ChartGridLabelStyles>(
     () => ({ axisLabelStyles, facetLabelStyles, categoryTickStyles }),

@@ -1,5 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { Field, FieldOverrideState, MeasureGroup, UserChartType, QueryOptimizationSettings, DistributionVariant, LineVariant, LineColorMode, LineSeriesLabelMode, DensityParams } from '../../types/field';
+import { Field, FieldOverrideState, MeasureGroup, UserChartType, QueryOptimizationSettings, DistributionVariant, LineVariant, LineColorMode, LineSeriesLabelMode, DensityParams, MapChartParams } from '../../types/field';
 import { QueryResult } from '../../types/query';
 import { FilterConfig, FilterMetadata } from '../../types/filter';
 import { OverlayConfig, OverlayType, OverlayParams } from '../../observable-plot-generator/overlays/types';
@@ -212,6 +212,7 @@ export interface ChartTypeParams {
   line: LineChartParams;
   distribution: DistributionChartParams;
   table: TableChartParams;
+  map: MapChartParams;
 }
 
 // Define action types
@@ -354,7 +355,8 @@ export type VisualizationAction =
   | { type: 'UPDATE_OVERLAY_PARAMS'; payload: { type: OverlayType; params: Partial<OverlayParams> } }
   | { type: 'UPDATE_OVERLAY'; payload: { type: OverlayType; config: Partial<Omit<OverlayConfig, 'type'>> } }
   | { type: 'SET_DENSITY_PARAMS'; payload: DensityParams }
-  | { type: 'UPDATE_DENSITY_PARAMS'; payload: Partial<DensityParams> };
+  | { type: 'UPDATE_DENSITY_PARAMS'; payload: Partial<DensityParams> }
+  | { type: 'UPDATE_MAP_PARAMS'; payload: Partial<MapChartParams> };
 
 // Helper type for reducer functions
 export type ReducerFn = (state: VisualizationState, action: VisualizationAction) => VisualizationState;

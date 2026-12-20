@@ -14,6 +14,14 @@ export interface FileFormatInfo {
   partLabel: string | null;
 }
 
+/** Raster tiles under maps, from the server's MAP_TILE_* settings. */
+export interface MapTileConfig {
+  /** XYZ URL template with {z}, {x} and {y}. */
+  url: string;
+  attribution: string;
+  maxZoom: number;
+}
+
 export interface AppConfig {
   appMode: string;
   isDemoMode: boolean;
@@ -33,6 +41,8 @@ export interface AppConfig {
   };
   /** Supported upload formats; empty until the config has loaded. */
   fileFormats: FileFormatInfo[];
+  /** Raster map tiles; null (the default) = country outlines only. */
+  mapTiles?: MapTileConfig | null;
 }
 
 export const defaultAppConfig: AppConfig = {
@@ -53,6 +63,7 @@ export const defaultAppConfig: AppConfig = {
     available: false,
   },
   fileFormats: [],
+  mapTiles: null,
 };
 
 export const appConfigApi = {

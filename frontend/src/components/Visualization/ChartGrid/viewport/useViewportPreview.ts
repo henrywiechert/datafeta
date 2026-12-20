@@ -19,7 +19,7 @@ import {
   type ViewportRange,
 } from '../../../../observable-plot-generator/viewport/chartViewport';
 import type { ViewportController } from './viewportController';
-import { axisFrame } from './useViewportGestures';
+import { axisFrame, plotSvgSize } from './useViewportGestures';
 import { previewLayerOf } from './previewLayer';
 
 /** Live domain for an axis of a plot's options, as Plot expects it (Dates on time axes). */
@@ -228,18 +228,28 @@ export function useViewportPreview({
     if (!svg) return null;
 
     const t = { x: { scale: 1, translate: 0 }, y: { scale: 1, translate: 0 } };
+    const size = plotSvgSize(plotElement);
     for (const axis of ['x', 'y'] as const) {
       const info = axes[axis];
       if (!info) continue;
-      const live = ctrl.get(info.column) ?? info.natural;
-      // The domain the CURRENT svg was drawn with (it may predate `opts`).
-      const extent = domainExtent((plotElement as any).scale?.(axis)?.domain);
-      const frame = axisFrame(plotElement, axis);
+      // A map shows its viewport widened to the frame's aspect ratio, and the frame
+      // may have been resized since the viewport was set: compare what it shows,
+      // else the two axes would scale differently (a squeezed map).
+      const live = info.geo?.fit && size
+        ? info.geo.fit(size.width, size.height, axes.x && ctrl.get(axes.x.column), axes.y && ctrl.get(axes.y.column))
+        : ctrl.get(info.column) ?? (info.geo && size ? info.geo.home(size.width, size.height) : info.natural);
+      // The domain the CURRENT svg was drawn with (it may predate `opts`); a
+      // projected map has no scale domain and reports the range its frame shows.
+      const drawn = domainExtent((plotElement as any).scale?.(axis)?.domain);
+      const extent = drawn
+        ? { min: drawn[0], max: drawn[1] }
+        : (info.geo && size ? info.geo.drawn(size.width, size.height) : undefined);
+      const frame = axisFrame(plotElement, axis, opts);
       if (!live || !extent || !frame) continue;
       t[axis] = axisPreviewTransform(
         frame.r0 / frame.scale,
         frame.r1 / frame.scale,
-        { min: extent[0], max: extent[1] },
+        extent,
         live,
       );
     }

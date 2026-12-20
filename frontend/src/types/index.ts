@@ -103,11 +103,14 @@ export type {
   DataLabelMode,
   UserChartType,
   DensityParams,
+  MapChartParams,
+  MapRegionLevelSetting,
+  MapViewBounds,
   FieldOverrideState,
   QueryOptimizationSettings,
 } from './field';
 
-export { DEFAULT_DENSITY_PARAMS } from './field';
+export { DEFAULT_DENSITY_PARAMS, DEFAULT_MAP_PARAMS } from './field';
 
 // Visual encoding channel types
 export type {

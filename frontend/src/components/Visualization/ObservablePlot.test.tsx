@@ -85,3 +85,42 @@ describe('ObservablePlot while another element is fullscreen', () => {
     expect(mockPlotCalls).toEqual(['b']);
   });
 });
+
+describe('ObservablePlot frame-dependent options', () => {
+  afterEach(() => cleanup());
+
+  test('merges __forFrame(width, height) into the options it draws', async () => {
+    mockPlotCalls.length = 0;
+    const forFrame = jest.fn(() => ({ marker: 'framed' }));
+    await renderMeasured(<ObservablePlot options={{ ...optionsFor('base'), __forFrame: forFrame } as any} />);
+    expect(forFrame).toHaveBeenCalledWith(100, 80);
+    expect(mockPlotCalls).toEqual(['framed']);
+  });
+
+  test('draws again once __redrawWhen resolves, then stops', async () => {
+    mockPlotCalls.length = 0;
+    let resolveAssets!: () => void;
+    const assets = new Promise<void>((resolve) => { resolveAssets = resolve; });
+    let loaded = false;
+    const forFrame = () => (loaded ? { marker: 'with-assets' } : { marker: 'without-assets', __redrawWhen: assets });
+    await renderMeasured(<ObservablePlot options={{ ...optionsFor('base'), __forFrame: forFrame } as any} />);
+    expect(mockPlotCalls).toEqual(['without-assets']);
+
+    loaded = true;
+    await act(async () => resolveAssets());
+    expect(mockPlotCalls).toEqual(['without-assets', 'with-assets']);
+  });
+
+  test('does not redraw for the assets of a superseded draw', async () => {
+    mockPlotCalls.length = 0;
+    let resolveAssets!: () => void;
+    const assets = new Promise<void>((resolve) => { resolveAssets = resolve; });
+    const { unmount } = await renderMeasured(
+      <ObservablePlot options={{ ...optionsFor('base'), __forFrame: () => ({ marker: 'a', __redrawWhen: assets }) } as any} />,
+    );
+    unmount();
+    await act(async () => resolveAssets());
+    expect(mockPlotCalls).toEqual(['a']);
+  });
+});
+

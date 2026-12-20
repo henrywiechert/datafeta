@@ -36,9 +36,12 @@
     "react-router-dom": "^7.18.7",
     "react-scripts": "5.0.1",
     "react-window": "^2.5.5",
+    "topojson-client": "^3.1.0",
+    "topojson-server": "^3.0.1",
     "typescript": "^4.9.5",
     "uuid": "^14.0.3",
     "web-vitals": "^6.2.3",
+    "world-atlas": "^2.0.2",
     "zustand": "^5.1.0"
   },
   "scripts": {
@@ -50,6 +53,7 @@
     "eject": "react-scripts eject",
     "check:cycles": "npx --yes madge@7 --circular --extensions ts,tsx src",
     "generate:tokens": "node scripts/generate-tokens.js",
+    "generate:map-regions": "node scripts/generate-map-regions.js",
     "doc-snippets": "node scripts/doc-snippets/record.js",
     "lint": "eslint src --ext .js,.jsx,.ts,.tsx"
   },
@@ -131,5 +135,10 @@
       "^react-router/dom$": "<rootDir>/node_modules/react-router/dist/development/dom-export.js",
       "^react-router$": "<rootDir>/node_modules/react-router/dist/development/index.js"
     }
+  },
+  "devDependencies": {
+    "@types/topojson-client": "^3.1.5",
+    "@types/topojson-server": "^3.0.4",
+    "@types/topojson-specification": "^1.0.5"
   }
 }

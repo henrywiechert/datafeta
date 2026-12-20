@@ -312,6 +312,43 @@ describe('buildViewSpec.deriveGrain (registry dispatch)', () => {
     expect(heatmapSpec.grain).toBe('grouped');
   });
 
+  it('map: raw rows without a measure, grouped per bin with binned lon/lat and a count', () => {
+    const longitude = field('longitude', {
+      type: 'dimension',
+      flavour: 'continuous',
+      dataType: 'float',
+    });
+    const latitude = field('latitude', {
+      type: 'dimension',
+      flavour: 'continuous',
+      dataType: 'float',
+    });
+
+    const mapSpec = buildViewSpec({
+      xAxisFields: [longitude],
+      yAxisFields: [latitude],
+      colorField: null,
+      sizeField: null,
+      globalChartType: 'map',
+    });
+    expect(mapSpec.grain).toBe('rawRows');
+    expect(mapSpec.queryMode).toBe('raw');
+
+    // Binned virtual columns are discrete float dimensions.
+    const lonBin = field('longitude_bin', { dataType: 'float', is_virtual: true });
+    const latBin = field('latitude_bin', { dataType: 'float', is_virtual: true });
+    const rows = field('id', { type: 'measure', flavour: 'continuous', dataType: 'integer', aggregation: 'count' });
+    const binnedSpec = buildViewSpec({
+      xAxisFields: [lonBin],
+      yAxisFields: [latBin],
+      colorField: null,
+      sizeField: rows,
+      globalChartType: 'map',
+    });
+    expect(binnedSpec.grain).toBe('grouped');
+    expect(binnedSpec.queryMode).toBe('aggregated');
+  });
+
   describe('disabled axis fields', () => {
     it('excludes a disabled facet dimension from panes, query fields, and GROUP BY grain', () => {
       const country = field('country');

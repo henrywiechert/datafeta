@@ -1,0 +1,1 @@
+{"type":"Topology","arcs":[[[3763,0],[-3763,8922],[1312,1077],[8687,-2221],[-2441,-5387],[-3795,-2391]]],"transform":{"scale":[0.00000756915691569111,0.000004305430543054398],"translate":[-62.86734,17.881985]},"objects":{"BLM":{"type":"GeometryCollection","geometries":[{"arcs":[[0]],"type":"Polygon","properties":{"adm1_code":"BLM-5113"}}]}}}
