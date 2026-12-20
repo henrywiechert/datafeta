@@ -28,6 +28,7 @@ export const initialState: VisualizationState = {
   colorBias: 0,
   colorReversed: false,
   manualColor: DEFAULT_MANUAL_COLOR,
+  categoryColors: {},
   // Facet background encoding state
   facetBackgroundField: null,
   facetBackgroundScheme: 'tableau10',

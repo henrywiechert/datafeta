@@ -4,6 +4,9 @@ import { useVisualizationContext, useChannels, useLoadingState, useLoadingStore 
 import { useDataSource } from '../../../contexts/DataSourceContext';
 import { useBoundSheet } from '../../../hooks/useBoundSheet';
 import { useRenderingCoordinator } from '../../../hooks/useRenderingCoordinator';
+import { useColorValueDomain } from '../../../hooks/useColorValueDomain';
+import { useRecordUndoPoint } from '../../../hooks/useRecordUndoPoint';
+import { categoryValueKey } from '../../../observable-plot-generator/utils/categoryColors';
 import { useSheetCacheSave } from '../../../hooks/useSheetCacheCoordinator';
 import {
   useChartGeneration,
@@ -59,7 +62,17 @@ export function useChartPipeline(
   const { dataSource } = useDataSource();
   const { sheetId } = useBoundSheet();
   const renderingCoordinator = useRenderingCoordinator();
-  const channels = useChannels();
+  const sheetChannels = useChannels();
+  // All values of a discrete color field give each value a fixed palette slot.
+  const colorValueDomain = useColorValueDomain(sheetChannels.color.field);
+  const channels = useMemo(() => {
+    const categories = sheetChannels.color.categories;
+    if (!categories || !colorValueDomain) return sheetChannels;
+    return {
+      ...sheetChannels,
+      color: { ...sheetChannels.color, categories: { ...categories, allValues: colorValueDomain } },
+    };
+  }, [sheetChannels, colorValueDomain]);
   const loadingStore = useLoadingStore();
   // Global user setting: rows per page for the table-presentation pager.
   // Persisted in localStorage so the choice survives reloads / sheet switches.
@@ -348,6 +361,21 @@ export function useChartPipeline(
 
   useSeriesHighlight(containerRef, highlightedCategoryValues, colorColumnName, clearSeriesHighlight);
 
+  // -- Manual colors of color values (legend "Color…") -------------------------
+  const recordUndoPoint = useRecordUndoPoint();
+  const colorCategoriesKey = channels.color.categories?.fieldKey;
+  const handleCategoryColorChange = useCallback((values: any[], color: string | null) => {
+    if (!colorCategoriesKey || values.length === 0) return;
+    recordUndoPoint();
+    dispatch({
+      type: 'SET_CATEGORY_COLORS',
+      payload: {
+        fieldKey: colorCategoriesKey,
+        colors: Object.fromEntries(values.map((value) => [categoryValueKey(value), color])),
+      },
+    });
+  }, [colorCategoriesKey, recordUndoPoint, dispatch]);
+
   useEffect(() => {
     if (globalChartType !== 'heatmap' || showTableRows) {
       setHeatmapSizeToolbarState(null);
@@ -434,6 +462,7 @@ export function useChartPipeline(
       colorBias: channels.color.bias,
       colorReversed: channels.color.reversed,
       manualColor: channels.color.manual,
+      colorCategories: channels.color.categories,
       manualShape: channels.shape.manual,
       sizeRange: channels.size.range,
       manualSize: channels.size.manual,
@@ -558,6 +587,7 @@ export function useChartPipeline(
       showSizeLegend,
       sizeLegendGlyph,
       onColorFilterAction: handleLegendFilterAction,
+      onCategoryColorChange: handleCategoryColorChange,
       onShapeFilterAction: handleShapeLegendFilterAction,
       onLineStyleFilterAction: handleLineStyleLegendFilterAction,
       onSizeFilterAction: handleSizeLegendFilterAction,

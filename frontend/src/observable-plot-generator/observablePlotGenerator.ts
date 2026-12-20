@@ -301,6 +301,7 @@ function generatePlotCore(context: ChartGenerationContext, overrides?: ChartType
           bias: color.bias,
           reversed: color.reversed,
           manual: color.manual,
+          categories: color.categories,
         },
         size: { field: sizeField, range: sizeRange, manual: manualSize, scaleData: queryResult.rows },
         shape: { field: context.shapeField, manual: context.manualShape },

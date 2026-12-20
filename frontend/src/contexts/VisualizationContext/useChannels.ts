@@ -3,6 +3,9 @@ import { useMemo } from 'react';
 import { useVisualizationContext } from './useVisualizationContext';
 import { Channels } from '../../types/channels';
 import { isEffectiveLineChart, isEffectiveMapChart } from '../../utils/effectiveChartType';
+import { getResultColumnName } from '../../utils/fieldUtils';
+
+const NO_CATEGORY_COLORS: Record<string, string> = {};
 
 /**
  * Selector hook that assembles the grouped Channels object from the flat
@@ -22,6 +25,10 @@ export function useChannels(): Channels {
   const { state } = useVisualizationContext();
   const lineChart = isEffectiveLineChart(state);
   const mapChart = isEffectiveMapChart(state);
+  // Per-value colors only exist for a discrete color field.
+  const colorFieldKey = state.colorField && state.colorField.flavour !== 'continuous'
+    ? getResultColumnName(state.colorField)
+    : null;
 
   return useMemo<Channels>(() => ({
     color: {
@@ -30,6 +37,9 @@ export function useChannels(): Channels {
       bias: state.colorBias,
       reversed: state.colorReversed ?? false,
       manual: state.manualColor,
+      categories: colorFieldKey
+        ? { fieldKey: colorFieldKey, manual: state.categoryColors?.[colorFieldKey] ?? NO_CATEGORY_COLORS, allValues: null }
+        : undefined,
     },
     size: {
       field: state.sizeField,
@@ -73,6 +83,7 @@ export function useChannels(): Channels {
     },
   }), [
     state.colorField, state.colorScheme, state.colorBias, state.colorReversed, state.manualColor,
+    colorFieldKey, state.categoryColors,
     state.sizeField, state.sizeRange, state.manualSize, state.bandThicknessScale,
     state.shapeField, state.manualShape,
     lineChart, state.lineStyleField, state.manualLineStyle,

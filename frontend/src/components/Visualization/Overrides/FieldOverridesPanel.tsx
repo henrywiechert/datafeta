@@ -20,6 +20,7 @@ import {
 import { DEFAULT_CATEGORICAL_SCHEME, DEFAULT_SEQUENTIAL_SCHEME, categoricalSchemes } from '../../../config/colorSchemes';
 import { useFieldOverrides } from './useFieldOverrides';
 import ColorFieldControl from './ColorFieldControl';
+import CategoryColorsDialog from '../Color/CategoryColorsDialog';
 import BackgroundFieldControl from './BackgroundFieldControl';
 import SizeFieldControl from './SizeFieldControl';
 import ShapeFieldControl from './ShapeFieldControl';
@@ -116,6 +117,7 @@ const FieldOverridesPanel: React.FC = () => {
   const { dataSource } = useDataSource();
   const recordUndoPoint = useRecordUndoPoint();
   const shelfActions = useShelfActions();
+  const [valueColorsOpen, setValueColorsOpen] = useState(false);
 
   // Get availableFields from DataSourceContext (session-scoped)
   const { availableFields } = dataSource;
@@ -516,6 +518,7 @@ const FieldOverridesPanel: React.FC = () => {
               { clearOverrides: clearColorOverridesForAllFields },
             );
           }}
+          onEditValueColors={() => setValueColorsOpen(true)}
           trailing={showSeriesLabels ? (
             <SeriesLabelControl
               value={lineSeriesLabels}
@@ -525,6 +528,9 @@ const FieldOverridesPanel: React.FC = () => {
             />
           ) : undefined}
         />
+        {valueColorsOpen && (
+          <CategoryColorsDialog open onClose={() => setValueColorsOpen(false)} />
+        )}
 
         {showLineColorMode && (
           <LineColorModeControl

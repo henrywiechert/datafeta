@@ -1,5 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { Field, FilterConfig, FieldOverrideState, MeasureGroup, UserChartType, DistributionVariant, LineVariant, LineColorMode, LineSeriesLabelMode } from '../types';
+import { CategoryColors, Field, FilterConfig, FieldOverrideState, MeasureGroup, UserChartType, DistributionVariant, LineVariant, LineColorMode, LineSeriesLabelMode } from '../types';
 import { EncodingFieldKey, EncodingFields, listEncodingFieldEntries, pickEncodingFields } from './encodingFields';
 
 export interface QueryAffectingConfig extends EncodingFields {
@@ -16,6 +16,8 @@ export interface ChartAffectingConfig extends QueryAffectingConfig {
   colorBias?: number;
   colorReversed?: boolean;
   manualColor?: string;
+  /** Per-value colors of the color field (manual colors and the full value list). */
+  colorCategories?: CategoryColors;
   manualShape?: string;
   sizeRange?: [number, number];
   manualSize?: number;
@@ -60,6 +62,7 @@ export function createChartAffectingConfig(config: ChartAffectingConfig): ChartA
     colorBias: config.colorBias,
     colorReversed: config.colorReversed,
     manualColor: config.manualColor,
+    colorCategories: config.colorCategories,
     manualShape: config.manualShape,
     sizeRange: config.sizeRange,
     manualSize: config.manualSize,

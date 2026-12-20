@@ -25,6 +25,7 @@ export const PERSISTED_STATE_KEYS = [
   'colorBias',
   'colorReversed',
   'manualColor',
+  'categoryColors',
   'sizeField',
   'sizeRange',
   'manualSize',

@@ -64,7 +64,9 @@ export function computeSharedDomainsFromContext(
     color.bias,
     color.reversed,
     context.measureValuesSourceFields,
-    context.fieldOverrides
+    context.fieldOverrides,
+    undefined,
+    color.categories
   );
 
   // Merge with any overrides from context
@@ -190,6 +192,7 @@ export function buildCartesianPlotsConfig(
         bias: color.bias,
         reversed: color.reversed,
         manual: manualColorOverride ?? color.manual,
+        categories: color.categories,
       },
       size: {
         field: context.sizeField,

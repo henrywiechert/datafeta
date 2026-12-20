@@ -17,6 +17,22 @@ export interface ColorChannel {
   bias: number;
   reversed: boolean;
   manual: string;
+  /** Per-value colors of a discrete color field; see categoryColors.ts. */
+  categories?: CategoryColors;
+}
+
+/** Colors for the values of one discrete color field. */
+export interface CategoryColors {
+  /** Result column of the field these apply to; any other field ignores them. */
+  fieldKey: string;
+  /** Manual colors by value key (`categoryValueKey`). */
+  manual: Record<string, string>;
+  /**
+   * All values of the field, sorted; a value's position is its palette slot.
+   * 'too-many': the field has too many values to list; a hash of each value is its slot.
+   * Null while unknown: the slots are the positions among the visible values.
+   */
+  allValues: any[] | 'too-many' | null;
 }
 
 export interface SizeChannel {

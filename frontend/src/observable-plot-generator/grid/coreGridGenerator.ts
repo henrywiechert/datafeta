@@ -83,7 +83,7 @@ export function generateCartesianPlots(config: CartesianPlotsConfig): CartesianP
   // Use provided color scale if available (from faceting), otherwise compute from local data
   let sharedColorScale = sharedDomains.colorScale !== undefined
     ? sharedDomains.colorScale
-    : (colorField ? deriveColorScaleInfo(data, resolveContextColorChannel({ colorField, colorScheme, colorBias, colorReversed })) : null);
+    : (colorField ? deriveColorScaleInfo(data, resolveContextColorChannel({ colorField, colorScheme, colorBias, colorReversed, colorCategories: encoding?.color?.categories })) : null);
   
   // Apply per-measure color overrides if color field is MeasureNames
   sharedColorScale = applyMeasureNameColorOverrides(
@@ -224,6 +224,7 @@ export function generateCartesianPlots(config: CartesianPlotsConfig): CartesianP
           bias: cellColorBias ?? 0,
           reversed: cellColorReversed ?? false,
           manual: cellManualColor ?? '',
+          categories: encoding?.color?.categories,
         };
 
         // Standard single-mark rendering

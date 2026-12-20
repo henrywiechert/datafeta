@@ -126,6 +126,7 @@ export const useChartGeneration = ({
     bias: colorBias = 0,
     reversed: colorReversed = false,
     manual: manualColor,
+    categories: colorCategories,
   } = channels.color;
   const { field: sizeField, range: sizeRange, manual: manualSize, bandThicknessScale } = channels.size;
   const { field: shapeField, manual: manualShape } = channels.shape;
@@ -308,6 +309,7 @@ export const useChartGeneration = ({
           bias: colorBias,
           reversed: colorReversed,
           manual: manualColor,
+          categories: colorCategories,
         },
         sizeField: sizeField || undefined,
         sizeRange,
@@ -446,6 +448,7 @@ export const useChartGeneration = ({
     colorBias,
     colorReversed,
     manualColor,
+    colorCategories,
     sizeField,
     sizeRange,
     manualSize,

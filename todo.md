@@ -154,7 +154,10 @@ Actual result: Horizontal line chart. Fields are flipped on the axes. Cont. meas
 ## [DONE] Category reorder by drag/drop
 - Reorder for bar charts present in pop up on axis. - in measure menu on Axes
 
-## [] Manual Color assigmnets for discrete colors
+## [DONE] Manual Color assigmnets for discrete colors
+- per sheet, per field: legend right-click "Color…", or "Edit colors…" in the Color scheme popover
+- automatic colors stay stable under filters (slot = position among all values of the field,
+  up to 1000 values; above that a hash of the value); visible values that share a slot are moved apart
 
 ## [DONE] Arrow columnar storage
 

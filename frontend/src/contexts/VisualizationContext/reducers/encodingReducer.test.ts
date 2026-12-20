@@ -146,3 +146,35 @@ describe('encodingReducer map region fill', () => {
     expect(next).toMatchObject({ regionFillScheme: 'greens', regionFillReversed: true, regionFillBias: 0 });
   });
 });
+
+describe('encodingReducer category colors', () => {
+  it('sets and clears manual colors of one field', () => {
+    const set = encodingReducer(initialState, {
+      type: 'SET_CATEGORY_COLORS',
+      payload: { fieldKey: 'region', colors: { North: '#111111', South: '#222222' } },
+    })!;
+    expect(set.categoryColors).toEqual({ region: { North: '#111111', South: '#222222' } });
+
+    const cleared = encodingReducer(set, {
+      type: 'SET_CATEGORY_COLORS',
+      payload: { fieldKey: 'region', colors: { North: null } },
+    })!;
+    expect(cleared.categoryColors).toEqual({ region: { South: '#222222' } });
+  });
+
+  it('drops a field whose last manual color is cleared', () => {
+    const state = { ...initialState, categoryColors: { region: { North: '#111111' }, kind: { a: '#333333' } } };
+    const next = encodingReducer(state, {
+      type: 'SET_CATEGORY_COLORS',
+      payload: { fieldKey: 'region', colors: { North: null } },
+    })!;
+    expect(next.categoryColors).toEqual({ kind: { a: '#333333' } });
+  });
+
+  it('resets all manual colors of one field only', () => {
+    const state = { ...initialState, categoryColors: { region: { North: '#111111' }, kind: { a: '#333333' } } };
+    const next = encodingReducer(state, { type: 'RESET_CATEGORY_COLORS', payload: { fieldKey: 'region' } })!;
+    expect(next.categoryColors).toEqual({ kind: { a: '#333333' } });
+    expect(encodingReducer(next, { type: 'RESET_CATEGORY_COLORS', payload: { fieldKey: 'region' } })).toBe(next);
+  });
+});

@@ -162,6 +162,11 @@ export function computeChartConfigHash(config: ChartAffectingConfig): string {
     String(config.colorBias ?? 0),
     String(config.colorReversed ?? false),
     String(config.manualColor || ''),
+    JSON.stringify(config.colorCategories?.manual ?? {}),
+    (() => {
+      const allValues = config.colorCategories?.allValues;
+      return Array.isArray(allValues) ? String(allValues.length) : String(allValues ?? -1);
+    })(),
     String(config.manualShape || ''),
     JSON.stringify(config.sizeRange || []),
     String(config.manualSize ?? 0),

@@ -25,6 +25,8 @@ export interface ChartLegendsProps {
   /** How the chart draws size; null when it does not size individual marks. */
   sizeLegendGlyph: SizeLegendGlyph | null;
   onColorFilterAction: LegendFilterHandler;
+  /** Give values of the color field a manual color, or null: back to automatic. */
+  onCategoryColorChange?: (values: any[], color: string | null) => void;
   onShapeFilterAction: LegendFilterHandler;
   onLineStyleFilterAction: LegendFilterHandler;
   onSizeFilterAction: LegendFilterHandler;
@@ -50,6 +52,7 @@ const ChartLegends: React.FC<ChartLegendsProps> = ({
   showSizeLegend,
   sizeLegendGlyph,
   onColorFilterAction,
+  onCategoryColorChange,
   onShapeFilterAction,
   onLineStyleFilterAction,
   onSizeFilterAction,
@@ -64,6 +67,8 @@ const ChartLegends: React.FC<ChartLegendsProps> = ({
         colorScheme={channels.color.scheme}
         colorBias={channels.color.bias}
         colorReversed={channels.color.reversed}
+        categories={channels.color.categories}
+        onCategoryColorChange={channels.color.categories ? onCategoryColorChange : undefined}
         onFilterAction={
           channels.color.field?.flavour === 'discrete' ? onColorFilterAction : undefined
         }

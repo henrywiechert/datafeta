@@ -39,7 +39,8 @@ export function buildFacetDomainContext(
     color.reversed,
     context.measureValuesSourceFields,
     context.fieldOverrides,
-    stacked
+    stacked,
+    color.categories
   );
 
   const perColumnSharedDomains = independentDomains?.x

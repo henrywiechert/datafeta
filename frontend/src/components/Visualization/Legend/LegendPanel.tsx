@@ -1,10 +1,12 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Box, Tooltip, Typography } from '@mui/material';
-import { Field, QueryResult } from '../../../types';
+import { CategoryColors, Field, QueryResult } from '../../../types';
 import { getFieldDisplayName, normalizeTimelineData } from '../../../utils/fieldUtils';
 import { deriveColorScaleInfo } from '../../../observable-plot-generator/utils/colorSchemeUtils';
-import { DEFAULT_CATEGORICAL_SCHEME } from '../../../config/colorSchemes';
+import { categoryValueKey } from '../../../observable-plot-generator/utils/categoryColors';
+import { DEFAULT_CATEGORICAL_SCHEME, PREDEFINED_COLORS, getSchemeById } from '../../../config/colorSchemes';
+import CategoryColorPicker from '../Color/CategoryColorPicker';
 import ContextMenu from '../ContextMenu';
 import menuStyles from '../ContextMenu.module.css';
 import styles from './LegendPanel.module.css';
@@ -18,6 +20,13 @@ interface LegendPanelProps {
   colorScheme?: string;
   colorBias?: number;
   colorReversed?: boolean;
+  /** Per-value colors of the color field, so the swatches match the chart. */
+  categories?: CategoryColors;
+  /**
+   * When provided, the context menu offers "Color…" to give the selected
+   * values a manual color (or `null`: back to automatic).
+   */
+  onCategoryColorChange?: (values: any[], color: string | null) => void;
   /**
    * When provided the discrete legend items become interactive:
    *  - Left-click selects / Ctrl+click multi-selects.
@@ -51,6 +60,8 @@ const LegendPanel: React.FC<LegendPanelProps> = ({
   colorScheme = DEFAULT_CATEGORICAL_SCHEME,
   colorBias = 0,
   colorReversed = false,
+  categories,
+  onCategoryColorChange,
   onFilterAction,
   onHighlightChange,
   clearSelectionRef,
@@ -65,8 +76,10 @@ const LegendPanel: React.FC<LegendPanelProps> = ({
     if (!colorField || !legendRows) {
       return null;
     }
-    return deriveColorScaleInfo(legendRows, { field: colorField, scheme: colorScheme, bias: colorBias, reversed: colorReversed, manual: '' });
-  }, [colorField, colorScheme, colorBias, colorReversed, legendRows]);
+    return deriveColorScaleInfo(legendRows, {
+      field: colorField, scheme: colorScheme, bias: colorBias, reversed: colorReversed, manual: '', categories,
+    });
+  }, [colorField, colorScheme, colorBias, colorReversed, categories, legendRows]);
 
   const formatValue = (value: any): string => {
     if (value === null || value === undefined) return 'NULL';
@@ -117,6 +130,7 @@ const LegendPanel: React.FC<LegendPanelProps> = ({
 
   const [selectedIndices, setSelectedIndices] = useState<Set<number>>(new Set());
   const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
+  const [pickerPosition, setPickerPosition] = useState<{ top: number; left: number } | null>(null);
 
   /** Standard multi-select: click = single select, Ctrl/Cmd+click = toggle. */
   const handleItemClick = useCallback((e: React.MouseEvent, index: number) => {
@@ -181,6 +195,27 @@ const LegendPanel: React.FC<LegendPanelProps> = ({
     setMenuPosition(null);
     setSelectedIndices(new Set());
   }, [onFilterAction, selectedValues, domainValues]);
+
+  const handleOpenColorPicker = useCallback(() => {
+    if (!menuPosition) return;
+    setPickerPosition({ top: menuPosition.y, left: menuPosition.x });
+    setMenuPosition(null);
+  }, [menuPosition]);
+
+  const handlePickColor = useCallback((color: string | null) => {
+    onCategoryColorChange?.(selectedValues, color);
+    setSelectedIndices(new Set());
+  }, [onCategoryColorChange, selectedValues]);
+
+  const schemePalette = useMemo(
+    () => getSchemeById(colorScheme || DEFAULT_CATEGORICAL_SCHEME)?.colors ?? PREDEFINED_COLORS,
+    [colorScheme],
+  );
+  const selectedColors = Array.from(selectedIndices).map((i) => discreteItems[i]?.color);
+  const pickerValue = selectedColors.length > 0 && selectedColors.every((c) => c === selectedColors[0])
+    ? selectedColors[0]
+    : undefined;
+  const selectionHasManual = selectedValues.some((v) => Boolean(categories?.manual[categoryValueKey(v)]));
 
   // ── Highlight change notification ─────────────────────────────────────
   useEffect(() => {
@@ -266,7 +301,27 @@ const LegendPanel: React.FC<LegendPanelProps> = ({
           <div className={menuStyles.menuItem} onClick={handleExclude}>
             Exclude
           </div>
+          {onCategoryColorChange && (
+            <>
+              <div className={menuStyles.separator} />
+              <div className={menuStyles.menuItem} onClick={handleOpenColorPicker}>
+                Color…
+              </div>
+            </>
+          )}
         </ContextMenu>
+      )}
+
+      {onCategoryColorChange && (
+        <CategoryColorPicker
+          open={pickerPosition !== null && selectedIndices.size > 0}
+          anchorPosition={pickerPosition ?? undefined}
+          palette={schemePalette}
+          value={pickerValue}
+          hasManual={selectionHasManual}
+          onPick={handlePickColor}
+          onClose={() => setPickerPosition(null)}
+        />
       )}
     </Box>
   );

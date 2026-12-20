@@ -88,6 +88,7 @@ export interface VisualizationStateSnapshot {
   colorBias: number;
   colorReversed?: boolean;
   manualColor?: string;
+  categoryColors?: Record<string, Record<string, string>>;
   sizeField: Field | null;
   sizeRange: [number, number];
   manualSize: number;

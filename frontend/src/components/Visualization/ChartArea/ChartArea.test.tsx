@@ -73,6 +73,14 @@ jest.mock('../../../hooks/useRenderingCoordinator', () => ({
   useRenderingCoordinator: jest.fn(),
 }));
 
+jest.mock('../../../hooks/useColorValueDomain', () => ({
+  useColorValueDomain: () => null,
+}));
+
+jest.mock('../../../hooks/useRecordUndoPoint', () => ({
+  useRecordUndoPoint: () => jest.fn(),
+}));
+
 jest.mock('../../../hooks/useSheetCacheCoordinator', () => ({
   useSheetCacheSave: jest.fn(),
 }));

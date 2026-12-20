@@ -115,6 +115,7 @@ export { DEFAULT_DENSITY_PARAMS, DEFAULT_MAP_PARAMS } from './field';
 // Visual encoding channel types
 export type {
   ColorChannel,
+  CategoryColors,
   SizeChannel,
   ShapeChannel,
   LineStyleChannel,

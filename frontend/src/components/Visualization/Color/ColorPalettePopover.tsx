@@ -41,6 +41,9 @@ interface ColorPalettePopoverProps {
   /** Manual color picker (used when fieldFlavour === null) */
   manualColor?: string;
   onManualColorChange?: (color: string) => void;
+
+  /** Opens the per-value color editor (only offered for discrete fields). */
+  onEditValueColors?: () => void;
 }
 
 const ColorPalettePopover: React.FC<ColorPalettePopoverProps> = ({
@@ -53,6 +56,7 @@ const ColorPalettePopover: React.FC<ColorPalettePopoverProps> = ({
   onReverseChange,
   manualColor,
   onManualColorChange,
+  onEditValueColors,
 }) => {
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const open = Boolean(anchorEl);
@@ -225,6 +229,21 @@ const ColorPalettePopover: React.FC<ColorPalettePopoverProps> = ({
                 ))}
               </Box>
             ))}
+
+            {fieldFlavour === 'discrete' && onEditValueColors && (
+              <>
+                <Divider sx={{ my: 0.5 }} />
+                <MenuItem
+                  onClick={() => {
+                    handleClose();
+                    onEditValueColors();
+                  }}
+                  sx={{ py: 0.5, px: 1, fontSize: 12, fontWeight: 500, color: T.textInk }}
+                >
+                  Edit colors…
+                </MenuItem>
+              </>
+            )}
 
             {/* Gradient controls (only for continuous) */}
             {fieldFlavour === 'continuous' && onReverseChange && (

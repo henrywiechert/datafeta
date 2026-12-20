@@ -20,6 +20,8 @@ interface ColorFieldControlProps {
   onColorChange: (color: string) => void;
   onBiasChange: (bias: number) => void;
   onReverseChange: (reversed: boolean) => void;
+  /** Opens the per-value color editor; offered for a discrete field when given. */
+  onEditValueColors?: () => void;
   /** Optional control on the right of the color row (e.g. series labels). */
   trailing?: React.ReactNode;
   /** The zone this shelf is (default Color); another colour shelf, such as the map's region fill, reuses it. */
@@ -40,6 +42,7 @@ const ColorFieldControl: React.FC<ColorFieldControlProps> = ({
   onColorChange,
   onBiasChange,
   onReverseChange,
+  onEditValueColors,
   trailing,
   zoneSource = 'COLOR_ZONE',
   emptyMessage = 'Color',
@@ -77,6 +80,7 @@ const ColorFieldControl: React.FC<ColorFieldControlProps> = ({
           onReverseChange={onReverseChange}
           manualColor={manualColor}
           onManualColorChange={onColorChange}
+          onEditValueColors={onEditValueColors}
         />
 
         <Box sx={{ minWidth: 0 }}>

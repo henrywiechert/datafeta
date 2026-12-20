@@ -1,5 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { Field, FieldOverrideState } from '../../types';
+import { CategoryColors, Field, FieldOverrideState } from '../../types';
 import { SharedDomains } from '../types';
 import { computeSharedMeasureDomains } from '../domains/measureDomains';
 import { computeSharedNumericDomains, computeSharedCategoricalDomains } from '../domains/numericDomains';
@@ -28,7 +28,8 @@ export function computeSharedDomainsForFaceting(
   colorReversed?: boolean,
   measureValuesSourceFields?: Field[],
   fieldOverrides?: Record<string, FieldOverrideState>,
-  stacked?: boolean
+  stacked?: boolean,
+  colorCategories?: CategoryColors
 ): SharedDomains {
   // Compute shared measure domains
   const allMeasures = [...xFields, ...yFields].filter((f: any) => f.type === 'measure' && f.flavour === 'continuous');
@@ -57,7 +58,7 @@ export function computeSharedDomainsForFaceting(
     : {};
 
   // Compute shared color domain
-  let colorScale = colorField ? deriveColorScaleInfo(data, resolveContextColorChannel({ colorField, colorScheme: colorSchemeId, colorBias, colorReversed })) : null;
+  let colorScale = colorField ? deriveColorScaleInfo(data, resolveContextColorChannel({ colorField, colorScheme: colorSchemeId, colorBias, colorReversed, colorCategories })) : null;
   
   // Apply per-measure color overrides if color field is MeasureNames and we have source fields
   colorScale = applyMeasureNameColorOverrides(

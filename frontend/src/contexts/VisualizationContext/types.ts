@@ -114,6 +114,8 @@ export interface VisualizationState {
   colorBias: number;
   colorReversed: boolean;
   manualColor: string;
+  /** Manual colors of discrete color values: result column -> value key -> color. */
+  categoryColors: Record<string, Record<string, string>>;
   // Facet background encoding state
   facetBackgroundField: Field | null;
   facetBackgroundScheme: string;
@@ -259,6 +261,9 @@ export type VisualizationAction =
   | { type: 'SET_COLOR_BIAS'; payload: number }
   | { type: 'SET_COLOR_REVERSED'; payload: boolean }
   | { type: 'SET_MANUAL_COLOR'; payload: string }
+  /** Set (color) or clear (null) the manual colors of values of one color field. */
+  | { type: 'SET_CATEGORY_COLORS'; payload: { fieldKey: string; colors: Record<string, string | null> } }
+  | { type: 'RESET_CATEGORY_COLORS'; payload: { fieldKey: string } }
   | { type: 'REMOVE_COLOR_FIELD' }
   // Facet background encoding actions
   | { type: 'SET_FACET_BACKGROUND_FIELD'; payload: Field | null }

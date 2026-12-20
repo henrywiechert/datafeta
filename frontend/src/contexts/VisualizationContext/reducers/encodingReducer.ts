@@ -37,6 +37,24 @@ export function encodingReducer(state: VisualizationState, action: Visualization
       return { ...state, colorReversed: action.payload };
     case 'SET_MANUAL_COLOR':
       return { ...state, manualColor: action.payload };
+    case 'SET_CATEGORY_COLORS': {
+      const { fieldKey, colors } = action.payload;
+      const next = { ...(state.categoryColors[fieldKey] ?? {}) };
+      for (const [valueKey, color] of Object.entries(colors)) {
+        if (color) next[valueKey] = color;
+        else delete next[valueKey];
+      }
+      const { [fieldKey]: _previous, ...others } = state.categoryColors;
+      return {
+        ...state,
+        categoryColors: Object.keys(next).length > 0 ? { ...others, [fieldKey]: next } : others,
+      };
+    }
+    case 'RESET_CATEGORY_COLORS': {
+      if (!state.categoryColors[action.payload.fieldKey]) return state;
+      const { [action.payload.fieldKey]: _removed, ...others } = state.categoryColors;
+      return { ...state, categoryColors: others };
+    }
     case 'REMOVE_COLOR_FIELD': {
       if (!state.colorField) return state;
       return { ...state, colorField: null, queryVersion: state.queryVersion + 1 };
