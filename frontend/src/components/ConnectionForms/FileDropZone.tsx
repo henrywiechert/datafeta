@@ -7,6 +7,7 @@
 
 import React, { ChangeEvent, DragEvent, ReactNode, useRef, useState } from 'react';
 import styles from '../../pages/DataSourceSelectionPage.module.css';
+import { matchesAccept } from '../../utils/uploadFileTypes';
 
 interface FileDropZoneProps {
   label: ReactNode;
@@ -16,11 +17,6 @@ interface FileDropZoneProps {
   disabled: boolean;
   onFiles: (files: File[] | null) => void;
   children?: ReactNode;
-}
-
-function matchesAccept(file: File, accept: string): boolean {
-  const name = file.name.toLowerCase();
-  return accept.split(',').some((ext) => name.endsWith(ext.trim().toLowerCase()));
 }
 
 export function FileDropZone({

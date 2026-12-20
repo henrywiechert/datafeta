@@ -20,6 +20,12 @@ export function dataFileAccept(formats: FileFormatInfo[]): string {
   return [...extensions, ...COMPRESSION_EXTENSIONS].join(',');
 }
 
+/** Whether `file` matches an `<input accept>` extension list (browsers do not enforce `accept` for drops). */
+export function matchesAccept(file: File, accept: string): boolean {
+  const name = file.name.toLowerCase();
+  return accept.split(',').some((ext) => name.endsWith(ext.trim().toLowerCase()));
+}
+
 /** Human list of the format labels, e.g. "CSV, Parquet, JSON or Excel". */
 export function formatLabelList(formats: FileFormatInfo[], conjunction = 'or'): string {
   const labels = formats.map((format) => format.label);

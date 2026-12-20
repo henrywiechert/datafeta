@@ -1,6 +1,6 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ConnectionRestoreDialog from './ConnectionRestoreDialog';
 import { apiService } from '../apiService';
@@ -196,5 +196,45 @@ describe('ConnectionRestoreDialog — InfluxDB', () => {
 
       expect(timeRangeSelect()).toHaveTextContent('All time');
     });
+  });
+});
+
+describe('ConnectionRestoreDialog — file drop', () => {
+  const csvMetadata: SavedConnectionMetadata = { type: 'csv', csv_delimiter: ',', csv_has_header: true };
+  // Test file formats are empty, so only compression wrappers are accepted.
+  const drop = (...files: File[]) =>
+    fireEvent.drop(screen.getByTestId('file-drop-target'), { dataTransfer: { files } });
+
+  beforeEach(() => jest.clearAllMocks());
+
+  it('shows dropped files as selected and passes them to onConnect', async () => {
+    const { onConnect } = setup(csvMetadata);
+    const connect = screen.getByRole('button', { name: 'Connect' });
+    expect(connect).toBeDisabled();
+
+    const zip = new File(['x'], 'US_Accidents_March23.csv.zip');
+    drop(zip);
+
+    expect(screen.getByText('Selected: US_Accidents_March23.csv.zip')).toBeInTheDocument();
+    await userEvent.click(connect);
+    expect(onConnect.mock.calls[0][1]).toEqual([zip]);
+  });
+
+  it('rejects dropped files of an unsupported type', () => {
+    setup(csvMetadata);
+
+    drop(new File(['x'], 'notes.txt'));
+
+    expect(screen.getByText('Unsupported file type.')).toBeInTheDocument();
+    expect(screen.getByText('Select Data Files')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Connect' })).toBeDisabled();
+  });
+
+  it('accepts only one file for a SQLite database', () => {
+    setup({ type: 'sqlite' } as SavedConnectionMetadata);
+
+    drop(new File(['x'], 'a.db'), new File(['x'], 'b.db'));
+
+    expect(screen.getByText('Selected: a.db')).toBeInTheDocument();
   });
 });

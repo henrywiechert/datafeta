@@ -27,7 +27,7 @@ import {
   influxServerRequest,
   validateInfluxTimeRange,
 } from './ConnectionForms/influxdbForm';
-import { dataFileAccept, SQLITE_FILE_ACCEPT } from '../utils/uploadFileTypes';
+import { dataFileAccept, matchesAccept, SQLITE_FILE_ACCEPT } from '../utils/uploadFileTypes';
 import { useFileFormats } from '../contexts/AppConfigContext';
 
 /**
@@ -63,6 +63,80 @@ export interface InfluxDbOverrides {
 export interface ConnectionRestoreOptions {
   swapSameSchema?: boolean;
   influxDb?: InfluxDbOverrides;
+}
+
+// The label text sits in its own <span>: browser page translation replaces bare
+// text nodes, after which React keeps updating the detached one and the label
+// goes stale. A single-text-child element is updated through textContent instead.
+// File names are shown as the button label: keep their case and let long names
+// without break points wrap instead of overflowing the (clipped) dialog.
+const SELECTED_FILE_BUTTON_SX = {
+  textTransform: 'none',
+  overflowWrap: 'anywhere',
+  minWidth: 0,
+  textAlign: 'center',
+} as const;
+
+/** Wraps a file button so files can also be dropped on it (filtered by `accept`, as drops bypass the input's). */
+function FileDropTarget({
+  accept,
+  multiple = false,
+  disabled,
+  onFiles,
+  children,
+}: {
+  accept: string;
+  multiple?: boolean;
+  disabled: boolean;
+  onFiles: (files: File[]) => void;
+  children: React.ReactNode;
+}) {
+  const [isDragOver, setIsDragOver] = useState(false);
+  const [rejected, setRejected] = useState(false);
+
+  const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setIsDragOver(false);
+    if (disabled) return;
+    const dropped = Array.from(event.dataTransfer.files);
+    const accepted = dropped.filter((file) => matchesAccept(file, accept));
+    const files = multiple ? accepted : accepted.slice(0, 1);
+    setRejected(dropped.length > 0 && files.length === 0);
+    if (files.length > 0) onFiles(files);
+  };
+
+  return (
+    <Box
+      data-testid="file-drop-target"
+      onDragOver={(event: React.DragEvent<HTMLDivElement>) => {
+        if (disabled) return;
+        event.preventDefault(); // required to allow a drop
+        setIsDragOver(true);
+      }}
+      onDragLeave={(event: React.DragEvent<HTMLDivElement>) => {
+        // Moving over a child element also fires leave on the wrapper.
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsDragOver(false);
+      }}
+      onDrop={handleDrop}
+      sx={{
+        borderRadius: 1,
+        outline: '2px dashed',
+        outlineOffset: 2,
+        outlineColor: isDragOver ? 'primary.main' : 'transparent',
+        bgcolor: isDragOver ? 'action.hover' : undefined,
+      }}
+    >
+      {children}
+      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5, textAlign: 'center' }}>
+        or drag and drop {multiple ? 'files' : 'a file'} here
+      </Typography>
+      {rejected && (
+        <Typography variant="caption" color="error" sx={{ display: 'block', textAlign: 'center' }}>
+          Unsupported file type.
+        </Typography>
+      )}
+    </Box>
+  );
 }
 
 interface ConnectionRestoreDialogProps {
@@ -556,21 +630,29 @@ export default function ConnectionRestoreDialog({
                 )}
               </Box>
 
-              <Button
-                variant="outlined"
-                component="label"
-                fullWidth
+              <FileDropTarget
+                accept={dataFileAccept(fileFormats)}
+                multiple
                 disabled={isConnecting}
+                onFiles={setFiles}
               >
-                {files.length > 0 ? `Selected: ${files.map((f) => f.name).join(', ')}` : 'Select Data Files'}
-                <input
-                  type="file"
-                  accept={dataFileAccept(fileFormats)}
-                  multiple
-                  hidden
-                  onChange={handleFileChange}
-                />
-              </Button>
+                <Button
+                  variant="outlined"
+                  component="label"
+                  fullWidth
+                  disabled={isConnecting}
+                  sx={SELECTED_FILE_BUTTON_SX}
+                >
+                  <span>{files.length > 0 ? `Selected: ${files.map((f) => f.name).join(', ')}` : 'Select Data Files'}</span>
+                  <input
+                    type="file"
+                    accept={dataFileAccept(fileFormats)}
+                    multiple
+                    hidden
+                    onChange={handleFileChange}
+                  />
+                </Button>
+              </FileDropTarget>
 
               <FormControlLabel
                 sx={{ mt: 1.5, alignItems: 'flex-start' }}
@@ -603,21 +685,24 @@ export default function ConnectionRestoreDialog({
                 Table and column names must match.
               </Typography>
 
-              <Button
-                variant="outlined"
-                component="label"
-                fullWidth
-                disabled={isConnecting}
-                color={files.length > 0 ? 'success' : 'primary'}
-              >
-                {files.length > 0 ? `Selected: ${files[0].name}` : 'Select Database File (.sqlite/.sqlite3/.db)'}
-                <input
-                  type="file"
-                  accept={SQLITE_FILE_ACCEPT}
-                  hidden
-                  onChange={handleFileChange}
-                />
-              </Button>
+              <FileDropTarget accept={SQLITE_FILE_ACCEPT} disabled={isConnecting} onFiles={setFiles}>
+                <Button
+                  variant="outlined"
+                  component="label"
+                  fullWidth
+                  disabled={isConnecting}
+                  color={files.length > 0 ? 'success' : 'primary'}
+                  sx={SELECTED_FILE_BUTTON_SX}
+                >
+                  <span>{files.length > 0 ? `Selected: ${files[0].name}` : 'Select Database File (.sqlite/.sqlite3/.db)'}</span>
+                  <input
+                    type="file"
+                    accept={SQLITE_FILE_ACCEPT}
+                    hidden
+                    onChange={handleFileChange}
+                  />
+                </Button>
+              </FileDropTarget>
             </>
           )}
 
