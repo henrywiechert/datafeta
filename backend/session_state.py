@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 from backend.models.data_source import ConnectionDetails
+from backend.utils.load_progress import LoadProgress
 
 if TYPE_CHECKING:
     from backend.connectors.base import BaseConnector
@@ -46,6 +47,9 @@ class ConnectionStateManager:
         # the connection state: clear_state() keeps them because a connect
         # clears the previous connection before consuming them.
         self.staged_uploads: Dict[str, StagedUpload] = {}
+        # What a running stage/connect/add-files request is loading; read without
+        # the lock by GET /connect/progress (add-files holds the lock throughout).
+        self.load_progress: Optional[LoadProgress] = None
         # Per-session async lock to serialize connect/disconnect.
         self._lock: Optional[asyncio.Lock] = None
         # Track when this session was created and last accessed.

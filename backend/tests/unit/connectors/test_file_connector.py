@@ -8,7 +8,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from backend.connectors.file_connector import FileConnector, FileInfo
-from backend.connectors.file_handlers import CsvFileHandler, ParquetFileHandler
+from backend.connectors.file_handlers import ParquetFileHandler
 from backend.exceptions import DataSourceConnectionError, InvalidInputError
 
 
@@ -69,8 +69,11 @@ class TestCsvConnect:
         })
 
         assert len(connector._files) == 1
-        assert connector._files[0].handler.file_type == "csv"
+        # Converted once to Parquet next to the upload; queries read that
+        assert connector._files[0].file_path == str(tmp_path / "test__csv.parquet")
+        assert connector._files[0].generated
         assert connector._files[0].table_name == "test"
+        assert connector.fetch_data('SELECT * FROM "test"')[1] == [{"col1": 1, "col2": 2}, {"col1": 3, "col2": 4}]
 
     def test_connect_with_csv_config(self, tmp_path):
         """Test that CSV config is applied."""
@@ -86,9 +89,7 @@ class TestCsvConnect:
             "csv_decimal_separator": ",",
         })
 
-        assert isinstance(connector._files[0].handler, CsvFileHandler)
-        assert connector._files[0].handler.config["delimiter"] == ";"
-        assert connector._files[0].handler.config["decimal_separator"] == ","
+        assert connector.fetch_data('SELECT * FROM "test"')[1] == [{"col1": 1.5, "col2": 2.5}]
 
     @pytest.mark.parametrize("trim_numeric_whitespace", [False, True])
     def test_header_containing_double_quote(self, tmp_path, trim_numeric_whitespace):
@@ -188,9 +189,8 @@ class TestMultiFileConnect:
         })
 
         assert len(connector._files) == 2
-        file_types = [f.handler.file_type for f in connector._files]
-        assert "csv" in file_types
-        assert "parquet" in file_types
+        # The CSV is read from its derived Parquet, the Parquet upload directly
+        assert [f.generated for f in connector._files] == [True, False]
 
     def test_connect_unique_table_names(self, tmp_path):
         """Test that duplicate filenames get unique table names."""
@@ -932,7 +932,7 @@ class TestFileConnectorWorkbooks:
             connector.add_file(path, "extra.xlsx", {}, ["Alpha", "Missing"])
 
         assert [t.name for t in connector.list_tables()] == ["base"]
-        assert not list(tmp_path.glob("*.parquet"))
+        assert [p.name for p in tmp_path.glob("*.parquet")] == ["base__csv.parquet"]
 
     def test_remove_uploads_keeps_data_of_other_uploads(self, tmp_path):
         connector, _ = self._connect(tmp_path)

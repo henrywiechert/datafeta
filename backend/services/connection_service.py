@@ -7,7 +7,8 @@ import shutil
 import tempfile
 import logging
 import uuid
-from typing import Collection, Optional, Dict, Any, List, Tuple
+from contextlib import contextmanager
+from typing import Collection, Optional, Dict, Any, Iterator, List, Tuple
 
 from fastapi import Request, UploadFile, status
 from pydantic import ValidationError
@@ -23,6 +24,7 @@ from backend.connectors.file_handlers import (
     handler_for,
     resolve_part_selection,
 )
+from backend.connectors.file_connector import FileConnector
 from backend.connectors.registry import get_connector_registry
 from backend.connectors.sqlite_connector import validate_sqlite_file
 from backend.exceptions import (
@@ -40,6 +42,7 @@ from backend.utils.compression import (
     decompress_file,
     split_compression_suffix,
 )
+from backend.utils.load_progress import LoadProgress
 from backend.utils.logging_utils import redact_sensitive
 
 
@@ -101,7 +104,12 @@ class ConnectionService:
             return False
 
     @staticmethod
-    async def _save_uploaded_file_with_limit(uploaded_file: UploadFile, dest_path: str, max_bytes: int) -> None:
+    async def _save_uploaded_file_with_limit(
+        uploaded_file: UploadFile,
+        dest_path: str,
+        max_bytes: int,
+        progress: Optional[LoadProgress] = None,
+    ) -> None:
         def _copy_limited():
             bytes_copied = 0
             with open(dest_path, "wb") as buffer:
@@ -116,7 +124,32 @@ class ConnectionService:
                             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
                         )
                     buffer.write(chunk)
+                    if progress and uploaded_file.size:
+                        progress.report("Saving upload", min(100.0, bytes_copied * 100 / uploaded_file.size))
         await run_in_threadpool(_copy_limited)
+
+    @contextmanager
+    def tracking_load_progress(self) -> Iterator[LoadProgress]:
+        """Publish the progress of this request's file loading for GET /connect/progress."""
+        progress = LoadProgress()
+        self.state_manager.load_progress = progress
+        try:
+            yield progress
+        finally:
+            if self.state_manager.load_progress is progress:
+                self.state_manager.load_progress = None
+
+    @contextmanager
+    def _reporting_load_progress(self, connector: BaseConnector) -> Iterator[None]:
+        """Let a FileConnector report its file loading during the block."""
+        if not isinstance(connector, FileConnector):
+            yield
+            return
+        connector.load_progress = self.state_manager.load_progress
+        try:
+            yield
+        finally:
+            connector.load_progress = None
 
     @staticmethod
     def _get_file_extension(filename: str) -> str:
@@ -167,10 +200,17 @@ class ConnectionService:
         fd, temp_file_path = tempfile.mkstemp(suffix=compression_ext or file_ext, dir=session_upload_dir)
         os.close(fd)
 
+        progress = self.state_manager.load_progress
+        if progress:
+            progress.start_file(uploaded_file.filename)
         try:
-            await self._save_uploaded_file_with_limit(uploaded_file, temp_file_path, MAX_FILE_UPLOAD_BYTES)
+            await self._save_uploaded_file_with_limit(
+                uploaded_file, temp_file_path, MAX_FILE_UPLOAD_BYTES, progress
+            )
             if not compression_ext:
                 return [(temp_file_path, uploaded_file.filename)]
+            if progress:
+                progress.report("Unpacking")
             saved = await run_in_threadpool(
                 decompress_file,
                 temp_file_path,
@@ -517,7 +557,8 @@ class ConnectionService:
             connect_args, temp_file_paths = await spec.build_multipart_connect_args(*build_args)
 
             connector = self._get_connector(effective_connection_details)
-            await run_in_threadpool(connector.connect, connect_args)
+            with self._reporting_load_progress(connector):
+                await run_in_threadpool(connector.connect, connect_args)
 
             self.state_manager.set_state(
                 connector=connector,
@@ -825,15 +866,19 @@ class ConnectionService:
                 uploaded_files, session_id, staged_files
             )
             added_tables: List[str] = []
+            progress = self.state_manager.load_progress
             try:
-                for info in file_infos:
-                    table_names = await run_in_threadpool(
-                        connector.add_file,
-                        info["file_path"],
-                        info["original_filename"],
-                        options,
-                        info.get("parts"),
-                    )
+                for index, info in enumerate(file_infos, start=1):
+                    if progress:
+                        progress.start_file(info["original_filename"], index, len(file_infos))
+                    with self._reporting_load_progress(connector):
+                        table_names = await run_in_threadpool(
+                            connector.add_file,
+                            info["file_path"],
+                            info["original_filename"],
+                            options,
+                            info.get("parts"),
+                        )
                     added_tables.extend(table_names)
                     logger.info(f"Added file to session: {info['original_filename']} -> tables {table_names}")
 

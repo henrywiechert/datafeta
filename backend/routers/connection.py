@@ -89,7 +89,8 @@ async def stage_files(
     if not is_connector_allowed("csv"):
         raise InvalidInputError("csv connections are disabled", status_code=status.HTTP_403_FORBIDDEN)
     service = ConnectionService(state_manager=state_manager, request=request)
-    return await service.stage_files(uploaded_files, session_id)
+    with service.tracking_load_progress():
+        return await service.stage_files(uploaded_files, session_id)
 
 
 @router.post("/discard-staged")
@@ -140,9 +141,28 @@ async def connect_to_datasource(
             status_code=status.HTTP_403_FORBIDDEN,
         )
     service = ConnectionService(state_manager=state_manager, request=request)
-    return await service.connect_multipart(
-        connection_details_json, uploaded_files, session_id, staged_uploads_json
-    )
+    with service.tracking_load_progress():
+        return await service.connect_multipart(
+            connection_details_json, uploaded_files, session_id, staged_uploads_json
+        )
+
+
+@router.get("/connect/progress")
+async def get_load_progress(
+    state_manager: ConnectionStateManager = Depends(get_state_manager),
+):
+    """
+    What this tab's running file upload request (/stage-files, /connect or
+    /add-files) is doing, for a progress display polled while it runs.
+
+    Returns:
+        {"progress": None} when nothing is loading, else {"progress": {file,
+        file_index, file_count, message, percent}}; file_index/file_count are
+        set while files are loaded one after another, percent (0-100) only
+        for measurable steps.
+    """
+    progress = state_manager.load_progress
+    return {"progress": progress.snapshot() if progress else None}
 
 
 @router.post("/connect/json")
@@ -236,7 +256,8 @@ async def add_files_to_connection(
         Dict with added_tables list (sanitized table names) and skipped_parts
     """
     service = ConnectionService(state_manager=state_manager, request=request)
-    return await service.add_files(uploaded_files, session_id, staged_uploads_json)
+    with service.tracking_load_progress():
+        return await service.add_files(uploaded_files, session_id, staged_uploads_json)
 
 
 @router.post("/disconnect")

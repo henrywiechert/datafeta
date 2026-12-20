@@ -83,25 +83,15 @@ export async function fetchWithErrorHandling(
     const response = await fetch(url, fetchOptions);
     
     if (!response.ok) {
-      // Better error handling: Check content type before parsing JSON
-      let errorMessage = `Request failed with status ${response.status}`;
+      let body = '';
       try {
-        const contentType = response.headers.get('content-type');
-        if (contentType && contentType.includes('application/json')) {
-          const errorData = await response.json();
-          // Use the detail field if available, otherwise stringify the whole object
-          errorMessage = errorData.detail || JSON.stringify(errorData);
-        } else {
-          // If not JSON, try to get the raw text response
-          const errorText = await response.text();
-          errorMessage = errorText || errorMessage; // Use text if available
-        }
-      } catch (parseError) {
-        console.error("Failed to parse error response:", parseError);
-        // Fallback if parsing fails or text() fails
-        errorMessage = `Request failed with status ${response.status} (${response.statusText})`;
+        body = await response.text();
+      } catch (readError) {
+        console.error("Failed to read error response:", readError);
       }
-      throw new Error(errorMessage);
+      throw new Error(errorMessageFromResponse(
+        response.status, response.statusText, response.headers.get('content-type'), body,
+      ));
     }
     
     return response;
@@ -111,6 +101,83 @@ export async function fetchWithErrorHandling(
     }
     throw error;
   }
+}
+
+/**
+ * The message for a failed response: the JSON `detail` (or the whole JSON),
+ * else the raw text, else the status.
+ */
+function errorMessageFromResponse(
+  status: number,
+  statusText: string,
+  contentType: string | null,
+  body: string,
+): string {
+  if (contentType && contentType.includes('application/json')) {
+    try {
+      const errorData = JSON.parse(body);
+      return errorData.detail || JSON.stringify(errorData);
+    } catch (parseError) {
+      console.error("Failed to parse error response:", parseError);
+      return `Request failed with status ${status} (${statusText})`;
+    }
+  }
+  return body || `Request failed with status ${status}`;
+}
+
+/** Bytes of a request body sent so far, of `total`. */
+export type UploadProgressHandler = (loaded: number, total: number) => void;
+
+/**
+ * POST form data like fetchWithErrorHandling, but through XMLHttpRequest so
+ * the upload progress can be reported (fetch cannot). Resolves to the parsed
+ * JSON response.
+ */
+export function postFormWithUploadProgress<T>(
+  url: string,
+  body: FormData,
+  onUploadProgress: UploadProgressHandler,
+  signal?: AbortSignal,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url);
+    xhr.withCredentials = true; // Include cookies, like fetchWithErrorHandling
+    xhr.setRequestHeader('X-Tab-Id', getTabId());
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) onUploadProgress(event.loaded, event.total);
+    };
+    // Small bodies may skip progress events; this one always marks the end.
+    xhr.upload.onload = (event) => {
+      const total = event.lengthComputable ? event.total : 1;
+      onUploadProgress(total, total);
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          resolve(JSON.parse(xhr.responseText) as T);
+        } catch {
+          reject(new Error(`Invalid response from ${url}`));
+        }
+        return;
+      }
+      reject(new Error(errorMessageFromResponse(
+        xhr.status, xhr.statusText, xhr.getResponseHeader('content-type'), xhr.responseText,
+      )));
+    };
+    xhr.onerror = () => reject(new Error('Network error: the server could not be reached'));
+    xhr.onabort = () => reject(new Error('Request was cancelled'));
+
+    if (signal) {
+      if (signal.aborted) {
+        reject(new Error('Request was cancelled'));
+        return;
+      }
+      signal.addEventListener('abort', () => xhr.abort(), { once: true });
+    }
+    xhr.send(body);
+  });
 }
 
 /**

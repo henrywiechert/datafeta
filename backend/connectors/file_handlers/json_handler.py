@@ -28,6 +28,7 @@ from .base import (
     FileFormat,
     OpenedFile,
     PartInfo,
+    ProgressReport,
     TableSource,
     derived_path,
     quote_identifier,
@@ -103,6 +104,7 @@ class JsonFileHandler(BaseFileHandler):
         path: str,
         parts: Optional[Sequence[str]] = None,
         display_name: Optional[str] = None,
+        report: Optional[ProgressReport] = None,
     ) -> OpenedFile:
         """Flatten nested fields and materialise the JSON file as Parquet.
 

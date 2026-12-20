@@ -2,6 +2,7 @@
 """Unit tests for CsvFileHandler."""
 
 import os
+import re
 import pytest
 import tempfile
 
@@ -125,6 +126,13 @@ class TestCsvBuildReaderSql:
         sql = handler.build_reader_sql("/tmp/data.csv")
         assert "delim=''''" in sql
 
+    def test_columns_replace_sample_size(self):
+        """Fixed columns skip type sniffing; a full sample would still rescan the file."""
+        handler = CsvFileHandler({**DEFAULT_CONFIG, "sample_size": -1})
+        sql = handler.build_reader_sql("/tmp/data.csv", columns=[("it's", "BIGINT", "YES"), ("t", "TIMESTAMP")])
+        assert "sample_size" not in sql
+        assert "columns={'it''s': 'BIGINT', 't': 'TIMESTAMP'}" in sql
+
 
 class TestCsvValidate:
     def test_valid_csv_passes(self, tmp_path):
@@ -151,3 +159,118 @@ class TestCsvValidate:
         handler = CsvFileHandler(DEFAULT_CONFIG)
         with pytest.raises(InvalidInputError, match="empty or unreadable"):
             handler.validate(str(csv_file))
+
+
+class TestCsvOpen:
+    """open() converts the CSV to Parquet once so queries do not re-parse it."""
+
+    def _rows(self, table):
+        import duckdb
+        return duckdb.sql(f"SELECT * FROM {table.reader.build_reader_sql(table.path)}").fetchall()
+
+    def test_converts_to_parquet_next_to_upload(self, tmp_path):
+        csv_file = tmp_path / "upload.csv"
+        csv_file.write_text("id,name\n1,a\n2,b\n")
+
+        opened = CsvFileHandler(DEFAULT_CONFIG).open(str(csv_file))
+
+        [table] = opened.tables
+        assert table.path == str(tmp_path / "upload__csv.parquet")
+        assert table.generated
+        assert table.reader.file_type == "parquet"
+        assert self._rows(table) == [(1, "a"), (2, "b")]
+
+    def test_numeric_whitespace_fix_is_written_to_parquet(self, tmp_path):
+        csv_file = tmp_path / "upload.csv"
+        csv_file.write_text("v\n1.5 \n2 \n")
+
+        opened = CsvFileHandler({**DEFAULT_CONFIG, "trim_numeric_whitespace": True}).open(str(csv_file))
+
+        assert self._rows(opened.tables[0]) == [(1.5,), (2.0,)]
+
+    def test_retries_with_full_sample_when_late_rows_do_not_fit(self, tmp_path, caplog):
+        """Types sniffed from the first rows (BIGINT) fail on a later text value."""
+        csv_file = tmp_path / "upload.csv"
+        csv_file.write_text("v\n" + "1\n" * 20000 + "x\n")
+
+        with caplog.at_level("WARNING"):
+            opened = CsvFileHandler(DEFAULT_CONFIG).open(str(csv_file))
+
+        assert "(sample_size=1000) failed" in caplog.text
+        [table] = opened.tables
+        assert table.generated
+        assert self._rows(table)[-1] == ("x",)
+
+    def test_falls_back_to_reading_csv_when_conversion_fails(self, tmp_path, monkeypatch):
+        import duckdb
+        csv_file = tmp_path / "upload.csv"
+        csv_file.write_text("v\n1\n")
+        attempts = []
+
+        def failing_convert(handler, path, parquet_path, report):
+            attempts.append(handler.config["sample_size"])
+            raise duckdb.ConversionException("bad row")
+
+        monkeypatch.setattr(CsvFileHandler, "_convert_to_parquet", failing_convert)
+        handler = CsvFileHandler(DEFAULT_CONFIG)
+
+        [table] = handler.open(str(csv_file)).tables
+
+        assert attempts == [1000, -1]
+        assert table.path == str(csv_file)
+        assert table.reader is handler
+        assert not table.generated
+        assert not list(tmp_path.glob("*.parquet"))
+
+    def test_no_retry_when_full_dataset_already_sampled(self, tmp_path, monkeypatch):
+        import duckdb
+        csv_file = tmp_path / "upload.csv"
+        csv_file.write_text("v\n1\n")
+        attempts = []
+
+        def failing_convert(handler, path, parquet_path, report):
+            attempts.append(handler.config["sample_size"])
+            raise duckdb.ConversionException("bad row")
+
+        monkeypatch.setattr(CsvFileHandler, "_convert_to_parquet", failing_convert)
+
+        CsvFileHandler({**DEFAULT_CONFIG, "sample_size": -1}).open(str(csv_file))
+
+        assert attempts == [-1]
+
+
+class TestCsvOpenProgress:
+    """open() tells the user what it is doing, and why a slow step is needed."""
+
+    def _open(self, csv_file, config):
+        reports = []
+        CsvFileHandler(config).open(str(csv_file), report=lambda message, percent: reports.append((message, percent)))
+        return reports
+
+    def test_reports_detection_then_conversion(self, tmp_path):
+        csv_file = tmp_path / "upload.csv"
+        csv_file.write_text("v\n1\n2\n")
+
+        reports = self._open(csv_file, DEFAULT_CONFIG)
+
+        assert reports[0] == ("Detecting column types", None)
+        assert reports[1] == ("Converting for fast queries", 0.0)
+
+    def test_explains_whole_file_retry(self, tmp_path):
+        csv_file = tmp_path / "upload.csv"
+        csv_file.write_text("v\n" + "1\n" * 20000 + "x\n")
+
+        messages = [message for message, _ in self._open(csv_file, DEFAULT_CONFIG)]
+
+        retry = [m for m in messages if "whole file" in m]
+        assert len(retry) == 1
+        assert re.match(r"Line [\d,]+ does not fit the column types detected from the first 1,000 rows\.", retry[0])
+        assert messages[-1] == "Converting for fast queries"
+
+    def test_full_sample_says_whole_file_up_front(self, tmp_path):
+        csv_file = tmp_path / "upload.csv"
+        csv_file.write_text("v\n1\n")
+
+        reports = self._open(csv_file, {**DEFAULT_CONFIG, "sample_size": -1})
+
+        assert reports[0][0].startswith("Detecting column types from the whole file")

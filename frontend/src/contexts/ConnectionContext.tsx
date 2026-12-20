@@ -4,6 +4,7 @@ import { ConnectionDetails, StagedSelection } from '../types'; // Assuming types
 import { apiService } from '../apiService';
 import { useDataSource } from './DataSourceContext';
 import { resetBus } from '../services/resetBus';
+import type { UploadProgressHandler } from '../services/api/apiClient';
 
 interface ConnectionState {
   isConnected: boolean;
@@ -11,7 +12,12 @@ interface ConnectionState {
   error: string | null;
   message: string | null;
   connectionDetails: ConnectionDetails | null; // Store details of the active connection
-  connect: (details: ConnectionDetails, files?: File[], staged?: StagedSelection[]) => Promise<void>;
+  connect: (
+    details: ConnectionDetails,
+    files?: File[],
+    staged?: StagedSelection[],
+    onUploadProgress?: UploadProgressHandler,
+  ) => Promise<void>;
   connectDemoDataset: (datasetId: string) => Promise<{ database: string; table: string; snapshotId?: string | null }>;
   disconnect: () => Promise<void>;
   updateConnectionDatabase: (database: string) => void;
@@ -36,6 +42,7 @@ export const ConnectionProvider: React.FC<ConnectionProviderProps> = ({ children
     details: ConnectionDetails,
     files?: File[],
     staged?: StagedSelection[],
+    onUploadProgress?: UploadProgressHandler,
   ) => {
     // No explicit disconnect first: every backend connect endpoint clears the
     // previous connection itself (and a disconnect would delete staged uploads).
@@ -56,7 +63,7 @@ export const ConnectionProvider: React.FC<ConnectionProviderProps> = ({ children
         response = await apiService.connectHive(details.hive_file_structure);
         setMessage(`${response.message} (Partition column: ${response.partition_column})`);
       } else {
-        response = await apiService.connect(details, files, staged);
+        response = await apiService.connect(details, files, staged, undefined, onUploadProgress);
         // Build message - handle both single file_path (legacy) and file_paths (multi-file)
         let pathInfo = '';
         if (response.file_paths && response.file_paths.length > 0) {

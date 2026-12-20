@@ -8,7 +8,38 @@
  */
 
 import { ConnectionDetails, StagedSelection, StagedUpload } from '../../types';
-import { fetchWithErrorHandling, API_BASE_URL, createAbortController } from './apiClient';
+import {
+  fetchWithErrorHandling,
+  API_BASE_URL,
+  createAbortController,
+  postFormWithUploadProgress,
+  UploadProgressHandler,
+} from './apiClient';
+
+/** What a running /stage-files, /connect or /add-files request is doing on the server. */
+export interface ServerLoadProgress {
+  file: string | null;
+  /** 1-based position while several files are loaded one after another. */
+  file_index: number | null;
+  file_count: number | null;
+  message: string;
+  /** 0-100 for measurable steps, else null. */
+  percent: number | null;
+}
+
+/** POST form data, through XMLHttpRequest when the caller wants upload progress. */
+async function postForm<T>(
+  url: string,
+  body: FormData,
+  signal?: AbortSignal,
+  onUploadProgress?: UploadProgressHandler,
+): Promise<T> {
+  if (onUploadProgress) {
+    return postFormWithUploadProgress<T>(url, body, onUploadProgress, signal);
+  }
+  const response = await fetchWithErrorHandling(url, { method: 'POST', body }, signal);
+  return response.json();
+}
 
 export const connectionApi = {
   /**
@@ -22,12 +53,14 @@ export const connectionApi = {
    * @param files - Array of files to upload (for 'csv' and 'sqlite' connection types)
    * @param staged - Files already uploaded via stageFiles, with their selected parts
    * @param signal - Optional AbortSignal for request cancellation
+   * @param onUploadProgress - Optional upload progress callback (file-based sources)
    */
   async connect(
     details: ConnectionDetails, 
     files?: File[], 
     staged?: StagedSelection[],
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    onUploadProgress?: UploadProgressHandler,
   ): Promise<{ message: string, file_paths?: string[], skipped_parts?: string[] }> {
     const abortController = signal ? null : createAbortController();
     const requestSignal = signal || abortController?.signal;
@@ -49,11 +82,7 @@ export const connectionApi = {
         formData.append('staged_uploads_json', JSON.stringify(staged));
       }
       
-      const response = await fetchWithErrorHandling(`${API_BASE_URL}/connect`, {
-        method: 'POST',
-        body: formData,
-      }, requestSignal);
-      return response.json();
+      return postForm(`${API_BASE_URL}/connect`, formData, requestSignal, onUploadProgress);
     } else {
       const response = await fetchWithErrorHandling(`${API_BASE_URL}/connect/json`, {
         method: 'POST',
@@ -131,10 +160,12 @@ export const connectionApi = {
    *
    * @param files - Files to stage (zip archives expand to one entry per member)
    * @param signal - Optional AbortSignal for request cancellation
+   * @param onUploadProgress - Optional upload progress callback
    */
   async stageFiles(
     files: File[],
     signal?: AbortSignal,
+    onUploadProgress?: UploadProgressHandler,
   ): Promise<{ uploads: StagedUpload[] }> {
     const abortController = signal ? null : createAbortController();
     const requestSignal = signal || abortController?.signal;
@@ -144,12 +175,7 @@ export const connectionApi = {
       formData.append('uploaded_files', file, file.name);
     });
 
-    const response = await fetchWithErrorHandling(`${API_BASE_URL}/stage-files`, {
-      method: 'POST',
-      body: formData,
-    }, requestSignal);
-
-    return response.json();
+    return postForm(`${API_BASE_URL}/stage-files`, formData, requestSignal, onUploadProgress);
   },
 
   /**
@@ -175,12 +201,14 @@ export const connectionApi = {
    * @param files - Files to append to the current connection
    * @param staged - Files already uploaded via stageFiles, with their selected parts
    * @param signal - Optional AbortSignal for request cancellation
+   * @param onUploadProgress - Optional upload progress callback
    * @returns Object with list of added table names and skipped (empty) parts
    */
   async addFiles(
     files: File[],
     staged?: StagedSelection[],
     signal?: AbortSignal,
+    onUploadProgress?: UploadProgressHandler,
   ): Promise<{ message: string; added_tables: string[]; skipped_parts?: string[] }> {
     const abortController = signal ? null : createAbortController();
     const requestSignal = signal || abortController?.signal;
@@ -193,12 +221,18 @@ export const connectionApi = {
       formData.append('staged_uploads_json', JSON.stringify(staged));
     }
 
-    const response = await fetchWithErrorHandling(`${API_BASE_URL}/add-files`, {
-      method: 'POST',
-      body: formData,
-    }, requestSignal);
+    return postForm(`${API_BASE_URL}/add-files`, formData, requestSignal, onUploadProgress);
+  },
 
-    return response.json();
+  /**
+   * What this tab's running stage/connect/add-files request is doing on the
+   * server (null when nothing is loading). Polled while such a request runs,
+   * so it must not cancel it: no shared abort controller here.
+   */
+  async getLoadProgress(): Promise<ServerLoadProgress | null> {
+    const response = await fetchWithErrorHandling(`${API_BASE_URL}/connect/progress`);
+    const { progress } = await response.json();
+    return progress;
   },
 
   async loadPartition(

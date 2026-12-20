@@ -290,5 +290,9 @@ class TestDisconnectCleanup:
 
         run_async(service.connect_multipart(CSV_DETAILS, [_upload("a.csv", b"id\n1\n", "text/csv")], "s1"))
 
-        assert len(_session_files(tmp_path)) == 1
-        assert not any(name.endswith(".parquet") for name in _session_files(tmp_path))
+        # Only the CSV upload and the Parquet derived from it remain
+        files = _session_files(tmp_path)
+        assert len(files) == 2
+        assert [name for name in files if name.endswith(".parquet")] == [
+            os.path.splitext(files[0])[0] + "__csv.parquet"
+        ]

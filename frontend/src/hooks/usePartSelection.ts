@@ -13,6 +13,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiService } from '../services/api';
+import type { UploadProgressHandler } from '../services/api/apiClient';
 import type { StagedSelection, StagedUpload } from '../types';
 import { selectablePartNames, PartSelection } from '../components/SelectPartsDialog';
 import { useFileFormats } from '../contexts/AppConfigContext';
@@ -69,12 +70,15 @@ export function usePartSelection() {
   const [pending, setPending] = useState<PendingPick | null>(null);
 
   /** Resolves to null when the user cancels the part picker. */
-  const resolveFiles = useCallback(async (files: File[]): Promise<ResolvedFiles | null> => {
+  const resolveFiles = useCallback(async (
+    files: File[],
+    onUploadProgress?: UploadProgressHandler,
+  ): Promise<ResolvedFiles | null> => {
     if (!needsStaging(files, formatsRef.current)) {
       return { files, staged: [], fileParts: {} };
     }
 
-    const { uploads } = await apiService.stageFiles(files);
+    const { uploads } = await apiService.stageFiles(files, undefined, onUploadProgress);
     const needsPick = uploads.filter((upload) => selectablePartNames(upload).length > 1);
 
     let picked: PartSelection = {};

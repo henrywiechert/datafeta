@@ -33,6 +33,7 @@ from .base import (
     FileFormat,
     OpenedFile,
     PartInfo,
+    ProgressReport,
     TableSource,
     derived_path,
     resolve_part_selection,
@@ -138,6 +139,7 @@ class WorkbookFileHandler(BaseFileHandler):
         path: str,
         parts: Optional[Sequence[str]] = None,
         display_name: Optional[str] = None,
+        report: Optional[ProgressReport] = None,
     ) -> OpenedFile:
         """Convert the selected sheets to Parquet.
 

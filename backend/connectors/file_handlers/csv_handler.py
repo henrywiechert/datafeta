@@ -1,14 +1,35 @@
 # Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 """CSV file handler for DuckDB-based reading and validation."""
 import csv
+import logging
 import os
-from typing import Any, Dict, List, Sequence
+import re
+import threading
+from typing import Any, Dict, List, Optional, Sequence
+
+import duckdb
 
 from backend.exceptions import FileProcessingError, InvalidInputError
 
-from .base import CSV_OPTIONS, DATE_FORMAT_OPTIONS, BaseFileHandler, FileFormat, quote_identifier
+from .base import (
+    CSV_OPTIONS,
+    DATE_FORMAT_OPTIONS,
+    BaseFileHandler,
+    FileFormat,
+    OpenedFile,
+    ProgressReport,
+    TableSource,
+    derived_path,
+    quote_identifier,
+)
+from .parquet_handler import ParquetFileHandler
+
+logger = logging.getLogger(__name__)
 
 _CSV_SNIFF_BYTES = 16384
+_PROGRESS_POLL_SECONDS = 0.5
+_ERROR_LINE_RE = re.compile(r"Line: (\d+)")
+_SLOW_FOR_LARGE_FILES = "; this can take a while for large files"
 
 
 def build_csv_handler_config(connection_details: Dict[str, Any]) -> Dict[str, Any]:
@@ -29,6 +50,26 @@ def build_csv_handler_config(connection_details: Dict[str, Any]) -> Dict[str, An
         ),
         "trim_numeric_whitespace": connection_details.get("csv_trim_numeric_whitespace", False),
     }
+
+
+def _execute_reporting_progress(con: duckdb.DuckDBPyConnection, sql: str, on_progress) -> duckdb.DuckDBPyConnection:
+    """Run ``sql``, passing DuckDB's percentage done to ``on_progress`` while it runs."""
+    con.execute("SET enable_progress_bar = true; SET enable_progress_bar_print = false; SET progress_bar_time = 0;")
+    done = threading.Event()
+
+    def poll() -> None:
+        while not done.wait(_PROGRESS_POLL_SECONDS):
+            percent = con.query_progress()
+            if percent >= 0:  # -1 while DuckDB cannot tell yet
+                on_progress(percent)
+
+    poller = threading.Thread(target=poll, daemon=True)
+    poller.start()
+    try:
+        return con.execute(sql)
+    finally:
+        done.set()
+        poller.join()
 
 
 class CsvFileHandler(BaseFileHandler):
@@ -52,8 +93,83 @@ class CsvFileHandler(BaseFileHandler):
     def config(self) -> Dict[str, Any]:
         return self._options
 
-    def build_reader_sql(self, file_path: str) -> str:
-        """Build DuckDB read_csv_auto SQL function call with proper parameter escaping."""
+    def open(
+        self,
+        path: str,
+        parts: Optional[Sequence[str]] = None,
+        display_name: Optional[str] = None,
+        report: Optional[ProgressReport] = None,
+    ) -> OpenedFile:
+        """Convert the CSV to Parquet once, so queries do not re-parse the text.
+
+        Column types are sniffed from a sample of rows; when a later row does
+        not fit them (e.g. a timestamp with fractional seconds), the conversion
+        is retried with types sniffed from the whole file. If that fails too,
+        the table reads the CSV on every query as before, so queries that do
+        not touch the offending column keep working.
+        """
+        report = report or (lambda message, percent=None: None)
+        parquet_path = derived_path(path, "csv")
+        if self._options.get("sample_size") in (-1, "full"):
+            attempts = [(self, f"Detecting column types from the whole file{_SLOW_FOR_LARGE_FILES}")]
+        else:
+            attempts = [(self, "Detecting column types"), (CsvFileHandler({**self._options, "sample_size": -1}), None)]
+        error = ""
+        for handler, message in attempts:
+            report(message or self._retry_message(error), None)
+            try:
+                handler._convert_to_parquet(path, parquet_path, report)
+                return OpenedFile([TableSource(path=parquet_path, reader=ParquetFileHandler(), generated=True)])
+            except duckdb.Error as e:
+                error = str(e).splitlines()[0]
+                logger.warning(
+                    f"CSV → Parquet conversion of '{display_name or path}' "
+                    f"(sample_size={handler._options.get('sample_size')}) failed: {error}"
+                )
+        logger.warning(f"Reading '{display_name or path}' as CSV on every query instead")
+        return super().open(path, parts, display_name)
+
+    def _retry_message(self, error: str) -> str:
+        """Tell the user why the whole file is now read for column types."""
+        sample_size = self._options.get("sample_size", 1000)
+        sample = f"first {sample_size:,} rows" if isinstance(sample_size, int) else "first rows"
+        line = _ERROR_LINE_RE.search(error)
+        where = f"Line {int(line.group(1)):,} does" if line else "Some rows do"
+        return (
+            f"{where} not fit the column types detected from the {sample}. "
+            f"Detecting column types from the whole file{_SLOW_FOR_LARGE_FILES}"
+        )
+
+    def _convert_to_parquet(self, path: str, parquet_path: str, report: ProgressReport) -> None:
+        """Write the CSV, shaped by view_select_list, to ``parquet_path``."""
+        con = duckdb.connect(database=':memory:')
+        try:
+            # Sniff the types once: each read of a full-sample reader would rescan the file.
+            describe = con.execute(f"DESCRIBE SELECT * FROM {self.build_reader_sql(path)};").fetchall()
+            reader_sql = self.build_reader_sql(path, columns=describe)
+            con.execute(f"CREATE TEMPORARY VIEW __csv_raw AS SELECT * FROM {reader_sql};")
+            select_list = self.view_select_list(con, "__csv_raw", describe)
+            escaped = parquet_path.replace("'", "''")
+            report("Converting for fast queries", 0.0)
+            rows = _execute_reporting_progress(
+                con,
+                f"COPY (SELECT {', '.join(select_list)} FROM __csv_raw) TO '{escaped}' (FORMAT PARQUET);",
+                lambda percent: report("Converting for fast queries", percent),
+            ).fetchone()[0]
+            logger.info(f"CSV → Parquet conversion: {path} -> {parquet_path} ({rows} rows)")
+        except Exception:
+            if os.path.exists(parquet_path):
+                os.remove(parquet_path)
+            raise
+        finally:
+            con.close()
+
+    def build_reader_sql(self, file_path: str, columns: Optional[Sequence[tuple]] = None) -> str:
+        """Build DuckDB read_csv_auto SQL function call with proper parameter escaping.
+
+        ``columns`` (name, type) pairs, e.g. DESCRIBE rows of an earlier read,
+        fix the column types so DuckDB does not sniff them again.
+        """
         params = []
 
         # Delimiter
@@ -93,7 +209,14 @@ class CsvFileHandler(BaseFileHandler):
             sample_size = 1000
         if sample_size == 0 or sample_size < -1:
             sample_size = 1000
-        params.append(f"sample_size={sample_size}")
+        if columns is None:
+            params.append(f"sample_size={sample_size}")
+        else:
+            # The sample now only detects the dialect; a full one would rescan the file.
+            fields = ", ".join(
+                f"'{name.replace(chr(39), chr(39)*2)}': '{col_type}'" for name, col_type, *_ in columns
+            )
+            params.append(f"columns={{{fields}}}")
 
         params_str = ", ".join(params)
         escaped_path = file_path.replace("'", "''")

@@ -16,6 +16,8 @@ import { useAppConfig, useFileFormats } from '../contexts/AppConfigContext';
 import { useConnectionForm } from '../hooks/useConnectionForm';
 import { usePartSelection } from '../hooks/usePartSelection';
 import { SelectPartsDialog } from '../components/SelectPartsDialog';
+import { FileLoadProgressPanel } from '../components/FileLoadProgressPanel';
+import { useFileLoadProgress } from '../hooks/useFileLoadProgress';
 import {
   CsvConnectionForm,
   SqliteConnectionForm,
@@ -61,6 +63,7 @@ function DataSourceSelectionPage({ onLoadConfiguration, onOpenGallery }: DataSou
   // Uploading multi-part files for the part picker happens before connect() runs.
   const [isStaging, setIsStaging] = useState(false);
   const [stageError, setStageError] = useState<string | null>(null);
+  const { progress: uploadProgress, track: trackUpload } = useFileLoadProgress();
   const { setHivePartitionFiles } = useDataSource();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -139,23 +142,32 @@ function DataSourceSelectionPage({ onLoadConfiguration, onOpenGallery }: DataSou
       const files = selectedFiles.length > 0 ? selectedFiles : undefined;
 
       if (details.type === 'csv' && files) {
-        // Multi-part files (or zips that may hold them) are uploaded once for
-        // the part picker; connect then references the staged uploads.
-        setIsStaging(true);
-        let resolution;
-        try {
-          resolution = await resolveFiles(files);
-        } catch (err) {
-          setStageError(err instanceof Error ? err.message : 'Upload failed');
-          return;
-        } finally {
-          setIsStaging(false);
-        }
-        if (!resolution) return; // part picker cancelled
-        const withParts = Object.keys(resolution.fileParts).length > 0
-          ? { ...details, file_parts: resolution.fileParts }
-          : details;
-        await connect(withParts, resolution.files.length > 0 ? resolution.files : undefined, resolution.staged);
+        await trackUpload(async (onUploadProgress) => {
+          // Multi-part files (or zips that may hold them) are uploaded once for
+          // the part picker; connect then references the staged uploads.
+          setIsStaging(true);
+          let resolution;
+          try {
+            resolution = await resolveFiles(files, onUploadProgress);
+          } catch (err) {
+            setStageError(err instanceof Error ? err.message : 'Upload failed');
+            return;
+          } finally {
+            setIsStaging(false);
+          }
+          if (!resolution) return; // part picker cancelled
+          const withParts = Object.keys(resolution.fileParts).length > 0
+            ? { ...details, file_parts: resolution.fileParts }
+            : details;
+          await connect(
+            withParts,
+            resolution.files.length > 0 ? resolution.files : undefined,
+            resolution.staged,
+            onUploadProgress,
+          );
+        });
+      } else if (details.type === 'sqlite' && files) {
+        await trackUpload((onUploadProgress) => connect(details, files, undefined, onUploadProgress));
       } else {
         await connect(details, files);
       }
@@ -419,8 +431,9 @@ function DataSourceSelectionPage({ onLoadConfiguration, onOpenGallery }: DataSou
 
         {/* Status Messages */}
         <div className={styles.messageContainer}>
-          {isStaging && <div className={styles.loadingText}>Uploading...</div>}
-          {isLoading && <div className={styles.loadingText}>Connecting...</div>}
+          {uploadProgress
+            ? <FileLoadProgressPanel progress={uploadProgress} />
+            : isLoading && <div className={styles.loadingText}>Connecting...</div>}
           {stageError && <div className={styles.errorMessage}>Error: {stageError}</div>}
           {error && <div className={styles.errorMessage}>Error: {error}</div>}
           {message && (

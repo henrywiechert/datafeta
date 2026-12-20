@@ -21,6 +21,10 @@ import SectionHeader from '../Properties/SectionHeader';
 import styles from './CompactMetadataSelector.module.css';
 import { connectorTraits } from '../../../utils/connectorTraits';
 import { dataFileAccept } from '../../../utils/uploadFileTypes';
+import { formatBytes } from '../../../utils/formatBytes';
+import { useFileLoadProgress } from '../../../hooks/useFileLoadProgress';
+import type { UploadProgressHandler } from '../../../services/api/apiClient';
+import { FileLoadProgressPanel } from '../../FileLoadProgressPanel';
 import { useFileFormats } from '../../../contexts/AppConfigContext';
 import {
   compactAutocompleteClassName,
@@ -125,13 +129,6 @@ const BusyRow: React.FC<{ label: string }> = ({ label }) => (
   </Box>
 );
 
-const formatBytes = (bytes: number): string => {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(0)} KB`;
-  if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
-  return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
-};
-
 const describeAddingFiles = (files: File[]): string => {
   const size = formatBytes(files.reduce((sum, f) => sum + f.size, 0));
   const what = files.length === 1 ? files[0].name : `${files.length} files`;
@@ -170,7 +167,7 @@ interface CompactMetadataSelectorProps {
   isLoadingPartition?: boolean;
   onLoadPartition?: (partitionName: string, setAsPrimary?: boolean) => Promise<void>;
   // Add files to existing file connection (multi-part files go through the part picker)
-  onAddFiles?: (files: File[]) => Promise<void>;
+  onAddFiles?: (files: File[], onUploadProgress?: UploadProgressHandler) => Promise<void>;
   // DB-row actions (ClickHouse)
   onDatabaseSwitch?: (database: string) => void;
   isSwitchingDatabase?: boolean;
@@ -217,20 +214,21 @@ const CompactMetadataSelector: React.FC<CompactMetadataSelectorProps> = ({
   // button looks like it did nothing.
   const [addingFilesLabel, setAddingFilesLabel] = React.useState<string | null>(null);
   const [addFilesError, setAddFilesError] = React.useState<string | null>(null);
+  const { progress: addFilesProgress, track: trackAddFiles } = useFileLoadProgress();
   const handleAddFiles = React.useCallback(
     async (files: File[]) => {
       if (!onAddFiles) return;
       setAddFilesError(null);
       setAddingFilesLabel(describeAddingFiles(files));
       try {
-        await onAddFiles(files);
+        await trackAddFiles((onUploadProgress) => onAddFiles(files, onUploadProgress));
       } catch (err) {
         setAddFilesError(err instanceof Error ? err.message : 'Failed to add files');
       } finally {
         setAddingFilesLabel(null);
       }
     },
-    [onAddFiles]
+    [onAddFiles, trackAddFiles]
   );
   const [isPatternDialogOpen, setIsPatternDialogOpen] = React.useState(false);
   const [relationshipEditorOpen, setRelationshipEditorOpen] = React.useState(false);
@@ -669,7 +667,11 @@ const CompactMetadataSelector: React.FC<CompactMetadataSelectorProps> = ({
             <BusyRow label="Uploading partition files…" />
           )}
 
-          {addingFilesLabel && <BusyRow label={addingFilesLabel} />}
+          {addFilesProgress && (
+            <Box sx={{ mt: 0.5 }}>
+              <FileLoadProgressPanel progress={addFilesProgress} title={addingFilesLabel ?? undefined} />
+            </Box>
+          )}
 
           {addFilesError && (
             <Typography variant="caption" className={styles.error} role="alert">

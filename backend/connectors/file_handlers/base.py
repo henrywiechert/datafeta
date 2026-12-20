@@ -10,7 +10,7 @@ adding a handler and registering it - nothing else.
 import os
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Any, ClassVar, Dict, FrozenSet, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Callable, ClassVar, Dict, FrozenSet, List, Mapping, Optional, Sequence, Tuple
 
 from backend.exceptions import InvalidInputError
 
@@ -18,6 +18,10 @@ from backend.exceptions import InvalidInputError
 # frontend shows the matching settings when such a file is selected.
 CSV_OPTIONS = "csv"              # delimiter, header, separators, sampling, whitespace fix
 DATE_FORMAT_OPTIONS = "date_formats"  # date / timestamp patterns for dates stored as text
+
+# Called by BaseFileHandler.open with a short status message for the user and,
+# when the step is measurable, its percentage (0-100), else None.
+ProgressReport = Callable[[str, Optional[float]], None]
 
 
 def quote_identifier(name: str) -> str:
@@ -128,11 +132,13 @@ class BaseFileHandler(ABC):
         path: str,
         parts: Optional[Sequence[str]] = None,
         display_name: Optional[str] = None,
+        report: Optional[ProgressReport] = None,
     ) -> OpenedFile:
         """Turn the file into tables.
 
         ``parts`` selects parts (None = all selectable); ``display_name`` is
-        the uploaded filename, for messages.
+        the uploaded filename, for messages. Handlers with slow steps tell
+        ``report`` what they are doing.
         """
         return OpenedFile([TableSource(path=path, reader=self)])
 

@@ -23,6 +23,7 @@ from .file_handlers import BaseFileHandler, build_parsing_options, handler_for
 from .fk_detection import detect_foreign_keys_by_naming_convention
 from backend.exceptions import DataSourceConnectionError, InvalidInputError, QueryExecutionError
 from backend.utils.type_conversion import process_query_result_data
+from backend.utils.load_progress import LoadProgress
 
 logger = logging.getLogger(__name__)
 
@@ -65,6 +66,8 @@ class FileConnector(BaseConnector):
         self._files: List[FileInfo] = []
         # "file.xlsx: Part" labels of selected parts skipped for having no data.
         self._skipped_parts: List[str] = []
+        # Set by the service while a request loads files, for the UI to poll.
+        self.load_progress: Optional[LoadProgress] = None
 
     def _sanitize_table_name(self, filename: str, strip_extension: bool = True) -> str:
         """
@@ -113,8 +116,11 @@ class FileConnector(BaseConnector):
             "original_filename": connection_details.get("original_filename"),
         }]
         try:
-            for file_info in file_paths:
+            for index, file_info in enumerate(file_paths, start=1):
                 original_filename = file_info.get("original_filename")
+                if self.load_progress:
+                    name = original_filename or os.path.basename(file_info.get("file_path") or "")
+                    self.load_progress.start_file(name, index, len(file_paths))
                 parts = file_info.get("parts")
                 if parts is None and original_filename in file_parts:
                     parts = file_parts[original_filename]
@@ -161,7 +167,8 @@ class FileConnector(BaseConnector):
 
         handler = handler_for(file_path, options)
         display_name = original_filename or os.path.basename(file_path)
-        opened = handler.open(file_path, parts, display_name)
+        report = self.load_progress.report if self.load_progress else None
+        opened = handler.open(file_path, parts, display_name, report)
         source_file = self._unique_source_file(display_name, file_path)
 
         added: List[FileInfo] = []

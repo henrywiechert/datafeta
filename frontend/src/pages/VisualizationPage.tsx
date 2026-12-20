@@ -45,6 +45,7 @@ import { schemaCheckBus } from '../services/schemaCheckBus';
 import { isSchemaCheckReady, SchemaCheckResult, validateSheetSchema } from '../utils/schemaValidation';
 import { DatabaseSwitchError } from '../services/switchDatabasePreserveTables';
 import { apiService } from '../apiService';
+import type { UploadProgressHandler } from '../services/api/apiClient';
 
 import { Field, DragSource, RemovableDragSource } from '../types';
 import type { RemoveFromZone } from '../hooks/useFieldsPanelDrag';
@@ -250,10 +251,10 @@ const VisualizationPageContent = ({ fileMenu }: VisualizationPageProps) => {
     // Multi-part files (or zips that may hold them) go through the part picker.
     const { mergeFileParts } = useConnection();
     const { resolveFiles, partDialogProps } = usePartSelection();
-    const handleAddFiles = React.useCallback(async (files: File[]) => {
-        const resolution = await resolveFiles(files);
+    const handleAddFiles = React.useCallback(async (files: File[], onUploadProgress?: UploadProgressHandler) => {
+        const resolution = await resolveFiles(files, onUploadProgress);
         if (!resolution) return; // part picker cancelled
-        await apiService.addFiles(resolution.files, resolution.staged);
+        await apiService.addFiles(resolution.files, resolution.staged, undefined, onUploadProgress);
         mergeFileParts(resolution.fileParts);
         await refreshMetadataRef.current();
     }, [resolveFiles, mergeFileParts]);
