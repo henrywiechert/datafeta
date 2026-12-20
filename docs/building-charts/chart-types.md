@@ -114,7 +114,7 @@ stays small almost everywhere, so the few points from an error burst stand out a
   draws those bins at their centres.
 - Each map fills its area and starts framed on its own points. The map uses the Mercator projection,
   so places near the poles (beyond 85° latitude) are not shown.
-- **Pan and zoom:** drag to pan, Alt + wheel (Cmd + wheel on Mac) to zoom, double-click to go back to
+- **Pan and zoom:** drag to pan; the mouse wheel and a trackpad pinch zoom a map without facets, and Alt + wheel (Cmd + wheel on Mac) zooms a faceted map, so the page can still scroll; double-click to go back to
   the starting view. Zooming out stops when the world fills the map's width or height; in a wide map,
   pan up or down to reach the far north or south. Each facet pans on its own. The view is not saved
   with the sheet.

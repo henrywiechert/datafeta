@@ -378,6 +378,7 @@ function createMapCellGenerator(
   lonField: Field,
   latField: Field,
   isFaceted: boolean,
+  planned: boolean,
 ): CellGenerator {
   const queryWidth = queryBinWidth(context);
   const lonBinWidth = queryWidth ?? mapBinWidth(lonField, context.virtualColumns);
@@ -417,7 +418,7 @@ function createMapCellGenerator(
       latBinWidth,
       ...(queryWidth !== null && { lonDataColumn: MAP_BIN_LON_COLUMN, latDataColumn: MAP_BIN_LAT_COLUMN }),
       note: binNote,
-      faceted: isFaceted,
+      faceted: planned,
       tiles: mapTiles(context),
     });
     return mapCellResult(options);
@@ -451,16 +452,34 @@ function createChoroplethCellGenerator(
   };
 }
 
-/** One map cell, or a facet grid of them. */
+/** Distinct combinations of the plan's facet values in the result: the cells the grid will have. */
+function facetCellCount(context: ChartGenerationContext, plan: FacetPlan): number {
+  const columns = [...plan.rowFacetFields, ...plan.colFacetFields].map(getResultColumnName);
+  const seen = new Set<string>();
+  for (const row of context.queryResult.rows) {
+    seen.add(JSON.stringify(columns.map((column) => row?.[column] ?? null)));
+    if (seen.size > 1) break;
+  }
+  return seen.size;
+}
+
+/**
+ * One map cell, or a facet grid of them. `createCellGenerator` gets whether
+ * the map has several cells (so per-cell viewport keys and zoom-wheel rules
+ * apply), and whether it is planned with facets at all (its query is then
+ * shared by the cells, so a zoom does not refine it): a facet field filtered
+ * down to one value leaves a single cell, which is a plain map in use.
+ */
 function layoutMapCells(
   context: ChartGenerationContext,
   plan: FacetPlan | null,
-  createCellGenerator: (isFaceted: boolean) => CellGenerator,
+  createCellGenerator: (isFaceted: boolean, planned: boolean) => CellGenerator,
 ): PlotResult {
-  const isFaceted = !!(plan && (plan.rowFacetFields.length > 0 || plan.colFacetFields.length > 0));
-  const cellGenerator = createCellGenerator(isFaceted);
+  const planned = !!(plan && (plan.rowFacetFields.length > 0 || plan.colFacetFields.length > 0));
+  const isFaceted = planned && facetCellCount(context, plan!) > 1;
+  const cellGenerator = createCellGenerator(isFaceted, planned);
 
-  if (isFaceted && plan) {
+  if (planned && plan) {
     return coordinateFacetedGrid({ context, plan, cellGenerator });
   }
 
@@ -493,7 +512,7 @@ export function generateMapGrid(context: ChartGenerationContext): PlotResult {
     return layoutMapCells(
       context,
       filterMapFacetPlan(planFacets(context), latField, lonField),
-      (isFaceted) => createMapCellGenerator(context, lonField, latField, isFaceted),
+      (isFaceted, planned) => createMapCellGenerator(context, lonField, latField, isFaceted, planned),
     );
   }
 

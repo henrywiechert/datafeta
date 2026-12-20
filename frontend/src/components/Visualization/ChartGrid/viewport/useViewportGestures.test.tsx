@@ -442,3 +442,85 @@ describe('map (geo) viewport axes', () => {
     jest.useRealTimers();
   });
 });
+
+describe('plain wheel on maps', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  function mount(cellId: string) {
+    const controller = createViewportController(50);
+    const plot = makePlotElement();
+    (plot as any).scale = () => undefined;
+    const options: any = { projection: { type: 'mercator' } };
+    const geo = (min: number, max: number) => ({ drawn: () => ({ min, max }), home: () => ({ min, max }) });
+    declareViewportAxis(options, 'x', { column: `lon@${cellId}`, extent: [-180, 180], geo: geo(-10, 10) });
+    declareViewportAxis(options, 'y', { column: `lat@${cellId}`, extent: [-180, 180], geo: geo(-5, 5) });
+    applyChartViewport([{ options }], {});
+    function Cell() {
+      const ref = useRef<HTMLDivElement>(null);
+      useViewportGestures({ wrapperRef: ref, options, getPlotElement: () => plot, controller });
+      return (
+        <div ref={ref} data-testid="cell">
+          <div ref={(el) => { if (el && !el.contains(plot)) el.appendChild(plot); }} />
+        </div>
+      );
+    }
+    const utils = render(<Cell />);
+    act(() => { utils.getByTestId('cell').dispatchEvent(new (window as any).PointerEvent('pointerenter')); });
+    const wheel = (init: Record<string, any> = {}) => {
+      const e = new WheelEvent('wheel', { deltaY: -100, clientX: 100, clientY: 50, bubbles: true, cancelable: true, ...init });
+      act(() => { plot.dispatchEvent(e); controller.flush(); });
+      return e;
+    };
+    return { controller, wheel, lon: `lon@${cellId}` };
+  }
+
+  test('a map without facets zooms on the plain wheel, without a modifier', () => {
+    const { controller, wheel, lon } = mount('map');
+    const e = wheel();
+    expect(e.defaultPrevented).toBe(true);
+    const x = controller.get(lon)!;
+    expect(x.max - x.min).toBeLessThan(20);
+  });
+
+  test('a trackpad pinch (ctrl+wheel, small deltas) zooms a map without facets', () => {
+    const { controller, wheel, lon } = mount('map');
+    expect(wheel({ ctrlKey: true, deltaY: -5.5 }).defaultPrevented).toBe(true);
+    const x = controller.get(lon)!;
+    expect(x.max - x.min).toBeCloseTo(20 * Math.exp(-5.5 * 0.01), 5);
+  });
+
+  test('a ctrl+mouse-wheel notch on a map zooms at the wheel speed, not the pinch speed', () => {
+    const { controller, wheel, lon } = mount('map');
+    wheel({ ctrlKey: true, deltaY: -100 });
+    const x = controller.get(lon)!;
+    expect(x.max - x.min).toBeCloseTo(20 * Math.exp(-100 * 0.002), 5);
+  });
+
+  test('ctrl+wheel on a faceted map cell is still left to the browser', () => {
+    const { controller, wheel, lon } = mount('map-r0-c0');
+    expect(wheel({ ctrlKey: true, deltaY: -5.5 }).defaultPrevented).toBe(false);
+    expect(controller.get(lon)).toBeUndefined();
+  });
+
+  test('a faceted map cell keeps scrolling on the plain wheel, and says how to zoom once', () => {
+    const { controller, wheel, lon } = mount('map-r0-c0');
+    // The hint element is one shared node, possibly shown by an earlier test.
+    const clearHint = () => document.querySelectorAll('[role="status"]').forEach((el) => { el.textContent = ''; });
+    clearHint();
+    expect(wheel().defaultPrevented).toBe(false);
+    expect(controller.get(lon)).toBeUndefined();
+    expect(document.querySelector('[role="status"]')?.textContent).toMatch(/scroll to zoom this map/);
+
+    clearHint();
+    wheel();
+    expect(document.querySelector('[role="status"]')?.textContent).toBe('');
+  });
+
+  test('a faceted map cell still zooms with the modifier', () => {
+    const { controller, wheel, lon } = mount('map-r0-c0');
+    holdAlt();
+    expect(wheel({ altKey: true }).defaultPrevented).toBe(true);
+    expect(controller.get(lon)).toBeDefined();
+  });
+});

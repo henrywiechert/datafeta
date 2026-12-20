@@ -307,6 +307,11 @@ export const MAP_ATTRIBUTION = 'Country outlines and city names © Natural Earth
 /** Plot id for a single (non-faceted) map cell. */
 export const MAP_SINGLE_PLOT_ID = 'map';
 
+/** Whether a viewport key belongs to the cell of a map without facets (`column@map`, or `column@map:x` of a choropleth). */
+export function isSingleMapViewportKey(key: string): boolean {
+  return new RegExp(`@${MAP_SINGLE_PLOT_ID}(:[xy])?$`).test(key);
+}
+
 /**
  * Plot id of a map cell; it keys the cell's pan/zoom view. A facet cell is
  * named by its facet fields and values, not its grid position, so it keeps its

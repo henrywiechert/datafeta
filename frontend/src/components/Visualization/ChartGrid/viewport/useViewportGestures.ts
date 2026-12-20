@@ -1,6 +1,9 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Mouse pan/zoom on one plot cell:
+ * - A map without facets also zooms on the plain wheel and on a trackpad
+ *   pinch, as map apps do (see plainWheelZoomCell). In a faceted map the grid
+ *   has to stay scrollable, so it takes the modifier, with a one-time hint.
  * - Alt/Option + wheel (Cmd + wheel on Mac) zooms around the pointer; a
  *   horizontal wheel delta with the modifier pans x. Ctrl+wheel and trackpad pinch are left to the
  *   browser's page zoom, so the gesture never means two things depending on
@@ -24,11 +27,16 @@ import type { CellViewportAxis, ViewportController, ViewportPatch } from './view
 import { lockedZoomFactor, minSpanFor, panBy, panLocked, zoomAt, zoomLocked } from './viewportMath';
 import { previewHostOf } from './previewLayer';
 import { lockedAxisMessage, showLockedAxisHint } from './lockedAxisHint';
+import { isSingleMapViewportKey } from '../../../../utils/mapUtils';
 
 /** Pointer travel before a plain drag becomes a pan (px). */
 const PAN_THRESHOLD_PX = 5;
 /** Zoom factor per wheel pixel: exp(deltaY * k). ~100px notch → ~1.22x. */
 const WHEEL_ZOOM_SPEED = 0.002;
+/** Zoom factor per pixel of a trackpad pinch, whose events carry small deltas. */
+const PINCH_ZOOM_SPEED = 0.01;
+/** Below this a ctrl+wheel delta is a pinch, not a mouse-wheel notch. */
+const PINCH_MAX_DELTA_PX = 30;
 /** Elements (e.g. measurement grips) that own their own drag. */
 export const NO_PAN_ATTRIBUTE = 'data-viewport-no-pan';
 
@@ -61,7 +69,14 @@ export function isViewportZoomWheel(e: WheelEvent): boolean {
  * elsewhere, pointer not moved since) only attaches the listener for the
  * notches that follow.
  */
-let wheelCell: { wrapper: Element; onWheel: (e: WheelEvent) => void } | null = null;
+let wheelCell: {
+  wrapper: Element;
+  onWheel: (e: WheelEvent) => void;
+  /** The cell zooms on the plain wheel (a map without facets): claimed on hover, no modifier needed. */
+  plain: () => boolean;
+  /** A faceted map: a plain wheel scrolls, once per hover it says how to zoom. */
+  hintsModifier: () => boolean;
+} | null = null;
 let zoomModifierHeld = false;
 let claimingWheel = false;
 /** Alt was used for a zoom wheel, so its release must not reach the browser menu bar. */
@@ -72,7 +87,7 @@ const dispatchWheel = (e: WheelEvent) => {
 };
 
 function syncWheelClaim(): void {
-  const claim = wheelCell !== null && zoomModifierHeld;
+  const claim = wheelCell !== null && (zoomModifierHeld || wheelCell.plain());
   if (claim === claimingWheel) return;
   claimingWheel = claim;
   // Capture phase, so claiming the event still stops it before any listener inside the cell.
@@ -83,6 +98,17 @@ function syncWheelClaim(): void {
 const trackZoomModifier = (e: KeyboardEvent | MouseEvent) => {
   zoomModifierHeld = e.altKey || (IS_MAC && e.metaKey);
   syncWheelClaim();
+};
+
+let hintShownThisHover = false;
+const ZOOM_MODIFIER_HINT = `Hold ${IS_MAC ? '⌘ or ⌥' : 'Alt'} and scroll to zoom this map.`;
+
+/** Passive: a plain wheel over a faceted map still scrolls the page; the cell only says how to zoom. */
+const hintZoomModifier = (e: WheelEvent) => {
+  if (hintShownThisHover || e.altKey || e.ctrlKey || e.metaKey || !wheelCell?.hintsModifier()) return;
+  if (!(e.target instanceof Node) || !wheelCell.wrapper.contains(e.target)) return;
+  hintShownThisHover = true;
+  showLockedAxisHint(e.clientX, e.clientY, ZOOM_MODIFIER_HINT);
 };
 
 const releaseZoomModifier = () => {
@@ -98,6 +124,7 @@ function setWheelCell(cell: typeof wheelCell): void {
     window.addEventListener('blur', releaseZoomModifier);
     document.addEventListener('pointermove', trackZoomModifier, { capture: true, passive: true });
     document.addEventListener('wheel', trackZoomModifier, { capture: true, passive: true });
+    document.addEventListener('wheel', hintZoomModifier, { capture: true, passive: true });
   }
   if (!cell && wheelCell) {
     window.removeEventListener('keydown', trackZoomModifier, { capture: true });
@@ -105,6 +132,7 @@ function setWheelCell(cell: typeof wheelCell): void {
     window.removeEventListener('blur', releaseZoomModifier);
     document.removeEventListener('pointermove', trackZoomModifier, { capture: true });
     document.removeEventListener('wheel', trackZoomModifier, { capture: true });
+    document.removeEventListener('wheel', hintZoomModifier, { capture: true });
     zoomModifierHeld = false;
   }
   wheelCell = cell;
@@ -308,7 +336,7 @@ export function useAxisGutterZoom({ gutterRef, options, axis, controller, indepe
     };
 
     const onPointerEnter = (e: PointerEvent) => {
-      setWheelCell({ wrapper: gutter, onWheel });
+      setWheelCell({ wrapper: gutter, onWheel, plain: () => false, hintsModifier: () => false });
       trackZoomModifier(e);
     };
     const onPointerLeave = () => {
@@ -342,6 +370,27 @@ interface UseViewportGesturesArgs {
   independentDomains?: IndependentAxes;
 }
 
+/** The cell's own geo axes: those of a map (the chart type declares them via `geo`). */
+function mapAxisKeys(options: Plot.PlotOptions | undefined): string[] {
+  const axes = getViewportAxes(options);
+  return (['x', 'y'] as const).flatMap((axis) => (axes?.[axis]?.geo ? [axes[axis]!.column] : []));
+}
+
+/**
+ * A map without facets is the whole view, like in a map app, so its plain
+ * wheel zooms. Other charts, and faceted maps (cells in a grid that scrolls),
+ * keep the modifier.
+ */
+export function plainWheelZoomCell(options: Plot.PlotOptions | undefined): boolean {
+  const keys = mapAxisKeys(options);
+  return keys.length > 0 && keys.every(isSingleMapViewportKey);
+}
+
+function facetedMapCell(options: Plot.PlotOptions | undefined): boolean {
+  const keys = mapAxisKeys(options);
+  return keys.length > 0 && !keys.every(isSingleMapViewportKey);
+}
+
 export function useViewportGestures({
   wrapperRef,
   options,
@@ -371,7 +420,8 @@ export function useViewportGestures({
     const target = { resolveAxes };
 
     const onWheel = (e: WheelEvent) => {
-      if (!isViewportZoomWheel(e)) return;
+      const plain = !isViewportZoomWheel(e) && plainWheelZoomCell(latest.current.options);
+      if (!plain && !isViewportZoomWheel(e)) return;
       const ctrl = latest.current.controller;
       const plotElement = latest.current.getPlotElement();
       const axes = resolveAxes();
@@ -390,12 +440,16 @@ export function useViewportGestures({
       let dy = e.deltaY * unit;
       let dx = e.deltaX * unit;
       // macOS reports a modifier-held mouse wheel on the x axis; a purely horizontal delta zooms there.
-      if (IS_MAC && dy === 0 && dx !== 0) {
+      // A plain wheel's horizontal delta (a trackpad swipe) pans instead.
+      if (IS_MAC && !plain && dy === 0 && dx !== 0) {
         dy = dx;
         dx = 0;
       }
       const patch: ViewportPatch = {};
-      const factor = Math.exp(dy * WHEEL_ZOOM_SPEED);
+      // A trackpad pinch (ctrl+wheel with small, fractional deltas) moves a few px
+      // per event; a ctrl+mouse-wheel notch is ~100 px and keeps the wheel speed.
+      const pinch = plain && e.ctrlKey && Math.abs(dy) < PINCH_MAX_DELTA_PX;
+      const factor = Math.exp(dy * (pinch ? PINCH_ZOOM_SPEED : WHEEL_ZOOM_SPEED));
       const lockedFactor = lockedAxesZoomFactor(ctrl, axes, factor);
       for (const axis of axes) {
         const frame = axisFrame(plotElement, axis.axis, latest.current.options);
@@ -549,7 +603,13 @@ export function useViewportGestures({
 
     const onPointerEnter = (e?: PointerEvent) => {
       latest.current.controller?.setHoveredCell(target);
-      setWheelCell({ wrapper, onWheel });
+      hintShownThisHover = false;
+      setWheelCell({
+        wrapper,
+        onWheel,
+        plain: () => plainWheelZoomCell(latest.current.options),
+        hintsModifier: () => facetedMapCell(latest.current.options),
+      });
       if (e) trackZoomModifier(e);
     };
     const onPointerLeave = () => {

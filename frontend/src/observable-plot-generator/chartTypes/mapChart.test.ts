@@ -379,3 +379,28 @@ describe('zoomed facet cells', () => {
     expect(noteTexts(build({ faceted: false, chartViewport: zoomed }))).not.toContain(MAP_FACET_ZOOM_NOTE);
   });
 });
+
+describe('a map faceted by a field filtered down to one value', () => {
+  const facet: Field = { id: 'country-id', columnName: 'country', type: 'dimension', flavour: 'discrete', dataType: 'string' } as Field;
+  const context = (rows: any[]) => ({
+    xFields: [facet, contDim('longitude')],
+    yFields: [contDim('latitude')],
+    queryResult: { rows, columns: [], row_count: rows.length },
+    tooltipFields: [],
+    labelFields: [],
+  } as unknown as ChartGenerationContext);
+  const axisKeys = (rows: any[]) =>
+    generateMapGrid(context(rows)).plots.map((plot) => getViewportAxes(plot.options)?.x?.column);
+
+  test('is a plain map (key `longitude@map`) when one cell is left, so it zooms like one', () => {
+    const rows = SAMPLE_ROWS.map((row) => ({ ...row, country: 'US' }));
+    expect(axisKeys(rows)).toEqual(['longitude@map']);
+  });
+
+  test('keeps a key per cell while there are several', () => {
+    const rows = [{ ...SAMPLE_ROWS[0], country: 'US' }, { ...SAMPLE_ROWS[1], country: 'CA' }];
+    const keys = axisKeys(rows);
+    expect(keys).toHaveLength(2);
+    keys.forEach((key) => expect(key).not.toBe('longitude@map'));
+  });
+});
