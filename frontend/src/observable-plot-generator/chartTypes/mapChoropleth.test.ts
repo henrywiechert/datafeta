@@ -4,7 +4,13 @@ import { ChartGenerationContext } from '../types';
 import { buildChoroplethOptions, CHOROPLETH_LOADING_NOTE, CHOROPLETH_SHAPES_MISSING_NOTE } from './mapChoropleth';
 import { registerShapeSet, removeShapeSet } from '../../utils/mapShapeSets';
 import { buildShapeSet, parseShapes } from '../../utils/shapeImport';
-import { generateMapGrid, MAP_NEEDS_FIELDS_MESSAGE } from './mapChart';
+import {
+  generateMapGrid,
+  MAP_NEEDS_FIELDS_MESSAGE,
+  MAP_POINTS_ON_REGIONS_COLOR,
+  MAP_REGIONS_FAILED_NOTE,
+  MAP_REGIONS_LOADING_NOTE,
+} from './mapChart';
 import { getViewportAxes } from '../viewport/chartViewport';
 import { mapYToLatitude } from '../../utils/mapUtils';
 
@@ -249,5 +255,96 @@ describe('generateMapGrid with a region field', () => {
     } as unknown as ChartGenerationContext);
     expect(result.plots.some((plot: any) => getViewportAxes(plot.options)?.x?.column?.startsWith('country@'))).toBe(false);
     expect(JSON.stringify(result.plots)).toContain(MAP_NEEDS_FIELDS_MESSAGE);
+  });
+});
+
+describe('generateMapGrid with points and a Regions field', () => {
+  const lon = dim('lon', { flavour: 'continuous', dataType: 'float' });
+  const lat = dim('lat', { flavour: 'continuous', dataType: 'float' });
+  const population = measure('pop');
+  // Points in Brazil; the regions are European.
+  const points = [
+    { lon: -47.9, lat: -15.8, year: 2020 },
+    { lon: -43.2, lat: -22.9, year: 2021 },
+  ];
+  const layerRows = [
+    { country: 'Germany', 'SUM(pop)': 83, year: 2020 },
+    { country: 'France', 'SUM(pop)': 68, year: 2020 },
+    { country: 'Germany', 'SUM(pop)': 84, year: 2021 },
+  ];
+  const context = (extra: any = {}) => ({
+    xFields: [lon],
+    yFields: [lat],
+    regionField: dim('country'),
+    color: { ...COLOR, field: population, scheme: 'blues' },
+    queryResult: { rows: points, columns: [], row_count: points.length },
+    tooltipFields: [],
+    labelFields: [],
+    globalChartType: 'map',
+    mapRegionLayer: { status: 'ready', rows: layerRows },
+    ...extra,
+  }) as unknown as ChartGenerationContext;
+  const dots = (frame: any) => frame.marks.filter((mark: any) => mark.type === 'dot');
+
+  it('fills the regions under the points, coloured by Color; the points take one fixed colour', async () => {
+    const options: any = generateMapGrid(context()).plots[0].options;
+    const frame = await drawSettled(options);
+    const [fills] = geoMarks(frame);
+    const regions = fills.data.filter((d: any) => d.region);
+    expect(regions.map((d: any) => d.region.id)).toEqual(['Germany', 'France']);
+    // Fills come before the dots, which are drawn on top.
+    expect(frame.marks.indexOf(fills)).toBeLessThan(frame.marks.indexOf(dots(frame)[0]));
+    expect(dots(frame)[0].opts.fill).toBe(MAP_POINTS_ON_REGIONS_COLOR);
+    // From all of the layer's rows (shared by facet cells), not the points.
+    expect(options.color.domain).toEqual([68, 84]);
+  });
+
+  it('resolves both points and regions in the tooltip', async () => {
+    const options: any = generateMapGrid(context()).plots[0].options;
+    const frame = await drawSettled(options);
+    const [fills] = geoMarks(frame);
+    const tooltip = options.__customTooltip;
+    // The dots index the start of the tooltip data; the fills index all of it.
+    expect(fills.data).toBe(tooltip.data);
+    expect(tooltip.data.slice(0, 2)).toEqual(dots(frame)[0].data);
+    const labels = (d: any) => tooltip.getFields(d).map((field: any) => field.label);
+    expect(labels(tooltip.data[0])).toEqual(expect.arrayContaining(['lon', 'lat']));
+    expect(labels(tooltip.data[2])).toEqual(expect.arrayContaining(['country', 'pop(sum)']));
+  });
+
+  it('opens on the points and the regions together', async () => {
+    const options: any = generateMapGrid(context()).plots[0].options;
+    await drawSettled(options);
+    const axes = getViewportAxes(options)!;
+    const x = axes.x!.geo!.home(800, 800);
+    expect(x.min).toBeLessThan(-47);
+    expect(x.max).toBeGreaterThan(10);
+  });
+
+  it('draws the points while the regions load, and says so', () => {
+    const options: any = generateMapGrid(context({ mapRegionLayer: { status: 'loading' } })).plots[0].options;
+    const frame = options.__forFrame(800, 600);
+    expect(notes(frame)).toContain(MAP_REGIONS_LOADING_NOTE);
+    expect(dots(frame)[0].opts.fill).toBe(MAP_POINTS_ON_REGIONS_COLOR);
+    expect(geoMarks(frame)).toHaveLength(0);
+    expect(options.color).toBeUndefined();
+  });
+
+  it('says so when the regions could not be loaded', () => {
+    const options: any = generateMapGrid(context({ mapRegionLayer: { status: 'failed' } })).plots[0].options;
+    expect(notes(options.__forFrame(800, 600))).toContain(MAP_REGIONS_FAILED_NOTE);
+  });
+
+  it('gives each facet cell its own region values, on one colour scale', async () => {
+    const result = generateMapGrid(context({ yFields: [dim('year', { dataType: 'integer' }), lat] }));
+    const cells = result.plots.filter((plot: any) => getViewportAxes(plot.options)?.x?.column?.startsWith('lon@'));
+    expect(cells).toHaveLength(2);
+    const regionIds = [];
+    for (const cell of cells) {
+      const frame = await drawSettled(cell.options);
+      regionIds.push(geoMarks(frame)[0].data.filter((d: any) => d.region).map((d: any) => d.region.id));
+      expect((cell.options as any).color.domain).toEqual([68, 84]);
+    }
+    expect(regionIds).toEqual([['Germany', 'France'], ['Germany']]);
   });
 });

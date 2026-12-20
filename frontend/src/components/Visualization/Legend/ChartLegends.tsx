@@ -14,6 +14,8 @@ type LegendFilterHandler = (action: LegendFilterAction, values: any[], allDomain
 export interface ChartLegendsProps {
   channels: Channels;
   queryResult: QueryResult | null;
+  /** Rows the colour legend reads when Color is not in `queryResult` (a map's region fills). */
+  colorQueryResult?: QueryResult | null;
   showColorLegend: boolean;
   showBackgroundLegend: boolean;
   showShapeLegend: boolean;
@@ -37,6 +39,7 @@ export interface ChartLegendsProps {
 const ChartLegends: React.FC<ChartLegendsProps> = ({
   channels,
   queryResult,
+  colorQueryResult,
   showColorLegend,
   showBackgroundLegend,
   showShapeLegend,
@@ -54,7 +57,7 @@ const ChartLegends: React.FC<ChartLegendsProps> = ({
     {showColorLegend && (
       <LegendPanel
         colorField={channels.color.field}
-        queryResult={queryResult}
+        queryResult={colorQueryResult ?? queryResult}
         colorScheme={channels.color.scheme}
         colorBias={channels.color.bias}
         colorReversed={channels.color.reversed}

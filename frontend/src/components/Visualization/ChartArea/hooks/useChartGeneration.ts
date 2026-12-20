@@ -71,6 +71,8 @@ interface UseChartGenerationProps {
   yAxisTickWidthPx?: number | null;
   /** Bin widths of binned virtual columns (map bin centres). */
   virtualColumns?: VirtualColumnDefinition[];
+  /** Rows of a map's region fills under its points (their own query). */
+  mapRegionLayer?: ChartGenerationContext['mapRegionLayer'];
 }
 
 interface UseChartGenerationReturn {
@@ -116,6 +118,7 @@ export const useChartGeneration = ({
   xAxisTickHeightPx,
   yAxisTickWidthPx,
   virtualColumns,
+  mapRegionLayer,
 }: UseChartGenerationProps): UseChartGenerationReturn => {
   const {
     field: colorField,
@@ -351,6 +354,7 @@ export const useChartGeneration = ({
         manualLineStyle,
         // Map region field (map only)
         regionField: regionField || undefined,
+        mapRegionLayer,
       };
       
       // Validate render cost before producing the grid. Heatmap and table
@@ -449,6 +453,7 @@ export const useChartGeneration = ({
     lineStyleField,
     manualLineStyle,
     regionField,
+    mapRegionLayer,
     labelFields,
     labelsEnabled,
     labelSamplingStrategy,

@@ -121,15 +121,19 @@ function tileAttributionMarks(tiles: MapTileConfig): Plot.Markish[] {
   return tiles.attribution ? [mapCreditMark(tiles.attribution)] : [];
 }
 
+/** Height of a line of corner notes. */
+const MAP_NOTE_LINE_PX = 14;
+
 /**
  * Small note in the cell's bottom-left corner (bin width, empty view, values
- * not shown). With `title`, hovering the note shows that text.
+ * not shown). With `title`, hovering the note shows that text. `line` stacks
+ * notes from different sources: 0 is the bottom line.
  */
-export function mapNoteMark(note: string, title?: string): Plot.Markish {
+export function mapNoteMark(note: string, title?: string, line = 0): Plot.Markish {
   return Plot.text([note], {
     frameAnchor: 'bottom-left',
     dx: 6,
-    dy: -6,
+    dy: -6 - line * MAP_NOTE_LINE_PX,
     fontSize: 10,
     fill: T.textMuted,
     stroke: T.chartPlotBg,

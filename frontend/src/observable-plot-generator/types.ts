@@ -103,6 +103,11 @@ export interface ChartGenerationContext {
   manualLineStyle?: string;
   // Map region field (map only, discrete only): its values name the regions a choropleth fills
   regionField?: Field;
+  /**
+   * Map with points and a Regions field: the rows of its region fills, from
+   * their own query (viewPlanner/mapRegionLayer); `loading` until they arrive.
+   */
+  mapRegionLayer?: { status: 'loading' } | { status: 'ready'; rows: any[] } | { status: 'failed' } | null;
   // Facet background encoding
   facetBackgroundField?: Field;
   facetBackgroundScheme?: string;

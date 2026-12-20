@@ -1,0 +1,72 @@
+// Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Map region layer: regions filled under a map's points.
+ *
+ * A map with lon/lat on X/Y and a field on Regions draws points over region
+ * fills. The points stay the main query (raw or binned, point budget, zoom
+ * refinement). The fills come from a side query of their own, a "layer": the
+ * query the same sheet would run as a choropleth (Regions field, the facet
+ * fields, the Color field, the same filters), cached and not re-run on
+ * pan/zoom. Region values cannot be summed from the point rows: sampling and
+ * binning make them wrong, and AVG or COUNT DISTINCT do not re-aggregate.
+ *
+ * Plot has one colour scale per plot, and Color fills the regions: the points
+ * query leaves out the Regions and Color fields, and the points take one fixed
+ * colour.
+ */
+
+import type { Field, FilterConfig, VirtualColumnDefinition } from '../types';
+import { pickMapAxisFields } from '../utils/mapUtils';
+import type { BuildViewSpecInput } from './types';
+
+export interface MapRegionLayerSpec {
+  regionField: Field;
+  /** Fills the regions; null fills them in the default colour. */
+  colorField: Field | null;
+  /** The discrete X/Y fields (facets), so each facet cell gets its own region values. */
+  xFacetFields: Field[];
+  yFacetFields: Field[];
+}
+
+/**
+ * The region layer of a map with points and a Regions field; undefined for any
+ * other view. Expects active (not disabled) axis fields.
+ */
+export function planMapRegionLayer(input: BuildViewSpecInput): MapRegionLayerSpec | undefined {
+  if (input.globalChartType !== 'map' || !input.regionField) return undefined;
+  const picked = pickMapAxisFields(input.xAxisFields, input.yAxisFields, input.virtualColumns);
+  if (!picked) return undefined;
+  const isFacet = (field: Field) =>
+    field.flavour === 'discrete' && field.id !== picked.lonField.id && field.id !== picked.latField.id;
+  return {
+    regionField: input.regionField,
+    colorField: input.colorField ?? null,
+    xFacetFields: input.xAxisFields.filter(isFacet),
+    yFacetFields: input.yAxisFields.filter(isFacet),
+  };
+}
+
+/** The view input of the points: without the fields the region layer draws. */
+export function withoutMapRegionLayerFields(input: BuildViewSpecInput): BuildViewSpecInput {
+  return { ...input, regionField: null, colorField: null };
+}
+
+/**
+ * The layer's own view input: a choropleth of the same sheet (no lon/lat), so
+ * its query is the one the sheet would run without points.
+ */
+export function mapRegionLayerViewInput(
+  layer: MapRegionLayerSpec,
+  filterConfigurations: Record<string, FilterConfig>,
+  virtualColumns?: VirtualColumnDefinition[],
+): BuildViewSpecInput {
+  return {
+    globalChartType: 'map',
+    xAxisFields: layer.xFacetFields,
+    yAxisFields: layer.yFacetFields,
+    regionField: layer.regionField,
+    colorField: layer.colorField,
+    filterConfigurations,
+    virtualColumns,
+  };
+}

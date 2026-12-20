@@ -30,6 +30,60 @@ describe('buildViewSpec', () => {
     expect(spec.mapBinning).toBeUndefined();
   });
 
+  describe('a map with points and a Regions field', () => {
+    const lon = field('lon', { flavour: 'continuous', dataType: 'float' });
+    const lat = field('lat', { flavour: 'continuous', dataType: 'float' });
+    const country = field('country');
+    const year = field('year', { dataType: 'integer' });
+    const population = field('population', { type: 'measure', flavour: 'continuous', dataType: 'float', aggregation: 'sum' });
+    const sales = field('sales', { type: 'measure', flavour: 'continuous', dataType: 'float', aggregation: 'sum' });
+
+    it('fills the regions from a layer of their own: the points query leaves out Regions and Color', () => {
+      const spec = buildViewSpec({
+        xAxisFields: [lon],
+        yAxisFields: [year, lat],
+        colorField: population,
+        regionField: country,
+        globalChartType: 'map',
+      });
+
+      expect(spec.mapRegionLayer).toEqual({
+        regionField: country,
+        colorField: population,
+        xFacetFields: [],
+        yFacetFields: [year],
+      });
+      expect(spec.queryFields.map((f) => f.columnName)).toEqual(['lon', 'year', 'lat']);
+      // Without the Color measure the points are raw rows, not bins.
+      expect(spec.grain).toBe('rawRows');
+      expect(spec.mapBinning).toBeUndefined();
+      expect(spec.mapPoints).toBeDefined();
+    });
+
+    it('a measure on Size still bins the points', () => {
+      const spec = buildViewSpec({
+        xAxisFields: [lon],
+        yAxisFields: [lat],
+        colorField: population,
+        sizeField: sales,
+        regionField: country,
+        globalChartType: 'map',
+      });
+      expect(spec.queryFields.map((f) => f.columnName)).not.toContain('population');
+      expect(spec.grain).toBe('grouped');
+      expect(spec.mapBinning).toBeDefined();
+    });
+
+    it('has no layer for a choropleth alone, or for another chart type', () => {
+      expect(buildViewSpec({
+        xAxisFields: [], yAxisFields: [], colorField: population, regionField: country, globalChartType: 'map',
+      }).mapRegionLayer).toBeUndefined();
+      expect(buildViewSpec({
+        xAxisFields: [lon], yAxisFields: [lat], colorField: population, regionField: country, globalChartType: 'scatter',
+      }).mapRegionLayer).toBeUndefined();
+    });
+  });
+
   it('captures implicit facets and grouped grain for a bar-style view', () => {
     const country = field('country');
     const segment = field('segment');

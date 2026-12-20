@@ -15,6 +15,7 @@ import { useAdditionalFields } from './hooks/useAdditionalFields';
 import { useResultPairedViewSpec } from './hooks/useResultPairedViewSpec';
 import { useTablePageSize } from '../../../hooks/useTablePageSize';
 import { useViewportController } from './hooks/useViewportController';
+import { useMapRegionLayer } from './hooks/useMapRegionLayer';
 import { mapRegionKey } from '../../../viewPlanner/mapBinning';
 import { useFilterActions } from './hooks/useFilterActions';
 import { useTableRowsFilterActions } from './hooks/useTableRowsFilterActions';
@@ -182,6 +183,16 @@ export function useChartPipeline(
     viewportController,
   });
 
+  // A map with points and a Regions field fills the regions from a query of their own.
+  const mapRegionLayer = useMapRegionLayer({
+    layer: viewSpec?.mapRegionLayer,
+    selectedTable,
+    selectedDatabase,
+    filterConfigurations: chartFilterConfigurations,
+    virtualTable,
+    virtualColumns,
+  });
+
   // Chart type actually rendered: user pick, or auto-default from the planner
   // axes (viewSpec.axes) so query and render share one field source.
   const plannedX = viewSpec?.axes?.x ?? xAxisFields;
@@ -264,6 +275,7 @@ export function useChartPipeline(
       xAxisTickHeightPx: categoryTickStyles.xHeightPx ?? autoCategoryTickStyles.xHeightPx,
       yAxisTickWidthPx: categoryTickStyles.yWidthPx ?? autoCategoryTickStyles.yWidthPx,
       virtualColumns,
+      mapRegionLayer,
     });
 
   const {
@@ -473,7 +485,15 @@ export function useChartPipeline(
   // The raw-rows table encodes nothing, so a colour/shape channel left over
   // from the chart view has no marks to explain there — the stack would just
   // take width off the grid.
-  const showColorLegend = Boolean(channels.color.field && queryResult?.rows?.length) && !showTableRows;
+  // A map's region fills take Color from their own query: the legend reads those rows.
+  const colorQueryResult = useMemo(
+    () => (mapRegionLayer?.status === 'ready'
+      ? { columns: [], rows: mapRegionLayer.rows, row_count: mapRegionLayer.rows.length }
+      : null),
+    [mapRegionLayer],
+  );
+  const colorLegendRows = mapRegionLayer ? colorQueryResult?.rows : queryResult?.rows;
+  const showColorLegend = Boolean(channels.color.field && colorLegendRows?.length) && !showTableRows;
   const showBackgroundLegend =
     Boolean(channels.facetBackground.field && queryResult?.rows?.length) && !showTableRows;
   const showShapeLegend = Boolean(channels.shape.field && queryResult?.rows?.length) && !showTableRows;
@@ -528,6 +548,7 @@ export function useChartPipeline(
     legends: {
       channels,
       queryResult,
+      colorQueryResult,
       showColorLegend,
       showBackgroundLegend,
       showShapeLegend,

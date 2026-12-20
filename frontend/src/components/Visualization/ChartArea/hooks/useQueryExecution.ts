@@ -210,6 +210,14 @@ export const useQueryExecution = ({
     viewportController,
   });
 
+  // A map's region fills query Regions and Color themselves (viewSpec.mapRegionLayer):
+  // the points query neither samples by nor remaps them.
+  const hasMapRegionLayer = !!viewSpec?.mapRegionLayer;
+  const executorEncodingFields = useMemo(
+    () => (hasMapRegionLayer ? { ...encodingFields, colorField: null, regionField: null } : encodingFields),
+    [encodingFields, hasMapRegionLayer],
+  );
+
   // A map's bins can change without a queryVersion bump (zooming past a width
   // step, or out of the queried region): that also runs the query.
   const lastExecutedMapRegionKeyRef = useRef<string>(mapRegionKey);
@@ -220,7 +228,7 @@ export const useQueryExecution = ({
     selectedDatabase,
     xAxisFields,
     yAxisFields,
-    encodingFields,
+    encodingFields: executorEncodingFields,
     filterConfigurations,
     appliedFilterConfigurations: filterConfigurations,
     labelFields,

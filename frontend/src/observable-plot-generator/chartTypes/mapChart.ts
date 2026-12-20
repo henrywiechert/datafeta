@@ -16,6 +16,11 @@
  * X/Y), or the map's query binned them itself (`viewSpec.mapBinning`: hidden
  * bin columns, see viewPlanner/mapBinning).
  *
+ * Points on regions: with a field on Regions too, the regions are filled under
+ * the points from their own query (`context.mapRegionLayer`, see
+ * viewPlanner/mapRegionLayer). Color fills the regions; the points take one
+ * fixed colour.
+ *
  * Pan/zoom: each cell declares geo viewport axes under its own keys
  * (`cellViewportKey`), so facets pan independently, and narrows its
  * projection domain to the viewport itself (see viewport/chartViewport).
@@ -36,6 +41,7 @@ import {
   formatMapPlotId,
   geoBoundsToMapSpace,
   MAP_SINGLE_PLOT_ID,
+  MAP_WORLD_SPACE_BOUNDS,
   mapBinWidth,
   pickMapAxisFields,
 } from '../../utils/mapUtils';
@@ -53,7 +59,9 @@ import {
   mapNoteMark,
   viewportOnlyView,
 } from './mapFrame';
-import { buildChoroplethOptions } from './mapChoropleth';
+import { buildChoroplethOptions, createRegionFillLayer, type RegionFillInput } from './mapChoropleth';
+import { T } from '../../theme/tokens';
+import { filterRowsByFacets } from '../faceting/facetUtils';
 import { deriveColorScaleInfo, ColorScaleInfo, resolveContextColorChannel } from '../utils/colorSchemeUtils';
 import { createSizeScale } from '../utils/sizeUtils';
 import { createTooltipFieldsGetter } from '../utils/tooltipUtils';
@@ -74,6 +82,17 @@ import {
 } from '../faceting/facetCoordinator';
 
 export { MAP_EMPTY_VIEW_NOTE };
+
+/** Points over region fills: one colour that stands out from any fill, with a light halo. */
+export const MAP_POINTS_ON_REGIONS_COLOR = T.textInk;
+export const MAP_REGIONS_LOADING_NOTE = 'Loading regions…';
+export const MAP_REGIONS_FAILED_NOTE = 'Regions could not be loaded';
+
+/** Union of two map-space boxes; either may be missing. */
+function unionSpace(a: MapSpaceBounds | null, b: MapSpaceBounds | null): MapSpaceBounds | null {
+  if (!a || !b) return a ?? b;
+  return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
+}
 
 /** Facet cells share one query, so zooming one does not fetch finer data. */
 export const MAP_FACET_ZOOM_NOTE = 'Zoom does not refine data in faceted maps';
@@ -115,6 +134,13 @@ export interface MapOptionsInput {
   faceted?: boolean;
   /** Raster tiles instead of the country outlines and city names; null = outlines. */
   tiles?: MapTileConfig | null;
+  /**
+   * The map has a field on Regions too: Color is the regions', and the points
+   * take one fixed colour, also while the regions' rows are not there yet.
+   */
+  overRegions?: boolean;
+  /** Regions filled under the points, once their rows are there. */
+  regions?: Omit<RegionFillInput, 'tiles' | 'noteLine'> | null;
 }
 
 export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
@@ -140,7 +166,9 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
     note,
     faceted = false,
     tiles = null,
+    regions = null,
   } = input;
+  const overRegions = input.overRegions || !!regions;
 
   // Viewport keys stay on the fields' columns, so a view survives switching
   // between points and bins; the rows may hold lon/lat under other columns.
@@ -150,7 +178,8 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
   const latColumn = input.latDataColumn ?? latKeyColumn;
   const lonLabel = getFieldDisplayName(lonField);
   const latLabel = getFieldDisplayName(latField);
-  const colorField = color?.field || undefined;
+  // Over region fills, Color is the regions'.
+  const colorField = overRegions ? undefined : color?.field || undefined;
 
   // Dots are positioned by xColumn / yColumn: the bin centres for a binned field.
   const positioned = centreMapBins(data, lonColumn, latColumn, lonBinWidth, latBinWidth);
@@ -163,12 +192,13 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
   // Zoomed into an area without data (a region query can return no rows):
   // still draw the map of that view, so it can be panned and zoomed out of.
   const emptyView = bounds ? null : viewportOnlyView(chartViewport?.[lonKey], chartViewport?.[latKey]);
-  if (!bounds && !emptyView) {
+  if (!bounds && !emptyView && !regions) {
     return buildMapFacetMessageOptions();
   }
 
   const budgeted = applyScatterPointBudget(clean, colorField);
-  const homeSpace = bounds ? geoBoundsToMapSpace(bounds) : emptyView!;
+  const pointsHome = bounds ? geoBoundsToMapSpace(bounds) : emptyView;
+  const homeSpace = pointsHome ?? MAP_WORLD_SPACE_BOUNDS;
   const zoomedFacet = faceted && isZoomedIn(chartViewport?.[lonKey], chartViewport?.[latKey], homeSpace);
   const shownNote = [emptyView ? MAP_EMPTY_VIEW_NOTE : null, note, zoomedFacet ? MAP_FACET_ZOOM_NOTE : null]
     .filter(Boolean)
@@ -198,6 +228,10 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
     } else {
       dotConfig.fill = colorColumnName;
     }
+  } else if (overRegions) {
+    dotConfig.fill = MAP_POINTS_ON_REGIONS_COLOR;
+    dotConfig.stroke = T.chartHalo;
+    dotConfig.strokeWidth = 1;
   } else {
     dotConfig.fill = color?.manual || DEFAULT_CHART_COLOR;
   }
@@ -259,32 +293,48 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
 
   if (shownNote) dataMarks.push(mapNoteMark(shownNote));
 
+  // The tooltip resolves a hovered mark by its index in the mark's data: the
+  // dots index `budgeted`, the region fills this array, which starts with the
+  // same points and gets the regions appended once they resolve.
+  const tooltipData: any[] = regions ? [...budgeted] : budgeted;
+  const regionLayer = regions
+    ? createRegionFillLayer({ ...regions, tiles, noteLine: shownNote ? 1 : 0 }, tooltipData)
+    : null;
+
   const plotOptions: Plot.PlotOptions = { marks: dataMarks };
   if (colorField && colorInfo) plotOptions.color = mapColorScaleOptions(colorField, colorInfo);
+  if (regionLayer?.colorScale) plotOptions.color = regionLayer.colorScale;
   addMapFrame(plotOptions, {
-    home: () => homeSpace,
+    home: () => unionSpace(pointsHome, regionLayer?.home() ?? null) ?? MAP_WORLD_SPACE_BOUNDS,
     xKey: lonKey,
     yKey: latKey,
     chartViewport,
-    dataMarks: () => ({ marks: dataMarks }),
+    dataMarks: (frame) => {
+      if (!regionLayer) return { marks: dataMarks };
+      const { fills, notes, pending } = regionLayer.draw(frame);
+      return { fills, marks: [...dataMarks, ...notes], pending };
+    },
     tiles,
     outlineOpacity,
   });
+  const pointFields = createTooltipFieldsGetter(
+    [
+      { label: lonLabel, column: lonColumn },
+      { label: latLabel, column: latColumn },
+    ],
+    colorField,
+    sizeField || undefined,
+    tooltipFields,
+    undefined,
+    facetFields,
+    [shapeField || undefined],
+  );
   (plotOptions as any).__customTooltip = {
     enabled: true,
-    data: budgeted,
-    getFields: createTooltipFieldsGetter(
-      [
-        { label: lonLabel, column: lonColumn },
-        { label: latLabel, column: latColumn },
-      ],
-      colorField,
-      sizeField || undefined,
-      tooltipFields,
-      undefined,
-      facetFields,
-      [shapeField || undefined],
-    ),
+    data: tooltipData,
+    getFields: regionLayer
+      ? (d: any) => (regionLayer.isRegion(d) ? regionLayer.tooltipFields(d) : pointFields(d))
+      : pointFields,
   };
 
   return plotOptions;
@@ -375,6 +425,27 @@ function queryBinWidth(context: ChartGenerationContext): number | null {
   return width !== null && first && MAP_BIN_LON_COLUMN in first ? width : null;
 }
 
+/**
+ * Region fills under a map's points: the layer's rows once its query is back,
+ * else the note saying why there are none yet. Undefined without a Regions field.
+ */
+function pointsRegionLayer(
+  context: ChartGenerationContext,
+): { regionField: Field; rows: any[]; colorScaleInfo: ColorScaleInfo | null } | { note: string } | undefined {
+  const { regionField } = context;
+  if (!regionField) return undefined;
+  const layer = context.mapRegionLayer;
+  if (layer?.status === 'failed') return { note: MAP_REGIONS_FAILED_NOTE };
+  if (layer?.status !== 'ready') return { note: MAP_REGIONS_LOADING_NOTE };
+  const color = resolveContextColorChannel(context);
+  return {
+    regionField,
+    rows: layer.rows,
+    // One scale for all cells, from the regions' values (the points have none).
+    colorScaleInfo: color.field ? deriveColorScaleInfo(layer.rows, color) : null,
+  };
+}
+
 function createMapCellGenerator(
   context: ChartGenerationContext,
   lonField: Field,
@@ -386,6 +457,9 @@ function createMapCellGenerator(
   const lonBinWidth = queryWidth ?? mapBinWidth(lonField, context.virtualColumns);
   const latBinWidth = queryWidth ?? mapBinWidth(latField, context.virtualColumns);
   const binNote = mapBinNote(lonBinWidth, latBinWidth);
+  const regionLayer = pointsRegionLayer(context);
+  const regionLayerNote = regionLayer && 'note' in regionLayer ? regionLayer.note : undefined;
+  const note = [binNote, regionLayerNote].filter(Boolean).join(' · ') || undefined;
 
   return (
     cellData: any[],
@@ -399,6 +473,26 @@ function createMapCellGenerator(
       ? [...facetCellContext.rowFacetFields, ...facetCellContext.colFacetFields]
       : [];
     const plotId = formatMapPlotId(facetPosition, isFaceted, facetCellContext);
+    const regions = regionLayer && 'rows' in regionLayer
+      ? {
+          rows: facetCellContext
+            ? filterRowsByFacets(
+                regionLayer.rows,
+                facetCellContext.rowFacetFields,
+                facetCellContext.rowValues,
+                facetCellContext.colFacetFields,
+                facetCellContext.colValues,
+              )
+            : regionLayer.rows,
+          allRows: regionLayer.rows,
+          regionField: regionLayer.regionField,
+          regionSetting: context.mapParams?.regionLevel ?? 'auto',
+          shapeSetId: context.mapParams?.shapeSetId ?? null,
+          color,
+          colorScaleInfo: regionLayer.colorScaleInfo,
+          facetFields,
+        }
+      : null;
 
     const options = buildMapOptions({
       data: cellData,
@@ -419,9 +513,11 @@ function createMapCellGenerator(
       lonBinWidth,
       latBinWidth,
       ...(queryWidth !== null && { lonDataColumn: MAP_BIN_LON_COLUMN, latDataColumn: MAP_BIN_LAT_COLUMN }),
-      note: binNote,
+      note,
       faceted: planned,
       tiles: mapTiles(context),
+      overRegions: !!regionLayer,
+      regions,
     });
     return mapCellResult(options);
   };
@@ -522,8 +618,13 @@ export function generateMapGrid(context: ChartGenerationContext): PlotResult {
   const picked = pickMapAxisFields(context.xFields, context.yFields, context.virtualColumns);
   if (picked) {
     const { lonField, latField } = picked;
+    // Over region fills, the points' rows have no Color: the facet grid must
+    // not derive a colour scale from them (the cells take the regions').
+    const pointsContext = context.regionField
+      ? { ...context, color: { ...resolveContextColorChannel(context), field: null } }
+      : context;
     return layoutMapCells(
-      context,
+      pointsContext,
       filterMapFacetPlan(planFacets(context), latField, lonField),
       (isFaceted, planned) => createMapCellGenerator(context, lonField, latField, isFaceted, planned),
     );

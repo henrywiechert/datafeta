@@ -98,8 +98,6 @@ export const useQueryBuilder = ({
   mapParams,
   viewportController,
 }: UseQueryBuilderProps): UseQueryBuilderReturn => {
-  // Color and size also steer optimization hints and query shape.
-  const colorField = encodingFields.colorField ?? null;
   const sizeField = encodingFields.sizeField ?? null;
 
   const viewSpecInput = useMemo((): BuildViewSpecInput | null => {
@@ -125,6 +123,7 @@ export const useQueryBuilder = ({
       distributionVariant,
       independentDomains,
       mapParams,
+      virtualColumns,
     };
   }, [
     xAxisFields,
@@ -143,6 +142,7 @@ export const useQueryBuilder = ({
     distributionVariant,
     independentDomains,
     mapParams,
+    virtualColumns,
   ]);
 
   // Planned without an automatic map bin width; a binned map then needs one.
@@ -192,6 +192,9 @@ export const useQueryBuilder = ({
   }, [viewSpecInput, baseViewSpec, mapAutoBinWidth, mapViewBinning]);
   const mapBinning = viewSpec?.mapBinning;
   const queryPending = !!mapBinning && mapBinning.width === null;
+  // Color and size also steer optimization hints and query shape. A map's
+  // region fills take Color in their own query (viewSpec.mapRegionLayer).
+  const colorField = viewSpec?.mapRegionLayer ? null : encodingFields.colorField ?? null;
 
   // Optimization hints use planner axes so they stay in sync with query/render
   // (and with axis-field disable once filtered inside buildViewSpec).

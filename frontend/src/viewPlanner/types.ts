@@ -6,8 +6,10 @@ import {
   FilterConfig,
   MapChartParams,
   UserChartType,
+  VirtualColumnDefinition,
 } from '../types';
 import type { MapBinningSpec, MapViewBinning } from './mapBinning';
+import type { MapRegionLayerSpec } from './mapRegionLayer';
 import type { EncodingFields } from '../utils/encodingFields';
 
 export type ViewGrain =
@@ -131,6 +133,12 @@ export interface ViewSpec {
    * visible, so the point budget is spent there instead of on the whole data.
    */
   mapPoints?: MapBinningSpec;
+  /**
+   * Map only, points and a Regions field: the regions are filled from a side
+   * query (see mapRegionLayer.ts), and `queryFields` leave out the Regions and
+   * Color fields.
+   */
+  mapRegionLayer?: MapRegionLayerSpec;
   chart: {
     globalChartType?: UserChartType | null;
     distributionVariant?: DistributionVariant;
@@ -163,6 +171,8 @@ export interface BuildViewSpecInput extends EncodingFields {
    * automatic width and limits the query to the region. Ignored for a fixed width.
    */
   mapViewBinning?: MapViewBinning | null;
+  /** Virtual columns: a map's lon/lat can be the user's binned columns. */
+  virtualColumns?: VirtualColumnDefinition[];
 }
 
 export interface RenderPlan {

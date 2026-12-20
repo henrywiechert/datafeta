@@ -9,6 +9,7 @@ import { useCallback } from 'react';
 import { moveUndoStack, type SessionFilterUndoApi } from '../../../../contexts/sessionFilterUndo';
 import { columnCacheManager } from '../../../../services/columnCacheManager';
 import { filterTierManager } from '../../../../services/filterTierManager';
+import { clearMapRegionLayerCache } from './useMapRegionLayer';
 import { useRecordUndoPoint } from '../../../../hooks/useRecordUndoPoint';
 import { QueryOptimizationSettings } from '../../../../types';
 
@@ -98,6 +99,7 @@ export function useChartActions({
     if (!selectedTable) return;
     await columnCacheManager.invalidateForTable(selectedTable, selectedDatabase || undefined);
     filterTierManager.resetBaseFilterState(selectedTable, selectedDatabase || undefined);
+    clearMapRegionLayerCache();
     dispatch({ type: 'FORCE_QUERY_REFRESH' });
   }, [dispatch, selectedDatabase, selectedTable]);
 

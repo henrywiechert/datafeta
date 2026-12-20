@@ -1,7 +1,8 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Choropleth map cell: a region field (country or admin-1 names or codes) on X
- * or Y instead of lon/lat, its regions filled by the colour field.
+ * Choropleth map cell: a field of country or admin-1 names or codes on the
+ * Regions shelf, its regions filled by the colour field. The fills are a layer
+ * (`createRegionFillLayer`) that a points map also draws under its points.
  *
  * Matching the values to regions (utils/mapRegions) needs tables, and filling
  * them needs shapes, which all load lazily (utils/mapRegionData). So the cell
@@ -30,6 +31,7 @@ import { resolveRegionMatch, resolveRegionShapes, type MapRegionSetting } from '
 import { cellViewportKey } from '../viewport/chartViewport';
 import type { ChartViewport } from '../viewport/chartViewport';
 import { deriveColorScaleInfo, ColorScaleInfo } from '../utils/colorSchemeUtils';
+import type { TooltipField } from '../../types/tooltip';
 import { createTooltipFieldsGetter } from '../utils/tooltipUtils';
 import { addMapFrame, mapColorScaleOptions, mapCreditMark, mapNoteMark } from './mapFrame';
 
@@ -41,7 +43,7 @@ const FILL_OPACITY_OVER_TILES = 0.7;
 /** At most this many values are listed in the note's hover text. */
 const NOTE_LIST_MAX = 20;
 
-export interface ChoroplethOptionsInput {
+export interface RegionFillInput {
   /** The cell's rows. */
   rows: any[];
   /** The whole result: the region level and admin-1 countries are decided on it, so facet cells agree. */
@@ -54,9 +56,14 @@ export interface ChoroplethOptionsInput {
   colorScaleInfo?: ColorScaleInfo | null;
   tooltipFields?: Field[];
   facetFields?: Field[];
+  tiles?: MapTileConfig | null;
+  /** Line of the cell's corner notes for this layer's notes (above another note). */
+  noteLine?: number;
+}
+
+export interface ChoroplethOptionsInput extends RegionFillInput {
   chartViewport?: ChartViewport | null;
   plotId?: string;
-  tiles?: MapTileConfig | null;
   outlineOpacity?: number;
 }
 
@@ -113,7 +120,30 @@ function listed(values: string[]): string {
   return values.length > NOTE_LIST_MAX ? `${shown}, … (${values.length - NOTE_LIST_MAX} more)` : shown;
 }
 
-export function buildChoroplethOptions(input: ChoroplethOptionsInput): Plot.PlotOptions {
+/**
+ * Filled regions of a map cell, for a choropleth or under a points map. The
+ * regions resolve lazily (tables and shapes load on demand), so everything is
+ * read at draw time.
+ */
+export interface RegionFillLayer {
+  /** Home view of the matched regions; null while they are not known or none matched. */
+  home: () => MapSpaceBounds | null;
+  /** Fills (under the basemap's borders) and notes for a frame; `pending` while loading. */
+  draw: (frame: MapViewBounds) => { fills: Plot.Markish[]; notes: Plot.Markish[]; pending?: Promise<unknown> | null };
+  /** The plot's colour scale for the fill field, or undefined without one. */
+  colorScale?: Plot.ScaleOptions;
+  /** Whether a tooltip datum is one of this layer's regions. */
+  isRegion: (datum: unknown) => boolean;
+  /** Tooltip lines of a region. */
+  tooltipFields: (datum: any) => TooltipField[];
+}
+
+/**
+ * `items` is the array the regions are appended to once resolved: the cell's
+ * tooltip data, which Plot indexes per mark. A map with points passes the
+ * array that holds its points, and gives the dots a filter.
+ */
+export function createRegionFillLayer(input: RegionFillInput, items: any[] = []): RegionFillLayer {
   const {
     rows,
     allRows,
@@ -124,11 +154,10 @@ export function buildChoroplethOptions(input: ChoroplethOptionsInput): Plot.Plot
     colorScaleInfo,
     tooltipFields = [],
     facetFields = [],
-    chartViewport = null,
-    plotId = MAP_SINGLE_PLOT_ID,
     tiles = null,
-    outlineOpacity = 0.35,
+    noteLine = 0,
   } = input;
+  const note = (text: string, title?: string) => mapNoteMark(text, title, noteLine);
 
   const regionColumn = getResultColumnName(regionField);
   const regionLabel = getFieldDisplayName(regionField);
@@ -136,10 +165,8 @@ export function buildChoroplethOptions(input: ChoroplethOptionsInput): Plot.Plot
   const shapeSet = regionSetting === 'custom' ? getShapeSet(shapeSetId) : null;
   const colorInfo = colorField && color ? (colorScaleInfo || deriveColorScaleInfo(rows, color)) : null;
 
-  // The tooltip resolves a hovered shape by its index in this array, so it is
-  // created once and filled once the regions are known.
-  const items: RegionItem[] = [];
-  let resolved: { home: MapSpaceBounds; note?: Plot.Markish } | null = null;
+  const regionItems = new Set<RegionItem>();
+  let resolved: { home: MapSpaceBounds | null; note?: Plot.Markish } | null = null;
 
   /** Matches the cell's rows to regions once the tables have loaded; else the load to wait for. */
   const resolveItems = (): Promise<unknown> | null => {
@@ -150,6 +177,7 @@ export function buildChoroplethOptions(input: ChoroplethOptionsInput): Plot.Plot
     const notMatched: string[] = [];
     const sameRegion: string[] = [];
     const shownValueByRegion = new Map<string, string>();
+    const matched: RegionItem[] = [];
     for (const row of rows) {
       const value = regionValueKey(row?.[regionColumn]);
       const region = value.trim() === '' ? undefined : match.value.regions.get(value);
@@ -163,7 +191,11 @@ export function buildChoroplethOptions(input: ChoroplethOptionsInput): Plot.Plot
         continue;
       }
       shownValueByRegion.set(region.id, value);
-      items.push({ row, region, geometry: {} });
+      matched.push({ row, region, geometry: {} });
+    }
+    for (const item of matched) {
+      items.push(item);
+      regionItems.add(item);
     }
 
     const parts = [
@@ -175,8 +207,8 @@ export function buildChoroplethOptions(input: ChoroplethOptionsInput): Plot.Plot
       sameRegion.length > 0 ? `Not shown, region already shown: ${listed(sameRegion)}` : null,
     ].filter((line): line is string => line !== null).join('\n');
     resolved = {
-      home: regionsHome(items.map((item) => item.region)),
-      note: parts.length > 0 ? mapNoteMark(`${regionLabel}: ${parts.join(' · ')}`, title) : undefined,
+      home: matched.length > 0 ? regionsHome(matched.map((item) => item.region)) : null,
+      note: parts.length > 0 ? note(`${regionLabel}: ${parts.join(' · ')}`, title) : undefined,
     };
     return null;
   };
@@ -196,66 +228,51 @@ export function buildChoroplethOptions(input: ChoroplethOptionsInput): Plot.Plot
     fill = () => manual;
   }
 
-  const plotOptions: Plot.PlotOptions = { marks: [] };
-  if (colorField && colorInfo) plotOptions.color = mapColorScaleOptions(colorField, colorInfo);
+  const draw: RegionFillLayer['draw'] = (frame) => {
+    if (isMissingShapeSet()) return { fills: [], notes: [note(CHOROPLETH_SHAPES_MISSING_NOTE)] };
+    const loading = resolveItems();
+    if (loading) return { fills: [], notes: [note(CHOROPLETH_LOADING_NOTE)], pending: loading };
+    const notes: Plot.Markish[] = resolved?.note ? [resolved.note] : [];
 
-  addMapFrame(plotOptions, {
-    // The frame is fitted to the home view before the data marks are drawn, so
-    // the regions must be known by now when their tables are already loaded
-    // (else the first draw after a change shows the world, with no redraw to follow).
-    home: () => {
-      if (!isMissingShapeSet()) resolveItems();
-      return resolved?.home ?? MAP_WORLD_SPACE_BOUNDS;
-    },
-    xKey: cellViewportKey(regionColumn, `${plotId}:x`),
-    yKey: cellViewportKey(regionColumn, `${plotId}:y`),
-    chartViewport,
-    tiles,
-    outlineOpacity,
-    dataMarks: (frame) => {
-      if (isMissingShapeSet()) return { marks: [mapNoteMark(CHOROPLETH_SHAPES_MISSING_NOTE)] };
-      const loading = resolveItems();
-      if (loading) return { marks: [mapNoteMark(CHOROPLETH_LOADING_NOTE)], pending: loading };
-      const notes: Plot.Markish[] = resolved?.note ? [resolved.note] : [];
+    const detail = pickBasemapDetail(frame);
+    const matched = Array.from(regionItems);
+    const shapes = resolveRegionShapes(matched.map((item) => item.region), detail);
+    if (!shapes.ready) return { fills: [], notes: [note(CHOROPLETH_LOADING_NOTE)], pending: shapes.wait };
+    for (const item of matched) {
+      const geometry = shapes.value.get(item.region.id);
+      if (geometry) item.geometry[detail] = geometry;
+    }
 
-      const detail = pickBasemapDetail(frame);
-      const shapes = resolveRegionShapes(items.map((item) => item.region), detail);
-      if (!shapes.ready) return { marks: [mapNoteMark(CHOROPLETH_LOADING_NOTE)], pending: shapes.wait };
-      for (const item of items) {
-        const geometry = shapes.value.get(item.region.id);
-        if (geometry) item.geometry[detail] = geometry;
-      }
-
-      const fills = [
-        Plot.geo(items, {
-          geometry: (d: RegionItem) => d.geometry[detail],
-          // Only shapes that reach the frame: projecting the rest costs a redraw.
-          filter: (d: RegionItem) => {
-            const geometry = d.geometry[detail];
-            return !!geometry && intersects(geometryBounds(geometry), frame);
-          },
-          fill,
-          fillOpacity: tiles ? FILL_OPACITY_OVER_TILES : 1,
-          stroke: T.chartPlotBg,
-          strokeWidth: 0.5,
-        }),
-      ];
-      if (shapeSet) {
-        // The set's own borders, so regions without data show; the basemap has country borders only.
-        const { features } = getShapeSetIndex(shapeSet);
-        fills.push(Plot.geo(features, {
-          filter: (shape: any) => intersects(geometryBounds(shape.geometry), frame),
-          stroke: T.textMuted,
-          strokeOpacity: 0.6,
-          strokeWidth: 0.4,
-          fill: 'none',
-          pointerEvents: 'none',
-        }) as any);
-        if (shapeSet.source) notes.push(mapCreditMark(shapeSet.source));
-      }
-      return { fills, marks: notes };
-    },
-  });
+    const fills = [
+      Plot.geo(items, {
+        geometry: (d: any) => (regionItems.has(d) ? d.geometry[detail] : undefined),
+        // Only this layer's shapes that reach the frame: projecting the rest costs a redraw.
+        filter: (d: any) => {
+          if (!regionItems.has(d)) return false;
+          const geometry = d.geometry[detail];
+          return !!geometry && intersects(geometryBounds(geometry), frame);
+        },
+        fill,
+        fillOpacity: tiles ? FILL_OPACITY_OVER_TILES : 1,
+        stroke: T.chartPlotBg,
+        strokeWidth: 0.5,
+      }),
+    ];
+    if (shapeSet) {
+      // The set's own borders, so regions without data show; the basemap has country borders only.
+      const { features } = getShapeSetIndex(shapeSet);
+      fills.push(Plot.geo(features, {
+        filter: (shape: any) => intersects(geometryBounds(shape.geometry), frame),
+        stroke: T.textMuted,
+        strokeOpacity: 0.6,
+        strokeWidth: 0.4,
+        fill: 'none',
+        pointerEvents: 'none',
+      }) as any);
+      if (shapeSet.source) notes.push(mapCreditMark(shapeSet.source));
+    }
+    return { fills, notes };
+  };
 
   const rowFields = createTooltipFieldsGetter(
     [{ label: regionLabel, column: regionColumn, sourceField: regionField }],
@@ -265,10 +282,19 @@ export function buildChoroplethOptions(input: ChoroplethOptionsInput): Plot.Plot
     undefined,
     facetFields,
   );
-  (plotOptions as any).__customTooltip = {
-    enabled: true,
-    data: items,
-    getFields: (item: RegionItem) => {
+
+  return {
+    // The frame is fitted to the home view before the data marks are drawn, so
+    // the regions must be known by now when their tables are already loaded
+    // (else the first draw after a change shows the world, with no redraw to follow).
+    home: () => {
+      if (!isMissingShapeSet()) resolveItems();
+      return resolved?.home ?? null;
+    },
+    draw,
+    colorScale: colorField && colorInfo ? mapColorScaleOptions(colorField, colorInfo) : undefined,
+    isRegion: (datum) => regionItems.has(datum as RegionItem),
+    tooltipFields: (item: RegionItem) => {
       const fields = rowFields(item.row);
       // "DEU" → also say which region it was drawn as.
       if (item.region.label !== regionValueKey(item.row?.[regionColumn])) {
@@ -277,6 +303,38 @@ export function buildChoroplethOptions(input: ChoroplethOptionsInput): Plot.Plot
       }
       return fields;
     },
+  };
+}
+
+export function buildChoroplethOptions(input: ChoroplethOptionsInput): Plot.PlotOptions {
+  const { chartViewport = null, plotId = MAP_SINGLE_PLOT_ID, tiles = null, outlineOpacity = 0.35 } = input;
+  const regionColumn = getResultColumnName(input.regionField);
+
+  // The tooltip resolves a hovered shape by its index in this array, so it is
+  // created once and filled once the regions are known.
+  const items: any[] = [];
+  const layer = createRegionFillLayer(input, items);
+
+  const plotOptions: Plot.PlotOptions = { marks: [] };
+  if (layer.colorScale) plotOptions.color = layer.colorScale;
+
+  addMapFrame(plotOptions, {
+    home: () => layer.home() ?? MAP_WORLD_SPACE_BOUNDS,
+    xKey: cellViewportKey(regionColumn, `${plotId}:x`),
+    yKey: cellViewportKey(regionColumn, `${plotId}:y`),
+    chartViewport,
+    tiles,
+    outlineOpacity,
+    dataMarks: (frame) => {
+      const { fills, notes, pending } = layer.draw(frame);
+      return { fills, marks: notes, pending };
+    },
+  });
+
+  (plotOptions as any).__customTooltip = {
+    enabled: true,
+    data: items,
+    getFields: layer.tooltipFields,
   };
 
   return plotOptions;

@@ -6,6 +6,7 @@ import { getResultColumnName } from '../utils/fieldUtils';
 import { listEncodingFields } from '../utils/encodingFields';
 import { Field } from '../types';
 import { mapBinField, mapBinningFields, mapContinuousLonLat, MapBinningSpec } from './mapBinning';
+import { planMapRegionLayer, withoutMapRegionLayerFields } from './mapRegionLayer';
 import {
   BuildViewSpecInput,
   DomainPolicyMode,
@@ -405,10 +406,14 @@ export function buildViewSpec(input: BuildViewSpecInput): ViewSpec {
   const xInPane = activeInput.xAxisFields.filter((field) => field.flavour === 'continuous');
   const yInPane = activeInput.yAxisFields.filter((field) => field.flavour === 'continuous');
   const measureGroups = buildMeasureGroupSpec(activeInput);
-  const plannedQueryFields = buildQueryFieldsFromViewInput(activeInput);
-  const grain = deriveGrain(activeInput, plannedQueryFields);
-  const mapBinning = planMapBinning(activeInput, grain);
-  const mapPoints = mapBinning ? undefined : planMapPoints(activeInput);
+  // Points over region fills: the fills have their own query, so the points
+  // query (and its grain and binning) leaves out the Regions and Color fields.
+  const mapRegionLayer = planMapRegionLayer(activeInput);
+  const queryInput = mapRegionLayer ? withoutMapRegionLayerFields(activeInput) : activeInput;
+  const plannedQueryFields = buildQueryFieldsFromViewInput(queryInput);
+  const grain = deriveGrain(queryInput, plannedQueryFields);
+  const mapBinning = planMapBinning(queryInput, grain);
+  const mapPoints = mapBinning ? undefined : planMapPoints(queryInput);
   const queryFields = mapBinning ? withMapBinFields(plannedQueryFields, mapBinning) : plannedQueryFields;
 
   return {
@@ -440,6 +445,7 @@ export function buildViewSpec(input: BuildViewSpecInput): ViewSpec {
     queryMode: queryModeForGrain(grain),
     ...(mapBinning && { mapBinning }),
     ...(mapPoints && { mapPoints }),
+    ...(mapRegionLayer && { mapRegionLayer }),
     chart: {
       globalChartType: activeInput.globalChartType,
       distributionVariant: activeInput.distributionVariant,
