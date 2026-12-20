@@ -118,6 +118,7 @@ export type {
   SizeChannel,
   ShapeChannel,
   LineStyleChannel,
+  RegionChannel,
   LabelChannel,
   TooltipChannel,
   FacetBackgroundChannel,

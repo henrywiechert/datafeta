@@ -131,10 +131,7 @@ describe('overridesReducer UPDATE_MAP_PARAMS', () => {
     expect(next.queryVersion).toBe(3);
   });
 
-  test('a region field or level change redraws without re-running the query', () => {
-    const field = update({ regionField: 'country' })!;
-    expect(field.chartTypeParams.map.regionField).toBe('country');
-    expect(field.queryVersion).toBe(3);
+  test('a region level change redraws without re-running the query', () => {
     const level = update({ regionLevel: 'admin1' })!;
     expect(level.chartTypeParams.map.regionLevel).toBe('admin1');
     expect(level.queryVersion).toBe(3);

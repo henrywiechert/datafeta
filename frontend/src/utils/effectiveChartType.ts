@@ -22,3 +22,8 @@ export function resolveEffectiveChartType(input: EffectiveChartTypeInput): UserC
 export function isEffectiveLineChart(input: EffectiveChartTypeInput): boolean {
   return resolveEffectiveChartType(input) === 'line';
 }
+
+/** True when the sheet renders as a map. The region field is offered and applied only then. */
+export function isEffectiveMapChart(input: EffectiveChartTypeInput): boolean {
+  return resolveEffectiveChartType(input) === 'map';
+}

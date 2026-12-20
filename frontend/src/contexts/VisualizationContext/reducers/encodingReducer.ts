@@ -91,6 +91,14 @@ export function encodingReducer(state: VisualizationState, action: Visualization
     case 'REMOVE_LINE_STYLE_FIELD':
       if (!state.lineStyleField) return state;
       return { ...state, lineStyleField: null, queryVersion: state.queryVersion + 1 };
+
+    // Map region field (map only, discrete only): the choropleth groups by it
+    case 'SET_REGION_FIELD':
+      if (state.regionField === action.payload) return state;
+      return { ...state, regionField: action.payload, queryVersion: state.queryVersion + 1 };
+    case 'REMOVE_REGION_FIELD':
+      if (!state.regionField) return state;
+      return { ...state, regionField: null, queryVersion: state.queryVersion + 1 };
     
     // Label encoding
     case 'SET_LABEL_FIELDS': {

@@ -36,6 +36,11 @@ export interface LineStyleChannel {
   manual: string;
 }
 
+/** Map only: the field whose values name the regions a choropleth fills. */
+export interface RegionChannel {
+  field: Field | null;
+}
+
 export interface LabelChannel {
   fields: Field[];
   enabled: boolean;
@@ -60,6 +65,7 @@ export interface Channels {
   size: SizeChannel;
   shape: ShapeChannel;
   lineStyle: LineStyleChannel;
+  region: RegionChannel;
   label: LabelChannel;
   tooltip: TooltipChannel;
   facetBackground: FacetBackgroundChannel;

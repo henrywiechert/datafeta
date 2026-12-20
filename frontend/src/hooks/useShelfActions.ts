@@ -22,6 +22,7 @@ export interface ShelfActions {
   setSizeField: (field: Field) => void;
   setShapeField: (field: Field) => void;
   setLineStyleField: (field: Field) => void;
+  setRegionField: (field: Field) => void;
   addLabelField: (field: Field) => void;
   addTooltipField: (field: Field) => void;
   setBackgroundField: (field: Field) => void;
@@ -72,6 +73,10 @@ export function useShelfActions(): ShelfActions {
     setLineStyleField: (field) => {
       recordUndoPoint();
       dispatch({ type: 'SET_LINE_STYLE_FIELD', payload: field });
+    },
+    setRegionField: (field) => {
+      recordUndoPoint();
+      dispatch({ type: 'SET_REGION_FIELD', payload: field });
     },
     addLabelField: (field) => {
       const { labelFields, fieldOverrides } = stateRef.current;

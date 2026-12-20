@@ -174,7 +174,6 @@ export function overridesReducer(state: VisualizationState, action: Visualizatio
       const binningChanged = map.binning !== previous.binning || map.binWidth !== previous.binWidth;
       const drawingChanged =
         map.basemap !== previous.basemap ||
-        map.regionField !== previous.regionField ||
         map.regionLevel !== previous.regionLevel ||
         map.shapeSetId !== previous.shapeSetId;
       if (!binningChanged && !drawingChanged) return state;

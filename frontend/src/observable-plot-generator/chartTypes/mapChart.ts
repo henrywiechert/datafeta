@@ -38,7 +38,6 @@ import {
   MAP_SINGLE_PLOT_ID,
   mapBinWidth,
   pickMapAxisFields,
-  pickMapRegionField,
 } from '../../utils/mapUtils';
 import type { MapSpaceBounds } from '../../utils/mapUtils';
 import { getMapTileConfig, type MapTileConfig } from '../../utils/mapTiles';
@@ -291,6 +290,9 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
   return plotOptions;
 }
 
+export const MAP_NEEDS_FIELDS_MESSAGE =
+  'Map needs a numeric longitude field on X and latitude field on Y, or a field of country or region names or codes on Regions.';
+
 function createMapMessage(message: string): PlotResult {
   return {
     library: 'observable-plot',
@@ -312,7 +314,7 @@ function createMapMessage(message: string): PlotResult {
   };
 }
 
-/** The facet plan without the fields the map draws itself (lon/lat, or the region field). */
+/** The facet plan without the lon/lat fields, which the map draws itself. */
 function filterMapFacetPlan(
   plan: FacetPlan | null,
   rowField: Field,
@@ -506,19 +508,14 @@ function layoutMapCells(
 }
 
 /**
- * The facets a map draws as cells: the facet plan without the fields the map
- * draws itself (lon/lat, or the region field). Null when the fields give no map.
+ * The facets a map draws as cells: the facet plan without the lon/lat fields,
+ * which the map draws itself. The region field is on its own shelf, so every
+ * discrete field on X/Y is a facet. Null when the fields give no map.
  */
 export function planMapFacets(context: ChartGenerationContext): FacetPlan | null {
   const picked = pickMapAxisFields(context.xFields, context.yFields, context.virtualColumns);
   if (picked) return filterMapFacetPlan(planFacets(context), picked.latField, picked.lonField);
-  const regionField = pickMapRegionField(
-    context.xFields,
-    context.yFields,
-    context.mapParams?.regionField,
-    context.virtualColumns,
-  );
-  return regionField ? filterMapFacetPlan(planFacets(context), regionField, regionField) : null;
+  return context.regionField ? planFacets(context) : null;
 }
 
 export function generateMapGrid(context: ChartGenerationContext): PlotResult {
@@ -532,20 +529,13 @@ export function generateMapGrid(context: ChartGenerationContext): PlotResult {
     );
   }
 
-  const regionField = pickMapRegionField(
-    context.xFields,
-    context.yFields,
-    context.mapParams?.regionField,
-    context.virtualColumns,
-  );
+  const { regionField } = context;
   if (!regionField) {
-    return createMapMessage(
-      'Map needs a numeric longitude field on X and latitude field on Y, or a field of country or region names or codes on X or Y.',
-    );
+    return createMapMessage(MAP_NEEDS_FIELDS_MESSAGE);
   }
   return layoutMapCells(
     context,
-    filterMapFacetPlan(planFacets(context), regionField, regionField),
+    planFacets(context),
     (isFaceted) => createChoroplethCellGenerator(context, regionField, isFaceted),
   );
 }

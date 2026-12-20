@@ -360,6 +360,15 @@ export function useDragDrop(
     dispatch({ type: 'REMOVE_LINE_STYLE_FIELD' });
   }, [dispatch, recordUndoPoint]);
 
+  /**
+   * Remove the field from the map's region zone
+   * @param _fieldIds - Unused; included for signature consistency with other zones
+   */
+  const handleRemoveFromRegion = useCallback((_fieldIds: string[]) => {
+    recordUndoPoint();
+    dispatch({ type: 'REMOVE_REGION_FIELD' });
+  }, [dispatch, recordUndoPoint]);
+
   const handleRemoveFromLabel = useCallback((fieldId: string) => {
     // Record current state for undo
     recordUndoPoint();
@@ -483,6 +492,7 @@ export function useDragDrop(
     handleRemoveFromSize,
     handleRemoveFromShape,
     handleRemoveFromLineStyle,
+    handleRemoveFromRegion,
     handleRemoveFromLabel,
     handleRemoveFromTooltip,
     handleRemoveFromBackground,

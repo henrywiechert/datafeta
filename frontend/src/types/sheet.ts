@@ -136,6 +136,8 @@ export interface VisualizationStateSnapshot {
   // Line style encoding (line charts only, discrete only)
   lineStyleField?: Field | null;
   manualLineStyle?: string;
+  // Map region field (map only, discrete only)
+  regionField?: Field | null;
   // Data label styling
   labelFontSize?: number;
   // Statistical overlays

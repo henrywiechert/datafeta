@@ -29,6 +29,7 @@ export type DragSource =
   | 'SIZE_ZONE'
   | 'SHAPE_ZONE'
   | 'LINE_STYLE_ZONE'
+  | 'REGION_ZONE'
   | 'LABEL_ZONE'
   | 'TOOLTIP_ZONE'
   | 'TABLE_ZONE'
@@ -125,12 +126,10 @@ export interface MapChartParams {
    */
   basemap: 'tiles' | 'outlines';
   /**
-   * Choropleth (a region field instead of lon/lat): the field whose values name
-   * the regions (column name; null picks one, see pickMapRegionField), and
-   * whether they are countries or admin-1 regions (states, provinces);
-   * `auto` tries countries first. Sheets saved before these existed lack them.
+   * Choropleth (a field on the map's Regions shelf): whether its values name
+   * countries or admin-1 regions (states, provinces); `auto` tries countries
+   * first. Sheets saved before this existed lack it.
    */
-  regionField?: string | null;
   regionLevel?: MapRegionLevelSetting;
   /** With `regionLevel` 'custom': the user's shape set (utils/mapShapeSets) the values name. */
   shapeSetId?: string | null;
@@ -143,7 +142,6 @@ export const DEFAULT_MAP_PARAMS: MapChartParams = {
   binning: 'auto',
   binWidth: null,
   basemap: 'tiles',
-  regionField: null,
   regionLevel: 'auto',
 };
 export type LineVariant = 'line' | 'area';

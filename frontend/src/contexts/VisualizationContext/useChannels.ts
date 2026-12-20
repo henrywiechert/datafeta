@@ -2,7 +2,7 @@
 import { useMemo } from 'react';
 import { useVisualizationContext } from './useVisualizationContext';
 import { Channels } from '../../types/channels';
-import { isEffectiveLineChart } from '../../utils/effectiveChartType';
+import { isEffectiveLineChart, isEffectiveMapChart } from '../../utils/effectiveChartType';
 
 /**
  * Selector hook that assembles the grouped Channels object from the flat
@@ -14,11 +14,13 @@ import { isEffectiveLineChart } from '../../utils/effectiveChartType';
  *
  * The line-style field only reaches the channels while the sheet renders as a
  * line chart. It stays in state (so switching back restores it) but is not
- * queried, drawn or shown in a legend for other chart types.
+ * queried, drawn or shown in a legend for other chart types. The map's region
+ * field likewise only reaches them while the sheet renders as a map.
  */
 export function useChannels(): Channels {
   const { state } = useVisualizationContext();
   const lineChart = isEffectiveLineChart(state);
+  const mapChart = isEffectiveMapChart(state);
 
   return useMemo<Channels>(() => ({
     color: {
@@ -42,6 +44,9 @@ export function useChannels(): Channels {
       field: lineChart ? state.lineStyleField : null,
       manual: state.manualLineStyle,
     },
+    region: {
+      field: mapChart ? state.regionField : null,
+    },
     label: {
       fields: state.labelFields,
       enabled: state.labelsEnabled,
@@ -63,6 +68,7 @@ export function useChannels(): Channels {
     state.sizeField, state.sizeRange, state.manualSize, state.bandThicknessScale,
     state.shapeField, state.manualShape,
     lineChart, state.lineStyleField, state.manualLineStyle,
+    mapChart, state.regionField,
     state.labelFields, state.labelsEnabled, state.labelSamplingStrategy,
     state.labelSamplingThreshold, state.labelSampleEvery, state.labelFontSize,
     state.tooltipFields,

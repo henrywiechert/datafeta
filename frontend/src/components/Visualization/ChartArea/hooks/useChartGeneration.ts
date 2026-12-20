@@ -127,6 +127,7 @@ export const useChartGeneration = ({
   const { field: sizeField, range: sizeRange, manual: manualSize, bandThicknessScale } = channels.size;
   const { field: shapeField, manual: manualShape } = channels.shape;
   const { field: lineStyleField, manual: manualLineStyle } = channels.lineStyle;
+  const { field: regionField } = channels.region;
   const { fields: labelFields, enabled: labelsEnabled, samplingStrategy: labelSamplingStrategy, samplingThreshold: labelSamplingThreshold, sampleEvery: labelSampleEvery, fontSize: labelFontSize } = channels.label;
   const { fields: tooltipFields } = channels.tooltip;
   const { field: facetBackgroundField, scheme: facetBackgroundScheme, opacity: facetBackgroundOpacity } = channels.facetBackground;
@@ -258,8 +259,9 @@ export const useChartGeneration = ({
     // the dedicated raw-rows view is active. All-discrete shapes are NOT
     // short-circuited here — they auto-resolve to the `'table-refactor'`
     // presentation below and render through `generateTableGrid`. The legacy
-    // `useTableView` (AG Grid) path is no longer used for rendering.
-    if ((plannedX.length === 0 && plannedY.length === 0) || showTableRows) {
+    // `useTableView` (AG Grid) path is no longer used for rendering. A map
+    // with a region field draws without axis fields (a choropleth).
+    if ((plannedX.length === 0 && plannedY.length === 0 && !regionField) || showTableRows) {
       setGrid(null);
       setChartInfo(null);
       setRenderingError(null);
@@ -347,6 +349,8 @@ export const useChartGeneration = ({
         // Line style encoding
         lineStyleField: lineStyleField || undefined,
         manualLineStyle,
+        // Map region field (map only)
+        regionField: regionField || undefined,
       };
       
       // Validate render cost before producing the grid. Heatmap and table
@@ -444,6 +448,7 @@ export const useChartGeneration = ({
     manualShape,
     lineStyleField,
     manualLineStyle,
+    regionField,
     labelFields,
     labelsEnabled,
     labelSamplingStrategy,

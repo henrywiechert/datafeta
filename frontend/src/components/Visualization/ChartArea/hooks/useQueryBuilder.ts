@@ -103,7 +103,8 @@ export const useQueryBuilder = ({
   const sizeField = encodingFields.sizeField ?? null;
 
   const viewSpecInput = useMemo((): BuildViewSpecInput | null => {
-    if (xAxisFields.length === 0 && yAxisFields.length === 0) {
+    // A map with a region field queries without axis fields (a choropleth).
+    if (xAxisFields.length === 0 && yAxisFields.length === 0 && !encodingFields.regionField) {
       return null;
     }
 

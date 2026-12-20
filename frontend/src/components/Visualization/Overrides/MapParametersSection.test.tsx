@@ -12,6 +12,8 @@ jest.mock('./ShapeSetDialog', () => ({
 }));
 
 const mockDispatch = jest.fn();
+const mockSetRegionField = jest.fn();
+const mockRecordUndoPoint = jest.fn();
 let mockState: any;
 
 jest.mock('../../../contexts/VisualizationContext', () => ({
@@ -22,6 +24,22 @@ jest.mock('../../../contexts/AppConfigContext', () => ({
 }));
 jest.mock('../../../contexts/DataSourceContext/useDataSource', () => ({
   useDataSource: () => ({ dataSource: { virtualColumns: [] } }),
+}));
+jest.mock('../../../hooks/useShelfActions', () => ({
+  useShelfActions: () => ({ setRegionField: mockSetRegionField }),
+}));
+jest.mock('../../../hooks/useRecordUndoPoint', () => ({
+  useRecordUndoPoint: () => mockRecordUndoPoint,
+}));
+// The drop zone itself needs the drag-and-drop contexts: a stand-in shows its field and removes it.
+jest.mock('./RegionFieldControl', () => ({
+  __esModule: true,
+  default: ({ field, onRemove }: any) => (
+    <div>
+      <span>{field ? `Regions: ${field.columnName}` : 'Regions (empty)'}</span>
+      {field && <button onClick={() => onRemove([field.id])}>remove region field</button>}
+    </div>
+  ),
 }));
 
 const field = (columnName: string, extra: Partial<Field> = {}): Field => ({
@@ -35,36 +53,53 @@ const field = (columnName: string, extra: Partial<Field> = {}): Field => ({
 const lon = field('lon', { flavour: 'continuous', dataType: 'float' });
 const lat = field('lat', { flavour: 'continuous', dataType: 'float' });
 
-const withShelves = (xAxisFields: Field[], yAxisFields: Field[], map: object = {}) => {
-  mockState = { xAxisFields, yAxisFields, chartTypeParams: { map } };
+const country = field('country');
+const withShelves = (xAxisFields: Field[], yAxisFields: Field[], map: object = {}, regionField: Field | null = null) => {
+  mockState = { xAxisFields, yAxisFields, chartTypeParams: { map }, regionField };
 };
 
 describe('MapParametersSection', () => {
-  beforeEach(() => mockDispatch.mockClear());
+  beforeEach(() => {
+    mockDispatch.mockClear();
+    mockRecordUndoPoint.mockClear();
+  });
 
-  it('shows the grouping controls for a point map', () => {
+  it('shows the grouping controls for a point map, and an empty Regions shelf', () => {
     withShelves([lon], [lat]);
     render(<MapParametersSection />);
     expect(screen.getByText('Group by')).toBeInTheDocument();
+    expect(screen.getByText('Regions (empty)')).toBeInTheDocument();
     expect(screen.queryByText('Countries')).not.toBeInTheDocument();
   });
 
-  it('shows the region level for a choropleth, and sets it', () => {
-    withShelves([field('country')], []);
+  it('shows the region level for a field on the Regions shelf, and sets it', () => {
+    withShelves([], [], {}, country);
     render(<MapParametersSection />);
+    expect(screen.getByText('Regions: country')).toBeInTheDocument();
     expect(screen.queryByText('Group by')).not.toBeInTheDocument();
-    expect(screen.queryByText('Regions from')).not.toBeInTheDocument(); // one candidate only
     fireEvent.click(screen.getByText('States'));
     expect(mockDispatch).toHaveBeenCalledWith({ type: 'UPDATE_MAP_PARAMS', payload: { regionLevel: 'admin1' } });
   });
 
-  it('lets the user pick the region field among several', () => {
-    withShelves([field('product'), field('country')], [field('year', { dataType: 'integer' })]);
+  it('a discrete field on X/Y is not a region field', () => {
+    withShelves([country], []);
     render(<MapParametersSection />);
-    const picked = screen.getByRole('button', { name: 'country' });
-    expect(picked).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'product' }));
-    expect(mockDispatch).toHaveBeenCalledWith({ type: 'UPDATE_MAP_PARAMS', payload: { regionField: 'product' } });
+    expect(screen.queryByText('Countries')).not.toBeInTheDocument();
+  });
+
+  it('shows the region level and the grouping when both lon/lat and a region field are set', () => {
+    withShelves([lon], [lat], {}, country);
+    render(<MapParametersSection />);
+    expect(screen.getByText('Countries')).toBeInTheDocument();
+    expect(screen.getByText('Group by')).toBeInTheDocument();
+  });
+
+  it('removes the region field with an undo point', () => {
+    withShelves([], [], {}, country);
+    render(<MapParametersSection />);
+    fireEvent.click(screen.getByText('remove region field'));
+    expect(mockRecordUndoPoint).toHaveBeenCalled();
+    expect(mockDispatch).toHaveBeenCalledWith({ type: 'REMOVE_REGION_FIELD' });
   });
 
   describe('own shapes', () => {
@@ -78,7 +113,7 @@ describe('MapParametersSection', () => {
     afterEach(() => act(() => listShapeSets().forEach((loaded) => removeShapeSet(loaded.id))));
 
     it('opens the load dialog when no shapes are loaded', async () => {
-      withShelves([field('country')], []);
+      withShelves([], [], {}, country);
       render(<MapParametersSection />);
       fireEvent.click(screen.getByText('Own shapes'));
       expect(await screen.findByText('shape dialog')).toBeInTheDocument();
@@ -87,7 +122,7 @@ describe('MapParametersSection', () => {
 
     it('uses a loaded set at once', () => {
       registerShapeSet(set);
-      withShelves([field('country')], []);
+      withShelves([], [], {}, country);
       render(<MapParametersSection />);
       fireEvent.click(screen.getByText('Own shapes'));
       expect(mockDispatch).toHaveBeenCalledWith({ type: 'UPDATE_MAP_PARAMS', payload: { regionLevel: 'custom', shapeSetId: set.id } });
@@ -95,7 +130,7 @@ describe('MapParametersSection', () => {
 
     it('removing the only set goes back to auto', () => {
       registerShapeSet(set);
-      withShelves([field('country')], [], { regionLevel: 'custom', shapeSetId: set.id });
+      withShelves([], [], { regionLevel: 'custom', shapeSetId: set.id }, country);
       render(<MapParametersSection />);
       fireEvent.click(screen.getByText('Remove'));
       expect(listShapeSets()).toHaveLength(0);

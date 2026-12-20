@@ -2,11 +2,12 @@
 /**
  * MapParametersSection
  *
- * Inline controls shown when the map chart type is active: what the map draws
- * underneath (when the server offers raster tiles), then either the point
- * map's grouping (lon/lat squares and their width) or, for a choropleth (a
- * region field instead of lon/lat), which field names the regions and whether
- * they are countries or states/provinces.
+ * Inline controls shown when the map chart type is active: the Regions shelf
+ * (a field whose values name the regions to fill), what the map draws
+ * underneath (when the server offers raster tiles), then the choropleth's
+ * region level (countries, states/provinces, own shapes) when a region field
+ * is set, and the point map's grouping (lon/lat squares and their width) when
+ * lon/lat are on X/Y or no region field is set.
  */
 
 import React, { Suspense, useEffect, useState, useSyncExternalStore } from 'react';
@@ -14,11 +15,14 @@ import { Box, Button, MenuItem, TextField, ToggleButton, ToggleButtonGroup, Typo
 import { useVisualizationContext } from '../../../contexts/VisualizationContext';
 import { useAppConfig } from '../../../contexts/AppConfigContext';
 import { useDataSource } from '../../../contexts/DataSourceContext/useDataSource';
+import { useShelfActions } from '../../../hooks/useShelfActions';
+import { useRecordUndoPoint } from '../../../hooks/useRecordUndoPoint';
 import { DEFAULT_MAP_PARAMS } from '../../../types';
 import { getFieldDisplayName, getResultColumnName } from '../../../utils/fieldUtils';
 import { listShapeSets, removeShapeSet, subscribeShapeSets, type ShapeSet } from '../../../utils/mapShapeSets';
 import { distinctRegionValues } from '../../../utils/mapRegions';
-import { mapRegionFieldCandidates, pickMapAxisFields, pickMapRegionField } from '../../../utils/mapUtils';
+import { pickMapAxisFields } from '../../../utils/mapUtils';
+import RegionFieldControl from './RegionFieldControl';
 
 // The dialog brings the file reader and topojson-server with it: loaded on first use.
 const ShapeSetDialog = React.lazy(() => import('./ShapeSetDialog'));
@@ -27,6 +31,8 @@ const toggleSx = { '& .MuiToggleButton-root': { py: 0.25, px: 1, fontSize: '0.75
 
 const MapParametersSection: React.FC = () => {
   const { state, dispatch } = useVisualizationContext();
+  const shelfActions = useShelfActions();
+  const recordUndoPoint = useRecordUndoPoint();
   const { virtualColumns } = useDataSource().dataSource;
   const params = { ...DEFAULT_MAP_PARAMS, ...state.chartTypeParams?.map };
   const tilesAvailable = !!useAppConfig().appConfig.mapTiles;
@@ -45,12 +51,12 @@ const MapParametersSection: React.FC = () => {
     if (binWidth === null) setWidthText('');
   };
 
-  // Same pick as the chart: lon/lat first, else a region field.
   const isPointMap = !!pickMapAxisFields(state.xAxisFields, state.yAxisFields, virtualColumns);
-  const regionCandidates = isPointMap ? [] : mapRegionFieldCandidates(state.xAxisFields, state.yAxisFields, virtualColumns);
-  const regionField = isPointMap
-    ? null
-    : pickMapRegionField(state.xAxisFields, state.yAxisFields, params.regionField, virtualColumns);
+  const regionField = state.regionField;
+  const removeRegionField = () => {
+    recordUndoPoint();
+    dispatch({ type: 'REMOVE_REGION_FIELD' });
+  };
 
   const activeShapeSet = shapeSets.find((set) => set.id === params.shapeSetId) ?? shapeSets[0] ?? null;
   const selectShapeSet = (set: ShapeSet) =>
@@ -70,6 +76,7 @@ const MapParametersSection: React.FC = () => {
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+      <RegionFieldControl field={regionField} onDrop={shelfActions.setRegionField} onRemove={removeRegionField} />
       {tilesAvailable && (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <Typography variant="caption" sx={{ minWidth: 72 }}>Background</Typography>
@@ -85,24 +92,8 @@ const MapParametersSection: React.FC = () => {
           </ToggleButtonGroup>
         </Box>
       )}
-      {regionField ? (
+      {regionField && (
         <>
-          {regionCandidates.length > 1 && (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <Typography variant="caption" sx={{ minWidth: 72 }}>Regions from</Typography>
-              <ToggleButtonGroup
-                size="small"
-                exclusive
-                value={regionField.columnName}
-                onChange={(_, value) => value && dispatch({ type: 'UPDATE_MAP_PARAMS', payload: { regionField: value } })}
-                sx={toggleSx}
-              >
-                {regionCandidates.map((field) => (
-                  <ToggleButton key={field.id} value={field.columnName}>{getFieldDisplayName(field)}</ToggleButton>
-                ))}
-              </ToggleButtonGroup>
-            </Box>
-          )}
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Typography variant="caption" sx={{ minWidth: 72 }}>Regions</Typography>
             <ToggleButtonGroup
@@ -170,7 +161,8 @@ const MapParametersSection: React.FC = () => {
                   : ' matched as states and provinces.'}
           </Typography>
         </>
-      ) : (
+      )}
+      {(isPointMap || !regionField) && (
         <>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Typography variant="caption" sx={{ minWidth: 72 }}>Group by</Typography>

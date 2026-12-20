@@ -105,3 +105,25 @@ describe('encodingReducer facet depth sizing', () => {
     expect(next).toBe(initialState);
   });
 });
+describe('encodingReducer map region field', () => {
+  const country = { id: 'country-id', columnName: 'country', type: 'dimension', flavour: 'discrete', dataType: 'string' } as any;
+
+  test('setting it re-runs the query (the choropleth groups by it)', () => {
+    const next = encodingReducer({ ...initialState, queryVersion: 2 }, { type: 'SET_REGION_FIELD', payload: country });
+    expect(next!.regionField).toBe(country);
+    expect(next!.queryVersion).toBe(3);
+  });
+
+  test('setting the same field leaves the state alone', () => {
+    const state = { ...initialState, regionField: country };
+    expect(encodingReducer(state, { type: 'SET_REGION_FIELD', payload: country })).toBe(state);
+  });
+
+  test('removing it re-runs the query; removing nothing leaves the state alone', () => {
+    const state = { ...initialState, regionField: country, queryVersion: 2 };
+    const next = encodingReducer(state, { type: 'REMOVE_REGION_FIELD' });
+    expect(next!.regionField).toBeNull();
+    expect(next!.queryVersion).toBe(3);
+    expect(encodingReducer(initialState, { type: 'REMOVE_REGION_FIELD' })).toBe(initialState);
+  });
+});

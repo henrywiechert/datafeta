@@ -101,6 +101,8 @@ export interface ChartGenerationContext {
   // Line style encoding (line charts only, discrete only)
   lineStyleField?: Field;
   manualLineStyle?: string;
+  // Map region field (map only, discrete only): its values name the regions a choropleth fills
+  regionField?: Field;
   // Facet background encoding
   facetBackgroundField?: Field;
   facetBackgroundScheme?: string;

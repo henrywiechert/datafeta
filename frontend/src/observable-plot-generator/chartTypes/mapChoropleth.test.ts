@@ -4,10 +4,9 @@ import { ChartGenerationContext } from '../types';
 import { buildChoroplethOptions, CHOROPLETH_LOADING_NOTE, CHOROPLETH_SHAPES_MISSING_NOTE } from './mapChoropleth';
 import { registerShapeSet, removeShapeSet } from '../../utils/mapShapeSets';
 import { buildShapeSet, parseShapes } from '../../utils/shapeImport';
-import { generateMapGrid } from './mapChart';
+import { generateMapGrid, MAP_NEEDS_FIELDS_MESSAGE } from './mapChart';
 import { getViewportAxes } from '../viewport/chartViewport';
 import { mapYToLatitude } from '../../utils/mapUtils';
-import { pickMapRegionField } from '../../utils/mapUtils';
 
 jest.mock('@observablehq/plot', () => ({
   geo: (data: any, opts: any) => ({ type: 'geo', data, opts }),
@@ -46,32 +45,6 @@ async function drawSettled(options: any, width = 800, height = 600): Promise<any
 
 const geoMarks = (frame: any) => frame.marks.filter((mark: any) => mark.type === 'geo' && mark.opts.geometry);
 const notes = (frame: any) => frame.marks.filter((mark: any) => mark.type === 'text').flatMap((mark: any) => mark.data);
-
-describe('pickMapRegionField', () => {
-  const year = dim('year', { dataType: 'integer' });
-  const country = dim('Country');
-  const product = dim('product');
-
-  it('prefers a geographic name, wherever it is', () => {
-    expect(pickMapRegionField([product], [country])).toBe(country);
-    expect(pickMapRegionField([dim('state_name'), product], [])?.columnName).toBe('state_name');
-    expect(pickMapRegionField([dim('isoCode')], [])?.columnName).toBe('isoCode');
-  });
-
-  it('else the innermost discrete field on X, then on Y', () => {
-    expect(pickMapRegionField([product, dim('code')], [year])?.columnName).toBe('code');
-    expect(pickMapRegionField([], [dim('code')])?.columnName).toBe('code');
-  });
-
-  it('uses the field the map setting names', () => {
-    expect(pickMapRegionField([product], [country], 'product')).toBe(product);
-    expect(pickMapRegionField([product], [country], 'gone')).toBe(country);
-  });
-
-  it('never picks continuous, float or date fields', () => {
-    expect(pickMapRegionField([dim('country', { flavour: 'continuous' }), dim('lat', { dataType: 'float' })], [dim('day', { dataType: 'datetime' })])).toBeNull();
-  });
-});
 
 describe('buildChoroplethOptions', () => {
   const region = dim('country');
@@ -240,10 +213,11 @@ describe('generateMapGrid with a region field', () => {
     { country: 'Germany', year: 2021 },
   ];
 
-  it('draws a choropleth when there is no lon/lat pair', () => {
+  it('draws a choropleth from the Regions shelf, without axis fields', () => {
     const result = generateMapGrid({
-      xFields: [dim('country')],
+      xFields: [],
       yFields: [],
+      regionField: dim('country'),
       queryResult: { rows, columns: [], row_count: rows.length },
       tooltipFields: [],
       labelFields: [],
@@ -252,15 +226,28 @@ describe('generateMapGrid with a region field', () => {
     expect(getViewportAxes(result.plots[0].options)?.x?.column).toBe('country@map:x');
   });
 
-  it('other discrete fields facet it; the region field does not', () => {
+  it('discrete fields on X/Y facet it', () => {
     const result = generateMapGrid({
-      xFields: [dim('country')],
+      xFields: [],
       yFields: [dim('year', { dataType: 'integer' })],
+      regionField: dim('country'),
       queryResult: { rows, columns: [], row_count: rows.length },
       tooltipFields: [],
       labelFields: [],
     } as unknown as ChartGenerationContext);
     const mapCells = result.plots.filter((plot: any) => getViewportAxes(plot.options)?.x?.column?.startsWith('country@'));
     expect(mapCells).toHaveLength(2); // one per year
+  });
+
+  it('a discrete field on X/Y is not a region field: without Regions the map says what it needs', () => {
+    const result = generateMapGrid({
+      xFields: [dim('country')],
+      yFields: [],
+      queryResult: { rows, columns: [], row_count: rows.length },
+      tooltipFields: [],
+      labelFields: [],
+    } as unknown as ChartGenerationContext);
+    expect(result.plots.some((plot: any) => getViewportAxes(plot.options)?.x?.column?.startsWith('country@'))).toBe(false);
+    expect(JSON.stringify(result.plots)).toContain(MAP_NEEDS_FIELDS_MESSAGE);
   });
 });

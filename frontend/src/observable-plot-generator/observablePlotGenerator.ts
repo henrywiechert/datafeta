@@ -389,8 +389,8 @@ function generatePlotAsResult(context: ChartGenerationContext, overrides?: Chart
   const color = resolveContextColorChannel(context);
   const colorField = color.field ?? undefined;
 
-  // Validate inputs
-  if (xFields.length === 0 && yFields.length === 0) {
+  // Validate inputs (a map with a region field draws without axis fields)
+  if (xFields.length === 0 && yFields.length === 0 && !context.regionField) {
     return createMessageChart('Drag fields to the axes to create a chart.');
   }
 

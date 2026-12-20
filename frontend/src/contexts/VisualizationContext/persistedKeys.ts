@@ -53,6 +53,7 @@ export const PERSISTED_STATE_KEYS = [
   'manualShape',
   'lineStyleField',
   'manualLineStyle',
+  'regionField',
   'chartCaption',
   'showChartCaption',
 ] as const;

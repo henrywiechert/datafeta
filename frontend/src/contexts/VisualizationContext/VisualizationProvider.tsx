@@ -54,16 +54,13 @@ export function resolveChartTypeParams(
     table: {
       page: grouped?.table?.page ?? source?.tablePage ?? base.table.page,
     },
-    // Older sheets may carry `map.extentMode`, which is ignored.
+    // Older sheets may carry `map.extentMode` or `map.regionField`, which are ignored.
     map: {
       binning: grouped?.map?.binning === 'points' ? 'points' : base.map.binning,
       binWidth: typeof grouped?.map?.binWidth === 'number' && grouped.map.binWidth > 0
         ? grouped.map.binWidth
         : base.map.binWidth,
       basemap: grouped?.map?.basemap === 'outlines' ? 'outlines' : base.map.basemap,
-      regionField: typeof grouped?.map?.regionField === 'string' && grouped.map.regionField !== ''
-        ? grouped.map.regionField
-        : base.map.regionField,
       regionLevel: grouped?.map?.regionLevel === 'countries' || grouped?.map?.regionLevel === 'admin1' || grouped?.map?.regionLevel === 'custom'
         ? grouped.map.regionLevel
         : base.map.regionLevel,

@@ -129,6 +129,8 @@ export interface VisualizationState {
   // Line style encoding (line charts only, discrete only)
   lineStyleField: Field | null;
   manualLineStyle: string;
+  // Map region field (map only, discrete only): its values name the regions a choropleth fills
+  regionField: Field | null;
   // Label configuration state
   labelFields: Field[];
   labelsEnabled: boolean;
@@ -268,6 +270,9 @@ export type VisualizationAction =
   | { type: 'SET_LINE_STYLE_FIELD'; payload: Field | null }
   | { type: 'SET_MANUAL_LINE_STYLE'; payload: string }
   | { type: 'REMOVE_LINE_STYLE_FIELD' }
+  // Map region field (map only, discrete only)
+  | { type: 'SET_REGION_FIELD'; payload: Field | null }
+  | { type: 'REMOVE_REGION_FIELD' }
   // Label actions
   | { type: 'SET_LABEL_FIELDS'; payload: Field[] }
   | { type: 'ADD_LABEL_FIELD'; payload: Field }

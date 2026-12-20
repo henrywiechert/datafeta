@@ -133,10 +133,11 @@ describe('resolveChartTypeParams: map', () => {
     expect(resolveChartTypeParams(base, unknown).map.basemap).toBe('tiles');
   });
 
-  it('keeps a saved region field and level and ignores unknown values', () => {
+  it('keeps a saved region level, ignores unknown values and the old region field setting', () => {
     const saved = { chartTypeParams: { map: { regionField: 'country', regionLevel: 'admin1' } } } as any;
-    expect(resolveChartTypeParams(base, saved).map).toMatchObject({ regionField: 'country', regionLevel: 'admin1' });
-    const unknown = { chartTypeParams: { map: { regionField: 7, regionLevel: 'districts' } } } as any;
-    expect(resolveChartTypeParams(base, unknown).map).toMatchObject({ regionField: null, regionLevel: 'auto' });
+    expect(resolveChartTypeParams(base, saved).map).toMatchObject({ regionLevel: 'admin1' });
+    expect(resolveChartTypeParams(base, saved).map).not.toHaveProperty('regionField');
+    const unknown = { chartTypeParams: { map: { regionLevel: 'districts' } } } as any;
+    expect(resolveChartTypeParams(base, unknown).map).toMatchObject({ regionLevel: 'auto' });
   });
 });

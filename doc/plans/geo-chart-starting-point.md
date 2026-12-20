@@ -6,7 +6,15 @@ Locked product and technical decisions for the **map** chart type. Phase 1 (poin
 
 ## Status and next steps (handoff)
 
-**Where the work is:** branch `geodata-v2`, rebased onto `master` (Dec 2026). Phase 1 is implemented: point map on Mercator, frame-filling cells, aspect-locked pan/zoom, culled 110m/50m linework (§ Vector outline basemap, § Map navigation).
+**Current state (Dec 20, 2026) — read this first:**
+
+- **Branch:** `geodata-v2` is merged into `master` (0a1cc654); work continues on `master`. The user commits; never use `git stash` here (old stashes are kept).
+- **Committed:** choropleth (browser-tested by the user: "generally works"), its fixes 2b4c0646 (first-draw home view) and 33465626 (resize squeeze; both still to be confirmed in the browser), own shapes steps 1–3 (0f92e982), facet zoom note and per-cell pan/zoom (7e0e47a4, 6a55d284), map cell limit (808b7145).
+- **Uncommitted (working tree):** the **Regions shelf** (§ Choropleth → User setup): tsc, eslint and the full frontend suite green; not browser-checked. Check: map chart type, a country field on Regions and a measure on Color with X/Y empty gives a choropleth; a year on X gives one map per year; drag the field out, undo; switch to bar and back (the field returns).
+- **Open decision:** a compact "Match as" dropdown instead of the four region-level toggles (§ Choropleth → Region level control). Not answered yet.
+- **Next, in this order:** (1) browser check and commit of the Regions shelf; (2) **points on regions** (§ Points on regions; build the fill query as a general layer); (3) own shapes step 4, saving (§ Own shapes → Plan of work); (4) backend geo inputs (§ Phasing). Hierarchies (country + state) only when needed (§ Hierarchies).
+
+**Where the work was:** branch `geodata-v2`, rebased onto `master` (Dec 2026). Phase 1 is implemented: point map on Mercator, frame-filling cells, aspect-locked pan/zoom, culled 110m/50m linework (§ Vector outline basemap, § Map navigation).
 
 **State (Dec 13, 2026):** everything below is committed on `geodata-v2` and checked in the browser: binned map with zoom-following width (77b738e5), raster tiles (f467827c), points map limited to its view (d697ec5f), stale map views (e74107ac).
 
@@ -32,7 +40,7 @@ Locked product and technical decisions for the **map** chart type. Phase 1 (poin
    - **Sampling:** label-only fields no longer decide which rows are sampled (`findStratifyField` skips dimensions that are in `label_fields` and not on an axis). Tooltip fields still can: the query description does not list them.
    - **Render stability:** `useMapAutoBinWidth` returns the same object until its status or width changes; a new object per render rebuilt the view spec and query every render, which re-rendered a zoomed map without end.
 2. **Optional raster tiles** (done). Off unless the server sets `MAP_TILE_URL` (XYZ template with `{z}/{x}/{y}`; `MAP_TILE_ATTRIBUTION`, `MAP_TILE_MAX_ZOOM`; `backend/config.py` `map_tiles_config`, published as `appConfig.mapTiles`). The frontend keeps it in `utils/mapTiles.ts` (set by `AppConfigProvider`, since chart generation is not React). With tiles, `__forFrame` draws one SVG `<image>` per tile (a Plot render-function mark, `tileLayerMark`) under the data instead of the outlines and city names, plus the attribution in the bottom-right corner. Placement is pure map-space arithmetic (`tilesForFrame`: zoom with tiles nearest 256 px, the region fitted into the frame as the projection's domain fit does); checked against a real Plot render to 0 px at tile corners (regional view, whole world in a tall cell, deep zoom). Per sheet, `chartTypeParams.map.basemap = 'tiles' | 'outlines'` (default tiles; the toggle shows only when the server offers tiles; no re-query). Do not point production at `tile.openstreetmap.org` (its usage policy forbids heavy use): a provider or own tile server, with attribution. Tiles tell the host where users look, the reason they are off by default. Not done: retina (2×) tiles, `{s}` subdomains, a tile layer for the facet zoom dialog beyond what `__forFrame` gives it.
-3. **Choropleth** (done, not yet browser-checked; § Choropleth), then **own shapes** (step 1 of 5 done, § Own shapes (GeoJSON)) and **backend geo inputs** (§ Phasing, Phase 2).
+3. **Choropleth** (done, browser-tested; § Choropleth), Regions shelf (uncommitted), then points on regions, **own shapes** (steps 1–3 of 5 done, § Own shapes (GeoJSON)) and **backend geo inputs** (§ Phasing, Phase 2). Current order: § Status and next steps → Current state.
 
 **Open issues** (known, not fixed):
 
@@ -49,7 +57,7 @@ Locked product and technical decisions for the **map** chart type. Phase 1 (poin
 
 ## Choropleth (Phase 2.3)
 
-**Status:** implemented (Dec 14, 2026) as designed below; § Implementation notes and § As built record what the code does where it is more specific than the design. Not yet checked in the browser.
+**Status:** implemented (Dec 14, 2026) as designed below; § Implementation notes and § As built record what the code does where it is more specific than the design. Browser-tested by the user (Dec 20). The region field moved to its own Regions shelf on Dec 20 (§ User setup), uncommitted.
 
 ### Goal
 
@@ -57,10 +65,18 @@ Fill countries (first) and admin-1 regions (states, provinces; second) by a meas
 
 ### User setup
 
-- Chart type `map`, a **discrete region dimension on X or Y**, a **measure on Color**. This keeps decision 2 (generic X/Y shelves, no geo-only shelf).
-- The map reads that field as the region key instead of a facet. Other discrete fields still facet (e.g. year on rows: one choropleth per year).
-- A lon/lat pair on X/Y gives points; otherwise a region field gives a choropleth (`generateMapGrid`); with neither, the cell explains both setups. Choropleth with points on top is later. (The registry allows `map` for any shelves; `isMapAllowed` in `mapUtils.ts` is unused.)
-- Which discrete field is the region (`pickMapRegionField`): candidates are discrete string or integer dimensions on X or Y that are not binned virtual columns, innermost first, X before Y. The saved choice wins if it is still a candidate, else the first whose name looks geographic (`country`, `nation`, `iso`, `state`, `province`, `region`…, camelCase and `_`/`.` split into words), else the first candidate. Override in `MapParametersSection`: "Regions from" (only with more than one candidate) and "Regions" (Auto / Countries / States).
+- Chart type `map`, a **discrete field on the Regions shelf**, a **measure on Color**. X/Y may stay empty.
+- **Regions shelf (Dec 20, 2026; replaces the region field on X/Y):** its own drop zone at the top of `MapParametersSection` (`RegionFieldControl`, drag source `REGION_ZONE`, tap-to-assign "Regions (map)"), shown only while the chart type is `map`. State `regionField` (saved with the sheet), registered in `ENCODING_FIELDS` like the other single-field encodings, so it reaches the query (grouping), cache hashes and schema checks without extra code. Like Line style, `useChannels` passes it on only while the sheet renders as a map; it stays in state for other chart types. Every discrete field on X/Y is a facet (e.g. year on rows: one choropleth per year), so the region field is never guessed. X/Y support for region fields was dropped without migration (no saved choropleth sheets existed); the old `chartTypeParams.map.regionField` setting, `pickMapRegionField` and the "Regions from" picker are gone, and a saved `map.regionField` is ignored on load.
+- A lon/lat pair on X/Y gives points; otherwise a field on Regions gives a choropleth (`generateMapGrid`); with neither, the cell explains both setups. With both, points draw for now and the region settings show too; the region fill under the points is step 2 (§ Points on regions). The empty-axes guards (`useQueryBuilder`, `useChartGeneration`, `generatePlotAsResult`) let a map with a region field through. (The registry allows `map` for any shelves; `isMapAllowed` in `mapUtils.ts` is unused.)
+- `MapParametersSection` then shows "Regions" (Auto / Countries / States / Own shapes) under the shelf.
+
+### Region level control (open, Dec 20, 2026)
+
+Asked: are the Countries/States toggles still needed? Answer: rarely, but nothing else covers those cases, so shrink rather than remove.
+
+- **Auto gets right:** country names, state names, ISO codes, a full list of US state codes (countries match < 90%, admin-1 matches more).
+- **Auto gets wrong:** a few US postal codes, because about half are country codes too (CA, DE, IN, GA, AL, MA, PA, TN…): filtered to CA, DE, IN the map draws Canada, Germany, India. The level can also flip when a filter changes the values. Own shapes cannot be detected (sets are in memory, nothing in the data names one).
+- **Proposal (not decided):** one compact dropdown `Match as [Auto – US states ▾]` (Auto / Countries / States / Own shapes…), its Auto label showing the detected level (`RegionMatch.level` from `resolveRegionMatch`), so a wrong guess is visible; the shape-set picker, *Load shapes…* and *Remove* only with Own shapes. A country field on the Regions shelf (§ Hierarchies, variant A) would make the override unnecessary for most data.
 
 ### Query
 
@@ -98,20 +114,44 @@ Grouped by the region field, as any grouped chart (`grain: grouped`); no hidden 
 
 The union of the matched regions' **main parts**, not their full bounds: France with French Guiana or the US with Hawaii would otherwise open on half the world. One matched country opens on that country. As built (generation script, `mainPartBounds`): the parts with at least 25% of the largest part's area (sinusoidal area on antimeridian-unwrapped rings); when those reach both sides of ±180° (beyond ±170°), only the side of the largest part is kept (Russia, Fiji). Results checked: the US opens on the lower 48, France on the mainland and Corsica, Norway without Svalbard. With no matched region the cell opens on the world.
 
+### Points on regions (step 2, planned Dec 20, 2026)
+
+Lon/lat on X/Y **and** a field on Regions: the regions filled by Color, the points on top.
+
+- **Two queries.** The points stay the main query (raw or binned, point budget, zoom refinement, region queries unchanged). The fill is an extra grouped query: Regions field (plus the facet fields), the Color measure, the same filters; a side query like `useMapAutoBinWidth`, cached, not re-run on pan/zoom. Region values cannot be summed from the point rows: sampling and binning make them wrong, and AVG or COUNT DISTINCT do not re-aggregate.
+- **Colour.** Plot has one colour scale per plot: Color fills the regions. First version: points in one fixed contrasting colour (dark with a light halo), with Size, Shape and Tooltip. The main query then leaves out the Regions field and the Color measure.
+- **Later: one palette for both.** Keep the colour handling open for a shared categorical palette: e.g. regions coloured by a discrete field with 3 values take the first 3 palette colours, and a points colour field takes the next ones; one Plot colour scale whose domain is the union (region values, then point values), and a legend in two groups. So the fill and point colours should come from one colour-scale builder that can take both domains, not two separate ones.
+- **Home view:** the union of the points' bounds and the matched regions' main parts.
+- **Tooltips:** a point shows its own; a region its value where no point is.
+- **Fill query as a general layer** (decided Dec 20): a layer is fields + measure + filters → rows, keyed and cached, not tied to points, so a country layer (§ Hierarchies, variant B) can reuse it.
+- **Where things are:** side-query pattern `ChartArea/hooks/useMapAutoBinWidth.ts` (filters via `convertFilterConfigsToFilters`, measure filters left out there; the fill layer should keep them, as it is grouped); main query `useQueryBuilder.ts` / `useQueryExecution.ts`; the region field arrives as `channels.region.field` → `context.regionField`; dispatch `generateMapGrid` in `chartTypes/mapChart.ts` (today lon/lat wins and the region field is ignored); the frame takes `dataMarks(frame) → { fills, marks, pending }` (`mapFrame.ts`), so the choropleth's fills (`mapChoropleth.ts`, `buildChoroplethOptions`, to be split into reusable fills + home) go in `fills` and the points in `marks`.
+- **Interim behaviour to replace:** with lon/lat and a Regions field, the region field currently goes into the points query as one more GROUP BY column (splits rows by region, draws the same points).
+- **Consequence to check:** taking the Color measure out of the points query can turn it from grouped (binned) into raw rows (point budget, no bins) unless Size holds a measure.
+
+### Hierarchies (assessed Dec 20, 2026; later, when needed)
+
+Question: can the choropleth architecture support hierarchies (country **and** state)? Yes, without a redesign. The user will decide when a sheet needs it.
+
+- **Today:** one field, matched by distinct value text, one level per map. A state's country is guessed: the country with the most matching values wins first (`matchAdmin1`, `utils/mapRegions.ts`), so "Georgia" among US states is the US state. India's and Pakistan's "Punjab" are one value and draw as one region (the second row is listed as "more in a shown region"). A country facet does not help: matching runs on all rows so that facet cells agree.
+- **Variant A, country as context:** Regions takes Country then State; State is filled, Country says where. Fixes Punjab/Georgia, codes shared across countries (BE: Berlin, canton Bern) and the CA/DE/IN case. Changes: match key becomes a (country, state) pair (the admin-1 index is already keyed `byKey → byCountry`, so a known country picks the bucket instead of guessing; it also loads only those countries' chunks); the query just groups by both. Cheapest shelf form: a second optional single-field slot ("in country") registered in `ENCODING_FIELDS`; a list would leave the single-field registry and touch more code.
+- **Variant B, mixed levels:** country totals at world view and states when zoomed, or states for some countries only. Needs one grouped query per level (the layer from § Points on regions). Drawing is per frame already, so a zoom-dependent level could switch without re-querying once both layers are loaded.
+- **Deeper levels** (admin-2: counties, districts): no built-in shapes; through own shapes, with a GeoJSON property as the parent.
+- **Limits:** one colour scale per cell for all levels (same constraint as § Points on regions); Mercator.
+
 ### Not in this step
 
-Points on top of a choropleth; custom shape files (user upload); admin-2; the backend geo inputs of Phase 2.4; region keys from the backend; an equal-area projection (Mercator inflates high-latitude regions such as Greenland and Russia, the known cost of choosing Mercator; see § Vector outline basemap).
+Points on top of a choropleth (§ Points on regions); hierarchies (§ Hierarchies); custom shape files (user upload); admin-2; the backend geo inputs of Phase 2.4; region keys from the backend; an equal-area projection (Mercator inflates high-latitude regions such as Greenland and Russia, the known cost of choosing Mercator; see § Vector outline basemap).
 
 ### Plan of work (done)
 
 1. Country code table + alias list + matcher, with tests (`utils/mapRegions.ts`, `scripts/generate-map-regions.js`).
-2. Choropleth cell (`chartTypes/mapChoropleth.ts`; the frame shared with the points map moved to `mapFrame.ts`): polygons, culling, colour, unmatched note, home view; region-field pick (`mapUtils.pickMapRegionField`).
-3. Map settings: region field and level (`chartTypeParams.map.regionField`, `regionLevel`; redraw only, no re-query).
+2. Choropleth cell (`chartTypes/mapChoropleth.ts`; the frame shared with the points map moved to `mapFrame.ts`): polygons, culling, colour, unmatched note, home view; region-field pick (replaced by the Regions shelf, Dec 20).
+3. Map settings: region field and level (`regionLevel`; redraw only, no re-query; the region field setting was replaced by the Regions shelf, Dec 20).
 4. Admin-1: generation script, per-country chunks, matcher with country context (`utils/mapRegionData.ts` loads them).
 
 ### Decisions (Dec 14, 2026)
 
-The four open questions were decided as proposed: region field on X/Y (no new shelf); countries first, admin-1 as step 4 of the same work; admin-1 shapes ship with the app as lazy per-country chunks; unmatched values get a note in the cell, no hand mapping.
+The four open questions were decided as proposed: region field on X/Y (no new shelf; reversed on Dec 20, 2026: own Regions shelf, § User setup); countries first, admin-1 as step 4 of the same work; admin-1 shapes ship with the app as lazy per-country chunks; unmatched values get a note in the cell, no hand mapping.
 
 ### Implementation notes
 
@@ -128,7 +168,7 @@ The four open questions were decided as proposed: region field on X/Y (no new sh
 
 - **Drawing:** one `Plot.geo` path per matched region, culled to the frame by its shape bounds, stroked in the plot background colour (0.5 px) so neighbours stay apart; fill opacity 0.7 over tiles, 1 over outlines. Without a colour field every region gets the default mark colour. The first matched row of a region gives its colour and tooltip; the tooltip adds a "Region" line when the matched name differs from the value.
 - **Loading:** until the tables and shapes are in, the cell shows the basemap with a "Loading regions…" note and redraws when they arrive (`__redrawWhen`). Match results are memoized per result rows, column and level.
-- **Settings and persistence:** `regionField` (null = automatic pick) and `regionLevel` (`auto` | `countries` | `admin1`) are validated on sheet load like the other map params (`resolveChartTypeParams`).
+- **Settings and persistence:** `regionLevel` (`auto` | `countries` | `admin1` | `custom`) is validated on sheet load like the other map params (`resolveChartTypeParams`); the region field is the sheet's `regionField` (Regions shelf).
 - **Tests:** `utils/mapRegions.test.ts`, `utils/mapRegionData.test.ts`, `chartTypes/mapChoropleth.test.ts`, `Overrides/MapParametersSection.test.tsx`, reducer and sheet-load tests. The Plot output (one filled path per region, tooltip indices, the note's title) was checked once against a real Plot render (esbuild bundle + jsdom), not in CI.
 - **Known limitations:** UK admin-1 is counties (no England/Scotland); French overseas departments do not match; a bare admin-1 name shared by two countries with equally many values goes to the country first by code; points on top of a choropleth and hand mapping of unmatched values are not done.
 
@@ -136,11 +176,11 @@ The four open questions were decided as proposed: region field on X/Y (no new sh
 
 ## Own shapes (GeoJSON)
 
-**Status (Dec 20, 2026):** decided (§ Decisions). Steps 1 (import), 2 (drawing) and 3 (dialog and settings) are implemented and unit-tested, **not committed**, and **not browser-checked**. Shapes live in memory only until step 4: a reload loses them (the cell then shows the missing-set note). Not yet checked: a real Plot render of an own set (tests mock Plot; ring direction is covered by the import tests), and the dialog in a browser. Next: step 4, saving.
+**Status (Dec 20, 2026):** decided (§ Decisions). Steps 1 (import), 2 (drawing) and 3 (dialog and settings) are implemented, unit-tested and committed (0f92e982); a browser check is not recorded. Shapes live in memory only until step 4: a reload loses them (the cell then shows the missing-set note). Not yet checked: a real Plot render of an own set (tests mock Plot; ring direction is covered by the import tests), and the dialog in a browser. Next: step 4, saving.
 
 ### Goal
 
-Fill regions the app does not ship: districts, postcodes, municipalities, sales territories. The user loads a GeoJSON file with the shapes; the data table has a column with their codes or names. Everything else is the existing choropleth (§ Choropleth): region field on X/Y, measure on Color, facets, tiles, the not-matched note.
+Fill regions the app does not ship: districts, postcodes, municipalities, sales territories. The user loads a GeoJSON file with the shapes; the data table has a column with their codes or names. Everything else is the existing choropleth (§ Choropleth): region field on the Regions shelf, measure on Color, facets, tiles, the not-matched note.
 
 A GeoJSON file as a *data source* (its properties as a table) is a different feature and belongs to the backend geo inputs (§ Phasing, Phase 2).
 
@@ -248,7 +288,7 @@ As proposed: shapes are saved inside the configuration (a server store can follo
 | # | Topic | Decision |
 |---|--------|----------|
 | 1 | **MVP scope** | **Point map only** (lon/lat rows + encodings). Choropleth, routes, H3/geohash → later. |
-| 2 | **Axis UX** | **Generic X/Y shelves**; user selects chart type **`map`**. No dedicated geo-only shelf UI in MVP. |
+| 2 | **Axis UX** | **Generic X/Y shelves**; user selects chart type **`map`**. No dedicated geo-only shelf UI in MVP. Amended Dec 20, 2026: the choropleth's region field has its own **Regions** shelf, shown for `map` only (§ Choropleth → User setup); lon/lat stay on X/Y. |
 | 3 | **Lon/lat convention** | **Enforce X = longitude, Y = latitude.** Validation error if types/ranges fail; no auto-swap. |
 | 4 | **Basemap** | **Vector outline basemap** (bundled Natural Earth country borders and coasts as lines). **No raster tiles**, no third-party tile API, no API keys in MVP. Later: optional raster tiles from a **tile URL template in backend config/env, off by default** (requires a Mercator projection). |
 | 5 | **Facet extent** | **Fit projection domain per facet** to that facet’s points (shared projection *type*, independent *bounds* per cell). |
@@ -438,7 +478,7 @@ flowchart LR
 
 ### Persisted
 
-`chartTypeParams.map = { binning: 'auto' | 'points', binWidth: number | null, basemap: 'tiles' | 'outlines', regionField: string | null, regionLevel: 'auto' | 'countries' | 'admin1' }` (binning of maps with a measure, null width = automatic; basemap: tiles when the server offers them; region field and level of a choropleth, null field = automatic pick). It could later hold `projection`, `outlineOpacity` or `fitPadding`. Sheets saved with the earlier `map.extentMode` load with the defaults; the key is ignored.
+`chartTypeParams.map = { binning: 'auto' | 'points', binWidth: number | null, basemap: 'tiles' | 'outlines', regionLevel: 'auto' | 'countries' | 'admin1' | 'custom', shapeSetId: string | null }` (binning of maps with a measure, null width = automatic; basemap: tiles when the server offers them; region level of a choropleth). The region field itself is the sheet-level `regionField` (Regions shelf), not a map param; a saved `map.regionField` is ignored. It could later hold `projection`, `outlineOpacity` or `fitPadding`. Sheets saved with the earlier `map.extentMode` load with the defaults; the key is ignored.
 
 ### Transient (not in `chartTypeParams`, not in sheet export, not undoable)
 

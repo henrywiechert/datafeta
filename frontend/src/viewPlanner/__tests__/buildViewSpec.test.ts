@@ -12,6 +12,24 @@ const field = (columnName: string, overrides?: Partial<Field>): Field => ({
 });
 
 describe('buildViewSpec', () => {
+  it('a map with only a Regions field queries grouped by it, with the colour measure', () => {
+    const country = field('country');
+    const population = field('population', { type: 'measure', flavour: 'continuous', dataType: 'float', aggregation: 'sum' });
+
+    const spec = buildViewSpec({
+      xAxisFields: [],
+      yAxisFields: [],
+      colorField: population,
+      regionField: country,
+      globalChartType: 'map',
+    });
+
+    expect(spec.queryFields.map((f) => f.columnName)).toEqual(['population', 'country']);
+    expect(spec.grain).toBe('grouped');
+    expect(spec.panePartition).toEqual({ rows: [], columns: [] });
+    expect(spec.mapBinning).toBeUndefined();
+  });
+
   it('captures implicit facets and grouped grain for a bar-style view', () => {
     const country = field('country');
     const segment = field('segment');

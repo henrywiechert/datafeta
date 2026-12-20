@@ -68,6 +68,11 @@ export function useAssignToShelf({
         if (resolved) shelfActions.setLineStyleField(resolved);
         break;
       }
+      case 'region': {
+        const resolved = resolveSingle('REGION_ZONE', 'discrete');
+        if (resolved) shelfActions.setRegionField(resolved);
+        break;
+      }
       case 'background': {
         const resolved = resolveSingle('BACKGROUND_ZONE', 'discrete');
         if (resolved) shelfActions.setBackgroundField(resolved);

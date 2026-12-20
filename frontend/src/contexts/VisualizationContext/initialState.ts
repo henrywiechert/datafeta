@@ -43,6 +43,8 @@ export const initialState: VisualizationState = {
   // Line style encoding state (line charts only, discrete only)
   lineStyleField: null,
   manualLineStyle: DEFAULT_MANUAL_LINE_STYLE,
+  // Map region field (map only, discrete only)
+  regionField: null,
   // Label configuration defaults
   labelFields: [],
   labelsEnabled: false,
