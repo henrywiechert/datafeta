@@ -1,6 +1,6 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ShapeSetDialog from './ShapeSetDialog';
 import { getShapeSet, listShapeSets, removeShapeSet } from '../../../utils/mapShapeSets';
@@ -51,7 +51,7 @@ describe('ShapeSetDialog', () => {
   it('explains a file that cannot be used, and loads nothing', async () => {
     const { container } = render(<ShapeSetDialog open onClose={jest.fn()} values={[]} onLoaded={jest.fn()} />);
     await userEvent.upload(container.ownerDocument.querySelector('input[type=file]') as HTMLInputElement, upload('not json'));
-    await waitFor(() => expect(screen.getByText('The file is not valid JSON.')).toBeInTheDocument());
+    expect(await screen.findByText('The file is not valid JSON.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Load' })).toBeDisabled();
     expect(listShapeSets()).toHaveLength(0);
   });
