@@ -209,6 +209,7 @@ export type {
   SavedConnectionMetadata,
   SavedDataSourceSelection,
   SavedSessionFilters,
+  SavedShapeSet,
   SavedConfiguration,
   SnapshotMetadata,
 } from './savedConfig';

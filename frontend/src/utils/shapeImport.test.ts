@@ -1,12 +1,15 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import type { Position } from 'geojson';
-import { shapeSetFeatures } from './mapShapeSets';
+import { getShapeSet, registerShapeSet, removeShapeSet, savedShapeSetsFor, shapeSetFeatures } from './mapShapeSets';
 import {
   buildShapeSet,
   countRepeatedCodes,
   countShapeMatches,
+  MAX_SHAPE_SET_BYTES,
   MAX_SHAPES,
   parseShapes,
+  readSavedShapeSet,
+  registerSavedShapeSets,
   ShapeImportError,
   suggestShapeProperties,
 } from './shapeImport';
@@ -157,5 +160,46 @@ describe('buildShapeSet', () => {
     });
     const parsed = parseShapes(file(shape({ AGS: '1' }, [[...wiggly, wiggly[0]]])));
     expect(() => buildShapeSet(parsed, choice)).toThrow(/too detailed/);
+  });
+});
+
+describe('saved shape sets', () => {
+  const set = buildShapeSet(parseShapes(districts), choice);
+  /** The set as a configuration saves it. */
+  const saved = () => {
+    registerShapeSet(set);
+    const sheet = { visualizationState: { chartTypeParams: { map: { regionLevel: 'custom', shapeSetId: set.id } } } } as any;
+    const [entry] = savedShapeSetsFor([sheet]);
+    removeShapeSet(set.id);
+    return entry;
+  };
+
+  it('reads back what was saved, keeping the id the sheets refer to', () => {
+    expect(readSavedShapeSet(saved())).toEqual(set);
+  });
+
+  it('checks a saved set as a new file is checked', () => {
+    const entry = saved();
+    const topology = JSON.parse(entry.topology);
+    // Coordinates beyond lon/lat (as a projected grid would have).
+    const projected = { ...topology, transform: { ...topology.transform, scale: [1000, 1000] } };
+    expect(() => readSavedShapeSet({ ...entry, topology: JSON.stringify(projected) })).toThrow(ShapeImportError);
+    expect(() => readSavedShapeSet({ ...entry, topology: '{' })).toThrow(ShapeImportError);
+    expect(() => readSavedShapeSet({ ...entry, id: '' })).toThrow(ShapeImportError);
+    expect(() => readSavedShapeSet({ ...entry, codeProperty: 7 })).toThrow(ShapeImportError);
+    expect(() => readSavedShapeSet({ ...entry, topology: 'x'.repeat(MAX_SHAPE_SET_BYTES + 1) })).toThrow(ShapeImportError);
+    const otherLayer = { ...topology, objects: { areas: topology.objects.shapes } };
+    expect(() => readSavedShapeSet({ ...entry, topology: JSON.stringify(otherLayer) })).toThrow('not a shape set topology');
+  });
+
+  it('registers the sets that pass and leaves out the rest', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const entry = saved();
+    registerSavedShapeSets([{ ...entry, id: 'broken', topology: '{' }, entry]);
+    expect(getShapeSet(set.id)).toEqual(set);
+    expect(getShapeSet('broken')).toBeNull();
+    expect(warn).toHaveBeenCalledTimes(1);
+    removeShapeSet(set.id);
+    warn.mockRestore();
   });
 });

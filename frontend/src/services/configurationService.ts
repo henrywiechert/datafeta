@@ -16,8 +16,9 @@ import { CONNECTION_TYPES } from '../types/connection';
 import type { ClickHouseOverrides, InfluxDbOverrides } from '../components/ConnectionRestoreDialog';
 import { refreshRelativeDateTimeFilters } from './relativeDateTimeFilters';
 import { isDashboard } from '../utils/dashboardLayout';
+import { savedShapeSetsFor } from '../utils/mapShapeSets';
 
-const CURRENT_VERSION = '1.2.0';
+const CURRENT_VERSION = '1.3.0';
 const APP_NAME = 'data-slicer';
 
 type VirtualColumnFieldPreferences = Record<
@@ -268,6 +269,17 @@ export function exportConfiguration(
 }
 
 /**
+ * The configuration as saved or exported: with the own map shapes its sheets
+ * use (1.3.0). Kept apart from `exportConfiguration`, which the unsaved-changes
+ * check runs after every edit: the sheets already name their sets by id, and
+ * serializing the shapes each time would cost more than the check itself.
+ */
+export function withShapeSets(config: SavedConfiguration): SavedConfiguration {
+  const shapeSets = savedShapeSetsFor(config.sheets);
+  return shapeSets.length > 0 ? { ...config, shapeSets } : config;
+}
+
+/**
  * Validates a loaded configuration object.
  * Throws an error if validation fails.
  */
@@ -326,6 +338,12 @@ export function validateConfiguration(config: any): SavedConfiguration {
         throw new Error(`Invalid dashboard at index ${index}: missing or malformed fields`);
       }
     });
+  }
+
+  // Own map shapes (1.3.0 and later). Each set is checked when it is registered
+  // (registerSavedShapeSets); a malformed list is dropped, not fatal.
+  if (config.shapeSets !== undefined && !Array.isArray(config.shapeSets)) {
+    delete config.shapeSets;
   }
 
   // Validate connection metadata if present

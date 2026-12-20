@@ -22,6 +22,7 @@ import {
   exportConfiguration, 
   saveConfigFile, 
   validateConfiguration,
+  withShapeSets,
   reconstructConnectionDetails,
   describeInfluxRestoreChange,
 } from './services/configurationService';
@@ -314,7 +315,7 @@ function AppContent() {
       // Note: measureGroupFields is now per-sheet (stored in each sheet's visualizationState)
       // so it's automatically saved via state.sheets
       const config = getCurrentConfiguration();
-      await saveConfigFile(config);
+      await saveConfigFile(withShapeSets(config));
     } catch (error) {
       console.error('Failed to save configuration:', error);
       alert('Failed to save configuration: ' + (error instanceof Error ? error.message : 'Unknown error'));
@@ -342,8 +343,9 @@ function AppContent() {
   // Throws on failure so callers with their own error UI (the Share dialog) can show it.
   const saveSnapshotInPlace = async () => {
     if (!currentSnapshot.current) throw new Error('No snapshot is open');
+    // Saved with its own map shapes; the unsaved-changes baseline stays without them.
     const config = getCurrentConfiguration();
-    const meta = await apiService.overwriteSnapshot(currentSnapshot.current.id, config);
+    const meta = await apiService.overwriteSnapshot(currentSnapshot.current.id, withShapeSets(config));
     currentSnapshot.adopt(meta);
     currentSnapshot.markSaved(config);
     setSaveStatus({ severity: 'success', message: `Saved "${meta.name}"` });
@@ -352,7 +354,7 @@ function AppContent() {
   // Always creates a new snapshot, then continues working against that one.
   const handleSaveAs = async (name: string, folder: string) => {
     const config = getCurrentConfiguration();
-    const meta = await apiService.saveSnapshot(name, config, folder || undefined);
+    const meta = await apiService.saveSnapshot(name, withShapeSets(config), folder || undefined);
     currentSnapshot.adopt(meta);
     currentSnapshot.markSaved(config);
     setSearchParams({ snapshot: meta.id });
@@ -440,6 +442,12 @@ function AppContent() {
       
       // Validate the configuration
       const config = validateConfiguration(rawConfig);
+      // Own map shapes first, so the restored maps find them. The reader is
+      // loaded on demand, as the shapes dialog is.
+      if (config.shapeSets?.length) {
+        const { registerSavedShapeSets } = await import('./utils/shapeImport');
+        registerSavedShapeSets(config.shapeSets);
+      }
       setDatabaseOverride(options?.databaseOverride ?? null);
 
       // Past the cancel guard, so the workspace really is being replaced: take
@@ -1030,7 +1038,7 @@ function AppContent() {
         open={showSnapshotGallery}
         onClose={() => setShowSnapshotGallery(false)}
         onLoad={handleLoadFromGallery}
-        getCurrentConfiguration={getCurrentConfiguration}
+        getCurrentConfiguration={() => withShapeSets(getCurrentConfiguration())}
         onSaveAsNew={handleSaveAs}
         currentSnapshotId={currentSnapshot.current?.id}
         readOnly={!appConfig.snapshots.writable}

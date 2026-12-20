@@ -13,7 +13,8 @@ import { feature } from 'topojson-client';
 import { topology as buildTopology } from 'topojson-server';
 import type { GeometryObject, Topology } from 'topojson-specification';
 import { normalizeRegionKey, regionNameKeys } from './mapRegions';
-import type { ShapeProperties, ShapeSet } from './mapShapeSets';
+import { registerShapeSet, type ShapeProperties, type ShapeSet } from './mapShapeSets';
+import type { SavedShapeSet } from '../types/savedConfig';
 
 export const MAX_SHAPE_FILE_BYTES = 50_000_000;
 /** Of the finished topology as JSON: it is saved inside the configuration. */
@@ -232,4 +233,49 @@ export async function readShapeFile(file: File): Promise<ParsedShapes> {
     );
   }
   return parseShapes(await file.text());
+}
+
+// --- Saved sets ---------------------------------------------------------------
+//
+// A configuration carries the shape sets its sheets use (`shapeSets`). A loaded
+// configuration is untrusted, so a saved set goes through the same checks as a
+// new file. It keeps its id: the sheets refer to it.
+
+const savedSetError = (message: string) => new ShapeImportError(`A saved shape set is invalid: ${message}`);
+
+/** A saved shape set, checked; throws ShapeImportError when it cannot be used. */
+export function readSavedShapeSet(saved: unknown): ShapeSet {
+  const entry = saved as Partial<SavedShapeSet> | null;
+  if (!entry || typeof entry !== 'object') throw savedSetError('not an object.');
+  const { id, name, source, codeProperty, nameProperty, topology } = entry;
+  if (typeof id !== 'string' || id === '') throw savedSetError('no id.');
+  if (typeof name !== 'string' || typeof source !== 'string' || typeof codeProperty !== 'string') {
+    throw savedSetError('missing name, source or code property.');
+  }
+  if (nameProperty !== null && typeof nameProperty !== 'string') throw savedSetError('invalid name property.');
+  if (typeof topology !== 'string') throw savedSetError('no shapes.');
+  if (topology.length > MAX_SHAPE_SET_BYTES) throw savedSetError('the shapes are too large.');
+
+  // Coordinates, counts and properties, as for a new file.
+  parseShapes(topology);
+  const parsed = JSON.parse(topology);
+  if (parsed?.type !== 'Topology' || parsed.objects?.shapes?.type !== 'GeometryCollection') {
+    throw savedSetError('not a shape set topology.');
+  }
+  return { id, name, source, codeProperty, nameProperty: nameProperty ?? null, topology: parsed };
+}
+
+/**
+ * Makes a loaded configuration's shape sets available to its sheets. A set that
+ * fails the checks is left out (its maps say their shapes are not loaded), so
+ * the rest of the configuration still opens.
+ */
+export function registerSavedShapeSets(saved: readonly unknown[] | undefined): void {
+  for (const entry of saved ?? []) {
+    try {
+      registerShapeSet(readSavedShapeSet(entry));
+    } catch (error) {
+      console.warn('Shape set not loaded:', error instanceof Error ? error.message : error);
+    }
+  }
 }

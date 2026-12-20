@@ -4,8 +4,12 @@ import {
   exportConfiguration,
   reconstructConnectionDetails,
   sanitizeConnectionDetails,
+  importConfiguration,
   validateConfiguration,
+  withShapeSets,
 } from './configurationService';
+import { buildShapeSet, parseShapes, registerSavedShapeSets } from '../utils/shapeImport';
+import { getShapeSet, registerShapeSet, removeShapeSet } from '../utils/mapShapeSets';
 import { Sheet } from '../types/sheet';
 import { Dashboard } from '../types/dashboard';
 import { VirtualColumnDefinition } from '../types/virtualColumn';
@@ -97,7 +101,7 @@ describe('dashboards in saved configurations', () => {
     expect(validateConfiguration(config).dashboards).toEqual([dashboard]);
   });
 
-  test('a dashboard with a filter panel round-trips as version 1.2.0', () => {
+  test('a dashboard with a filter panel round-trips (filter panels since 1.2.0)', () => {
     const withPanel: Dashboard = {
       ...dashboard,
       root: {
@@ -109,7 +113,7 @@ describe('dashboards in saved configurations', () => {
       },
     };
     const config = JSON.parse(JSON.stringify(exportWith([withPanel], 'd1')));
-    expect(config.version).toBe('1.2.0');
+    expect(config.version).toBe('1.3.0');
     expect(validateConfiguration(config).dashboards).toEqual([withPanel]);
   });
 
@@ -258,5 +262,66 @@ describe('describeInfluxRestoreChange', () => {
   test('flags a changed measurement set for a schema check without a database swap', () => {
     expect(describeInfluxRestoreChange(saved, { database: 'telegraf', measurements: ['cpu'] }))
       .toEqual({ swapDatabase: undefined, changed: true });
+  });
+});
+
+describe('own map shapes in saved configurations (1.3.0)', () => {
+  const square = (lon: number, lat: number) => [[lon, lat], [lon + 1, lat], [lon + 1, lat + 1], [lon, lat + 1], [lon, lat]];
+  const shapes = JSON.stringify({
+    type: 'FeatureCollection',
+    features: [
+      { type: 'Feature', properties: { c: 'A1', n: 'Area A' }, geometry: { type: 'Polygon', coordinates: [square(10, 50)] } },
+      { type: 'Feature', properties: { c: 'B2', n: 'Area B' }, geometry: { type: 'Polygon', coordinates: [square(12, 50)] } },
+    ],
+  });
+  const set = buildShapeSet(parseShapes(shapes), { name: 'Areas', source: 'Sales dept', codeProperty: 'c', nameProperty: 'n' });
+  const mapSheet = (id: string, map: object): Sheet =>
+    ({ id, name: id, visualizationState: { globalChartType: 'map', chartTypeParams: { map } } } as unknown as Sheet);
+  const usingSet = mapSheet('sheet-1', { regionLevel: 'custom', shapeSetId: set.id });
+  const exportSheets = (sheets: Sheet[]) =>
+    exportConfiguration(sheets, sheets[0].id, sheets.length + 1, null, '', '');
+
+  beforeEach(() => registerShapeSet(set));
+  afterEach(() => removeShapeSet(set.id));
+
+  test('the unsaved-changes configuration names the set by id only; saving adds the shapes', () => {
+    const config = exportSheets([usingSet]);
+    expect(config).not.toHaveProperty('shapeSets');
+    const saved = withShapeSets(config);
+    expect(saved.version).toBe('1.3.0');
+    expect(saved.shapeSets).toEqual([
+      expect.objectContaining({ id: set.id, name: 'Areas', source: 'Sales dept', codeProperty: 'c', nameProperty: 'n' }),
+    ]);
+    expect(typeof saved.shapeSets![0].topology).toBe('string');
+  });
+
+  test('saves only sets that a sheet uses as its own shapes, once each', () => {
+    const notCustom = mapSheet('sheet-2', { regionLevel: 'auto', shapeSetId: set.id });
+    const again = mapSheet('sheet-3', { regionLevel: 'custom', shapeSetId: set.id });
+    expect(withShapeSets(exportSheets([notCustom])).shapeSets).toBeUndefined();
+    expect(withShapeSets(exportSheets([usingSet, again])).shapeSets).toHaveLength(1);
+  });
+
+  test('a set that is not loaded cannot be saved', () => {
+    const missing = mapSheet('sheet-1', { regionLevel: 'custom', shapeSetId: 'gone' });
+    expect(withShapeSets(exportSheets([missing])).shapeSets).toBeUndefined();
+  });
+
+  test('round-trips through the indented file, the shapes on one line', () => {
+    const json = JSON.stringify(withShapeSets(exportSheets([usingSet])), null, 2);
+    expect(json.split('\n').filter((line) => line.includes('"topology"'))).toHaveLength(1);
+
+    removeShapeSet(set.id);
+    const loaded = importConfiguration(json);
+    registerSavedShapeSets(loaded.shapeSets);
+    expect(getShapeSet(set.id)).toEqual(set);
+  });
+
+  test('a 1.2.0 file without shapes still loads; a malformed list is dropped', () => {
+    const config = JSON.parse(JSON.stringify(exportSheets([usingSet])));
+    config.version = '1.2.0';
+    expect(validateConfiguration(config).shapeSets).toBeUndefined();
+    const malformed = { ...JSON.parse(JSON.stringify(exportSheets([usingSet]))), shapeSets: 'nope' };
+    expect(validateConfiguration(malformed)).not.toHaveProperty('shapeSets');
   });
 });

@@ -6,7 +6,7 @@
  */
 import type { Feature, MultiPolygon, Polygon, Position } from 'geojson';
 import { feature } from 'topojson-client';
-import type { MapViewBounds } from '../types';
+import type { MapViewBounds, SavedShapeSet, Sheet } from '../types';
 import { normalizeRegionKey, regionNameKeys, type MapRegion, type RegionMatch } from './mapRegions';
 import type { GeometryCollection, Topology } from 'topojson-specification';
 
@@ -119,6 +119,27 @@ export function subscribeShapeSets(listener: () => void): () => void {
   return () => {
     listeners.delete(listener);
   };
+}
+
+/**
+ * The loaded sets these sheets use (own shapes chosen on a map), as a
+ * configuration saves them; reading them back is in utils/shapeImport
+ * (`registerSavedShapeSets`). A set that is not loaded cannot be saved.
+ */
+export function savedShapeSetsFor(sheets: readonly Sheet[]): SavedShapeSet[] {
+  const ids = new Set<string>();
+  for (const sheet of sheets) {
+    const map = sheet.visualizationState.chartTypeParams?.map;
+    if (map?.regionLevel === 'custom' && map.shapeSetId) ids.add(map.shapeSetId);
+  }
+  const saved: SavedShapeSet[] = [];
+  ids.forEach((id) => {
+    const set = loadedSets.get(id);
+    if (!set) return;
+    const { name, source, codeProperty, nameProperty, topology } = set;
+    saved.push({ id, name, source, codeProperty, nameProperty, topology: JSON.stringify(topology) });
+  });
+  return saved;
 }
 
 // --- Matching ---------------------------------------------------------------

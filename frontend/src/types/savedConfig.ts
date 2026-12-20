@@ -90,6 +90,19 @@ export interface SavedSessionFilters {
 }
 
 /**
+ * A user's shape set (utils/mapShapeSets) as saved: the topology as a JSON
+ * string, so the indented writers do not put every coordinate on a line.
+ */
+export interface SavedShapeSet {
+  id: string;
+  name: string;
+  source: string;
+  codeProperty: string;
+  nameProperty: string | null;
+  topology: string;
+}
+
+/**
  * Complete saved configuration
  */
 export interface SavedConfiguration {
@@ -106,6 +119,8 @@ export interface SavedConfiguration {
   dashboards?: Dashboard[];
   /** Dashboard that was open when the configuration was saved. */
   activeDashboardId?: string;
+  /** Added in 1.3.0: the own map shapes the sheets use, so links and files open on their own. */
+  shapeSets?: SavedShapeSet[];
 }
 
 /**
