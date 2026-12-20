@@ -131,6 +131,7 @@ export const useChartGeneration = ({
   const { field: shapeField, manual: manualShape } = channels.shape;
   const { field: lineStyleField, manual: manualLineStyle } = channels.lineStyle;
   const { field: regionField } = channels.region;
+  const regionFill = channels.regionFill;
   const { fields: labelFields, enabled: labelsEnabled, samplingStrategy: labelSamplingStrategy, samplingThreshold: labelSamplingThreshold, sampleEvery: labelSampleEvery, fontSize: labelFontSize } = channels.label;
   const { fields: tooltipFields } = channels.tooltip;
   const { field: facetBackgroundField, scheme: facetBackgroundScheme, opacity: facetBackgroundOpacity } = channels.facetBackground;
@@ -354,6 +355,7 @@ export const useChartGeneration = ({
         manualLineStyle,
         // Map region field (map only)
         regionField: regionField || undefined,
+        regionFill,
         mapRegionLayer,
       };
       
@@ -453,6 +455,7 @@ export const useChartGeneration = ({
     lineStyleField,
     manualLineStyle,
     regionField,
+    regionFill,
     mapRegionLayer,
     labelFields,
     labelsEnabled,

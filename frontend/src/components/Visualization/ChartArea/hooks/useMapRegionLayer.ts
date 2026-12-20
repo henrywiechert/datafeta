@@ -3,7 +3,7 @@
  * useMapRegionLayer
  *
  * The rows of a map's region layer (viewPlanner/mapRegionLayer): a side query
- * grouped by the Regions field and the facet fields, with the Color field and
+ * grouped by the Regions field and the facet fields, with the Fill by field and
  * the sheet's filters, as the same sheet would query for a choropleth. The
  * points stay the main query; pan/zoom does not re-run this one.
  *

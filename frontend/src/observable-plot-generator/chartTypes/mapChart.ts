@@ -18,8 +18,9 @@
  *
  * Points on regions: with a field on Regions too, the regions are filled under
  * the points from their own query (`context.mapRegionLayer`, see
- * viewPlanner/mapRegionLayer). Color fills the regions; the points take one
- * fixed colour.
+ * viewPlanner/mapRegionLayer). The Fill by field (`context.regionFill`) fills
+ * the regions with literal colours, so Color keeps the plot's colour scale
+ * for the points, as on a plain point map.
  *
  * Pan/zoom: each cell declares geo viewport axes under its own keys
  * (`cellViewportKey`), so facets pan independently, and narrows its
@@ -135,8 +136,9 @@ export interface MapOptionsInput {
   /** Raster tiles instead of the country outlines and city names; null = outlines. */
   tiles?: MapTileConfig | null;
   /**
-   * The map has a field on Regions too: Color is the regions', and the points
-   * take one fixed colour, also while the regions' rows are not there yet.
+   * The map has a field on Regions too: the points get a light halo, and
+   * without a Color field one dark colour, also while the regions' rows are
+   * not there yet.
    */
   overRegions?: boolean;
   /** Regions filled under the points, once their rows are there. */
@@ -178,8 +180,7 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
   const latColumn = input.latDataColumn ?? latKeyColumn;
   const lonLabel = getFieldDisplayName(lonField);
   const latLabel = getFieldDisplayName(latField);
-  // Over region fills, Color is the regions'.
-  const colorField = overRegions ? undefined : color?.field || undefined;
+  const colorField = color?.field || undefined;
 
   // Dots are positioned by xColumn / yColumn: the bin centres for a binned field.
   const positioned = centreMapBins(data, lonColumn, latColumn, lonBinWidth, latBinWidth);
@@ -230,10 +231,12 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
     }
   } else if (overRegions) {
     dotConfig.fill = MAP_POINTS_ON_REGIONS_COLOR;
-    dotConfig.stroke = T.chartHalo;
-    dotConfig.strokeWidth = 1;
   } else {
     dotConfig.fill = color?.manual || DEFAULT_CHART_COLOR;
+  }
+  if (overRegions) {
+    dotConfig.stroke = T.chartHalo;
+    dotConfig.strokeWidth = 1;
   }
 
   const defaultDotRadius = manualSize ?? SIZE_DEFAULTS_BY_CHART_TYPE.map;
@@ -303,7 +306,6 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
 
   const plotOptions: Plot.PlotOptions = { marks: dataMarks };
   if (colorField && colorInfo) plotOptions.color = mapColorScaleOptions(colorField, colorInfo);
-  if (regionLayer?.colorScale) plotOptions.color = regionLayer.colorScale;
   addMapFrame(plotOptions, {
     home: () => unionSpace(pointsHome, regionLayer?.home() ?? null) ?? MAP_WORLD_SPACE_BOUNDS,
     xKey: lonKey,
@@ -437,13 +439,18 @@ function pointsRegionLayer(
   const layer = context.mapRegionLayer;
   if (layer?.status === 'failed') return { note: MAP_REGIONS_FAILED_NOTE };
   if (layer?.status !== 'ready') return { note: MAP_REGIONS_LOADING_NOTE };
-  const color = resolveContextColorChannel(context);
+  const fill = regionFillChannel(context);
   return {
     regionField,
     rows: layer.rows,
-    // One scale for all cells, from the regions' values (the points have none).
-    colorScaleInfo: color.field ? deriveColorScaleInfo(layer.rows, color) : null,
+    // One scale for all cells, from the regions' values.
+    colorScaleInfo: fill.field ? deriveColorScaleInfo(layer.rows, fill) : null,
   };
+}
+
+/** The Fill by channel of a map with points on regions; no field without one. */
+function regionFillChannel(context: ChartGenerationContext): ColorChannel {
+  return context.regionFill ?? { field: null, scheme: '', bias: 0, reversed: false, manual: '' };
 }
 
 function createMapCellGenerator(
@@ -488,7 +495,7 @@ function createMapCellGenerator(
           regionField: regionLayer.regionField,
           regionSetting: context.mapParams?.regionLevel ?? 'auto',
           shapeSetId: context.mapParams?.shapeSetId ?? null,
-          color,
+          color: regionFillChannel(context),
           colorScaleInfo: regionLayer.colorScaleInfo,
           facetFields,
         }
@@ -618,13 +625,8 @@ export function generateMapGrid(context: ChartGenerationContext): PlotResult {
   const picked = pickMapAxisFields(context.xFields, context.yFields, context.virtualColumns);
   if (picked) {
     const { lonField, latField } = picked;
-    // Over region fills, the points' rows have no Color: the facet grid must
-    // not derive a colour scale from them (the cells take the regions').
-    const pointsContext = context.regionField
-      ? { ...context, color: { ...resolveContextColorChannel(context), field: null } }
-      : context;
     return layoutMapCells(
-      pointsContext,
+      context,
       filterMapFacetPlan(planFacets(context), latField, lonField),
       (isFaceted, planned) => createMapCellGenerator(context, lonField, latField, isFaceted, planned),
     );

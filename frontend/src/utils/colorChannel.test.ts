@@ -1,5 +1,10 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { resolveColorChannel } from './colorChannel';
+import {
+  REGION_FILL_ALTERNATE_SEQUENTIAL_SCHEME,
+  REGION_FILL_CATEGORICAL_SCHEME,
+  regionFillSchemeFor,
+  resolveColorChannel,
+} from './colorChannel';
 import { ColorChannel, Field, FieldOverrideState } from '../types';
 import { DEFAULT_MANUAL_COLOR, DEFAULT_CATEGORICAL_SCHEME } from '../config/colorSchemes';
 
@@ -121,5 +126,26 @@ describe('resolveColorChannel', () => {
         manual: actual.manual,
       }).toEqual(expected);
     }
+  });
+});
+
+describe('regionFillSchemeFor', () => {
+  const measureField = { id: 'm', columnName: 'pop', type: 'measure', flavour: 'continuous', dataType: 'float' } as any;
+  const dimensionField = { id: 'd', columnName: 'kind', type: 'dimension', flavour: 'discrete', dataType: 'string' } as any;
+  const noPointColor = { field: null, scheme: 'tableau10', bias: 0, reversed: false, manual: '' };
+
+  it('keeps a scheme that suits the field', () => {
+    expect(regionFillSchemeFor(measureField, 'viridis', noPointColor)).toBe('viridis');
+    expect(regionFillSchemeFor(dimensionField, 'set2', noPointColor)).toBe('set2');
+  });
+
+  it('gives a discrete field light categorical colours, so the points stand out', () => {
+    expect(regionFillSchemeFor(dimensionField, 'blues', noPointColor)).toBe(REGION_FILL_CATEGORICAL_SCHEME);
+  });
+
+  it('gives a continuous field the default ramp, or another when the points use it', () => {
+    expect(regionFillSchemeFor(measureField, 'pastel1', noPointColor)).toBe('blues');
+    const pointsOnBlues = { ...noPointColor, field: measureField, scheme: 'blues' };
+    expect(regionFillSchemeFor(measureField, 'pastel1', pointsOnBlues)).toBe(REGION_FILL_ALTERNATE_SEQUENTIAL_SCHEME);
   });
 });

@@ -99,6 +99,17 @@ export function encodingReducer(state: VisualizationState, action: Visualization
     case 'REMOVE_REGION_FIELD':
       if (!state.regionField) return state;
       return { ...state, regionField: null, queryVersion: state.queryVersion + 1 };
+
+    // Map region fill: only the region layer queries it (its own query, keyed by
+    // its fields), so the main query is not re-run.
+    case 'SET_REGION_FILL_FIELD':
+      if (state.regionFillField === action.payload) return state;
+      return { ...state, regionFillField: action.payload };
+    case 'REMOVE_REGION_FILL_FIELD':
+      if (!state.regionFillField) return state;
+      return { ...state, regionFillField: null };
+    case 'UPDATE_REGION_FILL_STYLE':
+      return { ...state, ...action.payload };
     
     // Label encoding
     case 'SET_LABEL_FIELDS': {

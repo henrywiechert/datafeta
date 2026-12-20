@@ -25,6 +25,7 @@ export const ENCODING_FIELDS = [
   { key: 'facetBackgroundField', channel: 'facetBackground', scope: 'pane' },
   { key: 'lineStyleField', channel: 'lineStyle', scope: 'mark' },
   { key: 'regionField', channel: 'region', scope: 'mark' },
+  { key: 'regionFillField', channel: 'regionFill', scope: 'mark' },
 ] as const;
 
 export type EncodingFieldKey = (typeof ENCODING_FIELDS)[number]['key'];

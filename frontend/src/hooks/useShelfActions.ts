@@ -4,7 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { Field } from '../types';
 import { useVisualizationContext } from '../contexts/VisualizationContext';
 import { useRecordUndoPoint } from './useRecordUndoPoint';
-import { resolveColorChannel } from '../utils/colorChannel';
+import { regionFillSchemeFor, resolveColorChannel } from '../utils/colorChannel';
 import { isMeasureNamesField, isMeasureValuesField } from '../utils/syntheticFields';
 import {
   DEFAULT_CATEGORICAL_SCHEME,
@@ -23,6 +23,7 @@ export interface ShelfActions {
   setShapeField: (field: Field) => void;
   setLineStyleField: (field: Field) => void;
   setRegionField: (field: Field) => void;
+  setRegionFillField: (field: Field) => void;
   addLabelField: (field: Field) => void;
   addTooltipField: (field: Field) => void;
   setBackgroundField: (field: Field) => void;
@@ -77,6 +78,16 @@ export function useShelfActions(): ShelfActions {
     setRegionField: (field) => {
       recordUndoPoint();
       dispatch({ type: 'SET_REGION_FIELD', payload: field });
+    },
+    setRegionFillField: (field) => {
+      const { regionFillScheme, colorField, colorScheme, colorBias, colorReversed, manualColor } = stateRef.current;
+      const pointColor = resolveColorChannel({
+        field: colorField, scheme: colorScheme, bias: colorBias, reversed: colorReversed, manual: manualColor,
+      });
+      const scheme = regionFillSchemeFor(field, regionFillScheme, pointColor);
+      recordUndoPoint();
+      dispatch({ type: 'SET_REGION_FILL_FIELD', payload: field });
+      if (scheme !== regionFillScheme) dispatch({ type: 'UPDATE_REGION_FILL_STYLE', payload: { regionFillScheme: scheme } });
     },
     addLabelField: (field) => {
       const { labelFields, fieldOverrides } = stateRef.current;

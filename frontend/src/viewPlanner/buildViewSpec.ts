@@ -407,9 +407,12 @@ export function buildViewSpec(input: BuildViewSpecInput): ViewSpec {
   const yInPane = activeInput.yAxisFields.filter((field) => field.flavour === 'continuous');
   const measureGroups = buildMeasureGroupSpec(activeInput);
   // Points over region fills: the fills have their own query, so the points
-  // query (and its grain and binning) leaves out the Regions and Color fields.
+  // query (and its grain and binning) leaves out the Regions and Fill by
+  // fields. Only that layer queries Fill by.
   const mapRegionLayer = planMapRegionLayer(activeInput);
-  const queryInput = mapRegionLayer ? withoutMapRegionLayerFields(activeInput) : activeInput;
+  const queryInput = mapRegionLayer
+    ? withoutMapRegionLayerFields(activeInput)
+    : { ...activeInput, regionFillField: null };
   const plannedQueryFields = buildQueryFieldsFromViewInput(queryInput);
   const grain = deriveGrain(queryInput, plannedQueryFields);
   const mapBinning = planMapBinning(queryInput, grain);

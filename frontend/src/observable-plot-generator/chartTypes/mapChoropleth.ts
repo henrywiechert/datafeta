@@ -2,7 +2,9 @@
 /**
  * Choropleth map cell: a field of country or admin-1 names or codes on the
  * Regions shelf, its regions filled by the colour field. The fills are a layer
- * (`createRegionFillLayer`) that a points map also draws under its points.
+ * (`createRegionFillLayer`) that a points map also draws under its points,
+ * filled by the Fill by field there. The layer fills with literal colours, not
+ * the plot's colour scale, which is then free for the points' Color.
  *
  * Matching the values to regions (utils/mapRegions) needs tables, and filling
  * them needs shapes, which all load lazily (utils/mapRegionData). So the cell
@@ -30,18 +32,22 @@ import { getShapeSet, getShapeSetIndex } from '../../utils/mapShapeSets';
 import { resolveRegionMatch, resolveRegionShapes, type MapRegionSetting } from '../../utils/mapRegionData';
 import { cellViewportKey } from '../viewport/chartViewport';
 import type { ChartViewport } from '../viewport/chartViewport';
-import { deriveColorScaleInfo, ColorScaleInfo } from '../utils/colorSchemeUtils';
+import { deriveColorScaleInfo, ColorScaleInfo, resolveColorForRow } from '../utils/colorSchemeUtils';
 import type { TooltipField } from '../../types/tooltip';
 import { createTooltipFieldsGetter } from '../utils/tooltipUtils';
-import { addMapFrame, mapColorScaleOptions, mapCreditMark, mapNoteMark } from './mapFrame';
+import { addMapFrame, mapCreditMark, mapNoteMark } from './mapFrame';
 
 export const CHOROPLETH_LOADING_NOTE = 'Loading regions…';
 /** Own shapes that are not in memory (a reloaded page: unsaved shapes are lost). */
 export const CHOROPLETH_SHAPES_MISSING_NOTE = 'The shapes for this map are not loaded';
 /** Fill opacity over raster tiles, so their place names stay readable. */
-const FILL_OPACITY_OVER_TILES = 0.7;
+export const FILL_OPACITY_OVER_TILES = 0.7;
+/** Regions in one colour (no colour field) over raster tiles: lighter, so the tiles show through. */
+export const PLAIN_FILL_OPACITY_OVER_TILES = 0.1;
 /** At most this many values are listed in the note's hover text. */
 const NOTE_LIST_MAX = 20;
+/** A region whose colour value is missing (or not in the scale): outline only. */
+const NO_VALUE_FILL = 'none';
 
 export interface RegionFillInput {
   /** The cell's rows. */
@@ -130,8 +136,6 @@ export interface RegionFillLayer {
   home: () => MapSpaceBounds | null;
   /** Fills (under the basemap's borders) and notes for a frame; `pending` while loading. */
   draw: (frame: MapViewBounds) => { fills: Plot.Markish[]; notes: Plot.Markish[]; pending?: Promise<unknown> | null };
-  /** The plot's colour scale for the fill field, or undefined without one. */
-  colorScale?: Plot.ScaleOptions;
   /** Whether a tooltip datum is one of this layer's regions. */
   isRegion: (datum: unknown) => boolean;
   /** Tooltip lines of a region. */
@@ -215,18 +219,12 @@ export function createRegionFillLayer(input: RegionFillInput, items: any[] = [])
 
   const isMissingShapeSet = () => regionSetting === 'custom' && !shapeSet;
 
-  let fill: any;
-  if (colorField && colorInfo) {
-    const colorColumn = getResultColumnName(colorField);
-    fill = colorInfo.kind === 'continuous' && colorInfo.accessor
-      ? (d: RegionItem) => colorInfo.accessor?.(d.row) ?? null
-      : (d: RegionItem) => d.row?.[colorColumn];
-  } else {
-    // A channel, not a constant: shapes then carry their own fill attribute,
-    // which the tooltip needs to find them.
-    const manual = color?.manual || DEFAULT_CHART_COLOR;
-    fill = () => manual;
-  }
+  // A channel, not a constant: shapes then carry their own fill attribute,
+  // which the tooltip needs to find them.
+  const manual = color?.manual || DEFAULT_CHART_COLOR;
+  const fill = colorField && colorInfo
+    ? (d: RegionItem) => resolveColorForRow(d.row, colorInfo, colorField, NO_VALUE_FILL)
+    : () => manual;
 
   const draw: RegionFillLayer['draw'] = (frame) => {
     if (isMissingShapeSet()) return { fills: [], notes: [note(CHOROPLETH_SHAPES_MISSING_NOTE)] };
@@ -253,7 +251,7 @@ export function createRegionFillLayer(input: RegionFillInput, items: any[] = [])
           return !!geometry && intersects(geometryBounds(geometry), frame);
         },
         fill,
-        fillOpacity: tiles ? FILL_OPACITY_OVER_TILES : 1,
+        fillOpacity: !tiles ? 1 : colorField && colorInfo ? FILL_OPACITY_OVER_TILES : PLAIN_FILL_OPACITY_OVER_TILES,
         stroke: T.chartPlotBg,
         strokeWidth: 0.5,
       }),
@@ -292,7 +290,6 @@ export function createRegionFillLayer(input: RegionFillInput, items: any[] = [])
       return resolved?.home ?? null;
     },
     draw,
-    colorScale: colorField && colorInfo ? mapColorScaleOptions(colorField, colorInfo) : undefined,
     isRegion: (datum) => regionItems.has(datum as RegionItem),
     tooltipFields: (item: RegionItem) => {
       const fields = rowFields(item.row);
@@ -316,7 +313,6 @@ export function buildChoroplethOptions(input: ChoroplethOptionsInput): Plot.Plot
   const layer = createRegionFillLayer(input, items);
 
   const plotOptions: Plot.PlotOptions = { marks: [] };
-  if (layer.colorScale) plotOptions.color = layer.colorScale;
 
   addMapFrame(plotOptions, {
     home: () => layer.home() ?? MAP_WORLD_SPACE_BOUNDS,

@@ -131,6 +131,12 @@ export interface VisualizationState {
   manualLineStyle: string;
   // Map region field (map only, discrete only): its values name the regions a choropleth fills
   regionField: Field | null;
+  // Map region fill (map with points and a Regions field): colours the regions, Color the points
+  regionFillField: Field | null;
+  regionFillScheme: string;
+  regionFillBias: number;
+  regionFillReversed: boolean;
+  manualRegionFill: string;
   // Label configuration state
   labelFields: Field[];
   labelsEnabled: boolean;
@@ -217,6 +223,9 @@ export interface ChartTypeParams {
   map: MapChartParams;
 }
 
+/** The map region fill's palette settings (its field has its own actions). */
+export type RegionFillStyle = Partial<Pick<VisualizationState, 'regionFillScheme' | 'regionFillBias' | 'regionFillReversed' | 'manualRegionFill'>>;
+
 // Define action types
 // Note: Metadata actions (SET_AVAILABLE_FIELDS, SET_DATABASES, SET_TABLES, SET_SELECTED_DATABASE,
 // SET_SELECTED_TABLE, SET_LOADING_METADATA, SET_METADATA_ERROR) have been removed.
@@ -273,6 +282,10 @@ export type VisualizationAction =
   // Map region field (map only, discrete only)
   | { type: 'SET_REGION_FIELD'; payload: Field | null }
   | { type: 'REMOVE_REGION_FIELD' }
+  // Map region fill (map with points and a Regions field)
+  | { type: 'SET_REGION_FILL_FIELD'; payload: Field | null }
+  | { type: 'REMOVE_REGION_FILL_FIELD' }
+  | { type: 'UPDATE_REGION_FILL_STYLE'; payload: RegionFillStyle }
   // Label actions
   | { type: 'SET_LABEL_FIELDS'; payload: Field[] }
   | { type: 'ADD_LABEL_FIELD'; payload: Field }

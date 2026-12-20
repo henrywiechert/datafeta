@@ -31,7 +31,17 @@ jest.mock('../../../hooks/useShelfActions', () => ({
 jest.mock('../../../hooks/useRecordUndoPoint', () => ({
   useRecordUndoPoint: () => mockRecordUndoPoint,
 }));
-// The drop zone itself needs the drag-and-drop contexts: a stand-in shows its field and removes it.
+// The drop zones themselves need the drag-and-drop contexts: stand-ins show their field and remove it.
+jest.mock('./ColorFieldControl', () => ({
+  __esModule: true,
+  default: ({ field, emptyMessage, onRemove, onSchemeChange }: any) => (
+    <div>
+      <span>{field ? `Fill by: ${field.columnName}` : emptyMessage}</span>
+      {field && <button onClick={() => onRemove([field.id])}>remove fill field</button>}
+      <button onClick={() => onSchemeChange('greens')}>fill scheme greens</button>
+    </div>
+  ),
+}));
 jest.mock('./RegionFieldControl', () => ({
   __esModule: true,
   default: ({ field, onRemove }: any) => (
@@ -55,7 +65,7 @@ const lat = field('lat', { flavour: 'continuous', dataType: 'float' });
 
 const country = field('country');
 const withShelves = (xAxisFields: Field[], yAxisFields: Field[], map: object = {}, regionField: Field | null = null) => {
-  mockState = { xAxisFields, yAxisFields, chartTypeParams: { map }, regionField };
+  mockState = { xAxisFields, yAxisFields, chartTypeParams: { map }, regionField, regionFillField: null };
 };
 
 describe('MapParametersSection', () => {
@@ -100,6 +110,28 @@ describe('MapParametersSection', () => {
     fireEvent.click(screen.getByText('remove region field'));
     expect(mockRecordUndoPoint).toHaveBeenCalled();
     expect(mockDispatch).toHaveBeenCalledWith({ type: 'REMOVE_REGION_FIELD' });
+  });
+
+  it('offers Fill by only for points on regions; a choropleth fills by Color', () => {
+    withShelves([lon], [lat], {}, country);
+    const { unmount } = render(<MapParametersSection />);
+    expect(screen.getByText('Fill regions by')).toBeInTheDocument();
+    unmount();
+    withShelves([], [], {}, country);
+    render(<MapParametersSection />);
+    expect(screen.queryByText('Fill regions by')).not.toBeInTheDocument();
+  });
+
+  it('removes the fill field and changes its scheme with undo points', () => {
+    withShelves([lon], [lat], {}, country);
+    mockState.regionFillField = field('pop', { type: 'measure', flavour: 'continuous' });
+    render(<MapParametersSection />);
+    expect(screen.getByText('Fill by: pop')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('remove fill field'));
+    expect(mockDispatch).toHaveBeenCalledWith({ type: 'REMOVE_REGION_FILL_FIELD' });
+    fireEvent.click(screen.getByText('fill scheme greens'));
+    expect(mockDispatch).toHaveBeenCalledWith({ type: 'UPDATE_REGION_FILL_STYLE', payload: { regionFillScheme: 'greens' } });
+    expect(mockRecordUndoPoint).toHaveBeenCalledTimes(2);
   });
 
   describe('own shapes', () => {

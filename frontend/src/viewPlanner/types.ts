@@ -136,7 +136,7 @@ export interface ViewSpec {
   /**
    * Map only, points and a Regions field: the regions are filled from a side
    * query (see mapRegionLayer.ts), and `queryFields` leave out the Regions and
-   * Color fields.
+   * Fill by fields.
    */
   mapRegionLayer?: MapRegionLayerSpec;
   chart: {

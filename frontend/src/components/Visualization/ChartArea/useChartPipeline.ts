@@ -485,15 +485,16 @@ export function useChartPipeline(
   // The raw-rows table encodes nothing, so a colour/shape channel left over
   // from the chart view has no marks to explain there — the stack would just
   // take width off the grid.
-  // A map's region fills take Color from their own query: the legend reads those rows.
-  const colorQueryResult = useMemo(
+  // A map's region fills come from their own query: their legend reads those rows.
+  const regionFillQueryResult = useMemo(
     () => (mapRegionLayer?.status === 'ready'
       ? { columns: [], rows: mapRegionLayer.rows, row_count: mapRegionLayer.rows.length }
       : null),
     [mapRegionLayer],
   );
-  const colorLegendRows = mapRegionLayer ? colorQueryResult?.rows : queryResult?.rows;
-  const showColorLegend = Boolean(channels.color.field && colorLegendRows?.length) && !showTableRows;
+  const showColorLegend = Boolean(channels.color.field && queryResult?.rows?.length) && !showTableRows;
+  const showRegionFillLegend =
+    Boolean(channels.regionFill.field && regionFillQueryResult?.rows.length) && !showTableRows;
   const showBackgroundLegend =
     Boolean(channels.facetBackground.field && queryResult?.rows?.length) && !showTableRows;
   const showShapeLegend = Boolean(channels.shape.field && queryResult?.rows?.length) && !showTableRows;
@@ -502,7 +503,7 @@ export function useChartPipeline(
   const showSizeLegend =
     Boolean(channels.size.field && sizeLegendGlyph && queryResult?.rows?.length) && !showTableRows;
   const showLegend =
-    showColorLegend || showBackgroundLegend || showShapeLegend || showLineStyleLegend || showSizeLegend;
+    showColorLegend || showRegionFillLegend || showBackgroundLegend || showShapeLegend || showLineStyleLegend || showSizeLegend;
 
   // Grouped prop bags forwarded to ChartRenderer (and on to ChartGrid). Memoized
   // so ChartRenderer's React.memo isn't defeated by fresh object identities.
@@ -548,8 +549,9 @@ export function useChartPipeline(
     legends: {
       channels,
       queryResult,
-      colorQueryResult,
+      regionFillQueryResult,
       showColorLegend,
+      showRegionFillLegend,
       showBackgroundLegend,
       showShapeLegend,
       showLineStyleLegend,

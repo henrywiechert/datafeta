@@ -3,7 +3,8 @@
  * MapParametersSection
  *
  * Inline controls shown when the map chart type is active: the Regions shelf
- * (a field whose values name the regions to fill), what the map draws
+ * (a field whose values name the regions to fill) and, with points on the
+ * regions, its Fill by shelf (Color then colours the points), what the map draws
  * underneath (when the server offers raster tiles), then the choropleth's
  * region level (countries, states/provinces, own shapes) when a region field
  * is set, and the point map's grouping (lon/lat squares and their width) when
@@ -13,6 +14,7 @@
 import React, { Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import { Box, Button, MenuItem, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import { useVisualizationContext } from '../../../contexts/VisualizationContext';
+import type { RegionFillStyle } from '../../../contexts/VisualizationContext/types';
 import { useAppConfig } from '../../../contexts/AppConfigContext';
 import { useDataSource } from '../../../contexts/DataSourceContext/useDataSource';
 import { useShelfActions } from '../../../hooks/useShelfActions';
@@ -23,6 +25,7 @@ import { listShapeSets, removeShapeSet, subscribeShapeSets, type ShapeSet } from
 import { distinctRegionValues } from '../../../utils/mapRegions';
 import { pickMapAxisFields } from '../../../utils/mapUtils';
 import RegionFieldControl from './RegionFieldControl';
+import ColorFieldControl from './ColorFieldControl';
 
 // The dialog brings the file reader and topojson-server with it: loaded on first use.
 const ShapeSetDialog = React.lazy(() => import('./ShapeSetDialog'));
@@ -57,6 +60,14 @@ const MapParametersSection: React.FC = () => {
     recordUndoPoint();
     dispatch({ type: 'REMOVE_REGION_FIELD' });
   };
+  const removeRegionFillField = () => {
+    recordUndoPoint();
+    dispatch({ type: 'REMOVE_REGION_FILL_FIELD' });
+  };
+  const updateRegionFillStyle = (payload: RegionFillStyle) => {
+    recordUndoPoint();
+    dispatch({ type: 'UPDATE_REGION_FILL_STYLE', payload });
+  };
 
   const activeShapeSet = shapeSets.find((set) => set.id === params.shapeSetId) ?? shapeSets[0] ?? null;
   const selectShapeSet = (set: ShapeSet) =>
@@ -77,6 +88,23 @@ const MapParametersSection: React.FC = () => {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
       <RegionFieldControl field={regionField} onDrop={shelfActions.setRegionField} onRemove={removeRegionField} />
+      {regionField && isPointMap && (
+        <ColorFieldControl
+          field={state.regionFillField}
+          colorScheme={state.regionFillScheme}
+          colorBias={state.regionFillBias}
+          colorReversed={state.regionFillReversed}
+          manualColor={state.manualRegionFill}
+          onDrop={shelfActions.setRegionFillField}
+          onRemove={removeRegionFillField}
+          onSchemeChange={(regionFillScheme) => updateRegionFillStyle({ regionFillScheme })}
+          onColorChange={(manualRegionFill) => updateRegionFillStyle({ manualRegionFill })}
+          onBiasChange={(regionFillBias) => updateRegionFillStyle({ regionFillBias })}
+          onReverseChange={(regionFillReversed) => updateRegionFillStyle({ regionFillReversed })}
+          zoneSource="REGION_FILL_ZONE"
+          emptyMessage="Fill regions by"
+        />
+      )}
       {tilesAvailable && (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <Typography variant="caption" sx={{ minWidth: 72 }}>Background</Typography>

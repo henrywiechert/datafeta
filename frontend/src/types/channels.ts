@@ -66,6 +66,8 @@ export interface Channels {
   shape: ShapeChannel;
   lineStyle: LineStyleChannel;
   region: RegionChannel;
+  /** Map only, points on regions: colours the regions under the points (Color colours the points). */
+  regionFill: ColorChannel;
   label: LabelChannel;
   tooltip: TooltipChannel;
   facetBackground: FacetBackgroundChannel;

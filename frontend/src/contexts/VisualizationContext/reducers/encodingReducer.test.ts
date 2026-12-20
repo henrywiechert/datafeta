@@ -127,3 +127,22 @@ describe('encodingReducer map region field', () => {
     expect(encodingReducer(initialState, { type: 'REMOVE_REGION_FIELD' })).toBe(initialState);
   });
 });
+
+describe('encodingReducer map region fill', () => {
+  const pop = { id: 'pop-id', columnName: 'pop', type: 'measure', flavour: 'continuous', dataType: 'float' } as any;
+
+  test('setting or removing it leaves the main query alone (the region layer queries it)', () => {
+    const next = encodingReducer({ ...initialState, queryVersion: 2 }, { type: 'SET_REGION_FILL_FIELD', payload: pop })!;
+    expect(next.regionFillField).toBe(pop);
+    expect(next.queryVersion).toBe(2);
+    const removed = encodingReducer(next, { type: 'REMOVE_REGION_FILL_FIELD' })!;
+    expect(removed.regionFillField).toBeNull();
+    expect(removed.queryVersion).toBe(2);
+    expect(encodingReducer(initialState, { type: 'REMOVE_REGION_FILL_FIELD' })).toBe(initialState);
+  });
+
+  test('updates its palette settings', () => {
+    const next = encodingReducer(initialState, { type: 'UPDATE_REGION_FILL_STYLE', payload: { regionFillScheme: 'greens', regionFillReversed: true } })!;
+    expect(next).toMatchObject({ regionFillScheme: 'greens', regionFillReversed: true, regionFillBias: 0 });
+  });
+});

@@ -38,11 +38,13 @@ describe('buildViewSpec', () => {
     const population = field('population', { type: 'measure', flavour: 'continuous', dataType: 'float', aggregation: 'sum' });
     const sales = field('sales', { type: 'measure', flavour: 'continuous', dataType: 'float', aggregation: 'sum' });
 
-    it('fills the regions from a layer of their own: the points query leaves out Regions and Color', () => {
+    const category = field('category');
+
+    it('fills the regions from a layer of their own: the points query leaves out Regions and Fill by', () => {
       const spec = buildViewSpec({
         xAxisFields: [lon],
         yAxisFields: [year, lat],
-        colorField: population,
+        regionFillField: population,
         regionField: country,
         globalChartType: 'map',
       });
@@ -54,18 +56,31 @@ describe('buildViewSpec', () => {
         yFacetFields: [year],
       });
       expect(spec.queryFields.map((f) => f.columnName)).toEqual(['lon', 'year', 'lat']);
-      // Without the Color measure the points are raw rows, not bins.
+      // Without a measure the points are raw rows, not bins.
       expect(spec.grain).toBe('rawRows');
       expect(spec.mapBinning).toBeUndefined();
       expect(spec.mapPoints).toBeDefined();
     });
 
-    it('a measure on Size still bins the points', () => {
+    it('keeps Color in the points query: it colours the points', () => {
       const spec = buildViewSpec({
         xAxisFields: [lon],
         yAxisFields: [lat],
-        colorField: population,
-        sizeField: sales,
+        colorField: category,
+        regionFillField: population,
+        regionField: country,
+        globalChartType: 'map',
+      });
+      expect(spec.mapRegionLayer?.colorField).toBe(population);
+      expect(spec.queryFields.map((f) => f.columnName)).toEqual(['lon', 'lat', 'category']);
+    });
+
+    it('a measure on Color bins the points, without the Fill by measure', () => {
+      const spec = buildViewSpec({
+        xAxisFields: [lon],
+        yAxisFields: [lat],
+        colorField: sales,
+        regionFillField: population,
         regionField: country,
         globalChartType: 'map',
       });
@@ -74,10 +89,12 @@ describe('buildViewSpec', () => {
       expect(spec.mapBinning).toBeDefined();
     });
 
-    it('has no layer for a choropleth alone, or for another chart type', () => {
-      expect(buildViewSpec({
-        xAxisFields: [], yAxisFields: [], colorField: population, regionField: country, globalChartType: 'map',
-      }).mapRegionLayer).toBeUndefined();
+    it('has no layer for a choropleth alone, or for another chart type; Fill by is then not queried', () => {
+      const choropleth = buildViewSpec({
+        xAxisFields: [], yAxisFields: [], colorField: population, regionFillField: sales, regionField: country, globalChartType: 'map',
+      });
+      expect(choropleth.mapRegionLayer).toBeUndefined();
+      expect(choropleth.queryFields.map((f) => f.columnName)).toEqual(['population', 'country']);
       expect(buildViewSpec({
         xAxisFields: [lon], yAxisFields: [lat], colorField: population, regionField: country, globalChartType: 'scatter',
       }).mapRegionLayer).toBeUndefined();

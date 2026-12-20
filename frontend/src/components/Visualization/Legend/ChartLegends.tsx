@@ -14,9 +14,10 @@ type LegendFilterHandler = (action: LegendFilterAction, values: any[], allDomain
 export interface ChartLegendsProps {
   channels: Channels;
   queryResult: QueryResult | null;
-  /** Rows the colour legend reads when Color is not in `queryResult` (a map's region fills). */
-  colorQueryResult?: QueryResult | null;
+  /** Rows of a map's region fills (their own query), for the Fill by legend. */
+  regionFillQueryResult?: QueryResult | null;
   showColorLegend: boolean;
+  showRegionFillLegend?: boolean;
   showBackgroundLegend: boolean;
   showShapeLegend: boolean;
   showLineStyleLegend: boolean;
@@ -32,15 +33,17 @@ export interface ChartLegendsProps {
 }
 
 /**
- * The legends of one chart: color, facet background, shape, line style and size.
+ * The legends of one chart: color, a map's region fill, facet background,
+ * shape, line style and size.
  * Shown filters are not part of it; the editor stacks them above these
  * legends, and a dashboard gives them their own panel.
  */
 const ChartLegends: React.FC<ChartLegendsProps> = ({
   channels,
   queryResult,
-  colorQueryResult,
+  regionFillQueryResult = null,
   showColorLegend,
+  showRegionFillLegend = false,
   showBackgroundLegend,
   showShapeLegend,
   showLineStyleLegend,
@@ -57,7 +60,7 @@ const ChartLegends: React.FC<ChartLegendsProps> = ({
     {showColorLegend && (
       <LegendPanel
         colorField={channels.color.field}
-        queryResult={colorQueryResult ?? queryResult}
+        queryResult={queryResult}
         colorScheme={channels.color.scheme}
         colorBias={channels.color.bias}
         colorReversed={channels.color.reversed}
@@ -68,6 +71,15 @@ const ChartLegends: React.FC<ChartLegendsProps> = ({
           channels.color.field?.flavour === 'discrete' ? onHighlightChange : undefined
         }
         clearSelectionRef={clearSelectionRef}
+      />
+    )}
+    {showRegionFillLegend && (
+      <LegendPanel
+        colorField={channels.regionFill.field}
+        queryResult={regionFillQueryResult}
+        colorScheme={channels.regionFill.scheme}
+        colorBias={channels.regionFill.bias}
+        colorReversed={channels.regionFill.reversed}
       />
     )}
     {showBackgroundLegend && (

@@ -1,7 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { VisualizationState } from './types';
 import { DEFAULT_AREA_FILL_OPACITY, SIZE_DEFAULT_FALLBACK } from '../../config/chartLayoutConfig';
-import { DEFAULT_MANUAL_COLOR } from '../../config/colorSchemes';
+import { DEFAULT_MANUAL_COLOR, DEFAULT_SEQUENTIAL_SCHEME } from '../../config/colorSchemes';
 import { DEFAULT_MANUAL_SHAPE } from '../../observable-plot-generator/utils/shapeUtils';
 import { DEFAULT_MANUAL_LINE_STYLE } from '../../observable-plot-generator/utils/lineStyleUtils';
 import { DEFAULT_OVERLAYS } from '../../observable-plot-generator/overlays/types';
@@ -45,6 +45,12 @@ export const initialState: VisualizationState = {
   manualLineStyle: DEFAULT_MANUAL_LINE_STYLE,
   // Map region field (map only, discrete only)
   regionField: null,
+  // Map region fill (map with points and a Regions field)
+  regionFillField: null,
+  regionFillScheme: DEFAULT_SEQUENTIAL_SCHEME,
+  regionFillBias: 0,
+  regionFillReversed: false,
+  manualRegionFill: DEFAULT_MANUAL_COLOR,
   // Label configuration defaults
   labelFields: [],
   labelsEnabled: false,

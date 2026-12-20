@@ -12,7 +12,7 @@ Overrides/
 ├── FieldOverrideRow.tsx       # Expandable row for each target field
 ├── useFieldOverrides.ts       # Hook for override state management
 ├── ChartTypeControl.tsx       # Chart type toggle (auto/line/scatter/tick/bar)
-├── ColorFieldControl.tsx      # Color field drop zone + palette picker
+├── ColorFieldControl.tsx      # Color field drop zone + palette picker (also the map's Fill by shelf)
 ├── SizeFieldControl.tsx       # Size field drop zone + range popover
 ├── SizeRangeControl.tsx       # Slider for size range/manual size
 ├── ShapeFieldControl.tsx      # Shape config for DiscreteEncodingControl

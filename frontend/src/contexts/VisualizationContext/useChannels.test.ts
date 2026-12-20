@@ -21,3 +21,21 @@ describe('useChannels region field', () => {
     expect(renderHook(() => useChannels()).result.current.region.field).toBeNull();
   });
 });
+
+describe('useChannels region fill', () => {
+  const pop = { id: 'pop-id', columnName: 'pop', type: 'measure', flavour: 'continuous', dataType: 'float' } as any;
+
+  it('reaches the channels on a map with a region field, with its own palette', () => {
+    mockState = { ...initialState, globalChartType: 'map', regionField: country, regionFillField: pop, regionFillScheme: 'greens' };
+    const { regionFill } = renderHook(() => useChannels()).result.current;
+    expect(regionFill.field).toBe(pop);
+    expect(regionFill.scheme).toBe('greens');
+  });
+
+  it('is not applied without a region field or on other chart types', () => {
+    mockState = { ...initialState, globalChartType: 'map', regionFillField: pop };
+    expect(renderHook(() => useChannels()).result.current.regionFill.field).toBeNull();
+    mockState = { ...initialState, globalChartType: 'bar', regionField: country, regionFillField: pop };
+    expect(renderHook(() => useChannels()).result.current.regionFill.field).toBeNull();
+  });
+});

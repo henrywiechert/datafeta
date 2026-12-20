@@ -3,7 +3,7 @@ import React from 'react';
 import { Box } from '@mui/material';
 import { PropertyDropZone } from '../Properties/PropertyDropZone';
 import ColorPalettePopover from '../Color/ColorPalettePopover';
-import { Field } from '../../../types';
+import { DragSource, Field } from '../../../types';
 import FieldChip from '../FieldChip';
 import { parseDragData } from './overrideUtils';
 import { resolveSingleEncodingDropField } from '../../../utils/singleEncodingZone';
@@ -22,6 +22,10 @@ interface ColorFieldControlProps {
   onReverseChange: (reversed: boolean) => void;
   /** Optional control on the right of the color row (e.g. series labels). */
   trailing?: React.ReactNode;
+  /** The zone this shelf is (default Color); another colour shelf, such as the map's region fill, reuses it. */
+  zoneSource?: DragSource;
+  /** Placeholder of the empty shelf (default "Color"). */
+  emptyMessage?: string;
 }
 
 const ColorFieldControl: React.FC<ColorFieldControlProps> = ({
@@ -37,6 +41,8 @@ const ColorFieldControl: React.FC<ColorFieldControlProps> = ({
   onBiasChange,
   onReverseChange,
   trailing,
+  zoneSource = 'COLOR_ZONE',
+  emptyMessage = 'Color',
 }) => {
   const handleDrop = (e: React.DragEvent) => {
     const { field: droppedField, source } = parseDragData(e);
@@ -44,7 +50,7 @@ const ColorFieldControl: React.FC<ColorFieldControlProps> = ({
       const fieldToSet = resolveSingleEncodingDropField({
         field: droppedField,
         source,
-        zoneSource: 'COLOR_ZONE',
+        zoneSource,
       });
       if (!fieldToSet) return;
       onDrop(fieldToSet);
@@ -76,7 +82,7 @@ const ColorFieldControl: React.FC<ColorFieldControlProps> = ({
         <Box sx={{ minWidth: 0 }}>
           <PropertyDropZone
             hasContent={field !== null}
-            emptyMessage="Color"
+            emptyMessage={emptyMessage}
             variant="plain"
             onDrop={handleDrop}
           >
@@ -92,7 +98,7 @@ const ColorFieldControl: React.FC<ColorFieldControlProps> = ({
               >
                 <FieldChip
                   field={field}
-                  source="COLOR_ZONE"
+                  source={zoneSource}
                   onUpdate={(updated) => {
                     const f = Array.isArray(updated) ? updated[0] : updated;
                     onDrop(f);

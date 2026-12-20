@@ -210,11 +210,13 @@ export const useQueryExecution = ({
     viewportController,
   });
 
-  // A map's region fills query Regions and Color themselves (viewSpec.mapRegionLayer):
-  // the points query neither samples by nor remaps them.
+  // A map's region fills query Regions and Fill by themselves (viewSpec.mapRegionLayer):
+  // the points query neither samples by nor remaps them. Only that layer queries Fill by.
   const hasMapRegionLayer = !!viewSpec?.mapRegionLayer;
   const executorEncodingFields = useMemo(
-    () => (hasMapRegionLayer ? { ...encodingFields, colorField: null, regionField: null } : encodingFields),
+    () => (hasMapRegionLayer
+      ? { ...encodingFields, regionField: null, regionFillField: null }
+      : { ...encodingFields, regionFillField: null }),
     [encodingFields, hasMapRegionLayer],
   );
 

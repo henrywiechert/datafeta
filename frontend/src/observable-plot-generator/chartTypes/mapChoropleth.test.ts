@@ -1,7 +1,13 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { Field } from '../../types';
 import { ChartGenerationContext } from '../types';
-import { buildChoroplethOptions, CHOROPLETH_LOADING_NOTE, CHOROPLETH_SHAPES_MISSING_NOTE } from './mapChoropleth';
+import {
+  buildChoroplethOptions,
+  CHOROPLETH_LOADING_NOTE,
+  CHOROPLETH_SHAPES_MISSING_NOTE,
+  FILL_OPACITY_OVER_TILES,
+  PLAIN_FILL_OPACITY_OVER_TILES,
+} from './mapChoropleth';
 import { registerShapeSet, removeShapeSet } from '../../utils/mapShapeSets';
 import { buildShapeSet, parseShapes } from '../../utils/shapeImport';
 import {
@@ -13,6 +19,7 @@ import {
 } from './mapChart';
 import { getViewportAxes } from '../viewport/chartViewport';
 import { mapYToLatitude } from '../../utils/mapUtils';
+import { getSchemeById } from '../../config/colorSchemes';
 
 jest.mock('@observablehq/plot', () => ({
   geo: (data: any, opts: any) => ({ type: 'geo', data, opts }),
@@ -145,6 +152,14 @@ describe('buildChoroplethOptions', () => {
     );
   });
 
+  it('over tiles, fills regions in one colour lighter than coloured ones, so the tiles show through', async () => {
+    const tiles = { url: 'https://t.example/{z}/{x}/{y}.png', attribution: '© Example', maxZoom: 19 };
+    const opacity = async (extra: any) => geoMarks(await drawSettled(build({ tiles, ...extra })))[0].opts.fillOpacity;
+    expect(await opacity({})).toBe(PLAIN_FILL_OPACITY_OVER_TILES);
+    expect(await opacity({ color: { ...COLOR, field: measure('pop'), scheme: 'blues' } })).toBe(FILL_OPACITY_OVER_TILES);
+    expect(geoMarks(await drawSettled(build()))[0].opts.fillOpacity).toBe(1);
+  });
+
   it('leaves out shapes that cannot reach the frame', async () => {
     const options: any = build({
       plotId: 'map',
@@ -264,9 +279,10 @@ describe('generateMapGrid with points and a Regions field', () => {
   const population = measure('pop');
   // Points in Brazil; the regions are European.
   const points = [
-    { lon: -47.9, lat: -15.8, year: 2020 },
-    { lon: -43.2, lat: -22.9, year: 2021 },
+    { lon: -47.9, lat: -15.8, year: 2020, kind: 'a' },
+    { lon: -43.2, lat: -22.9, year: 2021, kind: 'b' },
   ];
+  const blues = getSchemeById('blues')!.colors;
   const layerRows = [
     { country: 'Germany', 'SUM(pop)': 83, year: 2020 },
     { country: 'France', 'SUM(pop)': 68, year: 2020 },
@@ -276,7 +292,8 @@ describe('generateMapGrid with points and a Regions field', () => {
     xFields: [lon],
     yFields: [lat],
     regionField: dim('country'),
-    color: { ...COLOR, field: population, scheme: 'blues' },
+    color: COLOR,
+    regionFill: { ...COLOR, field: population, scheme: 'blues' },
     queryResult: { rows: points, columns: [], row_count: points.length },
     tooltipFields: [],
     labelFields: [],
@@ -286,7 +303,7 @@ describe('generateMapGrid with points and a Regions field', () => {
   }) as unknown as ChartGenerationContext;
   const dots = (frame: any) => frame.marks.filter((mark: any) => mark.type === 'dot');
 
-  it('fills the regions under the points, coloured by Color; the points take one fixed colour', async () => {
+  it('fills the regions under the points by Fill by, in literal colours; without Color the points take one fixed colour', async () => {
     const options: any = generateMapGrid(context()).plots[0].options;
     const frame = await drawSettled(options);
     const [fills] = geoMarks(frame);
@@ -295,8 +312,24 @@ describe('generateMapGrid with points and a Regions field', () => {
     // Fills come before the dots, which are drawn on top.
     expect(frame.marks.indexOf(fills)).toBeLessThan(frame.marks.indexOf(dots(frame)[0]));
     expect(dots(frame)[0].opts.fill).toBe(MAP_POINTS_ON_REGIONS_COLOR);
-    // From all of the layer's rows (shared by facet cells), not the points.
-    expect(options.color.domain).toEqual([68, 84]);
+    // France has the smallest value of all the layer's rows (shared by facet cells).
+    const france = regions.find((d: any) => d.region.id === 'France');
+    expect(fills.opts.fill(france)).toBe(blues[0]);
+    // The plot's colour scale is left to the points' Color.
+    expect(options.color).toBeUndefined();
+  });
+
+  it('colours the points by Color on the plot\'s colour scale, the regions keeping their own', async () => {
+    const kind = dim('kind');
+    const options: any = generateMapGrid(context({ color: { ...COLOR, field: kind, scheme: 'tableau10' } })).plots[0].options;
+    const frame = await drawSettled(options);
+    const [dot] = dots(frame);
+    expect(dot.opts.fill).toBe('kind');
+    expect(dot.opts.stroke).toBeDefined(); // halo over the fills
+    expect(options.color.domain).toEqual(['a', 'b']);
+    const [fills] = geoMarks(frame);
+    const france = fills.data.find((d: any) => d.region?.id === 'France');
+    expect(fills.opts.fill(france)).toBe(blues[0]);
   });
 
   it('resolves both points and regions in the tooltip', async () => {
@@ -340,11 +373,17 @@ describe('generateMapGrid with points and a Regions field', () => {
     const cells = result.plots.filter((plot: any) => getViewportAxes(plot.options)?.x?.column?.startsWith('lon@'));
     expect(cells).toHaveLength(2);
     const regionIds = [];
+    const fillColours = [];
     for (const cell of cells) {
       const frame = await drawSettled(cell.options);
-      regionIds.push(geoMarks(frame)[0].data.filter((d: any) => d.region).map((d: any) => d.region.id));
-      expect((cell.options as any).color.domain).toEqual([68, 84]);
+      const [fills] = geoMarks(frame);
+      const regions = fills.data.filter((d: any) => d.region);
+      regionIds.push(regions.map((d: any) => d.region.id));
+      fillColours.push(regions.map((d: any) => fills.opts.fill(d)));
     }
     expect(regionIds).toEqual([['Germany', 'France'], ['Germany']]);
+    // One scale over both cells: France (68) is its low end, Germany in 2021 (84) its high end.
+    expect(fillColours[0][1]).toBe(blues[0]);
+    expect(fillColours[1][0]).toBe(blues[blues.length - 1]);
   });
 });

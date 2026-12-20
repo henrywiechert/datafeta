@@ -5,14 +5,15 @@
  * A map with lon/lat on X/Y and a field on Regions draws points over region
  * fills. The points stay the main query (raw or binned, point budget, zoom
  * refinement). The fills come from a side query of their own, a "layer": the
- * query the same sheet would run as a choropleth (Regions field, the facet
- * fields, the Color field, the same filters), cached and not re-run on
- * pan/zoom. Region values cannot be summed from the point rows: sampling and
- * binning make them wrong, and AVG or COUNT DISTINCT do not re-aggregate.
+ * query the same sheet would run as a choropleth of the region fill field
+ * (Regions field, the facet fields, the Fill by field, the same filters),
+ * cached and not re-run on pan/zoom. Region values cannot be summed from the
+ * point rows: sampling and binning make them wrong, and AVG or COUNT DISTINCT
+ * do not re-aggregate.
  *
- * Plot has one colour scale per plot, and Color fills the regions: the points
- * query leaves out the Regions and Color fields, and the points take one fixed
- * colour.
+ * The Fill by field colours the regions and Color the points: the points query
+ * leaves out the Regions and Fill by fields. Only the layer queries Fill by;
+ * without points (a choropleth) Color fills the regions and Fill by is unused.
  */
 
 import type { Field, FilterConfig, VirtualColumnDefinition } from '../types';
@@ -21,7 +22,7 @@ import type { BuildViewSpecInput } from './types';
 
 export interface MapRegionLayerSpec {
   regionField: Field;
-  /** Fills the regions; null fills them in the default colour. */
+  /** Fills the regions (the Fill by field); null fills them in one colour. */
   colorField: Field | null;
   /** The discrete X/Y fields (facets), so each facet cell gets its own region values. */
   xFacetFields: Field[];
@@ -40,7 +41,7 @@ export function planMapRegionLayer(input: BuildViewSpecInput): MapRegionLayerSpe
     field.flavour === 'discrete' && field.id !== picked.lonField.id && field.id !== picked.latField.id;
   return {
     regionField: input.regionField,
-    colorField: input.colorField ?? null,
+    colorField: input.regionFillField ?? null,
     xFacetFields: input.xAxisFields.filter(isFacet),
     yFacetFields: input.yAxisFields.filter(isFacet),
   };
@@ -48,7 +49,7 @@ export function planMapRegionLayer(input: BuildViewSpecInput): MapRegionLayerSpe
 
 /** The view input of the points: without the fields the region layer draws. */
 export function withoutMapRegionLayerFields(input: BuildViewSpecInput): BuildViewSpecInput {
-  return { ...input, regionField: null, colorField: null };
+  return { ...input, regionField: null, regionFillField: null };
 }
 
 /**

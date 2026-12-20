@@ -15,7 +15,8 @@ import { isEffectiveLineChart, isEffectiveMapChart } from '../../utils/effective
  * The line-style field only reaches the channels while the sheet renders as a
  * line chart. It stays in state (so switching back restores it) but is not
  * queried, drawn or shown in a legend for other chart types. The map's region
- * field likewise only reaches them while the sheet renders as a map.
+ * field likewise only reaches them while the sheet renders as a map, and its
+ * fill field only with a region field.
  */
 export function useChannels(): Channels {
   const { state } = useVisualizationContext();
@@ -47,6 +48,13 @@ export function useChannels(): Channels {
     region: {
       field: mapChart ? state.regionField : null,
     },
+    regionFill: {
+      field: mapChart && state.regionField ? state.regionFillField : null,
+      scheme: state.regionFillScheme,
+      bias: state.regionFillBias,
+      reversed: state.regionFillReversed,
+      manual: state.manualRegionFill,
+    },
     label: {
       fields: state.labelFields,
       enabled: state.labelsEnabled,
@@ -69,6 +77,7 @@ export function useChannels(): Channels {
     state.shapeField, state.manualShape,
     lineChart, state.lineStyleField, state.manualLineStyle,
     mapChart, state.regionField,
+    state.regionFillField, state.regionFillScheme, state.regionFillBias, state.regionFillReversed, state.manualRegionFill,
     state.labelFields, state.labelsEnabled, state.labelSamplingStrategy,
     state.labelSamplingThreshold, state.labelSampleEvery, state.labelFontSize,
     state.tooltipFields,

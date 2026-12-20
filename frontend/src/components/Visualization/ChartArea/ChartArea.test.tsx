@@ -211,6 +211,7 @@ function buildChannels(overrides: Partial<ReturnType<typeof useChannels>> = {}):
     shape: { field: null, manual: {}, ...overrides.shape },
     lineStyle: { field: null, manual: 'solid', ...overrides.lineStyle },
     region: { field: null, ...overrides.region },
+    regionFill: { field: null, scheme: 'blues', bias: 0, reversed: false, manual: '', ...overrides.regionFill },
     facetBackground: { field: null, scheme: 'tableau10', opacity: 0.12, ...overrides.facetBackground },
     label: { fields: [], enabled: false, samplingStrategy: 'auto', samplingThreshold: 300, sampleEvery: 1, ...overrides.label },
     tooltip: { fields: [], ...overrides.tooltip },

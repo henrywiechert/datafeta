@@ -369,6 +369,15 @@ export function useDragDrop(
     dispatch({ type: 'REMOVE_REGION_FIELD' });
   }, [dispatch, recordUndoPoint]);
 
+  /**
+   * Remove the field from the map's region fill zone
+   * @param _fieldIds - Unused; included for signature consistency with other zones
+   */
+  const handleRemoveFromRegionFill = useCallback((_fieldIds: string[]) => {
+    recordUndoPoint();
+    dispatch({ type: 'REMOVE_REGION_FILL_FIELD' });
+  }, [dispatch, recordUndoPoint]);
+
   const handleRemoveFromLabel = useCallback((fieldId: string) => {
     // Record current state for undo
     recordUndoPoint();
@@ -493,6 +502,7 @@ export function useDragDrop(
     handleRemoveFromShape,
     handleRemoveFromLineStyle,
     handleRemoveFromRegion,
+    handleRemoveFromRegionFill,
     handleRemoveFromLabel,
     handleRemoveFromTooltip,
     handleRemoveFromBackground,

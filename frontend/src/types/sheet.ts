@@ -138,6 +138,12 @@ export interface VisualizationStateSnapshot {
   manualLineStyle?: string;
   // Map region field (map only, discrete only)
   regionField?: Field | null;
+  // Map region fill (map with points and a Regions field)
+  regionFillField?: Field | null;
+  regionFillScheme?: string;
+  regionFillBias?: number;
+  regionFillReversed?: boolean;
+  manualRegionFill?: string;
   // Data label styling
   labelFontSize?: number;
   // Statistical overlays

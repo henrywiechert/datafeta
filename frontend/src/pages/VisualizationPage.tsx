@@ -553,6 +553,7 @@ const VisualizationPageContent = ({ fileMenu }: VisualizationPageProps) => {
         SHAPE_ZONE: dragDropHandlers.handleRemoveFromShape,
         LINE_STYLE_ZONE: dragDropHandlers.handleRemoveFromLineStyle,
         REGION_ZONE: dragDropHandlers.handleRemoveFromRegion,
+        REGION_FILL_ZONE: dragDropHandlers.handleRemoveFromRegionFill,
         LABEL_ZONE: (ids) => ids.forEach(handleRemoveFromLabel),
         TOOLTIP_ZONE: (ids) => ids.forEach(handleRemoveFromTooltip),
         TABLE_ZONE: handleRemoveFromTableColumns,
