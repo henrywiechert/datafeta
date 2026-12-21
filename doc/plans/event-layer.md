@@ -178,7 +178,7 @@ and the shelf registry (`types/shelves.ts`, entry `event`).
   from `chartTypes/mapFrame.ts` (`mapNoteMark`) to `utils/cellNote.ts`
   (`cellNoteMark`), so the layer no longer imports from the map (not
   committed); this document brought in line with the implementation.
-  Open from the review: map check of the Arrow transport.
+  Open from the review: map check of the Arrow transport (done, see below).
 - 2026-12-21: `LAYER_FIELD_KEYS` and `SINGLE_FIELD_KEYS` added; the two
   validation sites iterate the latter instead of naming `eventField` (not
   committed).
@@ -187,3 +187,27 @@ and the shelf registry (`types/shelves.ts`, entry `event`).
   assign, set and remove now read it instead of naming each shelf (not
   committed). State key, reducer cases, channel and control stay per shelf.
   In the tap-to-assign menu "Background" moved up two places, before "Labels".
+- 2026-12-21: map region layer over Arrow checked in the app with a small
+  points CSV (lon/lat, country, an integer measure, a date): plain regions,
+  Fill by an integer sum (legend range and region tooltip equal the CSV's
+  sums), Fill by a discrete field, facets by the date (each cell its own
+  fills) and data refresh (main and layer query run again). All queries go to
+  `query-arrow`, no console warnings.
+- 2026-12-21: also checked in the app: German states under several spellings
+  (`Bayern`, `Thueringen`, `NRW`, `DE-BB`; an unknown name gives "1 not
+  matched"), an own shape set from a GeoJSON file (fills, tooltip with code
+  and name, facets by the date), and a Regions field missing from the table
+  ("Regions could not be loaded", points still drawn). What Arrow changed for
+  the map: a date or timestamp facet value now arrives as the same Date the
+  main rows carry; over JSON it was a string (`"2026-03-02"`), which
+  `filterRowsByFacets` does not match to a Date (seen per endpoint, not
+  reproduced end to end). Found, not from this change: on a points map the
+  own-shapes dialog says "There are no region values in the data to check
+  against", because it reads the main query's rows, which do not hold the
+  region column there.
+- 2026-12-21: own-shapes dialog on a points map fixed (not committed): while
+  the dialog is open, `MapParametersSection` gets the region values through
+  `useMapRegionLayer` with a layer reduced to the region field (the sheet's
+  filters apply; without Fill by and facets this is the layer's own query, so
+  it comes from the cache). A choropleth still reads the main rows. Checked in
+  the app: "4 of 4 values match these shapes".
