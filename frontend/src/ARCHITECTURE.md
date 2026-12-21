@@ -43,6 +43,14 @@ events are drawn from a side query of their own (`viewPlanner/eventLayer.ts`,
 result remapping. Such fields are listed in `LAYER_FIELD_KEYS`; schema
 validation iterates `SINGLE_FIELD_KEYS` (encoding plus layer fields).
 
+The shelf side of those fields has a registry of its own,
+`SINGLE_FIELD_SHELVES` (`types/shelves.ts`): drag source, tap-to-assign menu
+entry, discrete-only rule and set/remove actions per shelf. `DragSource`,
+`FieldAssignShelf`, `ShelfAssignMenu`, `useAssignToShelf`,
+`useShelfActions().setField` and `useDragDrop().handleRemoveFromShelf` read it.
+A new single-field shelf still adds its state key and reducer cases, its
+channel and its drop-zone control by hand.
+
 Discrete palette channels (shape today) share three building blocks:
 `deriveDiscretePaletteScale` (top-N + Other bucketing), `DiscreteEncodingLegendPanel`
 and `DiscreteEncodingControl` (drop zone + manual picker). A new one supplies

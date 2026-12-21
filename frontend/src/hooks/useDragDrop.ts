@@ -2,6 +2,7 @@
 import { useCallback, useRef, useEffect } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { Field, DragSource } from '../types';
+import { singleFieldShelf, type SingleFieldShelfId } from '../types/shelves';
 import { isMeasureNamesField, isMeasureValuesField } from '../utils/syntheticFields';
 import { useVisualizationContext } from '../contexts/VisualizationContext';
 import { useDataSource } from '../contexts/DataSourceContext';
@@ -318,73 +319,10 @@ export function useDragDrop(
     dispatch({ type: 'REMOVE_FILTER_CONFIGURATION', payload: fieldId });
   }, [dispatch, recordUndoPoint]); // Stable deps only - state read from refs
 
-  /**
-   * Remove the field from the color zone
-   * @param _fieldIds - Unused; included for signature consistency with other zones
-   */
-  const handleRemoveFromColor = useCallback((_fieldIds: string[]) => {
-    // Record current state for undo
+  /** Remove the field from a single-field shelf (see SINGLE_FIELD_SHELVES). */
+  const handleRemoveFromShelf = useCallback((shelf: SingleFieldShelfId) => {
     recordUndoPoint();
-    
-    dispatch({ type: 'REMOVE_COLOR_FIELD' });
-  }, [dispatch, recordUndoPoint]);
-
-  /**
-   * Remove the field from the size zone
-   * @param _fieldIds - Unused; included for signature consistency with other zones
-   */
-  const handleRemoveFromSize = useCallback((_fieldIds: string[]) => {
-    // Record current state for undo
-    recordUndoPoint();
-    
-    dispatch({ type: 'REMOVE_SIZE_FIELD' });
-  }, [dispatch, recordUndoPoint]);
-
-  /**
-   * Remove the field from the shape zone
-   * @param _fieldIds - Unused; included for signature consistency with other zones
-   */
-  const handleRemoveFromShape = useCallback((_fieldIds: string[]) => {
-    // Record current state for undo
-    recordUndoPoint();
-
-    dispatch({ type: 'REMOVE_SHAPE_FIELD' });
-  }, [dispatch, recordUndoPoint]);
-
-  /**
-   * Remove the field from the line style zone
-   * @param _fieldIds - Unused; included for signature consistency with other zones
-   */
-  const handleRemoveFromLineStyle = useCallback((_fieldIds: string[]) => {
-    recordUndoPoint();
-    dispatch({ type: 'REMOVE_LINE_STYLE_FIELD' });
-  }, [dispatch, recordUndoPoint]);
-
-  /**
-   * Remove the field from the map's region zone
-   * @param _fieldIds - Unused; included for signature consistency with other zones
-   */
-  const handleRemoveFromRegion = useCallback((_fieldIds: string[]) => {
-    recordUndoPoint();
-    dispatch({ type: 'REMOVE_REGION_FIELD' });
-  }, [dispatch, recordUndoPoint]);
-
-  /**
-   * Remove the field from the map's region fill zone
-   * @param _fieldIds - Unused; included for signature consistency with other zones
-   */
-  const handleRemoveFromRegionFill = useCallback((_fieldIds: string[]) => {
-    recordUndoPoint();
-    dispatch({ type: 'REMOVE_REGION_FILL_FIELD' });
-  }, [dispatch, recordUndoPoint]);
-
-  /**
-   * Remove the field from the events zone
-   * @param _fieldIds - Unused; included for signature consistency with other zones
-   */
-  const handleRemoveFromEvent = useCallback((_fieldIds: string[]) => {
-    recordUndoPoint();
-    dispatch({ type: 'REMOVE_EVENT_FIELD' });
+    dispatch({ type: singleFieldShelf(shelf).removeAction });
   }, [dispatch, recordUndoPoint]);
 
   const handleRemoveFromLabel = useCallback((fieldId: string) => {
@@ -399,17 +337,6 @@ export function useDragDrop(
     recordUndoPoint();
 
     dispatch({ type: 'REMOVE_TOOLTIP_FIELD', payload: fieldId });
-  }, [dispatch, recordUndoPoint]);
-
-  /**
-   * Remove the field from the background zone
-   * @param _fieldIds - Unused; included for signature consistency with other zones
-   */
-  const handleRemoveFromBackground = useCallback((_fieldIds: string[]) => {
-    // Record current state for undo
-    recordUndoPoint();
-    
-    dispatch({ type: 'REMOVE_FACET_BACKGROUND_FIELD' });
   }, [dispatch, recordUndoPoint]);
 
   /**
@@ -506,16 +433,9 @@ export function useDragDrop(
     handleMoveFieldBetweenAxes,
     handleFilterDrop,
     handleRemoveFromFilter,
-    handleRemoveFromColor,
-    handleRemoveFromSize,
-    handleRemoveFromShape,
-    handleRemoveFromLineStyle,
-    handleRemoveFromRegion,
-    handleRemoveFromRegionFill,
-    handleRemoveFromEvent,
+    handleRemoveFromShelf,
     handleRemoveFromLabel,
     handleRemoveFromTooltip,
-    handleRemoveFromBackground,
     handleTableColumnsDrop,
     handleRemoveFromTableColumns,
     handleReorderTableColumns,

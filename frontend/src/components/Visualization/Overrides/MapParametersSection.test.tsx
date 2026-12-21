@@ -12,7 +12,7 @@ jest.mock('./ShapeSetDialog', () => ({
 }));
 
 const mockDispatch = jest.fn();
-const mockSetRegionField = jest.fn();
+const mockSetField = jest.fn();
 const mockRecordUndoPoint = jest.fn();
 let mockState: any;
 
@@ -26,7 +26,7 @@ jest.mock('../../../contexts/DataSourceContext/useDataSource', () => ({
   useDataSource: () => ({ dataSource: { virtualColumns: [] } }),
 }));
 jest.mock('../../../hooks/useShelfActions', () => ({
-  useShelfActions: () => ({ setRegionField: mockSetRegionField }),
+  useShelfActions: () => ({ setField: mockSetField }),
 }));
 jest.mock('../../../hooks/useRecordUndoPoint', () => ({
   useRecordUndoPoint: () => mockRecordUndoPoint,

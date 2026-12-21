@@ -7,6 +7,7 @@
 import type { Aggregation } from '../aggregations';
 import type { WindowCalcType } from '../utils/windowCalcUtils';
 import type { ColumnCastConfig } from './query';
+import type { SingleFieldZone } from './shelves';
 
 // Single source of truth: the aggregation registry derives this from its keys.
 export type { Aggregation } from '../aggregations';
@@ -26,14 +27,7 @@ export type DragSource =
   | 'Y_AXIS'
   | 'AVAILABLE_FIELDS'
   | 'FILTER_ZONE'
-  | 'COLOR_ZONE'
-  | 'BACKGROUND_ZONE'
-  | 'SIZE_ZONE'
-  | 'SHAPE_ZONE'
-  | 'LINE_STYLE_ZONE'
-  | 'REGION_ZONE'
-  | 'REGION_FILL_ZONE'
-  | 'EVENT_ZONE'
+  | SingleFieldZone
   | 'LABEL_ZONE'
   | 'TOOLTIP_ZONE'
   | 'TABLE_ZONE'

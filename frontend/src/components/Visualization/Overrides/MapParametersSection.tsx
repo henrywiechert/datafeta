@@ -87,7 +87,7 @@ const MapParametersSection: React.FC = () => {
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-      <RegionFieldControl field={regionField} onDrop={shelfActions.setRegionField} onRemove={removeRegionField} />
+      <RegionFieldControl field={regionField} onDrop={(field) => shelfActions.setField('region', field)} onRemove={removeRegionField} />
       {regionField && isPointMap && (
         <ColorFieldControl
           field={state.regionFillField}
@@ -95,7 +95,7 @@ const MapParametersSection: React.FC = () => {
           colorBias={state.regionFillBias}
           colorReversed={state.regionFillReversed}
           manualColor={state.manualRegionFill}
-          onDrop={shelfActions.setRegionFillField}
+          onDrop={(field) => shelfActions.setField('regionFill', field)}
           onRemove={removeRegionFillField}
           onSchemeChange={(regionFillScheme) => updateRegionFillStyle({ regionFillScheme })}
           onColorChange={(manualRegionFill) => updateRegionFillStyle({ manualRegionFill })}

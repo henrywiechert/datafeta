@@ -122,7 +122,7 @@ Main files: `viewPlanner/eventLayer.ts`, `ChartArea/hooks/useLayerQuery.ts`,
 `ChartArea/hooks/useEventLayer.ts`, `observable-plot-generator/layers/`,
 `Overrides/EventFieldControl.tsx`; wiring in `useChartPipeline.ts`,
 `coreGridGenerator.ts`, `facetGenerator.ts`, the VisualizationContext state
-and the shelf plumbing (`EVENT_ZONE`).
+and the shelf registry (`types/shelves.ts`, entry `event`).
 
 ## Success criteria
 
@@ -178,8 +178,12 @@ and the shelf plumbing (`EVENT_ZONE`).
   from `chartTypes/mapFrame.ts` (`mapNoteMark`) to `utils/cellNote.ts`
   (`cellNoteMark`), so the layer no longer imports from the map (not
   committed); this document brought in line with the implementation.
-  Open from the review: a registry for the shelf plumbing, map check of the
-  Arrow transport.
+  Open from the review: map check of the Arrow transport.
 - 2026-12-21: `LAYER_FIELD_KEYS` and `SINGLE_FIELD_KEYS` added; the two
   validation sites iterate the latter instead of naming `eventField` (not
   committed).
+- 2026-12-21: registry of the single-field shelves (`SINGLE_FIELD_SHELVES`,
+  `types/shelves.ts`) for the shelf plumbing: drag source, tap-to-assign menu,
+  assign, set and remove now read it instead of naming each shelf (not
+  committed). State key, reducer cases, channel and control stay per shelf.
+  In the tap-to-assign menu "Background" moved up two places, before "Labels".

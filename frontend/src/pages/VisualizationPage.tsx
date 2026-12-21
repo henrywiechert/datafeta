@@ -48,6 +48,7 @@ import { apiService } from '../apiService';
 import type { UploadProgressHandler } from '../services/api/apiClient';
 
 import { Field, DragSource, RemovableDragSource } from '../types';
+import { singleFieldZoneMap } from '../types/shelves';
 import type { RemoveFromZone } from '../hooks/useFieldsPanelDrag';
 import type { SheetPanelLayout } from '../types/sheet';
 import { FieldAssignProvider } from '../contexts/FieldAssignContext';
@@ -325,11 +326,9 @@ const VisualizationPageContent = ({ fileMenu }: VisualizationPageProps) => {
         handleReorderFields,
         handleMoveFieldBetweenAxes,
         handleFilterDrop,
-        handleRemoveFromColor,
-        handleRemoveFromSize,
+        handleRemoveFromShelf,
         handleRemoveFromLabel,
         handleRemoveFromTooltip,
-        handleRemoveFromBackground,
         handleTableColumnsDrop,
         handleRemoveFromTableColumns,
         handleReorderTableColumns,
@@ -547,14 +546,7 @@ const VisualizationPageContent = ({ fileMenu }: VisualizationPageProps) => {
         X_AXIS: removeFromAxes,
         Y_AXIS: removeFromAxes,
         FILTER_ZONE: (ids) => ids.forEach(filterController.removeFilter),
-        COLOR_ZONE: handleRemoveFromColor,
-        BACKGROUND_ZONE: handleRemoveFromBackground,
-        SIZE_ZONE: handleRemoveFromSize,
-        SHAPE_ZONE: dragDropHandlers.handleRemoveFromShape,
-        LINE_STYLE_ZONE: dragDropHandlers.handleRemoveFromLineStyle,
-        REGION_ZONE: dragDropHandlers.handleRemoveFromRegion,
-        REGION_FILL_ZONE: dragDropHandlers.handleRemoveFromRegionFill,
-        EVENT_ZONE: dragDropHandlers.handleRemoveFromEvent,
+        ...singleFieldZoneMap(({ shelf }) => () => handleRemoveFromShelf(shelf)),
         LABEL_ZONE: (ids) => ids.forEach(handleRemoveFromLabel),
         TOOLTIP_ZONE: (ids) => ids.forEach(handleRemoveFromTooltip),
         TABLE_ZONE: handleRemoveFromTableColumns,

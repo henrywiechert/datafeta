@@ -492,7 +492,7 @@ const FieldOverridesPanel: React.FC = () => {
           colorBias={effectiveColorBias}
           colorReversed={effectiveColorReversed}
           manualColor={effectiveManualColor}
-          onDrop={shelfActions.setColorField}
+          onDrop={(field) => shelfActions.setField('color', field)}
           onRemove={(_fieldIds) => {
             applyGlobalAction(
               { type: 'SET_COLOR_FIELD', payload: null },
@@ -550,7 +550,7 @@ const FieldOverridesPanel: React.FC = () => {
           field={facetBackgroundField as Field | null}
           colorScheme={facetBackgroundScheme || 'tableau10'}
           opacity={facetBackgroundOpacity ?? 0.12}
-          onDrop={shelfActions.setBackgroundField}
+          onDrop={(field) => shelfActions.setField('background', field)}
           onRemove={(_fieldIds) => {
             applyGlobalAction({ type: 'SET_FACET_BACKGROUND_FIELD', payload: null });
           }}
@@ -566,7 +566,7 @@ const FieldOverridesPanel: React.FC = () => {
           field={resolvedGlobalSizeField}
           sizeRange={sizeRange}
           manualSize={manualSize}
-          onDrop={shelfActions.setSizeField}
+          onDrop={(field) => shelfActions.setField('size', field)}
           onRemove={(_fieldIds) => {
             applyGlobalAction(
               { type: 'SET_SIZE_FIELD', payload: null },
@@ -585,7 +585,7 @@ const FieldOverridesPanel: React.FC = () => {
         <ShapeFieldControl
           field={shapeField}
           manualShape={manualShape}
-          onDrop={shelfActions.setShapeField}
+          onDrop={(field) => shelfActions.setField('shape', field)}
           onManualShapeChange={(shape) => {
             applyGlobalAction({ type: 'SET_MANUAL_SHAPE', payload: shape });
           }}
@@ -598,7 +598,7 @@ const FieldOverridesPanel: React.FC = () => {
           <LineStyleFieldControl
             field={lineStyleField}
             manualLineStyle={manualLineStyle}
-            onDrop={shelfActions.setLineStyleField}
+            onDrop={(field) => shelfActions.setField('lineStyle', field)}
             onManualLineStyleChange={(style) => {
               applyGlobalAction({ type: 'SET_MANUAL_LINE_STYLE', payload: style });
             }}
@@ -612,7 +612,7 @@ const FieldOverridesPanel: React.FC = () => {
           <EventFieldControl
             field={eventField}
             params={eventLayerParams}
-            onDrop={shelfActions.setEventField}
+            onDrop={(field) => shelfActions.setField('event', field)}
             onRemove={(_fieldIds) => {
               applyGlobalAction({ type: 'REMOVE_EVENT_FIELD' });
             }}

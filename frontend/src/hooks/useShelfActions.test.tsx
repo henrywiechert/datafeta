@@ -12,6 +12,7 @@ import { VisualizationProvider, useVisualizationContext } from '../contexts/Visu
 import { UndoRedoProvider } from '../contexts/UndoRedoContext';
 import { DEFAULT_CATEGORICAL_SCHEME, DEFAULT_SEQUENTIAL_SCHEME } from '../config/colorSchemes';
 import { Field } from '../types';
+import { SINGLE_FIELD_SHELVES } from '../types/shelves';
 
 const makeField = (columnName: string, overrides: Partial<Field> = {}): Field => ({
   id: `field-${columnName}`,
@@ -50,7 +51,7 @@ describe('useShelfActions', () => {
     });
 
     act(() => {
-      result.current.actions.setColorField(makeField('region'));
+      result.current.actions.setField('color', makeField('region'));
     });
 
     expect(result.current.state.colorField?.columnName).toBe('region');
@@ -62,7 +63,7 @@ describe('useShelfActions', () => {
     expect(result.current.state.colorScheme).toBe(DEFAULT_CATEGORICAL_SCHEME);
 
     act(() => {
-      result.current.actions.setColorField(makeField('sales', { type: 'measure', flavour: 'continuous', dataType: 'float' }));
+      result.current.actions.setField('color', makeField('sales', { type: 'measure', flavour: 'continuous', dataType: 'float' }));
     });
 
     expect(result.current.state.colorScheme).toBe(DEFAULT_SEQUENTIAL_SCHEME);
@@ -78,11 +79,23 @@ describe('useShelfActions', () => {
     });
 
     act(() => {
-      result.current.actions.setSizeField(makeField('sales', { type: 'measure', flavour: 'continuous', dataType: 'float' }));
+      result.current.actions.setField('size', makeField('sales', { type: 'measure', flavour: 'continuous', dataType: 'float' }));
     });
 
     expect(result.current.state.sizeField?.columnName).toBe('sales');
     expect(result.current.state.fieldOverrides.m1).toEqual({ colorScheme: 'reds' });
+  });
+
+  it('sets every single-field shelf to the given field', () => {
+    const { result } = renderShelfActions();
+    const field = makeField('region');
+
+    for (const { shelf, key } of SINGLE_FIELD_SHELVES) {
+      act(() => {
+        result.current.actions.setField(shelf, field);
+      });
+      expect(result.current.state[key]).toBe(field);
+    }
   });
 
   it('does not add a second tooltip field for the same column', () => {
@@ -117,7 +130,7 @@ describe('useShelfActions', () => {
     const before = result.current.actions;
 
     act(() => {
-      result.current.actions.setShapeField(makeField('region'));
+      result.current.actions.setField('shape', makeField('region'));
     });
 
     expect(result.current.actions).toBe(before);
