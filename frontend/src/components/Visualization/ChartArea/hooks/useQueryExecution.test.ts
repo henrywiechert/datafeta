@@ -1,0 +1,111 @@
+// Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
+import { useReducer } from 'react';
+import { act, renderHook } from '@testing-library/react';
+import type { Field } from '../../../../types';
+import { initialState } from '../../../../contexts/VisualizationContext/initialState';
+import { visualizationReducer } from '../../../../contexts/VisualizationContext/reducers';
+import type { VisualizationState } from '../../../../contexts/VisualizationContext/types';
+import { useVisualizationContext } from '../../../../contexts/VisualizationContext';
+import { ENCODING_FIELDS } from '../../../../utils/encodingFields';
+import { generateSyntheticFields } from '../../../../utils/syntheticFields';
+import { useQueryExecution } from './useQueryExecution';
+
+const mockExecuteQuery = jest.fn();
+const mockQueryInProgressRef = { current: false };
+const mockDataSource: { availableFields: Field[] } = { availableFields: [] };
+
+jest.mock('../../../../contexts/VisualizationContext', () => ({ useVisualizationContext: jest.fn() }));
+jest.mock('../../../../contexts/ConnectionContext', () => ({ useConnection: () => ({ connectionDetails: null }) }));
+jest.mock('../../../../contexts/DataSourceContext', () => ({ useDataSource: () => ({ dataSource: mockDataSource }) }));
+jest.mock('../../../../hooks/useBoundSheet', () => ({ useBoundSheet: () => ({ sheetId: null }) }));
+jest.mock('../../../../services/duckdbService', () => ({ duckdbService: { isReady: true } }));
+jest.mock('./useQueryBuilder', () => ({
+  useQueryBuilder: () => ({
+    queryDescription: null, optimizationHints: null, viewSpec: null, queryPending: false, mapRegionKey: '',
+  }),
+}));
+jest.mock('./useQueryExecutor', () => ({
+  useQueryExecutor: () => ({
+    executeQuery: mockExecuteQuery, lastQueryDecision: null, queryInProgressRef: mockQueryInProgressRef,
+  }),
+}));
+
+const measure = (id: string): Field => ({
+  id, columnName: id, type: 'measure', flavour: 'continuous', dataType: 'float', aggregation: 'sum',
+});
+const measures = [measure('a'), measure('b'), measure('c')];
+const [measureNames, measureValues] = generateSyntheticFields(measures);
+const channels = {
+  ...Object.fromEntries(ENCODING_FIELDS.map((entry) => [entry.channel, { field: null }])),
+  label: { fields: [] },
+  tooltip: { fields: [] },
+} as any;
+
+function setup(overrides: Partial<VisualizationState> = {}) {
+  return renderHook(() => {
+    const [state, dispatch] = useReducer(visualizationReducer, { ...initialState, ...overrides });
+    (useVisualizationContext as jest.Mock).mockReturnValue({
+      state, dispatch, startOperation: jest.fn(), completeOperation: jest.fn(),
+    });
+    useQueryExecution({
+      selectedTable: 't',
+      selectedDatabase: null,
+      xAxisFields: state.xAxisFields,
+      yAxisFields: state.yAxisFields,
+      channels,
+      filterConfigurations: state.filterConfigurations,
+    });
+    return { dispatch, members: state.measureGroup.members.map((m) => m.columnName) };
+  }).result;
+}
+
+describe('useQueryExecution: filling the measure group', () => {
+  beforeEach(() => {
+    mockExecuteQuery.mockReset();
+    mockDataSource.availableFields = measures;
+  });
+
+  const group = (members: Field[]) => ({ ...initialState.measureGroup, members });
+
+  it('fills an empty group with all measures when MeasureValues is dropped', () => {
+    const result = setup();
+    act(() => result.current.dispatch({ type: 'SET_X_AXIS_FIELDS', payload: [measureValues] }));
+    expect(result.current.members).toEqual(['a', 'b', 'c']);
+  });
+
+  it('leaves the group empty after Clear, also on later queries', () => {
+    const result = setup({ measureGroup: group(measures.slice(0, 2)) });
+    act(() => result.current.dispatch({ type: 'SET_Y_AXIS_FIELDS', payload: [measureNames] }));
+    act(() => result.current.dispatch({ type: 'SET_X_AXIS_FIELDS', payload: [measureValues] }));
+    act(() => result.current.dispatch({ type: 'CLEAR_MEASURE_GROUP' }));
+    expect(result.current.members).toEqual([]);
+    expect(mockExecuteQuery).toHaveBeenLastCalledWith(null, true, []);
+
+    act(() => result.current.dispatch({ type: 'FORCE_QUERY_REFRESH' }));
+    act(() => result.current.dispatch({ type: 'SWAP_AXIS_FIELDS' }));
+    expect(result.current.members).toEqual([]);
+  });
+
+  it('leaves the group empty after its last member is removed', () => {
+    const result = setup({ xAxisFields: [measureValues], measureGroup: group([measures[0]]) });
+    act(() => result.current.dispatch({ type: 'REMOVE_MEASURE_GROUP_MEMBERS', payload: ['a'] }));
+    expect(result.current.members).toEqual([]);
+  });
+
+  it('keeps a cleared group empty when the sheet is opened again', () => {
+    const result = setup({ xAxisFields: [measureValues] });
+    act(() => result.current.dispatch({ type: 'FORCE_QUERY_REFRESH' }));
+    expect(result.current.members).toEqual([]);
+  });
+
+  it('fills a cleared group when MeasureValues is dropped again, with MeasureNames still placed', () => {
+    const result = setup({
+      xAxisFields: [measureValues], yAxisFields: [measureNames], measureGroup: group([measures[0]]),
+    });
+    act(() => result.current.dispatch({ type: 'CLEAR_MEASURE_GROUP' }));
+    act(() => result.current.dispatch({ type: 'SET_X_AXIS_FIELDS', payload: [] }));
+    expect(result.current.members).toEqual([]);
+    act(() => result.current.dispatch({ type: 'SET_X_AXIS_FIELDS', payload: [measureValues] }));
+    expect(result.current.members).toEqual(['a', 'b', 'c']);
+  });
+});

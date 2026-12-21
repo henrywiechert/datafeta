@@ -20,7 +20,7 @@ import { QueryDescription, Field, OptimizationHints, VirtualTableDefinition, Vir
 import { useConnection } from '../../../../contexts/ConnectionContext';
 import { requiresUnpivoting } from '../../../../queryBuilder/syntheticQueryBuilder';
 import { useDataSource } from '../../../../contexts/DataSourceContext';
-import { createMembersFromAllMeasures } from '../../../../utils/syntheticFields';
+import { createMembersFromAllMeasures, isMeasureNamesField, isMeasureValuesField } from '../../../../utils/syntheticFields';
 import { duckdbService } from '../../../../services/duckdbService';
 import { QueryDecision } from '../../../../services/queryDecisionEngine';
 import { useQueryBuilder } from './useQueryBuilder';
@@ -78,6 +78,12 @@ function useDuckDBInit(): void {
     };
     initDuckDB();
   }, []);
+}
+
+/** 2 with MeasureValues on an axis, 1 with only MeasureNames, else 0. */
+function syntheticPlacement(axisFields: Field[]): 0 | 1 | 2 {
+  if (axisFields.some(isMeasureValuesField)) return 2;
+  return axisFields.some(isMeasureNamesField) ? 1 : 0;
 }
 
 /**
@@ -251,8 +257,18 @@ export const useQueryExecution = ({
     onQuerySettled: () => setQuerySettledTick((tick) => tick + 1),
   });
 
+  // An empty measure group is filled only when a synthetic field was just
+  // placed: one that is empty while the field stays placed was emptied by the user.
+  const placementRef = useRef(syntheticPlacement([...xAxisFields, ...yAxisFields]));
+  const fillMeasureGroupRef = useRef(false);
+
   // Effect to handle query execution when version changes
   useEffect(() => {
+    const placement = syntheticPlacement([...xAxisFields, ...yAxisFields]);
+    if (placement > placementRef.current) fillMeasureGroupRef.current = true;
+    if (placement === 0) fillMeasureGroupRef.current = false;
+    placementRef.current = placement;
+
     if (queryInProgressRef.current) return;
     // Waiting for a binned map's bin width: keep the shown result, and run
     // this queryVersion once the query description is complete.
@@ -281,12 +297,12 @@ export const useQueryExecution = ({
     if (needsUnpivot) {
       // Tableau semantics: dropping MeasureValues with an empty group pulls in all measures.
       // Members (not availableFields lookups) are the override identity, so pass them through.
-      const members = vizState.measureGroup.members.length > 0
-        ? vizState.measureGroup.members
-        : createMembersFromAllMeasures(dataSource.availableFields);
-      if (vizState.measureGroup.members.length === 0 && members.length > 0) {
+      let members = vizState.measureGroup.members;
+      if (members.length === 0 && fillMeasureGroupRef.current) {
+        members = createMembersFromAllMeasures(dataSource.availableFields);
         dispatch({ type: 'POPULATE_MEASURE_GROUP', payload: members });
       }
+      if (members.length > 0) fillMeasureGroupRef.current = false;
       dispatch({ type: 'SET_MEASURE_VALUES_SOURCE_FIELDS', payload: members });
 
       // Execute unpivot query
