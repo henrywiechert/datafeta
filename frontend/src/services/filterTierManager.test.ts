@@ -68,6 +68,19 @@ describe('FilterTierManager.buildRefinementWhereClause', () => {
     expect(sql).toBe('CAST("category" AS VARCHAR) NOT ILIKE \'%books%\'');
   });
 
+  test('keeps NULL rows when a NOT IN exclusion does not list NULL', () => {
+    const sql = new FilterTierManager().buildRefinementWhereClause({
+      category: {
+        columnName: 'category',
+        type: 'discrete',
+        selectedValues: [],
+        excludedValues: ['Books'],
+      },
+    });
+
+    expect(sql).toBe('("category" NOT IN (\'Books\') OR "category" IS NULL)');
+  });
+
   test('skips discrete pattern mode when the pattern is empty', () => {
     const manager = new FilterTierManager();
 

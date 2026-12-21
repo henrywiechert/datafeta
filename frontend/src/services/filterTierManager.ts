@@ -415,7 +415,8 @@ class FilterTierManager {
               conditions.push(`${columnExpr} IS NOT NULL`);
             }
           } else {
-            conditions.push(`${columnExpr} NOT IN (${quotedExcluded.join(', ')})`);
+            // `NULL NOT IN (...)` is NULL and would drop NULL rows; NULL was not excluded.
+            conditions.push(`(${columnExpr} NOT IN (${quotedExcluded.join(', ')}) OR ${columnExpr} IS NULL)`);
           }
         } else if (selectedLen > 0) {
           const quotedValues = selectedValues.map(quoteValue);
