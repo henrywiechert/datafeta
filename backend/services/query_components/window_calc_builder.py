@@ -35,13 +35,52 @@ Invariants / guards:
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, List, Optional
+from typing import TYPE_CHECKING, Callable, Dict, List, Optional
 
 if TYPE_CHECKING:
     from backend.dialects import SqlDialect
     from backend.models.query import Dimension, Measure, QueryDescription
 
 _module_logger = logging.getLogger(__name__)
+
+
+# --- Calc builders ---------------------------------------------------------------
+# Each takes the quoted measure alias, the OVER (...) content (PARTITION BY ...
+# ORDER BY ...) and the dialect, and returns the windowed expression without its
+# AS clause.
+
+def _difference(value: str, over: str, dialect: "SqlDialect") -> str:
+    return f"{value} - {dialect.lag_expression(value, over)}"
+
+
+def _percent_difference(value: str, over: str, dialect: "SqlDialect") -> str:
+    # Fractional change vs. previous bucket (0.05 = +5%). NULL on the first
+    # row of each partition (lag is NULL) and when the previous value is 0
+    # (nullif guards division by zero on both dialects).
+    lag_sql = dialect.lag_expression(value, over)
+    return f"({value} - {lag_sql}) / nullif({lag_sql}, 0)"
+
+
+def _running_sum(value: str, over: str, dialect: "SqlDialect") -> str:
+    # Identical syntax on ClickHouse and DuckDB.
+    return f"sum({value}) OVER ({over} ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)"
+
+
+def _first_only(value: str, over: str, dialect: "SqlDialect") -> str:
+    # row_number() ignores the window frame, so no ClickHouse-specific frame
+    # is needed (unlike lagInFrame).
+    return f"CASE WHEN row_number() OVER ({over}) = 1 THEN {value} END"
+
+
+# Keyed by ``WindowCalc.function``; must cover every name of that Literal
+# (checked by test) and match the frontend registry WINDOW_CALCS
+# (frontend/src/utils/windowCalcUtils.ts).
+WINDOW_CALC_BUILDERS: Dict[str, Callable[[str, str, "SqlDialect"], str]] = {
+    "difference": _difference,
+    "percent_difference": _percent_difference,
+    "running_sum": _running_sum,
+    "first_only": _first_only,
+}
 
 
 def has_window_calcs(query_desc: "QueryDescription") -> bool:
@@ -98,39 +137,14 @@ def _windowed_measure_expr(
     over_parts.append(f"ORDER BY {q}{calc.order_by_field}{q}")
     over_content = " ".join(over_parts)
 
+    builder = WINDOW_CALC_BUILDERS.get(calc.function)
+    if builder is None:
+        logger.warning("Unknown window calc function '%s' on measure '%s'; skipped",
+                       calc.function, measure.alias)
+        return None
+
     quoted_alias = f"{q}{measure.alias}{q}"
-
-    if calc.function == "difference":
-        lag_sql = dialect.lag_expression(quoted_alias, over_content)
-        return f"{quoted_alias} - {lag_sql} AS {quoted_alias}"
-
-    if calc.function == "percent_difference":
-        # Fractional change vs. previous bucket (0.05 = +5%). NULL on the first
-        # row of each partition (lag is NULL) and when the previous value is 0
-        # (nullif guards division by zero on both dialects).
-        lag_sql = dialect.lag_expression(quoted_alias, over_content)
-        return (
-            f"({quoted_alias} - {lag_sql}) / nullif({lag_sql}, 0) AS {quoted_alias}"
-        )
-
-    if calc.function == "running_sum":
-        # Identical syntax on ClickHouse and DuckDB.
-        return (
-            f"sum({quoted_alias}) OVER ({over_content} "
-            f"ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS {quoted_alias}"
-        )
-
-    if calc.function == "first_only":
-        # row_number() ignores the window frame, so no ClickHouse-specific frame
-        # is needed (unlike lagInFrame).
-        return (
-            f"CASE WHEN row_number() OVER ({over_content}) = 1 "
-            f"THEN {quoted_alias} END AS {quoted_alias}"
-        )
-
-    logger.warning("Unknown window calc function '%s' on measure '%s'; skipped",
-                   calc.function, measure.alias)
-    return None
+    return f"{builder(quoted_alias, over_content, dialect)} AS {quoted_alias}"
 
 
 def apply_window_calcs(

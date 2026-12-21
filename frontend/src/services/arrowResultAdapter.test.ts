@@ -60,6 +60,12 @@ describe('normalizeArrowValue', () => {
     expect(result).toBe(12);
   });
 
+  test('coerces table calculation strings even without numeric field metadata', () => {
+    // PCT_DIFF was missing from the hand-written prefix list; prefixes now come from WINDOW_CALCS.
+    expect(normalizeArrowValue('0.05', undefined, 'PCT_DIFF(SUM(weight))')).toBe(0.05);
+    expect(normalizeArrowValue('-3', undefined, 'DIFF(SUM(weight))')).toBe(-3);
+  });
+
   test('preserves unsafe integer strings for integer fields', () => {
     const unsafe = String(Number.MAX_SAFE_INTEGER + 10);
 

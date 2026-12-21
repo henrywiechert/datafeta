@@ -8,14 +8,45 @@
  * the shelf (axes or tooltip); all other dimensions become the PARTITION BY.
  */
 
-import type { Field, WindowCalcType } from '../types';
+import type { Field } from '../types';
 
-export const WINDOW_CALC_OPTIONS: { value: WindowCalcType; label: string }[] = [
-  { value: 'difference', label: 'Difference' },
-  { value: 'percent_difference', label: '% Difference' },
-  { value: 'running_sum', label: 'Running Sum' },
-  { value: 'first_only', label: 'First Only' },
-];
+export interface WindowCalcSpec {
+  /** Display name in the Table Calculation menu. */
+  label: string;
+  /** Marker appended to the chip label, e.g. `weight (sum) Δ`. */
+  glyph: string;
+  /** Uppercase token wrapping the measure's result column, e.g. `DIFF(SUM(weight))`. */
+  aliasPrefix: string;
+}
+
+/**
+ * The table-calculation registry: one row per calc, read by every frontend
+ * consumer (menu, chip label, result-column alias, Arrow result coercion).
+ *
+ * `WindowCalcType` is derived from the keys, so adding a row here is what makes
+ * a calc exist on the frontend.  The backend builds the SQL from its own table
+ * keyed by the same names (backend/services/query_components/window_calc_builder.py).
+ *
+ * Key order is menu order.
+ */
+export const WINDOW_CALCS = {
+  difference: { label: 'Difference', glyph: 'Δ', aliasPrefix: 'DIFF' },
+  percent_difference: { label: '% Difference', glyph: '%Δ', aliasPrefix: 'PCT_DIFF' },
+  running_sum: { label: 'Running Sum', glyph: '∑', aliasPrefix: 'RUNNING_SUM' },
+  first_only: { label: 'First Only', glyph: '1st', aliasPrefix: 'FIRST_ONLY' },
+} as const satisfies Record<string, WindowCalcSpec>;
+
+export type WindowCalcType = keyof typeof WINDOW_CALCS;
+
+export function getWindowCalcSpec(value: string | undefined): WindowCalcSpec | undefined {
+  return value !== undefined && Object.prototype.hasOwnProperty.call(WINDOW_CALCS, value)
+    ? WINDOW_CALCS[value as WindowCalcType]
+    : undefined;
+}
+
+export const WINDOW_CALC_OPTIONS: { value: WindowCalcType; label: string }[] = (
+  Object.keys(WINDOW_CALCS) as WindowCalcType[]
+).map((value) => ({ value, label: WINDOW_CALCS[value].label }));
 
 /**
  * Find the dimension a window calc should ORDER BY, or undefined if the

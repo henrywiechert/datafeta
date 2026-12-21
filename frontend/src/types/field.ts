@@ -5,13 +5,15 @@
  */
 
 import type { Aggregation } from '../aggregations';
+import type { WindowCalcType } from '../utils/windowCalcUtils';
 import type { ColumnCastConfig } from './query';
 
 // Single source of truth: the aggregation registry derives this from its keys.
 export type { Aggregation } from '../aggregations';
+// Likewise derived from the table-calculation registry.
+export type { WindowCalcType } from '../utils/windowCalcUtils';
 
 export type FieldType = 'dimension' | 'measure';
-export type WindowCalcType = 'difference' | 'percent_difference' | 'running_sum' | 'first_only';
 export type Flavour = 'discrete' | 'continuous';
 export type DataType = 'string' | 'integer' | 'float' | 'datetime';
 export type DateTimePart = 'year' | 'month' | 'week' | 'day' | 'weekday' | 'hour' | 'minute' | 'second' | 'millisecond' | 'microsecond' | 'nanosecond';

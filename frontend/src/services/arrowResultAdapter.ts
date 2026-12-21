@@ -2,6 +2,7 @@
 import { DataType, Table as ArrowTable, TimeUnit, Type } from 'apache-arrow';
 import { devLog } from '../utils/devLog';
 import { epochUnitToPreciseDate, EpochUnit } from '../datetime/datetimeDisplayFormat';
+import { WINDOW_CALCS } from '../utils/windowCalcUtils';
 
 const ARROW_UNIT_TO_EPOCH_UNIT: Record<number, EpochUnit> = {
   [TimeUnit.SECOND]: 's',
@@ -13,11 +14,17 @@ const ARROW_UNIT_TO_EPOCH_UNIT: Record<number, EpochUnit> = {
 // Numeric Arrow type ids we consider safe to coerce when values arrive as strings
 const NUMERIC_TYPE_IDS = new Set([Type.Int, Type.Float, Type.Decimal]);
 
+// Result-column prefixes (lowercase) whose string values are coerced to numbers
+// even without numeric Arrow type metadata. Table calcs come from their registry.
+const AGGREGATE_RESULT_PREFIXES = [
+  'sum(', 'avg(', 'count(', 'min(', 'max(',
+  ...Object.values(WINDOW_CALCS).map((spec) => `${spec.aliasPrefix.toLowerCase()}(`),
+];
+
 function isAggregateField(name?: string): boolean {
   if (!name) return false;
   const n = name.toLowerCase();
-  return n.startsWith('sum(') || n.startsWith('avg(') || n.startsWith('count(') || n.startsWith('min(') || n.startsWith('max(')
-    || n.startsWith('diff(') || n.startsWith('running_sum(') || n.startsWith('first_only(');
+  return AGGREGATE_RESULT_PREFIXES.some((prefix) => n.startsWith(prefix));
 }
 
 // Remove one or more layers of quotes (including escaped quotes) around a value

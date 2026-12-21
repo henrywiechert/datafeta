@@ -2,6 +2,7 @@
 import React, { forwardRef } from 'react';
 import { aggregationLabel } from '../../../aggregations';
 import { Field } from '../../../types';
+import { getWindowCalcSpec } from '../../../utils/windowCalcUtils';
 import styles from './FieldChipLabel.module.css';
 import { DragSource } from './types';
 import { useFieldDisplayName } from '../../../hooks/useFieldDisplayName';
@@ -20,16 +21,9 @@ const FieldChipLabel = forwardRef<HTMLSpanElement, FieldChipLabelProps>(
     const aggregationText = field.aggregation
       ? ` (${aggregationLabel(field.aggregation)})`
       : '';
-    // Table calculation marker: Δ = difference, %Δ = percent difference, ∑ = running sum, 1st = first only
-    const WINDOW_CALC_GLYPHS: Record<string, string> = {
-      difference: 'Δ',
-      percent_difference: '%Δ',
-      running_sum: '∑',
-      first_only: '1st',
-    };
-    const windowCalcText = field.windowCalc
-      ? ` ${WINDOW_CALC_GLYPHS[field.windowCalc] ?? ''}`
-      : '';
+    // Table calculation marker, e.g. Δ for difference (glyphs live in WINDOW_CALCS)
+    const windowCalcGlyph = getWindowCalcSpec(field.windowCalc)?.glyph;
+    const windowCalcText = windowCalcGlyph ? ` ${windowCalcGlyph}` : '';
     const flavourText = ` [${field.flavour}]`;
     const dataTypeText = ` (${field.dataType})`;
     

@@ -5,7 +5,7 @@
  */
 
 import type { Aggregation } from '../aggregations';
-import type { DateTimePart, DateTimeMode, Flavour } from './field';
+import type { DateTimePart, DateTimeMode, Flavour, WindowCalcType } from './field';
 import { VirtualTableDefinition } from './multiTable';
 import { VirtualColumnDefinition } from './virtualColumn';
 
@@ -21,7 +21,7 @@ export type ColumnCasts = Record<string, ColumnCastConfig>;
 // --- Query Building Types --- //
 
 export interface WindowCalc {
-  function: 'difference' | 'percent_difference' | 'running_sum' | 'first_only';
+  function: WindowCalcType;
   /** Output alias of the ordering dimension (e.g. "ts_day_timeline") */
   order_by_field: string;
   /** Output aliases of the partitioning dimensions (all other dims) */

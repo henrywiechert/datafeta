@@ -1,11 +1,14 @@
 # Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 """Unit tests for post-aggregation window calculations (table calcs)."""
 
+from typing import get_args
+
 import pytest
 
 from backend.dialects import ClickHouseDialect, DuckDbDialect
 from backend.models.query import Dimension, Measure, OrderBy, QueryDescription, WindowCalc
 from backend.services.query_components.window_calc_builder import (
+    WINDOW_CALC_BUILDERS,
     apply_window_calcs,
     has_window_calcs,
     strip_window_calcs,
@@ -56,6 +59,13 @@ def _translate(qs: QueryService, desc: QueryDescription, db_type: str = "duckdb"
 # ---------------------------------------------------------------------------
 # Model / helpers
 # ---------------------------------------------------------------------------
+
+def test_every_api_function_has_a_sql_builder():
+    # The API Literal is what clients may send; a name without a builder would
+    # validate and then be silently skipped.
+    api_functions = set(get_args(WindowCalc.model_fields["function"].annotation))
+    assert api_functions == set(WINDOW_CALC_BUILDERS)
+
 
 def test_measure_window_calc_defaults_to_none():
     m = Measure(field="weight", aggregation="sum", alias="SUM(weight)")

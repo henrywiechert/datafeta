@@ -8,6 +8,7 @@
 
 import { aggregationAliasPrefix } from '../aggregations';
 import { DateTimePart, DateTimeMode, Field } from '../types';
+import { getWindowCalcSpec } from '../utils/windowCalcUtils';
 // Re-export from datetimeSemantics for backward compatibility
 // Note: DATETIME_PARTS and DATETIME_MODES are defined in datetimeSemantics.ts
 import {
@@ -84,19 +85,8 @@ export function getDateTimePartTooltip(field: Field): string | undefined {
 export function getResultColumnNameForDateTime(field: Field): string {
   if (field.type === 'measure' && field.aggregation) {
     const base = `${aggregationAliasPrefix(field.aggregation)}(${field.columnName})`;
-    if (field.windowCalc === 'difference') {
-      return `DIFF(${base})`;
-    }
-    if (field.windowCalc === 'percent_difference') {
-      return `PCT_DIFF(${base})`;
-    }
-    if (field.windowCalc === 'running_sum') {
-      return `RUNNING_SUM(${base})`;
-    }
-    if (field.windowCalc === 'first_only') {
-      return `FIRST_ONLY(${base})`;
-    }
-    return base;
+    const windowCalc = getWindowCalcSpec(field.windowCalc);
+    return windowCalc ? `${windowCalc.aliasPrefix}(${base})` : base;
   }
   
   // Part-only by rule: "Full DateTime" keeps the plain column name, matching the
