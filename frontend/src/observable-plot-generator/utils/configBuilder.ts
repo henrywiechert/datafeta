@@ -12,6 +12,7 @@ import { computeSharedDomainsForFaceting } from '../faceting/facetDomains';
 import { buildCategoryTickFormatter } from './categoryTickFormatter';
 import { resolveContextColorChannel } from './colorSchemeUtils';
 import { buildLineStyleEncoding } from './lineStyleUtils';
+import { createValueAxisStartLookup } from './fieldOverrides';
 import type { EventLayerContext } from '../layers/types';
 
 /**
@@ -53,6 +54,8 @@ export function computeSharedDomainsFromContext(
   const facetFields = options?.facetFields ?? [];
   const color = resolveContextColorChannel(context);
 
+  const valueAxisStartOf = createValueAxisStartLookup(context);
+
   // Use the comprehensive domain computation function
   const computed = computeSharedDomainsForFaceting(
     context.queryResult.rows,
@@ -68,7 +71,7 @@ export function computeSharedDomainsFromContext(
     context.fieldOverrides,
     undefined,
     color.categories,
-    context.valueAxisStart === 'fit'
+    (field) => valueAxisStartOf(field) === 'fit'
   );
 
   // Merge with any overrides from context

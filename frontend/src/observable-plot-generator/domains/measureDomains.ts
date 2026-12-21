@@ -29,8 +29,9 @@ export function fitValueDomain(min: number, max: number, padRatio: number = DOMA
  * When faceting is present, totals are computed per facet to avoid inflating the
  * domain with data from other facets.
  *
- * `fitToData` fits a one-signed domain to the values instead of starting it at
- * zero (`fitValueDomain`). Marks that really stack (two rows in one stack) keep
+ * `fitsData` tells which measures get a one-signed domain fitted to the values
+ * instead of starting at zero (`fitValueDomain`). Fields showing the same measure
+ * share its domain, so it is fitted only when it is for all of them. Marks that really stack (two rows in one stack) keep
  * zero: cut off, their segments would no longer compare.
  */
 export function computeSharedMeasureDomains(
@@ -41,14 +42,16 @@ export function computeSharedMeasureDomains(
   categoryField?: any,
   facetFields?: any[],
   stacked: boolean = !!colorField,
-  fitToData: boolean = false
+  fitsData: (field: any) => boolean = () => false
 ): Record<string, [number, number]> {
   const measures: string[] = [];
+  const keepsZero = new Set<string>();
 
   const addMeasure = (field: any) => {
     if (field?.type === 'measure') {
       const name = getResultColumnName({ ...field, aggregation: field.aggregation || 'sum' } as any);
       if (!measures.includes(name)) measures.push(name);
+      if (!fitsData(field)) keepsZero.add(name);
     }
   };
 
@@ -111,7 +114,7 @@ export function computeSharedMeasureDomains(
       return;
     }
 
-    if (fitToData && !rowsStack) {
+    if (!keepsZero.has(measureName) && !rowsStack) {
       domains[measureName] = fitValueDomain(minVal, maxVal);
       return;
     }

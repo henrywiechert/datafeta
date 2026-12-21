@@ -83,6 +83,6 @@ export interface FacetCoordinatorConfig {
   compactCategoryAxis?: 'x' | 'y';
   /** Rows sharing a cell and category stack into one mark (bars); measure domains use stack totals */
   stacked?: boolean;
-  /** Fit measure domains to the data instead of starting them at zero (see ValueAxisStart) */
-  fitMeasuresToData?: boolean;
+  /** Which measure domains are fitted to the data instead of starting at zero (see ValueAxisStart) */
+  fitsData?: (field: Field) => boolean;
 }

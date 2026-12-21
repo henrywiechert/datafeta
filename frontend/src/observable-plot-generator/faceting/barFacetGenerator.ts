@@ -16,6 +16,7 @@ import { normalizeCategoryForChart } from '../../datetime/chartDateTimeNormalize
 import { warnIfNonUtc } from '../../datetime/utcWarnings';
 import { boxPlot } from '../chartTypes/boxPlot';
 import { minMax } from '../utils/minMax';
+import { createValueAxisStartLookup } from '../utils/fieldOverrides';
 
 /**
  * Create a cell generator for multi-measure bar charts and tick strips.
@@ -99,6 +100,8 @@ export function createBarCellGenerator(
     const plots: PositionedPlot[] = [];
     const colorColumnName = colorField ? getResultColumnName(colorField) : undefined;
     
+    const valueAxisStartOf = createValueAxisStartLookup(cellContext);
+
     // Create a subplot per series
     for (let s = 0; s < Math.max(1, seriesFields.length); s++) {
       const f = seriesFields[s] || orientedFields.find((ff) => ff.type === 'measure')!;
@@ -128,7 +131,7 @@ export function createBarCellGenerator(
           sizeRange,
           manualSize,
           areaFillOpacity,
-          cellContext.valueAxisStart !== 'fit',
+          valueAxisStartOf(f) !== 'fit',
         );
         title = resolveMeasureAlias(f);
       } else {

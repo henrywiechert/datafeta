@@ -12,6 +12,7 @@ import { applyOverlays } from '../overlays';
 import { cellChartTypeToUserType } from '../overlays/types';
 import { rebaseLineCell } from '../chartTypes/lineChart/seriesRebase';
 import { applyEventLayer } from '../layers/eventLayerMarks';
+import { createValueAxisStartLookup } from '../utils/fieldOverrides';
 
 export type CartesianPlot = {
   id: string;
@@ -112,6 +113,8 @@ export function generateCartesianPlots(config: CartesianPlotsConfig): CartesianP
     distributionVariant,
     measureValuesSourceFields,
   });
+
+  const valueAxisStartOf = createValueAxisStartLookup({ valueAxisStart, fieldOverrides, fieldOverrideTargets });
 
   for (let r = 0; r < yCandidates.length; r++) {
     for (let c = 0; c < xCandidates.length; c++) {
@@ -287,7 +290,7 @@ export function generateCartesianPlots(config: CartesianPlotsConfig): CartesianP
           areaFillOpacity: cellAreaFillOpacity,
           lineColorMode: cellLineColorMode,
           lineSeriesLabels,
-          valueAxisStart,
+          valueAxisStartOf,
           colorScaleInfo: sharedColorScale,
           xTickFormat: config.xTickFormat,
           yTickFormat: config.yTickFormat,

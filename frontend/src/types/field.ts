@@ -185,6 +185,9 @@ export interface FieldOverrideState {
   chartType?: UserChartType;
   lineVariant?: LineVariant;
   areaFillOpacity?: number;
+
+  /** Where this measure's value axis starts; the sheet setting when unset */
+  valueAxisStart?: ValueAxisStart;
 }
 
 // Query optimization settings

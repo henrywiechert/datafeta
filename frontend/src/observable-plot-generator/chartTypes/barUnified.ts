@@ -14,6 +14,7 @@ import { boxPlot } from './boxPlot';
 import { isMeasureValuesField, combineMeasureValuesOverrides } from '../../utils/syntheticFields';
 import { Field } from '../../types';
 import { computeSharedMeasureDomains } from '../domains/measureDomains';
+import { createValueAxisStartLookup } from '../utils/fieldOverrides';
 
 /**
  * Unified bar chart builder for 1+ measures (and optionally continuous dimensions) on a single axis.
@@ -98,7 +99,8 @@ export function barUnified(
 
   const markStyle = resolveBarLayoutMarkStyle(context.globalChartType, context.lineVariant);
   // Areas are filled from zero, so they keep it.
-  const fitToData = context.valueAxisStart === 'fit' && markStyle !== 'area';
+  const valueAxisStartOf = createValueAxisStartLookup(context);
+  const fitsData = (measure: Field) => valueAxisStartOf(measure) === 'fit' && markStyle !== 'area';
 
   // Shared value domains across measures for consistent scaling (stack-aware)
   const sharedDomains = computeBarUnifiedMeasureDomains(
@@ -109,7 +111,7 @@ export function barUnified(
     categoryAccessor,
     context.facetFields,
     markStyle,
-    fitToData,
+    fitsData,
   );
 
   // Apply bar sorting if specified on any measure
@@ -160,7 +162,7 @@ export function barUnified(
       colorField: colorField ?? undefined,
       colorScale,
       bandPadding,
-      zeroBaseline: !fitToData,
+      zeroBaseline: !fitsData(measure),
       valueDomainOverride: useStackedDomain ? undefined : sharedDomains[measureName],
       tooltipFields: tooltipFields,
       // When there's no color field, use the global/effective manualColor as the bar fill
@@ -377,7 +379,7 @@ function computeBarUnifiedMeasureDomains(
   categoryAccessor: ((row: any) => string) | undefined,
   facetFields?: Field[],
   markStyle?: BarLayoutMarkStyle,
-  fitToData?: boolean,
+  fitsData?: (field: Field) => boolean,
 ): Record<string, [number, number]> {
   const domainData =
     categoryDims.length > 1 && categoryAccessor
@@ -409,7 +411,7 @@ function computeBarUnifiedMeasureDomains(
     categoryField,
     facetFields,
     stacked,
-    fitToData,
+    fitsData,
   );
 }
 

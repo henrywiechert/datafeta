@@ -97,6 +97,7 @@ const effectiveSizeRange = override.sizeRange || sizeRange || [4, 20];
 | `clearSizeOverridesForAllFields` | Strips size overrides from all fields |
 | `clearLabelOverridesForAllFields` | Strips label overrides from all fields |
 | `clearChartTypeOverridesForAllFields` | Strips chart type overrides from all fields |
+| `clearValueAxisStartOverridesForAllFields` | Strips value axis overrides from all fields |
 | `resolveColorField` | Resolves override's colorField from ID |
 | `resolveSizeField` | Resolves override's sizeField from ID |
 
@@ -191,6 +192,7 @@ clearXOverridesForAll()        │
 | Change size | `SET_SIZE_FIELD` + clear all size overrides | `UPDATE_FIELD_OVERRIDE` |
 | Change labels | `SET_LABEL_FIELDS` + clear all label overrides | `UPDATE_FIELD_OVERRIDE` |
 | Change chart type | `SET_GLOBAL_CHART_TYPE` + clear all chartType overrides | `UPDATE_FIELD_OVERRIDE` |
+| Change value axis start | `SET_VALUE_AXIS_START` + clear all valueAxisStart overrides | `UPDATE_FIELD_OVERRIDE` (measures; not Measure Values members) |
 
 ---
 
@@ -213,6 +215,9 @@ clearXOverridesForAll()        │
 interface FieldOverrideState {
   // Chart type
   chartType?: UserChartType;
+
+  // Value axis (unset: the sheet setting)
+  valueAxisStart?: ValueAxisStart;
   
   // Color
   colorFieldId?: string | null;

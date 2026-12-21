@@ -21,6 +21,7 @@ import { getResultColumnName, getFieldDisplayName } from '../../utils/fieldUtils
 import { planFacets } from './facetPlanner';
 import { buildCategoryTickFormatter } from '../utils/categoryTickFormatter';
 import { resolveContextColorChannel } from '../utils/colorSchemeUtils';
+import { createValueAxisStartLookup } from '../utils/fieldOverrides';
 
 /**
  * Chart-specific configuration derived from context and facet plan.
@@ -171,6 +172,8 @@ export function generateFacetedGrid(context: ChartGenerationContext, plan: Facet
       context.areaFillOpacity,
     );
     
+    const valueAxisStartOf = createValueAxisStartLookup(context);
+
     // Use the coordinator for chart-type-agnostic faceting
     return coordinateFacetedGrid({
       context,
@@ -183,7 +186,7 @@ export function generateFacetedGrid(context: ChartGenerationContext, plan: Facet
       // without color (e.g. one row per tooltip dimension value).
       stacked: !!colorField || markStyle === 'bar',
       // Areas are filled from zero, so they keep it.
-      fitMeasuresToData: context.valueAxisStart === 'fit' && markStyle !== 'area',
+      fitsData: (field) => valueAxisStartOf(field) === 'fit' && markStyle !== 'area',
     });
   }
   

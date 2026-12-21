@@ -1,5 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { Field } from '../../types';
+import { Field, FieldOverrideState, ValueAxisStart } from '../../types';
 
 /**
  * Target describing a field that can receive per-field chart overrides.
@@ -99,3 +99,23 @@ export function computeOverrideTargets(
 }
 
 
+
+/** Where the value axis of a measure starts. */
+export type ValueAxisStartLookup = (field: Field) => ValueAxisStart;
+
+/**
+ * Resolve where each measure's value axis starts: its own override first, then
+ * the sheet setting. Domains and marks must both ask this lookup, otherwise
+ * bars start somewhere else than their axis. Like every per-field override it
+ * counts only for override targets, the fields the panel lists.
+ */
+export function createValueAxisStartLookup(settings: {
+  valueAxisStart?: ValueAxisStart;
+  fieldOverrides?: Record<string, FieldOverrideState>;
+  fieldOverrideTargets?: FieldOverrideTarget[];
+}): ValueAxisStartLookup {
+  const { valueAxisStart = 'auto', fieldOverrides, fieldOverrideTargets } = settings;
+  const targetIds = new Set((fieldOverrideTargets ?? []).map((target) => target.fieldId));
+  return (field) =>
+    (targetIds.has(field.id) ? fieldOverrides?.[field.id]?.valueAxisStart : undefined) ?? valueAxisStart;
+}

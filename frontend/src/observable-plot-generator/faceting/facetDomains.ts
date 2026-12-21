@@ -15,7 +15,7 @@ export type { SharedDomains };
  * @param measureValuesSourceFields - Optional source measures for MeasureValues (for per-measure color overrides)
  * @param fieldOverrides - Optional per-field overrides (for per-measure color overrides)
  * @param stacked - Whether rows sharing a cell/category stack (see computeSharedMeasureDomains)
- * @param fitMeasuresToData - Fit measure domains to the data instead of starting them at zero
+ * @param fitsData - Which measure domains are fitted to the data instead of starting at zero
  */
 export function computeSharedDomainsForFaceting(
   data: any[],
@@ -31,7 +31,7 @@ export function computeSharedDomainsForFaceting(
   fieldOverrides?: Record<string, FieldOverrideState>,
   stacked?: boolean,
   colorCategories?: CategoryColors,
-  fitMeasuresToData?: boolean
+  fitsData?: (field: Field) => boolean
 ): SharedDomains {
   // Compute shared measure domains
   const allMeasures = [...xFields, ...yFields].filter((f: any) => f.type === 'measure' && f.flavour === 'continuous');
@@ -43,7 +43,7 @@ export function computeSharedDomainsForFaceting(
     categoryField,
     facetFields,
     stacked,
-    fitMeasuresToData
+    fitsData
   );
 
   // Compute shared numeric domains (for continuous dimensions and measures)

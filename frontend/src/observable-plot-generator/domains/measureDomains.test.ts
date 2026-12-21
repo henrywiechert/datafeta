@@ -48,12 +48,12 @@ describe('computeSharedMeasureDomains fitted to the data', () => {
   ];
 
   it('fits bars that do not stack', () => {
-    const domain = computeSharedMeasureDomains(single, [], [measure], undefined, category, undefined, true, true);
+    const domain = computeSharedMeasureDomains(single, [], [measure], undefined, category, undefined, true, () => true);
     expect(domain['SUM(v)']).toEqual([100 - 100 * DOMAIN_PAD_RATIO, 200 + 100 * DOMAIN_PAD_RATIO]);
   });
 
   it('keeps zero when two rows share a stack', () => {
-    const domain = computeSharedMeasureDomains(rows, [], [measure], undefined, category, undefined, true, true);
+    const domain = computeSharedMeasureDomains(rows, [], [measure], undefined, category, undefined, true, () => true);
     expect(domain['SUM(v)']).toEqual([0, 8 * (1 + DOMAIN_PAD_RATIO)]);
   });
 

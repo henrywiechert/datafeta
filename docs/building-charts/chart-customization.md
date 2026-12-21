@@ -85,6 +85,8 @@ Bars start at zero, because a bar's length shows its value. Lines and points are
 
 Stacked bars and areas always start at zero: cut off, their segments could not be compared. Values on both sides of zero are not affected either, as zero is inside the axis anyway.
 
+With several measures on an axis, each measure can have its own setting: open the measure in the Properties panel and choose under **Value axis**. **Sheet** follows the setting of the sheet. Changing the sheet setting resets the measures to it. The same measure placed twice shares one axis range, so its bars are fitted only when both are set to fit. Measures combined in Measure Values share one axis and always follow the sheet.
+
 A narrow axis far from zero writes its tick labels out ("3,960" instead of "4K"), so neighbouring ticks stay different.
 
 ---

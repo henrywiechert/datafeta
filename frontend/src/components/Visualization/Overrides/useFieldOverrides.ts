@@ -23,6 +23,7 @@ interface FieldOverrideHandlers {
   clearSizeOverridesForAllFields: () => void;
   clearLabelOverridesForAllFields: () => void;
   clearChartTypeOverridesForAllFields: () => void;
+  clearValueAxisStartOverridesForAllFields: () => void;
   fieldById: Record<string, Field>;
   resolveColorField: (override: FieldOverrideState) => Field | null;
   resolveSizeField: (override: FieldOverrideState) => Field | null;
@@ -129,6 +130,15 @@ export const useFieldOverrides = (props: UseFieldOverridesProps): FieldOverrideH
     dispatch({ type: 'SET_FIELD_OVERRIDES', payload: next });
   };
 
+  const clearValueAxisStartOverridesForAllFields = () => {
+    const next: typeof fieldOverrides = {};
+    Object.entries(fieldOverrides || {}).forEach(([id, override]) => {
+      const { valueAxisStart, ...rest } = override || {};
+      next[id] = rest;
+    });
+    dispatch({ type: 'SET_FIELD_OVERRIDES', payload: next });
+  };
+
   const resolveColorField = (override: FieldOverrideState): Field | null => {
     return override.colorField || (override.colorFieldId ? fieldById[override.colorFieldId] || null : null);
   };
@@ -144,6 +154,7 @@ export const useFieldOverrides = (props: UseFieldOverridesProps): FieldOverrideH
     clearSizeOverridesForAllFields,
     clearLabelOverridesForAllFields,
     clearChartTypeOverridesForAllFields,
+    clearValueAxisStartOverridesForAllFields,
     fieldById,
     resolveColorField,
     resolveSizeField,

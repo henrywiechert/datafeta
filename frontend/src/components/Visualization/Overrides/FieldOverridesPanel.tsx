@@ -26,7 +26,7 @@ import SizeFieldControl from './SizeFieldControl';
 import ShapeFieldControl from './ShapeFieldControl';
 import LineStyleFieldControl from './LineStyleFieldControl';
 import EventFieldControl from './EventFieldControl';
-import ValueAxisStartControl from './ValueAxisStartControl';
+import ValueAxisStartControl, { FieldValueAxisStartControl } from './ValueAxisStartControl';
 import LabelFieldControl from './LabelFieldControl';
 import TooltipFieldControl from './TooltipFieldControl';
 import ChartTypeControl from './ChartTypeControl';
@@ -179,6 +179,7 @@ const FieldOverridesPanel: React.FC = () => {
     clearSizeOverridesForAllFields,
     clearLabelOverridesForAllFields,
     clearChartTypeOverridesForAllFields,
+    clearValueAxisStartOverridesForAllFields,
     resolveColorField,
     resolveSizeField,
   } = useFieldOverrides({
@@ -293,6 +294,13 @@ const FieldOverridesPanel: React.FC = () => {
     const effectiveColorReversed = effectiveColor.reversed;
     const effectiveSizeRange: [number, number] = override.sizeRange || sizeRange || [4, 20];
     const effectiveManualSize = override.manualSize ?? manualSize ?? 10;
+    // Measure Values members share one axis, so they follow the sheet setting.
+    const hasOwnValueAxis = targetField.type === 'measure'
+      && !targets.some((t) => t.isMeasureValuesMember && t.fieldId === targetField.id)
+      && isEffectiveValueAxisChart({
+        ...effectiveChartTypeInput,
+        globalChartType: override.chartType ?? globalChartType,
+      });
 
     return (
       <Box
@@ -322,6 +330,14 @@ const FieldOverridesPanel: React.FC = () => {
             />
           )}
         </Box>
+
+        {hasOwnValueAxis && (
+          <FieldValueAxisStartControl
+            value={override.valueAxisStart}
+            sheetValue={valueAxisStart}
+            onChange={(value) => handleUpdateOverride(targetField.id, { valueAxisStart: value })}
+          />
+        )}
 
         <ColorFieldControl
           field={resolvedColorField}
@@ -490,7 +506,10 @@ const FieldOverridesPanel: React.FC = () => {
           <ValueAxisStartControl
             value={valueAxisStart}
             onChange={(value) => {
-              applyGlobalAction({ type: 'SET_VALUE_AXIS_START', payload: value });
+              applyGlobalAction(
+                { type: 'SET_VALUE_AXIS_START', payload: value },
+                { clearOverrides: clearValueAxisStartOverridesForAllFields },
+              );
             }}
           />
         )}

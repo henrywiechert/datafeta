@@ -86,7 +86,7 @@ function createBar(
     colorColumn,
     colorScale,
     bandPadding: dynamicPadding,
-    zeroBaseline: ctx.valueAxisStart !== 'fit',
+    zeroBaseline: ctx.valueAxisStartOf?.(measure) !== 'fit',
     valueDomainOverride: useStackedDomain ? undefined : valueDomain,
     tooltipFields: ctx.tooltipFields,
     manualColor: colorField ? undefined : (ctx.color.manual || undefined),
@@ -161,7 +161,7 @@ function handleScatter(data: any[], xf: Field, yf: Field, ctx: ChartContext): Pl
         : ctx.sharedMeasureDomains?.[yCol]);
   // "From zero": a measure's axis reaches zero.
   const fromZero = (field: Field, domain: any) =>
-    ctx.valueAxisStart === 'zero' && field.type === 'measure' ? withZero(domain) : domain;
+    field.type === 'measure' && ctx.valueAxisStartOf?.(field) === 'zero' ? withZero(domain) : domain;
   const domainOptions = {
     x: getFieldDisplayName(xf),
     y: getFieldDisplayName(yf),
@@ -240,7 +240,7 @@ function handleLine(data: any[], xf: Field, yf: Field, ctx: ChartContext): Plot.
       areaFillOpacity: ctx.areaFillOpacity,
       lineColorMode: ctx.lineColorMode,
       seriesLabels: ctx.lineSeriesLabels,
-      includeZero: ctx.valueAxisStart === 'zero',
+      includeZero: ctx.valueAxisStartOf?.(xf) === 'zero',
       colorScaleInfo: ctx.colorScaleInfo,
       lineStyle: ctx.lineStyle,
       chartViewport: ctx.chartViewport,
@@ -273,7 +273,7 @@ function handleLine(data: any[], xf: Field, yf: Field, ctx: ChartContext): Plot.
       areaFillOpacity: ctx.areaFillOpacity,
       lineColorMode: ctx.lineColorMode,
       seriesLabels: ctx.lineSeriesLabels,
-      includeZero: ctx.valueAxisStart === 'zero',
+      includeZero: ctx.valueAxisStartOf?.(yf) === 'zero',
       colorScaleInfo: ctx.colorScaleInfo,
       lineStyle: ctx.lineStyle,
       chartViewport: ctx.chartViewport,

@@ -244,8 +244,11 @@ data) in the cells whose axis field is the layer's position field.
 
 ### 7. Domain Computation (`domains/`)
 Where a value axis starts is a sheet setting, `context.valueAxisStart`
-(`auto` | `zero` | `fit`, see `ValueAxisStart`):
-- `fit`: `computeSharedMeasureDomains(..., fitToData)` fits one-signed measure
+(`auto` | `zero` | `fit`, see `ValueAxisStart`), which a measure can override
+(`FieldOverrideState.valueAxisStart`). Never read either directly: ask
+`createValueAxisStartLookup` (`utils/fieldOverrides.ts`), so that a measure's
+domain and its marks agree:
+- `fit`: `computeSharedMeasureDomains(..., fitsData)` fits one-signed measure
   domains instead of starting them at zero, unless rows really stack. The bar
   builders pass `zeroBaseline: false` to `buildBarOptions`, which then draws
   the bars from the axis edge nearest to zero and adds `axisBreakMark`. Areas
