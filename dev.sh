@@ -36,6 +36,17 @@ case "$BACKEND_HOST" in
 esac
 export DEV_BACKEND_URL="http://$proxy_host:$BACKEND_PORT"
 
+# A backend left over from an earlier run keeps the port: the new one could not
+# start, and the frontend would talk to the old one.
+port_pids="$(lsof -nP -t -iTCP:"$BACKEND_PORT" -sTCP:LISTEN 2>/dev/null | sort -u | tr '\n' ' ' || true)"
+if [[ -n "$port_pids" ]]; then
+  echo "ERROR: backend port $BACKEND_PORT is already in use by PID ${port_pids% }:" >&2
+  # shellcheck disable=SC2086
+  ps -o pid=,command= -p "$(echo $port_pids | tr ' ' ',')" >&2 || true
+  echo "Stop it, or set another BACKEND_PORT in .env.dev." >&2
+  exit 1
+fi
+
 BLUE='\033[0;34m'
 GREEN='\033[0;32m'
 RESET='\033[0m'
