@@ -35,6 +35,23 @@ export type EncodingFields = { [K in EncodingFieldKey]?: Field | null };
 
 export const ENCODING_FIELD_KEYS: readonly EncodingFieldKey[] = ENCODING_FIELDS.map((entry) => entry.key);
 
+/**
+ * Single-field shelves drawn from a side query of their own (see
+ * `useLayerQuery`). They are deliberately not in `ENCODING_FIELDS`: the main
+ * query, its hashes and its result remapping must not see them.
+ */
+export const LAYER_FIELD_KEYS = ['eventField'] as const;
+
+export type LayerFieldKey = (typeof LAYER_FIELD_KEYS)[number];
+
+export type SingleFieldKey = EncodingFieldKey | LayerFieldKey;
+
+/**
+ * Every single-field shelf, encoding or layer. For code that asks which
+ * columns a sheet refers to (schema validation), not what the main query needs.
+ */
+export const SINGLE_FIELD_KEYS: readonly SingleFieldKey[] = [...ENCODING_FIELD_KEYS, ...LAYER_FIELD_KEYS];
+
 const MARK_ENCODING_FIELD_KEYS: readonly EncodingFieldKey[] = ENCODING_FIELDS
   .filter((entry) => entry.scope === 'mark')
   .map((entry) => entry.key);

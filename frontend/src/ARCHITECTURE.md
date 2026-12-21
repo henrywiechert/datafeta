@@ -40,7 +40,8 @@ budget, size as Gantt duration) still reads that channel by name.
 The Events field (`eventField`) is deliberately not in that registry: its
 events are drawn from a side query of their own (`viewPlanner/eventLayer.ts`,
 `useEventLayer`), so it must not reach the main query, its hashes or its
-result remapping. Field validation lists it explicitly.
+result remapping. Such fields are listed in `LAYER_FIELD_KEYS`; schema
+validation iterates `SINGLE_FIELD_KEYS` (encoding plus layer fields).
 
 Discrete palette channels (shape today) share three building blocks:
 `deriveDiscretePaletteScale` (top-N + Other bucketing), `DiscreteEncodingLegendPanel`

@@ -57,9 +57,9 @@ import {
   buildMapFacetMessageOptions,
   MAP_EMPTY_VIEW_NOTE,
   mapColorScaleOptions,
-  mapNoteMark,
   viewportOnlyView,
 } from './mapFrame';
+import { cellNoteMark } from '../utils/cellNote';
 import { buildChoroplethOptions, createRegionFillLayer, type RegionFillInput } from './mapChoropleth';
 import { T } from '../../theme/tokens';
 import { filterRowsByFacets } from '../faceting/facetUtils';
@@ -294,7 +294,7 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
     );
   }
 
-  if (shownNote) dataMarks.push(mapNoteMark(shownNote));
+  if (shownNote) dataMarks.push(cellNoteMark(shownNote));
 
   // The tooltip resolves a hovered mark by its index in the mark's data: the
   // dots index `budgeted`, the region fills this array, which starts with the

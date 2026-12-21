@@ -16,11 +16,11 @@ import * as Plot from '@observablehq/plot';
 import type { Field, TooltipField } from '../../types';
 import { getFieldDisplayName, getResultColumnName, normalizeTimelineData } from '../../utils/fieldUtils';
 import { EVENT_LAYER_MAX_EVENTS } from '../../viewPlanner/eventLayer';
-import { mapNoteMark } from '../chartTypes/mapFrame';
 import type { FacetCellContext } from '../faceting/facetTypes';
 import { filterRowsByFacets } from '../faceting/facetUtils';
 import { ruleLabelMark } from '../overlays/referenceLines';
 import { OVERLAY_NO_HIGHLIGHT_CLASS } from '../overlays/types';
+import { cellNoteMark } from '../utils/cellNote';
 import { formatTooltipValue, ownTooltipRender } from '../utils/tooltipUtils';
 import type { EventLayerContext, EventLayerParams } from './types';
 
@@ -231,7 +231,7 @@ export function applyEventLayer(
     : rows.status === 'failed'
       ? EVENT_LAYER_FAILED_NOTE
       : layer.truncated ? EVENT_LAYER_TRUNCATED_NOTE : null;
-  if (note) over.push(mapNoteMark(note));
+  if (note) over.push(cellNoteMark(note));
   if (under.length === 0 && over.length === 0) return options;
 
   return { ...options, marks: [...under, ...(options.marks ?? []), ...over] };

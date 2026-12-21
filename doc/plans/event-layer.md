@@ -1,6 +1,6 @@
 # Event layer — vertical lines and phase bands from sparse event rows
 
-**Status:** stages 0 to 4 implemented 2026-12-21, not committed; manual check with the real dataset pending
+**Status:** stages 0 to 4 committed 2026-12-21 (`e015d8fd`); manual check with the real dataset pending
 **Last updated:** 2026-12-21
 **Branch:** `events`. Henry does the commits and pushes.
 
@@ -55,36 +55,56 @@ B first, built so that it becomes the first concrete case of C.
 - 2026-12-21: Lines with labels, plus an option to shade a band from each event
   to the next one (phases).
 - 2026-12-21: Implement all stages 0 to 4, stop between stages only on surprises.
-- 2026-12-21 (implementation, supersedes the registry and planner points of
-  the design below): `eventField` is not in `ENCODING_FIELDS`. That registry
-  feeds query fields, query hashes, result remapping and local-cache slices,
-  none of which may see the field; validation lists it explicitly instead.
-  The layer is planned from the main view's axes in `useChartPipeline`, not
-  stored in `ViewSpec`, because it never changes the main query.
+- 2026-12-21 (implementation, changed from the first design, which had a
+  registry scope `'layer'` and the layer in `ViewSpec`): `eventField` is not in
+  `ENCODING_FIELDS`. That registry feeds query fields, query hashes, result
+  remapping and local-cache slices, none of which may see the field. It is in
+  `LAYER_FIELD_KEYS` instead; validation iterates `SINGLE_FIELD_KEYS`
+  (encoding plus layer fields). The layer is planned from the main
+  view's axes in `useChartPipeline`, not stored in `ViewSpec`, because it never
+  changes the main query.
 - 2026-12-21: The events query selects the facet fields too, so events can be
   matched to facet cells in the browser.
 - 2026-12-21: Side queries (map regions and events) use the Arrow endpoint like
   the main query, so timestamps decode to the same Dates (JSON gave strings).
 - 2026-12-21: The overflow note says "Showing the first 2,000 events": the
   total is not known without a count query.
+- 2026-12-21: Events get a hover tooltip (value and position), because labels
+  of close events overlap. No filter action on the pinned tooltip: a filter on
+  the event field would drop the measurement rows.
 
 ## Design
 
-- **Registry:** `eventField` joins `ENCODING_FIELDS` with a new scope `'layer'`:
-  drawn from its own query, never part of the main query. Query field
-  collection skips that scope; validation and hashes still see the field.
-- **Planner:** `viewPlanner/eventLayer.ts` `planEventLayer()` returns
-  `{ eventField, positionField }` when the chart renders as line or scatter and
-  a continuous dimension sits in the pane (X first, else Y). The position field
-  is the axis field as used, so a day-level time axis gives day-level events.
-- **Query:** grouped by position and event (no duplicates),
-  `event IS NOT NULL`, `limit = cap + 1` to detect overflow (cap 2,000).
+As implemented.
+
+- **State:** `eventField` and `eventLayerParams` in the VisualizationContext
+  state, persisted and undoable. `eventField` is not in `ENCODING_FIELDS` (see
+  Decisions) but in `LAYER_FIELD_KEYS` (`utils/encodingFields.ts`);
+  `fieldValidationReducer` and `schemaValidation` iterate `SINGLE_FIELD_KEYS`.
+  The chart config hash names the field explicitly. `useChannels` passes the field on only while the
+  sheet renders as a line or scatter chart.
+- **Planner:** `viewPlanner/eventLayer.ts` `planEventLayer()`, called in
+  `useChartPipeline` with the main view's planned axes. It returns
+  `{ eventField, positionField, axis, facetFields }` when a continuous
+  dimension sits on an axis (X first, else Y). The position field is the axis
+  field as used, so a day-level time axis gives day-level events. The facet
+  fields are the discrete axis fields.
+- **Query:** `buildEventLayerQuery` in `useEventLayer.ts`: grouped by position,
+  event and facet fields (no duplicates), `event IS NOT NULL`, ordered by
+  position, `limit = cap + 1` to detect overflow (cap 2,000). Filters:
+  `eventLayerFilterConfigurations()`.
 - **Side query:** a generic `useLayerQuery` hook (extracted from
-  `useMapRegionLayer`) runs, caches and aborts it.
-- **Drawing:** `observable-plot-generator/layers/eventLayerMarks.ts`: a rule and
-  a label per event (or a band per phase), clipped, excluded from tooltips and
-  series highlighting. Appended in `coreGridGenerator` to every cell whose
-  independent axis is the position field.
+  `useMapRegionLayer`) runs, caches and aborts it, over the Arrow endpoint.
+- **Drawing:** `observable-plot-generator/layers/eventLayerMarks.ts`.
+  `prepareEventLayer()` sorts and caps the events once per generation,
+  `eventLayerForFacetCell()` keeps a facet cell's events, `applyEventLayer()`
+  is called in `coreGridGenerator` after the overlays for every cell whose
+  axis field is the position field. Lines: a rule and a label per event on top
+  of the data, plus an invisible 9 px hover rule under it. Bands: a rect per
+  phase under the data. All clipped and kept out of series highlighting.
+  Loading, failed and overflow show as a corner note (`utils/cellNote.ts`).
+- **Tooltip:** a mark can carry tooltips of its own rows (`ownTooltipRender` /
+  `ownTooltipFieldsOf` in `tooltipUtils.ts`), read by `addTooltipListeners`.
 - **UI:** `EventFieldControl` in the global overrides panel: drop zone for a
   discrete field, settings for color, width, dashed, labels, lines vs. bands.
 
@@ -92,7 +112,7 @@ B first, built so that it becomes the first concrete case of C.
 
 | Stage | What | Status |
 |---|---|---|
-| 0 | `useLayerQuery` extracted from `useMapRegionLayer`, no behavior change | done |
+| 0 | `useLayerQuery` extracted from `useMapRegionLayer`; the map region layer now also queries over Arrow | done |
 | 1 | Data path: state, planner, events query + filter rule, hook, wiring | done |
 | 2 | Drawing lines and labels, facet matching with NULL broadcast, notes | done |
 | 3 | UI: events shelf, settings, persistence, render cache config | done |
@@ -114,8 +134,8 @@ and the shelf plumbing (`EVENT_ZONE`).
    event; cells with another axis field get none.
 4. Faceted: an event with a facet value shows only in matching cells, a NULL
    facet value shows in all cells.
-5. Loading or failed: the chart renders with a note. Over the cap: a
-   "Showing N of M" style note.
+5. Loading or failed: the chart renders with a note. Over the cap: the note
+   "Showing the first 2,000 events".
 6. Brush zoom re-runs the events query; pan/zoom does not, rules are clipped.
 7. Bands: k events give k bands, band i from event i to event i+1, the last one
    to the cell's largest position value; drawn beneath the data.
@@ -126,7 +146,7 @@ and the shelf plumbing (`EVENT_ZONE`).
 
 ## Out of scope (follow-ups)
 
-- Coloring events by value with a legend; tooltips on events.
+- Coloring events by value with a legend.
 - Choosing which events to show: a sheet filter on the event field also drops
   every measurement row, so this needs a filter owned by the layer (part of C).
 - Events on bar, Gantt, heatmap or map charts.
@@ -154,3 +174,12 @@ and the shelf plumbing (`EVENT_ZONE`).
   read by `addTooltipListeners`. Lines get an invisible 9 px hover rule under
   the data; bands are their own hover area. No filter action on the pinned
   tooltip (a filter on the event field would drop the measurement rows).
+- 2026-12-21: committed (`e015d8fd`). After a review: the corner note moved
+  from `chartTypes/mapFrame.ts` (`mapNoteMark`) to `utils/cellNote.ts`
+  (`cellNoteMark`), so the layer no longer imports from the map (not
+  committed); this document brought in line with the implementation.
+  Open from the review: a registry for the shelf plumbing, map check of the
+  Arrow transport.
+- 2026-12-21: `LAYER_FIELD_KEYS` and `SINGLE_FIELD_KEYS` added; the two
+  validation sites iterate the latter instead of naming `eventField` (not
+  committed).

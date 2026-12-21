@@ -87,6 +87,14 @@ describe('schemaValidation', () => {
     expect(Array.from(columns).sort()).toEqual(['region', 'revenue', 'status', 'vc1']);
   });
 
+  test('collectReferencedColumnNames gathers encoding and layer fields', () => {
+    const columns = collectReferencedColumnNames(
+      [sheet({ colorField: field('segment'), eventField: field('phase') })],
+      [],
+    );
+    expect(Array.from(columns).sort()).toEqual(['phase', 'segment']);
+  });
+
   test('validateSheetSchema reports missing columns and join tables', () => {
     const result = validateSheetSchema(
       [sheet({ xAxisFields: [field('missing')] })],

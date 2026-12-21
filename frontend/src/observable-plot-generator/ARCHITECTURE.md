@@ -44,6 +44,7 @@ observable-plot-generator/
 │   ├── chartTypeResolver.ts
 │   └── fields.ts
 └── utils/                       # Shared utilities
+    ├── cellNote.ts
     ├── colorSchemeUtils.ts
     ├── configBuilder.ts
     ├── dateFormatUtils.ts
@@ -245,6 +246,7 @@ data) in the cells whose axis field is the layer's position field.
 - **`numericDomains.ts`**: Numeric/date domain computation
 
 ### 8. Utilities (`utils/`)
+- **`cellNote.ts`**: Corner note of a cell (maps, layers)
 - **`configBuilder.ts`**: Builds config objects from context
 - **`colorSchemeUtils.ts`**: Color scale derivation
 - **`labelUtils.ts`**: Data label rendering

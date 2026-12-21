@@ -35,7 +35,8 @@ import type { ChartViewport } from '../viewport/chartViewport';
 import { deriveColorScaleInfo, ColorScaleInfo, resolveColorForRow } from '../utils/colorSchemeUtils';
 import type { TooltipField } from '../../types/tooltip';
 import { createTooltipFieldsGetter } from '../utils/tooltipUtils';
-import { addMapFrame, mapCreditMark, mapNoteMark } from './mapFrame';
+import { addMapFrame, mapCreditMark } from './mapFrame';
+import { cellNoteMark } from '../utils/cellNote';
 
 export const CHOROPLETH_LOADING_NOTE = 'Loading regions…';
 /** Own shapes that are not in memory (a reloaded page: unsaved shapes are lost). */
@@ -161,7 +162,7 @@ export function createRegionFillLayer(input: RegionFillInput, items: any[] = [])
     tiles = null,
     noteLine = 0,
   } = input;
-  const note = (text: string, title?: string) => mapNoteMark(text, title, noteLine);
+  const note = (text: string, title?: string) => cellNoteMark(text, title, noteLine);
 
   const regionColumn = getResultColumnName(regionField);
   const regionLabel = getFieldDisplayName(regionField);
