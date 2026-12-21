@@ -65,6 +65,7 @@ export const PERSISTED_STATE_KEYS = [
   'eventLayerParams',
   'chartCaption',
   'showChartCaption',
+  'measureGroup',
 ] as const;
 
 export type PersistedStateKey = (typeof PERSISTED_STATE_KEYS)[number];
@@ -88,7 +89,6 @@ export const SHEET_ONLY_STATE_KEYS = [
   'disabledFilterIds',
   'shownFilterIds',
   'optimizationSettings',
-  'measureGroup',
 ] as const;
 
 /**

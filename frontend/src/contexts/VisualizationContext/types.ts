@@ -166,6 +166,8 @@ export interface VisualizationState {
   // X/Y/Color/Size chart encodings; sourced from a dedicated "Columns" drop zone.
   tableColumnFields: Field[];
   queryVersion: number;
+  /** queryVersion of the last undo/redo restore: fields it put back were not dropped by the user. */
+  restoredQueryVersion: number | null;
   // MeasureNames/MeasureValues source tracking
   measureValuesSourceFields: Field[];
   // Measure group (per-sheet, Tableau-like single group); member Field.id is the

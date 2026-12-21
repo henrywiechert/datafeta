@@ -3,6 +3,7 @@ import { useMemo, useRef } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { Field } from '../types';
 import { useVisualizationContext } from '../contexts/VisualizationContext';
+import { useMeasureGroupDispatch } from './useMeasureGroupDispatch';
 import { useRecordUndoPoint } from './useRecordUndoPoint';
 import { regionFillSchemeFor, resolveColorChannel } from '../utils/colorChannel';
 import { isMeasureNamesField, isMeasureValuesField } from '../utils/syntheticFields';
@@ -23,7 +24,7 @@ export interface ShelfActions {
   setField: (shelf: SingleFieldShelfId, field: Field) => void;
   addLabelField: (field: Field) => void;
   addTooltipField: (field: Field) => void;
-  addMeasureGroupMember: (field: Field) => void;
+  addMeasureGroupMembers: (fields: Field[]) => void;
 }
 
 /**
@@ -32,13 +33,14 @@ export interface ShelfActions {
  *
  * Callers pass an already-resolved field instance (copy/flavour checks happen
  * at the drop site, e.g. via `resolveSingleEncodingDropField`), except for
- * `addMeasureGroupMember`, which filters and copies itself.
+ * `addMeasureGroupMembers`, which filters and copies itself.
  *
  * Callbacks are stable: state is read from a ref at call time.
  */
 export function useShelfActions(): ShelfActions {
   const { state, dispatch } = useVisualizationContext();
   const recordUndoPoint = useRecordUndoPoint();
+  const dispatchMeasureGroup = useMeasureGroupDispatch();
   const stateRef = useRef(state);
   stateRef.current = state;
 
@@ -101,17 +103,18 @@ export function useShelfActions(): ShelfActions {
         recordUndoPoint();
         dispatch({ type: 'ADD_TOOLTIP_FIELD', payload: field });
       },
-      addMeasureGroupMember: (field) => {
-        if (isMeasureNamesField(field) || isMeasureValuesField(field)) return;
-        if (field.type !== 'measure') return;
+      addMeasureGroupMembers: (fields) => {
+        const measures = fields.filter(
+          (field) => field.type === 'measure' && !isMeasureNamesField(field) && !isMeasureValuesField(field),
+        );
         // Fresh instance id: the member id is the stable key for per-member overrides.
         // Same column with a different aggregation is a distinct member (Tableau-style);
         // exact duplicates are rejected by the reducer.
-        dispatch({
+        dispatchMeasureGroup(measures.map((field) => ({
           type: 'ADD_MEASURE_GROUP_MEMBER',
           payload: { ...field, id: uuidv4(), axis: undefined },
-        });
+        })));
       },
     };
-  }, [dispatch, recordUndoPoint]);
+  }, [dispatch, recordUndoPoint, dispatchMeasureGroup]);
 }

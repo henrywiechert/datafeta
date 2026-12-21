@@ -98,6 +98,16 @@ describe('useQueryExecution: filling the measure group', () => {
     expect(result.current.members).toEqual([]);
   });
 
+  it('keeps a cleared group empty when undo puts MeasureValues back', () => {
+    const result = setup();
+    act(() => result.current.dispatch({
+      type: 'RESTORE_UNDOABLE_STATE',
+      payload: { xAxisFields: [measureValues], measureGroup: group([]) },
+    }));
+    expect(mockExecuteQuery).toHaveBeenLastCalledWith(null, true, []);
+    expect(result.current.members).toEqual([]);
+  });
+
   it('fills a cleared group when MeasureValues is dropped again, with MeasureNames still placed', () => {
     const result = setup({
       xAxisFields: [measureValues], yAxisFields: [measureNames], measureGroup: group([measures[0]]),

@@ -125,6 +125,9 @@ scheme switching). Callers pass an already-resolved field; callbacks are stable.
 `FieldAssignShelf`, the tap-to-assign menu, `useAssignToShelf` and
 `useDragDrop().handleRemoveFromShelf`. A new single-field shelf is registered there.
 
+Every user edit of the measure group (add, update, remove, rename, clear) goes through
+`useMeasureGroupDispatch`, which applies it as one undo step.
+
 ---
 
 ### `useAssignToShelf`

@@ -258,14 +258,16 @@ export const useQueryExecution = ({
   });
 
   // An empty measure group is filled only when a synthetic field was just
-  // placed: one that is empty while the field stays placed was emptied by the user.
+  // placed: one that is empty while the field stays placed was emptied by the user,
+  // and undo/redo restores the group itself.
   const placementRef = useRef(syntheticPlacement([...xAxisFields, ...yAxisFields]));
   const fillMeasureGroupRef = useRef(false);
 
   // Effect to handle query execution when version changes
   useEffect(() => {
     const placement = syntheticPlacement([...xAxisFields, ...yAxisFields]);
-    if (placement > placementRef.current) fillMeasureGroupRef.current = true;
+    const restored = queryVersion === vizState.restoredQueryVersion;
+    if (placement > placementRef.current && !restored) fillMeasureGroupRef.current = true;
     if (placement === 0) fillMeasureGroupRef.current = false;
     placementRef.current = placement;
 

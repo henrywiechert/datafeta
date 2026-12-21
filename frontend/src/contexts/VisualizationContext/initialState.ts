@@ -90,6 +90,7 @@ export const initialState: VisualizationState = {
   // Table view columns default (empty until seeded/added)
   tableColumnFields: [],
   queryVersion: 0,
+  restoredQueryVersion: null,
   // MeasureNames/MeasureValues source tracking defaults
   measureValuesSourceFields: [],
   // Measure group (per-sheet scope)

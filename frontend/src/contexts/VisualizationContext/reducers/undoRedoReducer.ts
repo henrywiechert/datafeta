@@ -20,6 +20,7 @@ export function undoRedoReducer(state: VisualizationState, action: Visualization
         }
       }
       restored.queryVersion = state.queryVersion + 1;
+      restored.restoredQueryVersion = restored.queryVersion;
       return restored;
     }
     default:

@@ -6,14 +6,16 @@ import EditIcon from '@mui/icons-material/Edit';
 import { PropertySection } from '../Properties';
 import { useVisualizationContext } from '../../../contexts/VisualizationContext';
 import { Field } from '../../../types';
+import { useMeasureGroupDispatch } from '../../../hooks/useMeasureGroupDispatch';
 import { useShelfActions } from '../../../hooks/useShelfActions';
 import { readDragPayload } from '../../../utils/dragDataStore';
 import FieldChip from '../FieldChip';
 import filterDropZoneStyles from '../Filters/FilterDropZone.module.css';
 
 const MeasureGroupsPanel: React.FC = () => {
-  const { state, dispatch } = useVisualizationContext();
-  const { addMeasureGroupMember } = useShelfActions();
+  const { state } = useVisualizationContext();
+  const dispatchMeasureGroup = useMeasureGroupDispatch();
+  const { addMeasureGroupMembers } = useShelfActions();
   const [isOver, setIsOver] = useState(false);
   const [isEditingName, setIsEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
@@ -23,9 +25,7 @@ const MeasureGroupsPanel: React.FC = () => {
 
   const handleFieldUpdate = (updated: Field | Field[]) => {
     const updatedFields = Array.isArray(updated) ? updated : [updated];
-    updatedFields.forEach((field) => {
-      dispatch({ type: 'UPDATE_MEASURE_GROUP_MEMBER', payload: field });
-    });
+    dispatchMeasureGroup(updatedFields.map((field) => ({ type: 'UPDATE_MEASURE_GROUP_MEMBER', payload: field })));
   };
 
   const handleDrop = (e: React.DragEvent) => {
@@ -38,7 +38,7 @@ const MeasureGroupsPanel: React.FC = () => {
         return;
       }
 
-      fields.forEach(addMeasureGroupMember);
+      addMeasureGroupMembers(fields);
     } catch (error) {
       console.error('Error parsing drag data:', error);
     }
@@ -48,7 +48,7 @@ const MeasureGroupsPanel: React.FC = () => {
     if (members.length === 0) {
       return;
     }
-    dispatch({ type: 'CLEAR_MEASURE_GROUP' });
+    dispatchMeasureGroup([{ type: 'CLEAR_MEASURE_GROUP' }]);
   };
 
   const startEditingName = () => {
@@ -58,7 +58,7 @@ const MeasureGroupsPanel: React.FC = () => {
 
   const commitName = () => {
     setIsEditingName(false);
-    dispatch({ type: 'RENAME_MEASURE_GROUP', payload: nameDraft });
+    dispatchMeasureGroup([{ type: 'RENAME_MEASURE_GROUP', payload: nameDraft }]);
   };
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -136,7 +136,7 @@ const MeasureGroupsPanel: React.FC = () => {
                 onUpdate={handleFieldUpdate}
                 allFields={members}
                 onRemoveFromZone={(fieldIds) => {
-                  dispatch({ type: 'REMOVE_MEASURE_GROUP_MEMBERS', payload: fieldIds });
+                  dispatchMeasureGroup([{ type: 'REMOVE_MEASURE_GROUP_MEMBERS', payload: fieldIds }]);
                 }}
               />
             ))}

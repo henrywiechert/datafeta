@@ -20,6 +20,7 @@ import ChartPanel from '../components/Visualization/ChartPanel';
 import FilterPanel from '../components/Visualization/Filters/FilterPanel';
 import FieldOverridesPanel from '../components/Visualization/Overrides/FieldOverridesPanel';
 import OverlaysSection from '../components/Visualization/Overrides/OverlaysSection';
+import { useMeasureGroupDispatch } from '../hooks/useMeasureGroupDispatch';
 import MeasureGroupsPanel from '../components/Visualization/MeasureGroups';
 import LoadingModal from '../components/LoadingModal';
 import CollapseRail from '../components/Layout/CollapseRail';
@@ -533,11 +534,12 @@ const VisualizationPageContent = ({ fileMenu }: VisualizationPageProps) => {
         showSchemaCheck,
     ]);
 
+    const dispatchMeasureGroup = useMeasureGroupDispatch();
     const handleRemoveFromMeasureGroup = React.useCallback((fieldIds: string[]) => {
         if (fieldIds.length === 0) return;
         // Reducer bumps queryVersion when members actually change
-        dispatch({ type: 'REMOVE_MEASURE_GROUP_MEMBERS', payload: fieldIds });
-    }, [dispatch]);
+        dispatchMeasureGroup([{ type: 'REMOVE_MEASURE_GROUP_MEMBERS', payload: fieldIds }]);
+    }, [dispatchMeasureGroup]);
 
     // Dragging chips out of a zone onto the Fields panel removes them there.
     // The Record covers every removable drag source, so a new zone is a type

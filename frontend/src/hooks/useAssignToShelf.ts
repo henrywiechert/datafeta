@@ -64,7 +64,7 @@ export function useAssignToShelf({
         shelfActions.addTooltipField(copy());
         break;
       case 'measureGroup':
-        shelfActions.addMeasureGroupMember(field);
+        shelfActions.addMeasureGroupMembers([field]);
         break;
       default:
         break;

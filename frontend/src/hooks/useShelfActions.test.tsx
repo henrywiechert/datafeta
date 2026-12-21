@@ -116,8 +116,7 @@ describe('useShelfActions', () => {
     const measure = makeField('sales', { type: 'measure', flavour: 'continuous', dataType: 'float' });
 
     act(() => {
-      result.current.actions.addMeasureGroupMember(makeField('region'));
-      result.current.actions.addMeasureGroupMember(measure);
+      result.current.actions.addMeasureGroupMembers([makeField('region'), measure]);
     });
 
     const members = result.current.state.measureGroup.members;
