@@ -42,9 +42,8 @@ export function coordinateFacetedGrid(config: FacetCoordinatorConfig): PlotResul
   const facetSpace = buildFacetSpace(queryResult.rows, rowFacetFields, colFacetFields);
   const dataIndex = new FacetDataIndex(queryResult.rows, rowFacetFields, colFacetFields);
   const domainContext = buildFacetDomainContext(config, facetSpace, dataIndex);
-  const sampleLayout = generateSampleCellLayout(context, facetSpace, dataIndex, domainContext, cellGenerator);
-  const { baseCols, baseRows, result: sampleResult } = sampleLayout;
-  const allPlots = generateFacetCells({
+  const { baseCols, baseRows } = generateSampleCellLayout(context, facetSpace, dataIndex, domainContext, cellGenerator);
+  const { plots: allPlots, colFacetTracks, rowFacetTracks } = generateFacetCells({
     context,
     plan,
     facetSpace,
@@ -62,16 +61,7 @@ export function coordinateFacetedGrid(config: FacetCoordinatorConfig): PlotResul
   harmonizeLineChartDomains(allPlots, context.independentDomains);
 
   // Compute final grid layout
-  const gridLayout = computeGridLayout(
-    baseCols,
-    baseRows,
-    facetSpace.safeRowCombos.length,
-    facetSpace.safeColCombos.length,
-    sampleResult.columnSizes,
-    sampleResult.rowSizes,
-    sampleResult.minColumnSizes,
-    sampleResult.minRowSizes
-  );
+  const gridLayout = computeGridLayout(baseCols, baseRows, colFacetTracks, rowFacetTracks);
 
   // Compute facet labels
   const facetLabels = computeFacetLabels(

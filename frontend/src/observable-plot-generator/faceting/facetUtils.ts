@@ -158,6 +158,15 @@ export function buildObservedFacetCombos(rows: any[], fields: Field[], valuesLev
 }
 
 /**
+ * Keeps the values of `domain`, in order, that occur in `field` within `rows`.
+ */
+export function observedDomainValues(domain: any[], rows: any[], field: Field): any[] {
+  const col = getFieldColumnName(field);
+  const observed = new Set(rows.map((row) => facetValueKey(row[col])));
+  return domain.filter((value) => observed.has(facetValueKey(value)));
+}
+
+/**
  * Counts unique values for a field without sorting or materializing the values.
  */
 export function countUniqueValuesForField(rows: any[], field: Field): number {

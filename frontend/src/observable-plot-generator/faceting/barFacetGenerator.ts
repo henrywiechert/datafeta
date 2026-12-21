@@ -25,8 +25,8 @@ import { boxPlot } from '../chartTypes/boxPlot';
  * @param yFields - Fields on the Y axis
  * @param barOrientation - Whether bars extend horizontally (barX) or vertically (barY)
  * @param categoryAxis - Which axis contains the category ('x' or 'y')
- * @param categoryField - The field used for categories (can be null for single-bar charts)
- * @param sharedCategoryDomain - Domain of category values shared across all facets
+ * @param categoryField - The field used for categories (can be null for single-bar charts);
+ *   its band domain is read per cell from `sharedDomains.categorical`
  * @param colorField - Optional color encoding field
  * @param bandPadding - Band padding for bar spacing
  * @param labelCfg - Label configuration for data labels
@@ -40,7 +40,6 @@ export function createBarCellGenerator(
   barOrientation: 'barX' | 'barY',
   categoryAxis: 'x' | 'y',
   categoryField: Field | null,
-  sharedCategoryDomain: any[],
   colorField?: Field | null,
   bandPadding?: number,
   labelCfg?: LabelConfig,
@@ -66,10 +65,11 @@ export function createBarCellGenerator(
     
     // Normalize categories: convert Date objects to formatted strings for band scale compatibility
     // Observable Plot band scales don't handle Date objects correctly, causing mismatched bars
-    const rawCategories = sharedCategoryDomain && sharedCategoryDomain.length > 0 
-      ? sharedCategoryDomain 
-      : [' '];
     const categoryColumnName = categoryField ? getFieldColumnName(categoryField) : undefined;
+    const cellCategoryDomain = categoryColumnName ? sharedDomains.categorical?.[categoryColumnName] : undefined;
+    const rawCategories = cellCategoryDomain && cellCategoryDomain.length > 0
+      ? cellCategoryDomain
+      : [' '];
     const bandNorm = normalizeCategoryForChart({ domain: rawCategories, rows: cellData, categoryColumn: categoryColumnName });
     if (bandNorm.hasDateLike) {
       warnIfNonUtc(rawCategories, 'Category domain contains offsetful datetimes');

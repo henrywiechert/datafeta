@@ -20,6 +20,10 @@ fields on both axes) you can drop the facet field anywhere on the shelf. On a ba
 of the discrete fields decides the nesting. Drop the facet field at the *start* of the shelf so
 that it becomes the outer level.
 
+Each facet column of a bar chart (each facet row for horizontal bars) shows only the categories
+that have data in it, so facets with fewer categories take less space. The same applies to tick
+strips and box plots. The value axis stays shared.
+
 <video src="../../assets/snippets/faceted-bar-chart.webm" poster="../../assets/snippets/faceted-bar-chart.png" controls loop muted playsinline width="100%"></video>
 
 The same works for scatter plots. Here `Datacenter` on X splits the scatter plot of every row

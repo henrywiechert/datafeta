@@ -251,6 +251,28 @@ describe('coordinateFacetedGrid', () => {
     ]);
   });
 
+  it('takes track sizes per facet column and row from that facet\'s cells', () => {
+    const cellGenerator: CellGenerator = (_cellData, _context, _domains, facetPosition) => ({
+      columns: 1,
+      rows: 1,
+      columnSizes: [100 + facetPosition.col * 10],
+      rowSizes: [200 + facetPosition.row * 10],
+      minColumnSizes: [50 + facetPosition.col],
+      plots: [{ id: 'cell', title: 'Cell', position: { row: 0, col: 0 }, options: {} }],
+    });
+
+    const result = coordinateFacetedGrid({
+      context: buildContext(),
+      plan: buildPlan(),
+      cellGenerator,
+    });
+
+    expect(result.layout.columnSizes).toEqual([100, 110]);
+    expect(result.layout.rowSizes).toEqual([200, 210]);
+    expect(result.layout.minColumnSizes).toEqual([50, 51]);
+    expect(result.layout.minRowSizes).toBeUndefined();
+  });
+
   it('keeps independent X domains by column and independent Y domains by row', () => {
     const result = coordinateFacetedGrid({
       context: buildContext({ independentDomains: { x: true, y: true } }),
@@ -324,6 +346,66 @@ describe('coordinateFacetedGrid', () => {
       JSON.stringify((plot.options as any).categoryDomain) === JSON.stringify(sharedCategoryDomain)
     )).toBe(true);
     expect(seenDomains.every((domain) => domain.colorScale === seenDomains[0].colorScale)).toBe(true);
+  });
+
+  it('narrows the category domain per facet column for a compact X category axis', () => {
+    const result = coordinateFacetedGrid({
+      context: buildContext(),
+      plan: buildPlan(),
+      cellGenerator: createRecordingCellGenerator(),
+      categoryField,
+      sharedCategoryDomain: ['C', 'B', 'A'],
+      compactCategoryAxis: 'x',
+    });
+
+    // Columns: Business (B, C), Consumer (A); global order C, B, A is kept.
+    const domainByCell = result.plots.map((plot) => [plot.position.col, (plot.options as any).categoryDomain]);
+    expect(domainByCell).toEqual([
+      [0, ['C', 'B']],
+      [1, ['A']],
+      [0, ['C', 'B']],
+      [1, ['A']],
+    ]);
+  });
+
+  it('narrows the category domain per facet row for a compact Y category axis', () => {
+    const result = coordinateFacetedGrid({
+      context: buildContext({ independentDomains: { x: true, y: true } }),
+      plan: buildPlan(),
+      cellGenerator: createRecordingCellGenerator(),
+      categoryField,
+      sharedCategoryDomain: ['A', 'B', 'C'],
+      compactCategoryAxis: 'y',
+    });
+
+    // Rows: North (A, B), South (A, C).
+    const domainByCell = result.plots.map((plot) => [plot.position.row, (plot.options as any).categoryDomain]);
+    expect(domainByCell).toEqual([
+      [0, ['A', 'B']],
+      [0, ['A', 'B']],
+      [1, ['A', 'C']],
+      [1, ['A', 'C']],
+    ]);
+  });
+
+  it('matches date categories by timestamp when narrowing', () => {
+    const day = (d: number) => new Date(Date.UTC(2026, 0, d));
+    const dateRows = [
+      { region: 'North', segment: 'Consumer', category: day(1), 'SUM(value)': 1 },
+      { region: 'North', segment: 'Business', category: day(2), 'SUM(value)': 2 },
+    ];
+
+    const result = coordinateFacetedGrid({
+      context: buildContext({ queryResult: { columns: [], rows: dateRows, row_count: dateRows.length } }),
+      plan: buildPlan([], [colFacetField]),
+      cellGenerator: createRecordingCellGenerator(),
+      categoryField,
+      sharedCategoryDomain: [day(1), day(2)],
+      compactCategoryAxis: 'x',
+    });
+
+    // Columns: Business (day 2), Consumer (day 1).
+    expect(result.plots.map((plot) => (plot.options as any).categoryDomain)).toEqual([[day(2)], [day(1)]]);
   });
 
   it('propagates facet background information per generated plot', () => {

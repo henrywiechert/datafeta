@@ -5,7 +5,8 @@ import type { FacetDataIndex } from './facetDataIndex';
 import type { FacetDomainContext } from './facetDomainContext';
 import type { FacetPlan } from './facetPlanner';
 import type { FacetSpace } from './facetSpace';
-import type { CellGenerator, CellResult, FacetCellContext, PositionedPlot } from './facetTypes';
+import type { FacetTrackSizes } from './facetGrid';
+import type { CellGenerator, FacetCellContext, PositionedPlot } from './facetTypes';
 
 interface FacetBackgroundHelper {
   getBackgroundForData: (facetData: any[]) => {
@@ -15,9 +16,16 @@ interface FacetBackgroundHelper {
 }
 
 export interface SampleLayout {
-  result: CellResult;
   baseCols: number;
   baseRows: number;
+}
+
+export interface FacetCellsResult {
+  plots: PositionedPlot[];
+  /** Track sizes per facet column, from that column's first-row cell. */
+  colFacetTracks: FacetTrackSizes[];
+  /** Track sizes per facet row, from that row's first-column cell. */
+  rowFacetTracks: FacetTrackSizes[];
 }
 
 export interface FacetCellGenerationConfig {
@@ -47,13 +55,12 @@ export function generateSampleCellLayout(
   const result = cellGenerator(sampleRows, context, sampleDomains, { row: 0, col: 0 });
 
   return {
-    result,
     baseCols: result.columns,
     baseRows: result.rows,
   };
 }
 
-export function generateFacetCells(config: FacetCellGenerationConfig): PositionedPlot[] {
+export function generateFacetCells(config: FacetCellGenerationConfig): FacetCellsResult {
   const {
     context,
     plan,
@@ -67,6 +74,8 @@ export function generateFacetCells(config: FacetCellGenerationConfig): Positione
   } = config;
   const { rowFacetFields, colFacetFields } = plan;
   const allPlots: PositionedPlot[] = [];
+  const colFacetTracks: FacetTrackSizes[] = [];
+  const rowFacetTracks: FacetTrackSizes[] = [];
 
   for (let r = 0; r < facetSpace.safeRowCombos.length; r++) {
     for (let c = 0; c < facetSpace.safeColCombos.length; c++) {
@@ -84,6 +93,12 @@ export function generateFacetCells(config: FacetCellGenerationConfig): Positione
         colValues,
       };
       const cellResult = cellGenerator(cellData, context, cellDomains, { row: r, col: c }, facetCellContext);
+      if (r === 0) {
+        colFacetTracks.push({ sizes: cellResult.columnSizes, minSizes: cellResult.minColumnSizes });
+      }
+      if (c === 0) {
+        rowFacetTracks.push({ sizes: cellResult.rowSizes, minSizes: cellResult.minRowSizes });
+      }
       const facetBackground = backgroundHelper
         ? backgroundHelper.getBackgroundForData(cellData)
         : undefined;
@@ -105,5 +120,5 @@ export function generateFacetCells(config: FacetCellGenerationConfig): Positione
     }
   }
 
-  return allPlots;
+  return { plots: allPlots, colFacetTracks, rowFacetTracks };
 }

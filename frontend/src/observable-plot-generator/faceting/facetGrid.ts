@@ -38,27 +38,32 @@ export interface FacetLabels {
 }
 
 /**
+ * Track sizes reported by the cells of one facet column (or row). Facets can
+ * differ, e.g. a bar facet column sized by the categories it shows.
+ */
+export interface FacetTrackSizes {
+  sizes?: Array<number | 'fr'>;
+  minSizes?: number[];
+}
+
+/**
  * Compute grid layout dimensions and sizes.
  * Extracts layout calculation logic from facetGenerator.
  */
 export function computeGridLayout(
   baseCols: number,
   baseRows: number,
-  numRowFacets: number,
-  numColFacets: number,
-  baseColumnSizes?: Array<number | 'fr'>,
-  baseRowSizes?: Array<number | 'fr'>,
-  baseMinColumnSizes?: number[],
-  baseMinRowSizes?: number[]
+  colFacetTracks: FacetTrackSizes[],
+  rowFacetTracks: FacetTrackSizes[],
 ): GridLayout {
-  const columns = baseCols * numColFacets;
-  const rows = baseRows * numRowFacets;
-  
-  // Replicate base sizes across facets
-  const columnSizes = tileTrackSizes(baseColumnSizes, columns, 'fr' as const);
-  const rowSizes = tileTrackSizes(baseRowSizes, rows, 'fr' as const);
-  const minColumnSizes = tileOptionalSizes(baseMinColumnSizes, columns);
-  const minRowSizes = tileOptionalSizes(baseMinRowSizes, rows);
+  const columns = baseCols * colFacetTracks.length;
+  const rows = baseRows * rowFacetTracks.length;
+
+  // Each facet contributes its own base tracks
+  const columnSizes = colFacetTracks.flatMap((track) => tileTrackSizes(track.sizes, baseCols, 'fr' as const));
+  const rowSizes = rowFacetTracks.flatMap((track) => tileTrackSizes(track.sizes, baseRows, 'fr' as const));
+  const minColumnSizes = concatOptionalSizes(colFacetTracks, baseCols);
+  const minRowSizes = concatOptionalSizes(rowFacetTracks, baseRows);
   
   return {
     type: 'grid',
@@ -81,6 +86,11 @@ function tileOptionalSizes(baseSizes: number[] | undefined, count: number): numb
   return baseSizes && baseSizes.length > 0
     ? Array.from({ length: count }, (_, idx) => baseSizes[idx % baseSizes.length])
     : undefined;
+}
+
+function concatOptionalSizes(tracks: FacetTrackSizes[], perFacet: number): number[] | undefined {
+  const tiled = tracks.map((track) => tileOptionalSizes(track.minSizes, perFacet));
+  return tiled.every((sizes): sizes is number[] => sizes !== undefined) ? tiled.flat() : undefined;
 }
 
 /**
