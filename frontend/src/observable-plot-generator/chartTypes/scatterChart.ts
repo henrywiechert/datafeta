@@ -19,6 +19,7 @@ import {
 import { formatDateAxisTick } from '../utils/dateFormatUtils';
 import { cullRange, declareViewportAxis, domainExtent, toViewportNumber, viewportDate } from '../viewport/chartViewport';
 import type { ChartViewport, ViewportRange } from '../viewport/chartViewport';
+import { minMax } from '../utils/minMax';
 
 type ScatterResultBudget = {
   maxPoints: number;
@@ -391,8 +392,7 @@ export function scatterChart(
   let yDomain: [number, number] | [Date, Date] | string[] | undefined;
 
   const buildNumericDomain = (values: number[]): [number, number] => {
-    const min = Math.min(...values);
-    const max = Math.max(...values);
+    const [min, max] = minMax(values);
     const range = max - min;
     const pad = range * DOMAIN_PAD_RATIO;
     return [min - pad, max + pad];
@@ -400,9 +400,7 @@ export function scatterChart(
   const buildDateDomain = (values: Date[]): [Date, Date] => {
     // valueOf, not getTime: keeps the µs of PreciseDates so same-millisecond
     // points stay inside the domain and apart.
-    const timestamps = values.map(d => d.valueOf());
-    const minTs = Math.min(...timestamps);
-    const maxTs = Math.max(...timestamps);
+    const [minTs, maxTs] = minMax(values.map(d => d.valueOf()));
     const range = maxTs - minTs;
     const pad = range * DOMAIN_PAD_RATIO;
     return [viewportDate(minTs - pad), viewportDate(maxTs + pad)];

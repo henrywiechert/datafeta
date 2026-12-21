@@ -15,6 +15,7 @@ import { formatDateAxisTick } from '../utils/dateFormatUtils';
 import { normalizeCategoryForChart } from '../../datetime/chartDateTimeNormalizer';
 import { warnIfNonUtc } from '../../datetime/utcWarnings';
 import { boxPlot } from '../chartTypes/boxPlot';
+import { minMax } from '../utils/minMax';
 
 /**
  * Create a cell generator for multi-measure bar charts and tick strips.
@@ -478,15 +479,12 @@ function computeAxisDomainFromData(
   const sample = values[0];
   if (typeof sample === 'number') {
     const nums = values as number[];
-    const min = Math.min(...nums);
-    const max = Math.max(...nums);
-    return [min, max];
+    return minMax(nums);
   } else {
     const toDate = (v: any) => (v instanceof Date ? v : new Date(v));
     const dates = values.map(toDate);
-    const minD = new Date(Math.min(...dates.map((d: Date) => d.getTime())));
-    const maxD = new Date(Math.max(...dates.map((d: Date) => d.getTime())));
-    return [minD, maxD];
+    const [minTs, maxTs] = minMax(dates.map((d: Date) => d.getTime()));
+    return [new Date(minTs), new Date(maxTs)];
   }
 }
 

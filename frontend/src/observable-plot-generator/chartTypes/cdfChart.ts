@@ -6,6 +6,7 @@ import { getResultColumnName, getFieldDisplayName } from '../../utils/fieldUtils
 import { ColorScaleInfo, buildPlotColorScaleOptions, deriveColorScaleInfo, resolveContextColorChannel } from '../utils/colorSchemeUtils';
 import { createTooltipFieldsGetter } from '../utils/tooltipUtils';
 import { T } from '../../theme/tokens';
+import { minMax } from '../utils/minMax';
 
 /**
  * Column naming convention for CDF query results:
@@ -91,9 +92,7 @@ export function buildCdfOptions(params: CdfBuildParams): Plot.PlotOptions {
   // Compute explicit X domain from data so Observable Plot never falls
   // back to a default [0, 1] range.
   let xDomain: [number, number] | undefined;
-  const xVals = clean.map(d => d[valueColumn] as number);
-  const xMin = Math.min(...xVals);
-  const xMax = Math.max(...xVals);
+  const [xMin, xMax] = minMax(clean.map(d => d[valueColumn] as number));
   if (Number.isFinite(xMin) && Number.isFinite(xMax)) {
     xDomain = [xMin, xMax];
   }
