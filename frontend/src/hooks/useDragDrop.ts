@@ -378,6 +378,15 @@ export function useDragDrop(
     dispatch({ type: 'REMOVE_REGION_FILL_FIELD' });
   }, [dispatch, recordUndoPoint]);
 
+  /**
+   * Remove the field from the events zone
+   * @param _fieldIds - Unused; included for signature consistency with other zones
+   */
+  const handleRemoveFromEvent = useCallback((_fieldIds: string[]) => {
+    recordUndoPoint();
+    dispatch({ type: 'REMOVE_EVENT_FIELD' });
+  }, [dispatch, recordUndoPoint]);
+
   const handleRemoveFromLabel = useCallback((fieldId: string) => {
     // Record current state for undo
     recordUndoPoint();
@@ -503,6 +512,7 @@ export function useDragDrop(
     handleRemoveFromLineStyle,
     handleRemoveFromRegion,
     handleRemoveFromRegionFill,
+    handleRemoveFromEvent,
     handleRemoveFromLabel,
     handleRemoveFromTooltip,
     handleRemoveFromBackground,

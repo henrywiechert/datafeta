@@ -2,7 +2,7 @@
 import { useMemo } from 'react';
 import { useVisualizationContext } from './useVisualizationContext';
 import { Channels } from '../../types/channels';
-import { isEffectiveLineChart, isEffectiveMapChart } from '../../utils/effectiveChartType';
+import { isEffectiveEventLayerChart, isEffectiveLineChart, isEffectiveMapChart } from '../../utils/effectiveChartType';
 import { getResultColumnName } from '../../utils/fieldUtils';
 
 const NO_CATEGORY_COLORS: Record<string, string> = {};
@@ -19,12 +19,14 @@ const NO_CATEGORY_COLORS: Record<string, string> = {};
  * line chart. It stays in state (so switching back restores it) but is not
  * queried, drawn or shown in a legend for other chart types. The map's region
  * field likewise only reaches them while the sheet renders as a map, and its
- * fill field only with a region field.
+ * fill field only with a region field; the event field only while it renders
+ * as a line or scatter chart.
  */
 export function useChannels(): Channels {
   const { state } = useVisualizationContext();
   const lineChart = isEffectiveLineChart(state);
   const mapChart = isEffectiveMapChart(state);
+  const eventLayerChart = isEffectiveEventLayerChart(state);
   // Per-value colors only exist for a discrete color field.
   const colorFieldKey = state.colorField && state.colorField.flavour !== 'continuous'
     ? getResultColumnName(state.colorField)
@@ -65,6 +67,10 @@ export function useChannels(): Channels {
       reversed: state.regionFillReversed,
       manual: state.manualRegionFill,
     },
+    event: {
+      field: eventLayerChart ? state.eventField : null,
+      params: state.eventLayerParams,
+    },
     label: {
       fields: state.labelFields,
       enabled: state.labelsEnabled,
@@ -89,6 +95,7 @@ export function useChannels(): Channels {
     lineChart, state.lineStyleField, state.manualLineStyle,
     mapChart, state.regionField,
     state.regionFillField, state.regionFillScheme, state.regionFillBias, state.regionFillReversed, state.manualRegionFill,
+    eventLayerChart, state.eventField, state.eventLayerParams,
     state.labelFields, state.labelsEnabled, state.labelSamplingStrategy,
     state.labelSamplingThreshold, state.labelSampleEvery, state.labelFontSize,
     state.tooltipFields,

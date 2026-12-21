@@ -49,6 +49,7 @@ export function fieldValidationReducer(
   for (const key of ENCODING_FIELD_KEYS) {
     encodingFields[key] = validateOptionalField(state[key], validNames);
   }
+  const eventField = validateOptionalField(state.eventField, validNames);
   const members = validateFields(state.measureGroup.members, validMeasureNames);
 
   const unchanged =
@@ -59,7 +60,8 @@ export function fieldValidationReducer(
     sameFieldArray(state.tooltipFields, tooltipFields) &&
     sameFieldArray(state.tableColumnFields, tableColumnFields) &&
     sameFieldArray(state.measureGroup.members, members) &&
-    ENCODING_FIELD_KEYS.every((key) => sameField(state[key], encodingFields[key]));
+    ENCODING_FIELD_KEYS.every((key) => sameField(state[key], encodingFields[key])) &&
+    sameField(state.eventField, eventField);
 
   // Identity-stable no-op: this runs after every schema fetch, and a fresh
   // state object would re-render the whole sheet each time.
@@ -76,6 +78,7 @@ export function fieldValidationReducer(
     tooltipFields,
     tableColumnFields,
     ...encodingFields,
+    eventField,
     measureGroup: { ...state.measureGroup, members },
   };
 }

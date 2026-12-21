@@ -50,6 +50,7 @@ describe('fieldValidationReducer', () => {
       sizeField: measure('gone_size'),
       shapeField: dimension('gone_shape'),
       facetBackgroundField: dimension('gone_background'),
+      eventField: dimension('gone_event'),
     };
 
     const next = validate(state, ['region', 'amount']);
@@ -64,6 +65,7 @@ describe('fieldValidationReducer', () => {
     expect(next.sizeField?.isInvalid).toBe(true);
     expect(next.shapeField?.isInvalid).toBe(true);
     expect(next.facetBackgroundField?.isInvalid).toBe(true);
+    expect(next.eventField?.isInvalid).toBe(true);
   });
 
   it('leaves empty single-field slots as null', () => {

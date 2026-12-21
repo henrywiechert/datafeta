@@ -3,6 +3,7 @@ import { Field, FieldOverrideState, MeasureGroup, UserChartType, QueryOptimizati
 import { QueryResult } from '../../types/query';
 import { FilterConfig, FilterMetadata } from '../../types/filter';
 import { OverlayConfig, OverlayType, OverlayParams } from '../../observable-plot-generator/overlays/types';
+import type { EventLayerParams } from '../../observable-plot-generator/layers/types';
 import type { UndoableSnapshot } from './persistedKeys';
 
 // Define loading operation types
@@ -139,6 +140,9 @@ export interface VisualizationState {
   regionFillBias: number;
   regionFillReversed: boolean;
   manualRegionFill: string;
+  // Event layer (line and scatter charts, discrete only): the field's values drawn at their position, from their own query
+  eventField: Field | null;
+  eventLayerParams: EventLayerParams;
   // Label configuration state
   labelFields: Field[];
   labelsEnabled: boolean;
@@ -291,6 +295,10 @@ export type VisualizationAction =
   | { type: 'SET_REGION_FILL_FIELD'; payload: Field | null }
   | { type: 'REMOVE_REGION_FILL_FIELD' }
   | { type: 'UPDATE_REGION_FILL_STYLE'; payload: RegionFillStyle }
+  // Event layer (line and scatter charts, discrete only)
+  | { type: 'SET_EVENT_FIELD'; payload: Field | null }
+  | { type: 'REMOVE_EVENT_FIELD' }
+  | { type: 'UPDATE_EVENT_LAYER_PARAMS'; payload: Partial<EventLayerParams> }
   // Label actions
   | { type: 'SET_LABEL_FIELDS'; payload: Field[] }
   | { type: 'ADD_LABEL_FIELD'; payload: Field }

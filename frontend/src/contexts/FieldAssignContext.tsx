@@ -16,6 +16,7 @@ export type FieldAssignShelf =
   | 'lineStyle'
   | 'region'
   | 'regionFill'
+  | 'event'
   | 'label'
   | 'tooltip'
   | 'background'

@@ -78,6 +78,11 @@ export function useAssignToShelf({
         if (resolved) shelfActions.setRegionFillField(resolved);
         break;
       }
+      case 'event': {
+        const resolved = resolveSingle('EVENT_ZONE', 'discrete');
+        if (resolved) shelfActions.setEventField(resolved);
+        break;
+      }
       case 'background': {
         const resolved = resolveSingle('BACKGROUND_ZONE', 'discrete');
         if (resolved) shelfActions.setBackgroundField(resolved);

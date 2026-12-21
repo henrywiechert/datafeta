@@ -1,6 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { CategoryColors, Field, FilterConfig, FieldOverrideState, MeasureGroup, UserChartType, DistributionVariant, LineVariant, LineColorMode, LineSeriesLabelMode } from '../types';
 import { EncodingFieldKey, EncodingFields, listEncodingFieldEntries, pickEncodingFields } from './encodingFields';
+import type { EventLayerParams } from '../observable-plot-generator/layers/types';
 
 export interface QueryAffectingConfig extends EncodingFields {
   xAxisFields: Field[];
@@ -39,6 +40,9 @@ export interface ChartAffectingConfig extends QueryAffectingConfig {
   labelSamplingStrategy?: string;
   labelSamplingThreshold?: number;
   labelSampleEvery?: number;
+  /** Drawn from their own query: not part of the query-affecting subset. */
+  eventField?: Field | null;
+  eventLayerParams?: EventLayerParams;
 }
 
 export type QueryAffectingSingleFieldKey = EncodingFieldKey;
@@ -80,6 +84,8 @@ export function createChartAffectingConfig(config: ChartAffectingConfig): ChartA
     labelSamplingStrategy: config.labelSamplingStrategy,
     labelSamplingThreshold: config.labelSamplingThreshold,
     labelSampleEvery: config.labelSampleEvery,
+    eventField: config.eventField ?? null,
+    eventLayerParams: config.eventLayerParams,
   };
 }
 

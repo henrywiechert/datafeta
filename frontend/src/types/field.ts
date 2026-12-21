@@ -33,6 +33,7 @@ export type DragSource =
   | 'LINE_STYLE_ZONE'
   | 'REGION_ZONE'
   | 'REGION_FILL_ZONE'
+  | 'EVENT_ZONE'
   | 'LABEL_ZONE'
   | 'TOOLTIP_ZONE'
   | 'TABLE_ZONE'

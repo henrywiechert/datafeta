@@ -45,7 +45,7 @@ import { DEFAULT_MANUAL_COLOR, DEFAULT_OVERLAY_COLOR, DEFAULT_REFERENCE_LINE_COL
 
 // --- Color picker (tiny inline swatch + native input) -----------------------
 
-const InlineColorPicker: React.FC<{ value: string; onChange: (c: string) => void }> = ({ value, onChange }) => (
+export const InlineColorPicker: React.FC<{ value: string; onChange: (c: string) => void }> = ({ value, onChange }) => (
   <Box sx={{ display: 'inline-flex', alignItems: 'center' }}>
     <input
       type="color"
@@ -60,7 +60,7 @@ const InlineColorPicker: React.FC<{ value: string; onChange: (c: string) => void
  * Slider that follows the pointer locally and commits on release (or per key
  * step): every committed value redraws the chart, which lags on complex charts.
  */
-const CommitSlider: React.FC<
+export const CommitSlider: React.FC<
   Omit<SliderProps, 'value' | 'onChange' | 'onChangeCommitted'> & { value: number; onCommit: (v: number) => void }
 > = ({ value, onCommit, ...sliderProps }) => {
   const [draft, setDraft] = useState(value);

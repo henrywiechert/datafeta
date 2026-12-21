@@ -185,6 +185,8 @@ export function computeChartConfigHash(config: ChartAffectingConfig): string {
     String(config.labelSamplingStrategy || ''),
     String(config.labelSamplingThreshold ?? 0),
     String(config.labelSampleEvery ?? 0),
+    fieldToHashKey(config.eventField),
+    JSON.stringify(config.eventLayerParams ?? {}),
   ];
   
   const fullString = chartParts.join('|');

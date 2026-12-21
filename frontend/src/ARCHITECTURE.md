@@ -37,10 +37,23 @@ object, so a new single-field channel does not need to be threaded through each
 of them. Code that gives a channel a special role (color steering the point
 budget, size as Gantt duration) still reads that channel by name.
 
+The Events field (`eventField`) is deliberately not in that registry: its
+events are drawn from a side query of their own (`viewPlanner/eventLayer.ts`,
+`useEventLayer`), so it must not reach the main query, its hashes or its
+result remapping. Field validation lists it explicitly.
+
 Discrete palette channels (shape today) share three building blocks:
 `deriveDiscretePaletteScale` (top-N + Other bucketing), `DiscreteEncodingLegendPanel`
 and `DiscreteEncodingControl` (drop zone + manual picker). A new one supplies
 its palette and swatch renderer.
+
+## Side Layers
+
+Rows a chart draws next to its main query come from a side query run by
+`useLayerQuery` (cached per query, cleared on data refresh, Arrow transport
+like the main query): a map's region fills (`useMapRegionLayer`) and a line
+or scatter chart's events (`useEventLayer`). The generator receives their
+rows with a loading/ready/failed status (`observable-plot-generator/layers/types.ts`).
 
 ## Chart Grid: Cell-Kind Model
 

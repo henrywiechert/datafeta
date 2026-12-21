@@ -34,6 +34,9 @@ observable-plot-generator/
 │   ├── facetGrid.ts
 │   ├── facetValidation.ts
 │   └── facetUtils.ts
+├── layers/                      # Marks from side queries
+│   ├── types.ts                 # Layer rows status, event layer params
+│   └── eventLayerMarks.ts       # Events as rules or bands on the continuous axis
 ├── domains/                     # Domain computation
 │   ├── measureDomains.ts
 │   └── numericDomains.ts
@@ -227,6 +230,15 @@ Each module generates `Plot.PlotOptions` for a specific chart type:
 - `scatterChart.ts`: Scatter plots with size/color encoding
 - `tickStrip.ts`: Distribution tick marks
 - `cellCharts.ts`: Dispatches to appropriate renderer by chart type
+
+### 6b. Layers (`layers/`)
+Marks drawn from rows of a side query rather than the cell's data, on the
+cell's scales. The event layer (`eventLayerMarks.ts`): `prepareEventLayer()`
+normalizes, de-duplicates, sorts and caps the events once per generation;
+`eventLayerForFacetCell()` keeps a facet cell's events (an event without a
+facet value belongs to every cell); `applyEventLayer()` is called in
+`coreGridGenerator` after the overlays and draws rules (or bands under the
+data) in the cells whose axis field is the layer's position field.
 
 ### 7. Domain Computation (`domains/`)
 - **`measureDomains.ts`**: Computes shared measure domains with padding

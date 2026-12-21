@@ -19,6 +19,7 @@ const SHELF_OPTIONS: Array<{ shelf: FieldAssignShelf; label: string }> = [
   { shelf: 'lineStyle', label: 'Line style' },
   { shelf: 'region', label: 'Regions (map)' },
   { shelf: 'regionFill', label: 'Region fill (map)' },
+  { shelf: 'event', label: 'Events' },
   { shelf: 'label', label: 'Labels' },
   { shelf: 'tooltip', label: 'Tooltip' },
   { shelf: 'background', label: 'Background' },

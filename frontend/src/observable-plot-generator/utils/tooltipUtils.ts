@@ -1,4 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
+import type * as Plot from '@observablehq/plot';
 import { getAggregationSpec } from '../../aggregations';
 import { TooltipField, Field } from '../../types';
 import type { ChartGenerationContext } from '../types';
@@ -14,6 +15,37 @@ import { resolveDateTime } from '../../datetime/datetimeSemantics';
  * takes its colour) instead of the invisible circle.
  */
 export const RECT_HOVER_PROXY_CLASS = 'rect-hover-proxy';
+
+/**
+ * Set on the rendered group of a mark whose rows are not the chart's rows
+ * (e.g. the event layer): the tooltip fields of its row at an index. Plot binds
+ * each element to its row index, which only means something in the mark's own data.
+ */
+const OWN_TOOLTIP_PROPERTY = '__ownTooltipFields';
+
+/** A mark `render` option giving the mark's elements tooltips from `rows`, the mark's data. */
+export function ownTooltipRender(rows: any[], getFields: (row: any) => TooltipField[]): Plot.RenderFunction {
+  return (index, scales, values, dimensions, context, next) => {
+    const group = next!(index, scales, values, dimensions, context);
+    if (group) (group as any)[OWN_TOOLTIP_PROPERTY] = (i: number) => getFields(rows[i]);
+    return group;
+  };
+}
+
+/**
+ * The tooltip fields of `el` when its mark has tooltips of its own (see
+ * ownTooltipRender); null for every other element. Plot may wrap the
+ * elements (clipping), so the mark's group is searched up to the SVG root.
+ */
+export function ownTooltipFieldsOf(el: Element): (() => TooltipField[]) | null {
+  const i = (el as any).__data__;
+  if (typeof i !== 'number') return null;
+  for (let node = el.parentElement; node && node.tagName.toLowerCase() !== 'svg'; node = node.parentElement) {
+    const getFields = (node as any)[OWN_TOOLTIP_PROPERTY];
+    if (typeof getFields === 'function') return () => getFields(i);
+  }
+  return null;
+}
 
 /**
  * Build a tooltip-specific label for a field.

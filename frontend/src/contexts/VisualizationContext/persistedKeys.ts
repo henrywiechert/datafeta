@@ -60,6 +60,8 @@ export const PERSISTED_STATE_KEYS = [
   'regionFillBias',
   'regionFillReversed',
   'manualRegionFill',
+  'eventField',
+  'eventLayerParams',
   'chartCaption',
   'showChartCaption',
 ] as const;

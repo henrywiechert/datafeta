@@ -21,7 +21,7 @@ import {
   queryDataMarkElements,
   getMarkDatum,
 } from '../ChartGrid/utils/markElementUtils';
-import { RECT_HOVER_PROXY_CLASS } from '../../../observable-plot-generator/utils/tooltipUtils';
+import { ownTooltipFieldsOf, RECT_HOVER_PROXY_CLASS } from '../../../observable-plot-generator/utils/tooltipUtils';
 import { useTooltipPreferencesStore } from '../../../stores/tooltipPreferencesStore';
 
 // ---------------------------------------------------------------------------
@@ -346,9 +346,14 @@ export function addTooltipListeners(
   const hoverDisabled = () => useTooltipPreferencesStore.getState().hoverDisabled;
 
   // Line/area paths stand for a whole series, not a row, so they get no
-  // point tooltip; their per-point hover dots provide it instead.
+  // point tooltip; their per-point hover dots provide it instead. Marks with
+  // tooltips of their own (ownTooltipRender) count even though they are not
+  // data marks.
   const markFor = (target: EventTarget | null): Element | null =>
-    target instanceof Element && isDataMarkElement(target, plot) && !isSeriesMarkElement(target)
+    target instanceof Element && (
+      ownTooltipFieldsOf(target) !== null ||
+      (isDataMarkElement(target, plot) && !isSeriesMarkElement(target))
+    )
       ? target
       : null;
 
@@ -385,6 +390,14 @@ export function addTooltipListeners(
    * With `withTooltip` false only the mark highlight (and guide line) is drawn.
    */
   const showMarkTooltip = (mark: Element, mouseEvent: MouseEvent, withTooltip = true) => {
+    // Not a row of the chart: its fields come with the mark, nothing to highlight.
+    const ownFields = ownTooltipFieldsOf(mark);
+    if (ownFields) {
+      clearAnyHighlight();
+      if (withTooltip) showTooltip(mouseEvent.clientX, mouseEvent.clientY, ownFields());
+      return;
+    }
+
     // Observable Plot stores data on elements via __data__ property
     const element = mark as any;
     const index = element.__data__ == null ? indexOfMark(mark) : -1;

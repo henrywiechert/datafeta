@@ -13,6 +13,7 @@ import { resolveBarLayoutMarkStyle } from '../helpers/chartTypeResolver';
 import { isMeasureValuesField, combineMeasureValuesOverrides } from '../../utils/syntheticFields';
 import { createBarCellGenerator } from './barFacetGenerator';
 import { generateCartesianPlots } from '../grid/coreGridGenerator';
+import { eventLayerForFacetCell } from '../layers/eventLayerMarks';
 import { buildCdfOptions } from '../chartTypes/cdfChart';
 import { buildDensityOptions } from '../chartTypes/densityChart';
 import { getDensityFieldsOnX } from '../../utils/densityUtils';
@@ -233,6 +234,7 @@ export function generateFacetedGrid(context: ChartGenerationContext, plan: Facet
       facetFields,
       manualColorOverride: effectiveManualColor,
       manualSizeOverride: effectiveManualSize,
+      eventLayer: eventLayerForFacetCell(context.eventLayer, facetCellContext),
     });
     
     const plots = generateCartesianPlots(config);

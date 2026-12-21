@@ -25,6 +25,7 @@ import BackgroundFieldControl from './BackgroundFieldControl';
 import SizeFieldControl from './SizeFieldControl';
 import ShapeFieldControl from './ShapeFieldControl';
 import LineStyleFieldControl from './LineStyleFieldControl';
+import EventFieldControl from './EventFieldControl';
 import LabelFieldControl from './LabelFieldControl';
 import TooltipFieldControl from './TooltipFieldControl';
 import ChartTypeControl from './ChartTypeControl';
@@ -35,7 +36,7 @@ import LineColorModeControl from './LineColorModeControl';
 import SeriesLabelControl from './SeriesLabelControl';
 import { shouldShowLineColorModeControl, shouldShowSeriesLabelControl } from '../../../utils/lineColorEncoding';
 import { resolveColorChannel } from '../../../utils/colorChannel';
-import { isEffectiveLineChart } from '../../../utils/effectiveChartType';
+import { isEffectiveEventLayerChart, isEffectiveLineChart } from '../../../utils/effectiveChartType';
 import { getMeasureMemberLabel } from '../../../utils/syntheticFields';
 import { T } from '../../../theme/tokens';
 
@@ -151,6 +152,8 @@ const FieldOverridesPanel: React.FC = () => {
     manualShape,
     lineStyleField,
     manualLineStyle,
+    eventField,
+    eventLayerParams,
   } = state;
 
   const { variant: lineVariant, areaFillOpacity, colorMode: lineColorMode, seriesLabels: lineSeriesLabels } = chartTypeParams.line;
@@ -216,12 +219,14 @@ const FieldOverridesPanel: React.FC = () => {
     ) ?? undefined;
   }, [globalChartType, xAxisFields, yAxisFields, colorField]);
 
-  const isLineChart = isEffectiveLineChart({
+  const effectiveChartTypeInput = {
     globalChartType,
     xAxisFields: xAxisFields as Field[],
     yAxisFields: yAxisFields as Field[],
     colorField: colorField as Field | null,
-  });
+  };
+  const isLineChart = isEffectiveLineChart(effectiveChartTypeInput);
+  const isEventLayerChart = isEffectiveEventLayerChart(effectiveChartTypeInput);
   const showLineColorMode = shouldShowLineColorModeControl(
     colorField as Field | null,
     isLineChart,
@@ -599,6 +604,20 @@ const FieldOverridesPanel: React.FC = () => {
             }}
             onRemove={(_fieldIds) => {
               applyGlobalAction({ type: 'REMOVE_LINE_STYLE_FIELD' });
+            }}
+          />
+        )}
+
+        {isEventLayerChart && (
+          <EventFieldControl
+            field={eventField}
+            params={eventLayerParams}
+            onDrop={shelfActions.setEventField}
+            onRemove={(_fieldIds) => {
+              applyGlobalAction({ type: 'REMOVE_EVENT_FIELD' });
+            }}
+            onParamsChange={(params) => {
+              applyGlobalAction({ type: 'UPDATE_EVENT_LAYER_PARAMS', payload: params });
             }}
           />
         )}

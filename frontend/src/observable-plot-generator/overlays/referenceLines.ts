@@ -153,6 +153,36 @@ export function computeReferenceRows(
   return { stats, fixed };
 }
 
+/**
+ * A label for each rule at the frame edge: above horizontal rules at the
+ * right edge, beside vertical rules at the top. `value` and `text` are the
+ * rows' position and label columns.
+ */
+export function ruleLabelMark(
+  rows: any[],
+  options: { onY: boolean; value: string; text: string; fill: string; className: string },
+): Plot.Markish {
+  const { onY, value, text, fill, className } = options;
+  return Plot.text(rows, {
+    [onY ? 'y' : 'x']: value,
+    text,
+    fill,
+    frameAnchor: onY ? 'right' : 'top',
+    textAnchor: onY ? 'end' : 'start',
+    lineAnchor: onY ? 'bottom' : 'top',
+    dx: onY ? -4 : 4,
+    dy: onY ? -2 : 2,
+    fontSize: SERIES_LABEL_FONT_SIZE,
+    fontWeight: 500,
+    stroke: T.chartHalo,
+    strokeWidth: 3,
+    paintOrder: 'stroke',
+    pointerEvents: 'none',
+    clip: true,
+    className: `${className} ${onY ? SERIES_END_LABEL_DODGE_Y_CLASS : SERIES_END_LABEL_DODGE_X_CLASS}`,
+  } as any);
+}
+
 export function buildReferenceLines(
   data: any[],
   xCol: string,
@@ -194,26 +224,8 @@ export function buildReferenceLines(
   if (fixed.length > 0) marks.push(rule(fixed, color));
 
   if (showLabels) {
-    // Horizontal rules: label above the line at the right edge.
-    // Vertical rules: label beside the line at the top edge.
-    const label = (rows: ReferenceLineRow[], fill: string) => Plot.text(rows, {
-      [valueChannel]: VALUE_KEY,
-      text: LABEL_KEY,
-      fill,
-      frameAnchor: onY ? 'right' : 'top',
-      textAnchor: onY ? 'end' : 'start',
-      lineAnchor: onY ? 'bottom' : 'top',
-      dx: onY ? -4 : 4,
-      dy: onY ? -2 : 2,
-      fontSize: SERIES_LABEL_FONT_SIZE,
-      fontWeight: 500,
-      stroke: T.chartHalo,
-      strokeWidth: 3,
-      paintOrder: 'stroke',
-      pointerEvents: 'none',
-      clip: true,
-      className: `${className} ${onY ? SERIES_END_LABEL_DODGE_Y_CLASS : SERIES_END_LABEL_DODGE_X_CLASS}`,
-    } as any);
+    const label = (rows: ReferenceLineRow[], fill: string) =>
+      ruleLabelMark(rows, { onY, value: VALUE_KEY, text: LABEL_KEY, fill, className });
 
     // The renderer de-overlaps labels within one mark, so keep them together
     // where a single colour allows it.

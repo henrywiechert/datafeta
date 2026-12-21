@@ -128,6 +128,16 @@ export function encodingReducer(state: VisualizationState, action: Visualization
       return { ...state, regionFillField: null };
     case 'UPDATE_REGION_FILL_STYLE':
       return { ...state, ...action.payload };
+
+    // Event layer: its own query (keyed by its fields), so the main query is not re-run.
+    case 'SET_EVENT_FIELD':
+      if (state.eventField === action.payload) return state;
+      return { ...state, eventField: action.payload };
+    case 'REMOVE_EVENT_FIELD':
+      if (!state.eventField) return state;
+      return { ...state, eventField: null };
+    case 'UPDATE_EVENT_LAYER_PARAMS':
+      return { ...state, eventLayerParams: { ...state.eventLayerParams, ...action.payload } };
     
     // Label encoding
     case 'SET_LABEL_FIELDS': {

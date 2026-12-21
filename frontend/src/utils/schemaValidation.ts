@@ -289,6 +289,7 @@ export function collectReferencedColumnNames(
     for (const key of ENCODING_FIELD_KEYS) {
       addColumnName(columns, vs[key]);
     }
+    addColumnName(columns, vs.eventField);
   });
 
   return columns;

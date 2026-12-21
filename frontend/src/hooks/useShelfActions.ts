@@ -24,6 +24,7 @@ export interface ShelfActions {
   setLineStyleField: (field: Field) => void;
   setRegionField: (field: Field) => void;
   setRegionFillField: (field: Field) => void;
+  setEventField: (field: Field) => void;
   addLabelField: (field: Field) => void;
   addTooltipField: (field: Field) => void;
   setBackgroundField: (field: Field) => void;
@@ -88,6 +89,10 @@ export function useShelfActions(): ShelfActions {
       recordUndoPoint();
       dispatch({ type: 'SET_REGION_FILL_FIELD', payload: field });
       if (scheme !== regionFillScheme) dispatch({ type: 'UPDATE_REGION_FILL_STYLE', payload: { regionFillScheme: scheme } });
+    },
+    setEventField: (field) => {
+      recordUndoPoint();
+      dispatch({ type: 'SET_EVENT_FIELD', payload: field });
     },
     addLabelField: (field) => {
       const { labelFields, fieldOverrides } = stateRef.current;

@@ -145,6 +145,9 @@ export interface VisualizationStateSnapshot {
   regionFillBias?: number;
   regionFillReversed?: boolean;
   manualRegionFill?: string;
+  // Event layer (line and scatter charts, discrete only)
+  eventField?: Field | null;
+  eventLayerParams?: import('../observable-plot-generator/layers/types').EventLayerParams;
   // Data label styling
   labelFontSize?: number;
   // Statistical overlays
