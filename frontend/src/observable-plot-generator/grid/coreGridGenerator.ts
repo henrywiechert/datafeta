@@ -49,6 +49,7 @@ export function generateCartesianPlots(config: CartesianPlotsConfig): CartesianP
     bandThicknessScale,
     chartViewport,
     rebaseSeries = false,
+    valueAxisStart,
     overlays: overlayConfigs,
     eventLayer,
   } = config;
@@ -286,6 +287,7 @@ export function generateCartesianPlots(config: CartesianPlotsConfig): CartesianP
           areaFillOpacity: cellAreaFillOpacity,
           lineColorMode: cellLineColorMode,
           lineSeriesLabels,
+          valueAxisStart,
           colorScaleInfo: sharedColorScale,
           xTickFormat: config.xTickFormat,
           yTickFormat: config.yTickFormat,

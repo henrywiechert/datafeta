@@ -30,6 +30,19 @@ function baseChartConfig(): ChartAffectingConfig {
 }
 
 describe('sheetConfigHash', () => {
+  describe('value axis start', () => {
+    it('changes the chart hash but not the query hash', () => {
+      const fit: ChartAffectingConfig = { ...baseChartConfig(), valueAxisStart: 'fit' };
+      expect(computeChartConfigHash(fit)).not.toBe(computeChartConfigHash(baseChartConfig()));
+      expect(computeQueryConfigHash(fit)).toBe(computeQueryConfigHash(baseChartConfig()));
+    });
+
+    it('treats a missing setting as auto', () => {
+      const auto: ChartAffectingConfig = { ...baseChartConfig(), valueAxisStart: 'auto' };
+      expect(computeChartConfigHash(auto)).toBe(computeChartConfigHash(baseChartConfig()));
+    });
+  });
+
   describe('event layer', () => {
     const name = { id: 'name', columnName: 'name', type: 'dimension', flavour: 'discrete', dataType: 'string' } as const;
 

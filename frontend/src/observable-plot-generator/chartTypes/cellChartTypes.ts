@@ -5,7 +5,7 @@
  */
 
 import * as Plot from '@observablehq/plot';
-import { ColorChannel, DensityParams, DistributionVariant, Field, LineColorMode, LineSeriesLabelMode, LineVariant } from '../../types';
+import { ColorChannel, DensityParams, DistributionVariant, Field, LineColorMode, LineSeriesLabelMode, LineVariant, ValueAxisStart } from '../../types';
 import { LabelConfig, ChartViewport } from '../types';
 import { BarLayoutMarkStyle, ChartTypeOverrides } from '../helpers/chartTypeResolver';
 import type { ColorScaleInfo } from '../utils/colorSchemeUtils';
@@ -54,6 +54,8 @@ export interface ChartContext {
   lineColorMode?: LineColorMode;
   /** Direct labelling of each line's end with its color category value. */
   lineSeriesLabels?: LineSeriesLabelMode;
+  /** Where value axes start; 'auto' when unset. */
+  valueAxisStart?: ValueAxisStart;
   /** KDE parameters when rendering density charts. */
   densityParams?: DensityParams;
   xTickFormat?: (d: any) => string;

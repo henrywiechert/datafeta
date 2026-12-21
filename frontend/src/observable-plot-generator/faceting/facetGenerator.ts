@@ -182,6 +182,8 @@ export function generateFacetedGrid(context: ChartGenerationContext, plan: Facet
       // Color stacks every mark style; bar marks also stack rows sharing a category
       // without color (e.g. one row per tooltip dimension value).
       stacked: !!colorField || markStyle === 'bar',
+      // Areas are filled from zero, so they keep it.
+      fitMeasuresToData: context.valueAxisStart === 'fit' && markStyle !== 'area',
     });
   }
   

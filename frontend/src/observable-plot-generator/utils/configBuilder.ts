@@ -67,7 +67,8 @@ export function computeSharedDomainsFromContext(
     context.measureValuesSourceFields,
     context.fieldOverrides,
     undefined,
-    color.categories
+    color.categories,
+    context.valueAxisStart === 'fit'
   );
 
   // Merge with any overrides from context
@@ -226,6 +227,7 @@ export function buildCartesianPlotsConfig(
     bandThicknessScale: context.bandThicknessScale,
     chartViewport: context.chartViewport,
     rebaseSeries: context.rebaseSeries,
+    valueAxisStart: context.valueAxisStart,
     overlays: context.overlays,
     eventLayer,
     xTickFormat: buildCategoryTickFormatter('x', undefined, context.xAxisTickHeightPx),

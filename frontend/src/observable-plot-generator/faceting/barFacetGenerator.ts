@@ -127,6 +127,7 @@ export function createBarCellGenerator(
           sizeRange,
           manualSize,
           areaFillOpacity,
+          cellContext.valueAxisStart !== 'fit',
         );
         title = resolveMeasureAlias(f);
       } else {
@@ -253,6 +254,7 @@ function buildMeasureBarOptions(
   sizeRange?: [number, number],
   manualSize?: number,
   areaFillOpacity?: number,
+  zeroBaseline: boolean = true,
 ): Plot.PlotOptions {
   const measureName = resolveMeasureAlias(measureField);
   const valueDomain = (sharedDomains.measure as any)[measureName] || [0, 1];
@@ -281,7 +283,7 @@ function buildMeasureBarOptions(
     colorField: colorField ?? undefined,
     colorScale: sharedDomains.colorScale,
     bandPadding: dynamicPadding,
-    zeroBaseline: true,
+    zeroBaseline,
     valueDomainOverride: useStackedDomain ? undefined : (valueDomain as [number, number]),
     tooltipFields: tooltipFields,
     // When there's no color field, use the global/manual bar color for fill

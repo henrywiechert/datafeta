@@ -44,6 +44,7 @@ observable-plot-generator/
 │   ├── chartTypeResolver.ts
 │   └── fields.ts
 └── utils/                       # Shared utilities
+    ├── axisBreak.ts
     ├── cellNote.ts
     ├── colorSchemeUtils.ts
     ├── configBuilder.ts
@@ -242,10 +243,22 @@ facet value belongs to every cell); `applyEventLayer()` is called in
 data) in the cells whose axis field is the layer's position field.
 
 ### 7. Domain Computation (`domains/`)
+Where a value axis starts is a sheet setting, `context.valueAxisStart`
+(`auto` | `zero` | `fit`, see `ValueAxisStart`):
+- `fit`: `computeSharedMeasureDomains(..., fitToData)` fits one-signed measure
+  domains instead of starting them at zero, unless rows really stack. The bar
+  builders pass `zeroBaseline: false` to `buildBarOptions`, which then draws
+  the bars from the axis edge nearest to zero and adds `axisBreakMark`. Areas
+  keep zero. Three bar paths take part: `barUnified`, `barFacetGenerator` and
+  the bar cells of `cellCharts`; mixed-mark Measure Values cells do not.
+- `zero`: line cells pass `includeZero` to `buildLineOptions`, scatter cells
+  widen their measure domains to zero (`cellCharts`).
+
 - **`measureDomains.ts`**: Computes shared measure domains with padding
 - **`numericDomains.ts`**: Numeric/date domain computation
 
 ### 8. Utilities (`utils/`)
+- **`axisBreak.ts`**: Zigzag at the foot of a value axis that does not start at zero
 - **`cellNote.ts`**: Corner note of a cell (maps, layers)
 - **`configBuilder.ts`**: Builds config objects from context
 - **`colorSchemeUtils.ts`**: Color scale derivation

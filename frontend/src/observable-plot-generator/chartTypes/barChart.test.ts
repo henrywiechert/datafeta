@@ -480,4 +480,75 @@ describe('barChart refactored implementation', () => {
     expect(opts.y?.type).toBe('band');
     expect((opts.x?.domain as [number, number])[0]).toBe(0);
   });
+
+  describe('fitted value axis (zeroBaseline: false)', () => {
+    const data = [
+      { category: 'A', 'SUM(value)': 100 },
+      { category: 'B', 'SUM(value)': 200 },
+    ];
+    const fitted = (extra: object = {}) => buildBarOptions({
+      data,
+      measureName: 'SUM(value)',
+      orientation: 'vertical',
+      categoryColumn: 'category',
+      categoriesDomain: ['A', 'B'],
+      zeroBaseline: false,
+      ...extra,
+    });
+
+    test('bars start at the axis edge and the axis gets a break mark', () => {
+      const opts = fitted();
+      expect(opts.y?.domain).toEqual([95, 205]);
+      const bar = opts.marks?.[0] as any;
+      expect(bar.type).toBe('barY');
+      expect(bar.opts.y).toBeUndefined();
+      expect(bar.opts.y1()).toBe(95);
+      expect(bar.opts.y2).toBe('SUM(value)');
+      expect(typeof opts.marks?.[1]).toBe('function');
+    });
+
+    test('horizontal bars use the x ends', () => {
+      const bar = fitted({ orientation: 'horizontal' }).marks?.[0] as any;
+      expect(bar.type).toBe('barX');
+      expect(bar.opts.x1()).toBe(95);
+      expect(bar.opts.x2).toBe('SUM(value)');
+    });
+
+    test('bars of negative values hang from the upper edge', () => {
+      const opts = fitted({ data: [{ category: 'A', 'SUM(value)': -100 }, { category: 'B', 'SUM(value)': -200 }] });
+      expect(opts.y?.domain).toEqual([-205, -95]);
+      expect((opts.marks?.[0] as any).opts.y1()).toBe(-95);
+    });
+
+    test('a fitted shared domain is used as given', () => {
+      const opts = fitted({ valueDomainOverride: [50, 400] });
+      expect(opts.y?.domain).toEqual([50, 400]);
+      expect((opts.marks?.[0] as any).opts.y1()).toBe(50);
+    });
+
+    test('stacked bars keep zero, also inside a fitted shared domain', () => {
+      const stackedData = [...data, { category: 'A', 'SUM(value)': 50 }];
+      const opts = fitted({ data: stackedData, valueDomainOverride: [50, 400] });
+      expect(opts.y?.domain).toEqual([0, 400]);
+      expect((opts.marks?.[0] as any).opts.y).toBe('SUM(value)');
+      expect(opts.marks).toHaveLength(1);
+    });
+
+    test('values around zero need no cut', () => {
+      const opts = fitted({ data: [{ category: 'A', 'SUM(value)': -10 }, { category: 'B', 'SUM(value)': 20 }] });
+      expect((opts.marks?.[0] as any).opts.y).toBe('SUM(value)');
+      expect(opts.marks).toHaveLength(1);
+    });
+
+    test('dots are fitted without a break mark', () => {
+      const opts = fitted({ markStyle: 'dot' });
+      expect(opts.y?.domain).toEqual([95, 205]);
+      expect(opts.marks).toHaveLength(1);
+    });
+
+    test('areas keep zero', () => {
+      const opts = fitted({ markStyle: 'area', valueDomainOverride: [50, 400] });
+      expect(opts.y?.domain).toEqual([0, 400]);
+    });
+  });
 });

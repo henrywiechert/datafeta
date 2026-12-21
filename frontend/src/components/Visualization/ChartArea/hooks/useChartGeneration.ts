@@ -75,6 +75,7 @@ interface UseChartGenerationProps {
   mapRegionLayer?: ChartGenerationContext['mapRegionLayer'];
   /** Events on the continuous axis (their own query). */
   eventLayer?: ChartGenerationContext['eventLayer'];
+  valueAxisStart?: ChartGenerationContext['valueAxisStart'];
 }
 
 interface UseChartGenerationReturn {
@@ -122,6 +123,7 @@ export const useChartGeneration = ({
   virtualColumns,
   mapRegionLayer,
   eventLayer,
+  valueAxisStart,
 }: UseChartGenerationProps): UseChartGenerationReturn => {
   const {
     field: colorField,
@@ -363,6 +365,7 @@ export const useChartGeneration = ({
         regionFill,
         mapRegionLayer,
         eventLayer,
+        valueAxisStart,
       };
       
       // Validate render cost before producing the grid. Heatmap and table
@@ -465,6 +468,7 @@ export const useChartGeneration = ({
     regionFill,
     mapRegionLayer,
     eventLayer,
+    valueAxisStart,
     labelFields,
     labelsEnabled,
     labelSamplingStrategy,

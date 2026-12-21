@@ -86,6 +86,10 @@ export function encodingReducer(state: VisualizationState, action: Visualization
       return { ...state, manualSize: action.payload };
     case 'SET_BAND_THICKNESS_SCALE':
       return { ...state, bandThicknessScale: action.payload };
+    // Drawing only: the query does not depend on where an axis starts.
+    case 'SET_VALUE_AXIS_START':
+      if (state.valueAxisStart === action.payload) return state;
+      return { ...state, valueAxisStart: action.payload };
     case 'REMOVE_SIZE_FIELD':
       if (!state.sizeField) return state;
       return { ...state, sizeField: null, queryVersion: state.queryVersion + 1 };

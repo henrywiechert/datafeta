@@ -26,6 +26,7 @@ import SizeFieldControl from './SizeFieldControl';
 import ShapeFieldControl from './ShapeFieldControl';
 import LineStyleFieldControl from './LineStyleFieldControl';
 import EventFieldControl from './EventFieldControl';
+import ValueAxisStartControl from './ValueAxisStartControl';
 import LabelFieldControl from './LabelFieldControl';
 import TooltipFieldControl from './TooltipFieldControl';
 import ChartTypeControl from './ChartTypeControl';
@@ -36,7 +37,7 @@ import LineColorModeControl from './LineColorModeControl';
 import SeriesLabelControl from './SeriesLabelControl';
 import { shouldShowLineColorModeControl, shouldShowSeriesLabelControl } from '../../../utils/lineColorEncoding';
 import { resolveColorChannel } from '../../../utils/colorChannel';
-import { isEffectiveEventLayerChart, isEffectiveLineChart } from '../../../utils/effectiveChartType';
+import { isEffectiveEventLayerChart, isEffectiveLineChart, isEffectiveValueAxisChart } from '../../../utils/effectiveChartType';
 import { getMeasureMemberLabel } from '../../../utils/syntheticFields';
 import { T } from '../../../theme/tokens';
 
@@ -154,6 +155,7 @@ const FieldOverridesPanel: React.FC = () => {
     manualLineStyle,
     eventField,
     eventLayerParams,
+    valueAxisStart,
   } = state;
 
   const { variant: lineVariant, areaFillOpacity, colorMode: lineColorMode, seriesLabels: lineSeriesLabels } = chartTypeParams.line;
@@ -227,6 +229,7 @@ const FieldOverridesPanel: React.FC = () => {
   };
   const isLineChart = isEffectiveLineChart(effectiveChartTypeInput);
   const isEventLayerChart = isEffectiveEventLayerChart(effectiveChartTypeInput);
+  const isValueAxisChart = isEffectiveValueAxisChart(effectiveChartTypeInput);
   const showLineColorMode = shouldShowLineColorModeControl(
     colorField as Field | null,
     isLineChart,
@@ -482,6 +485,15 @@ const FieldOverridesPanel: React.FC = () => {
             />
           )}
         </Box>
+
+        {isValueAxisChart && (
+          <ValueAxisStartControl
+            value={valueAxisStart}
+            onChange={(value) => {
+              applyGlobalAction({ type: 'SET_VALUE_AXIS_START', payload: value });
+            }}
+          />
+        )}
 
         {globalChartType === 'density' && <DensityParametersSection />}
         {globalChartType === 'map' && <MapParametersSection />}

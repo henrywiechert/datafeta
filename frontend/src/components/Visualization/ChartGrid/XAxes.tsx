@@ -8,7 +8,7 @@ import AxisLabel from './AxisLabel';
 import AxisLabelStylePopover from './AxisLabelStylePopover';
 import { XAxisLabelStyle } from '../../../contexts/VisualizationContext/types';
 import { TEXT_PX_PER_CHAR } from './utils/layoutUtils';
-import { formatNumericTick, isContinuousNumericDomain } from '../../../observable-plot-generator/utils/numericTickFormat';
+import { isContinuousNumericDomain, numericTickFormatFor } from '../../../observable-plot-generator/utils/numericTickFormat';
 import type { ViewportController } from './viewport/viewportController';
 import { AXIS_LIVE_UPDATE_INTERVAL_MS, liveAxisDomain, useLiveViewportVersion } from './viewport/useViewportPreview';
 import AxisViewportBar from './viewport/AxisViewportBar';
@@ -137,7 +137,7 @@ const XAxes: React.FC<XAxesProps> = ({
             // Default continuous numeric axes to a compact SI formatter so large
             // values render as "2M" rather than overlapping full numbers.
             const xIsNumeric = isContinuousNumericDomain(xDomain, xType);
-            const effectiveXTickFormat = xTickFormat ?? (xIsNumeric ? formatNumericTick : undefined);
+            const effectiveXTickFormat = xTickFormat ?? (xIsNumeric ? numericTickFormatFor(xDomain) : undefined);
             const xTickSpacing = xIsNumeric && xTicks === undefined ? NUMERIC_X_TICK_SPACING_PX : undefined;
             // Category tick rotation is controlled independently of the field-name
             // label (xAxisLabelStyle.orientation) via categoryOrientation, so users

@@ -78,6 +78,8 @@ export interface CartesianPlotsConfig {
   chartViewport?: ChartViewport | null;
   /** Index line series to their first visible value (see ChartGenerationContext). */
   rebaseSeries?: boolean;
+  /** Where value axes start (see ValueAxisStart); 'auto' when unset. */
+  valueAxisStart?: import('../types').ValueAxisStart;
   /** Statistical overlay configurations */
   overlays?: OverlayConfig[];
   /** Events of this grid's facet cell; drawn in the cells whose independent axis is their position field. */
@@ -205,6 +207,8 @@ export interface ChartGenerationContext {
    * chartTypes/lineChart/seriesRebase. Presentation only, never queried.
    */
   rebaseSeries?: boolean;
+  /** Where value axes start (see ValueAxisStart); 'auto' when unset. */
+  valueAxisStart?: import('../types').ValueAxisStart;
   /**
    * Field display alias lookup map (columnName → displayAlias).
    * Used to show user-defined aliases in chart labels, legends, and tooltips.

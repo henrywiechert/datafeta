@@ -177,5 +177,6 @@ export const initialState: VisualizationState = {
     table: { page: 0 },
     map: DEFAULT_MAP_PARAMS,
   },
+  valueAxisStart: 'auto',
 };
 

@@ -19,6 +19,7 @@ Overrides/
 ├── LineStyleFieldControl.tsx  # Line style config for DiscreteEncodingControl (line charts only)
 ├── RegionFieldControl.tsx     # Regions drop zone of the map (in MapParametersSection; map only)
 ├── EventFieldControl.tsx      # Events drop zone + layer settings popover (line and scatter charts only)
+├── ValueAxisStartControl.tsx  # Where the value axis starts: auto / from zero / fit to data (bar, line, scatter)
 ├── DiscreteEncodingControl.tsx # Discrete-only drop zone + manual value picker
 ├── LabelFieldControl.tsx      # Label fields drop zone + mode selector
 ├── TooltipFieldControl.tsx    # Tooltip fields drop zone

@@ -325,6 +325,7 @@ function generatePlotCore(context: ChartGenerationContext, overrides?: ChartType
       bandThicknessScale: context.bandThicknessScale,
       chartViewport: context.chartViewport,
       rebaseSeries: context.rebaseSeries,
+      valueAxisStart: context.valueAxisStart,
       overlays: context.overlays,
       eventLayer: context.eventLayer,
     });

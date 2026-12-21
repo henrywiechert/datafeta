@@ -50,6 +50,7 @@ export const PERSISTED_STATE_KEYS = [
   'tableColumnFields',
   'overlays',
   'chartTypeParams',
+  'valueAxisStart',
   'shapeField',
   'manualShape',
   'lineStyleField',

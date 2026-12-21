@@ -149,6 +149,13 @@ export type LineColorMode = 'alongPath' | 'bySeries';
 
 /** Direct labelling of line ends with the color category value. */
 export type LineSeriesLabelMode = 'off' | 'end' | 'endInside';
+/**
+ * Where a chart's value axis starts. `auto`: as the chart type does by itself
+ * (bars and areas at zero, lines and scatter fitted to the data); `zero`:
+ * lines and scatter include zero too; `fit`: bars are fitted to the data too
+ * (stacked bars and areas keep zero).
+ */
+export type ValueAxisStart = 'auto' | 'zero' | 'fit';
 
 /** Geographic lon/lat bbox (WGS84) for map home or pan/zoom view overrides. */
 export type MapViewBounds = [lonMin: number, latMin: number, lonMax: number, latMax: number];

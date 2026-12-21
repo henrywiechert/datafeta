@@ -24,7 +24,7 @@ export function buildFacetDomainContext(
   facetSpace: FacetSpace,
   dataIndex: FacetDataIndex
 ): FacetDomainContext {
-  const { context, plan, categoryField, sharedCategoryDomain, stacked } = config;
+  const { context, plan, categoryField, sharedCategoryDomain, stacked, fitMeasuresToData } = config;
   const { xFields, yFields, queryResult, independentDomains } = context;
   const color = resolveContextColorChannel(context);
   const colorField = color.field ?? undefined;
@@ -44,7 +44,8 @@ export function buildFacetDomainContext(
     context.measureValuesSourceFields,
     context.fieldOverrides,
     stacked,
-    color.categories
+    color.categories,
+    fitMeasuresToData
   );
 
   const perColumnSharedDomains = independentDomains?.x
@@ -63,7 +64,9 @@ export function buildFacetDomainContext(
               color.reversed,
               context.measureValuesSourceFields,
               context.fieldOverrides,
-              stacked
+              stacked,
+              undefined,
+              fitMeasuresToData
             )
           : sharedDomains;
 
@@ -90,7 +93,9 @@ export function buildFacetDomainContext(
               color.reversed,
               context.measureValuesSourceFields,
               context.fieldOverrides,
-              stacked
+              stacked,
+              undefined,
+              fitMeasuresToData
             )
           : sharedDomains;
 

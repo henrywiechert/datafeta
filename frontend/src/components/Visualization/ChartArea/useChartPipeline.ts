@@ -98,6 +98,7 @@ export function useChartPipeline(
     tableColumnFields,
     overlays,
     chartTypeParams,
+    valueAxisStart,
     disabledFilterIds,
     categoryTickStyles,
     axisLabelStyles,
@@ -313,6 +314,7 @@ export function useChartPipeline(
       virtualColumns,
       mapRegionLayer,
       eventLayer,
+      valueAxisStart,
     });
 
   const {
@@ -507,12 +509,13 @@ export function useChartPipeline(
       labelSampleEvery: channels.label.sampleEvery,
       eventField: channels.event.field,
       eventLayerParams: channels.event.params,
+      valueAxisStart,
     }),
     [
       xAxisFields, yAxisFields, chartFilterConfigurations, channels,
       measureGroup, fieldOverrides, globalChartType, lineVariant, areaFillOpacity, lineColorMode, lineSeriesLabels, distributionVariant,
       isTableMode, tablePage, tablePageSize,
-      independentDomains,
+      independentDomains, valueAxisStart,
     ],
   );
 

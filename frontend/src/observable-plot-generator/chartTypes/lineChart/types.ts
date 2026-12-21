@@ -51,6 +51,8 @@ export interface LineBuildParams {
   lineColorMode?: LineColorMode;
   /** Direct labelling of each line's end with its color category value. */
   seriesLabels?: LineSeriesLabelMode;
+  /** The measure axis reaches zero (areas always do). */
+  includeZero?: boolean;
   /** Dash pattern per line, from a discrete field or one fixed style. */
   lineStyle?: LineStyleEncoding;
   /** Pan/zoom window; only the entry for the independent column applies. */

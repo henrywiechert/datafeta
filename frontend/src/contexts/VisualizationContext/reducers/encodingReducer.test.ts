@@ -197,3 +197,15 @@ describe('encodingReducer category colors', () => {
     expect(encodingReducer(next, { type: 'RESET_CATEGORY_COLORS', payload: { fieldKey: 'region' } })).toBe(next);
   });
 });
+
+describe('encodingReducer value axis start', () => {
+  test('stores the choice without re-running the query', () => {
+    const next = encodingReducer(initialState, { type: 'SET_VALUE_AXIS_START', payload: 'fit' })!;
+    expect(next.valueAxisStart).toBe('fit');
+    expect(next.queryVersion).toBe(initialState.queryVersion);
+  });
+
+  test('keeps the state when nothing changes', () => {
+    expect(encodingReducer(initialState, { type: 'SET_VALUE_AXIS_START', payload: 'auto' })).toBe(initialState);
+  });
+});

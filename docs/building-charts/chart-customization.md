@@ -75,6 +75,20 @@ In the Properties panel under **Sort**:
 
 ---
 
+## Value Axis Start (Bar, Line and Scatter Charts)
+
+Bars start at zero, because a bar's length shows its value. Lines and points are fitted to the data. **Value axis** in the Properties panel, below the chart type, changes this for the sheet:
+
+- **Auto** — bars and areas start at zero; lines and points are fitted to the data.
+- **From zero** — lines and points start at zero too.
+- **Fit to data** — bars are fitted to the data too, which shows small differences between large values. The bars then start at the edge of the axis, and a small zigzag at the foot of the axis marks that it does not start at zero: compare the bars by the axis values, not by their lengths.
+
+Stacked bars and areas always start at zero: cut off, their segments could not be compared. Values on both sides of zero are not affected either, as zero is inside the axis anyway.
+
+A narrow axis far from zero writes its tick labels out ("3,960" instead of "4K"), so neighbouring ticks stay different.
+
+---
+
 ## Chart Type Override
 
 See [Chart Types](chart-types.md) for details on forcing a specific chart type via the Properties panel.
