@@ -25,6 +25,7 @@ import { useChartActions } from './hooks/useChartActions';
 import { useBrushZoom } from './hooks/useBrushZoom';
 import { useRenderingTracking } from './hooks/useRenderingTracking';
 import { Field } from '../../../types';
+import { DEFAULT_EVENT_LAYER_PARAMS } from '../../../observable-plot-generator/layers/types';
 
 jest.mock('../../../contexts/AppConfigContext', () => ({
   useAppConfig: () => ({
@@ -220,6 +221,7 @@ function buildChannels(overrides: Partial<ReturnType<typeof useChannels>> = {}):
     lineStyle: { field: null, manual: 'solid', ...overrides.lineStyle },
     region: { field: null, ...overrides.region },
     regionFill: { field: null, scheme: 'blues', bias: 0, reversed: false, manual: '', ...overrides.regionFill },
+    event: { field: null, params: DEFAULT_EVENT_LAYER_PARAMS, ...overrides.event },
     facetBackground: { field: null, scheme: 'tableau10', opacity: 0.12, ...overrides.facetBackground },
     label: { fields: [], enabled: false, samplingStrategy: 'auto', samplingThreshold: 300, sampleEvery: 1, ...overrides.label },
     tooltip: { fields: [], ...overrides.tooltip },

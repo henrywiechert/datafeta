@@ -94,6 +94,7 @@ export type {
   LineVariant,
   LineColorMode,
   LineSeriesLabelMode,
+  ValueAxisStart,
   DistributionVariant,
   PieVariant,
   DragSource,

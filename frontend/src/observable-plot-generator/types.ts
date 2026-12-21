@@ -1,6 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { Field, QueryResult, FieldOverrideState, UserChartType, DistributionVariant, TooltipField, LineVariant, DensityParams, MapChartParams, ColorChannel, VirtualColumnDefinition } from '../types';
 import { OverlayConfig } from './overlays/types';
+import type { EventLayerContext, LayerRows } from './layers/types';
 import { FieldOverrideTarget } from './utils/fieldOverrides';
 import { ColorScaleInfo } from './utils/colorSchemeUtils';
 import type { LineStyleEncoding } from './utils/lineStyleUtils';
@@ -77,8 +78,12 @@ export interface CartesianPlotsConfig {
   chartViewport?: ChartViewport | null;
   /** Index line series to their first visible value (see ChartGenerationContext). */
   rebaseSeries?: boolean;
+  /** Where value axes start (see ValueAxisStart); 'auto' when unset. */
+  valueAxisStart?: import('../types').ValueAxisStart;
   /** Statistical overlay configurations */
   overlays?: OverlayConfig[];
+  /** Events of this grid's facet cell; drawn in the cells whose independent axis is their position field. */
+  eventLayer?: EventLayerContext | null;
   xTickFormat?: (d: any) => string;
   yTickFormat?: (d: any) => string;
 }
@@ -109,7 +114,9 @@ export interface ChartGenerationContext {
    * Map with points and a Regions field: the rows of its region fills, from
    * their own query (viewPlanner/mapRegionLayer); `loading` until they arrive.
    */
-  mapRegionLayer?: { status: 'loading' } | { status: 'ready'; rows: any[] } | { status: 'failed' } | null;
+  mapRegionLayer?: LayerRows | null;
+  /** Events drawn on the continuous axis from their own query (viewPlanner/eventLayer). */
+  eventLayer?: EventLayerContext | null;
   // Facet background encoding
   facetBackgroundField?: Field;
   facetBackgroundScheme?: string;
@@ -200,6 +207,8 @@ export interface ChartGenerationContext {
    * chartTypes/lineChart/seriesRebase. Presentation only, never queried.
    */
   rebaseSeries?: boolean;
+  /** Where value axes start (see ValueAxisStart); 'auto' when unset. */
+  valueAxisStart?: import('../types').ValueAxisStart;
   /**
    * Field display alias lookup map (columnName → displayAlias).
    * Used to show user-defined aliases in chart labels, legends, and tooltips.

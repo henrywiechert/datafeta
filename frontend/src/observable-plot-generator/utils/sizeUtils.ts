@@ -2,6 +2,7 @@
 import { Field, UserChartType } from '../../types';
 import { getResultColumnName } from '../../utils/fieldUtils';
 import type { DiscretePaletteScale } from './discretePaletteScale';
+import { minMax } from './minMax';
 
 /**
  * Maps field values to size scale
@@ -43,7 +44,8 @@ function deriveSizeDomain(data: any[], field: Field): SizeDomain | null {
     .map(row => row[columnName])
     .filter(val => typeof val === 'number' && isFinite(val));
   if (values.length === 0) return null;
-  return { kind: 'continuous', min: Math.min(...values), max: Math.max(...values) };
+  const [min, max] = minMax(values);
+  return { kind: 'continuous', min, max };
 }
 
 function buildSizeScale(

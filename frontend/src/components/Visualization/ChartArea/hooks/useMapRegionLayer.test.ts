@@ -3,13 +3,14 @@ import { renderHook, waitFor } from '@testing-library/react';
 import type { Field, FilterConfig } from '../../../../types';
 import { apiService } from '../../../../apiService';
 import type { MapRegionLayerSpec } from '../../../../viewPlanner/mapRegionLayer';
-import { buildMapRegionLayerQuery, clearMapRegionLayerCache, useMapRegionLayer } from './useMapRegionLayer';
+import { buildMapRegionLayerQuery, useMapRegionLayer } from './useMapRegionLayer';
+import { clearLayerQueryCache as clearMapRegionLayerCache } from './useLayerQuery';
 
 jest.mock('../../../../apiService', () => ({
-  apiService: { executeQuery: jest.fn() },
+  apiService: { executeQueryArrow: jest.fn() },
 }));
 
-const executeQuery = apiService.executeQuery as jest.Mock;
+const executeQuery = apiService.executeQueryArrow as jest.Mock;
 
 const country: Field = { id: 'country', columnName: 'country', type: 'dimension', flavour: 'discrete', dataType: 'string' };
 const year: Field = { id: 'year', columnName: 'year', type: 'dimension', flavour: 'discrete', dataType: 'integer' };

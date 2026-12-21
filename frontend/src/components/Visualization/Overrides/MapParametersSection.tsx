@@ -11,7 +11,7 @@
  * lon/lat are on X/Y or no region field is set.
  */
 
-import React, { Suspense, useEffect, useState, useSyncExternalStore } from 'react';
+import React, { Suspense, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Box, Button, MenuItem, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import { useVisualizationContext } from '../../../contexts/VisualizationContext';
 import type { RegionFillStyle } from '../../../contexts/VisualizationContext/types';
@@ -24,6 +24,9 @@ import { getFieldDisplayName, getResultColumnName } from '../../../utils/fieldUt
 import { listShapeSets, removeShapeSet, subscribeShapeSets, type ShapeSet } from '../../../utils/mapShapeSets';
 import { distinctRegionValues } from '../../../utils/mapRegions';
 import { pickMapAxisFields } from '../../../utils/mapUtils';
+import { buildEffectiveFilterConfigurations } from '../../../utils/effectiveFilters';
+import type { MapRegionLayerSpec } from '../../../viewPlanner/mapRegionLayer';
+import { useMapRegionLayer } from '../ChartArea/hooks/useMapRegionLayer';
 import RegionFieldControl from './RegionFieldControl';
 import ColorFieldControl from './ColorFieldControl';
 
@@ -36,7 +39,8 @@ const MapParametersSection: React.FC = () => {
   const { state, dispatch } = useVisualizationContext();
   const shelfActions = useShelfActions();
   const recordUndoPoint = useRecordUndoPoint();
-  const { virtualColumns } = useDataSource().dataSource;
+  const { selectedTable, selectedDatabase, virtualTable, virtualColumns, sessionAppliedFilterConfigurations } =
+    useDataSource().dataSource;
   const params = { ...DEFAULT_MAP_PARAMS, ...state.chartTypeParams?.map };
   const tilesAvailable = !!useAppConfig().appConfig.mapTiles;
   const shapeSets = useSyncExternalStore(subscribeShapeSets, listShapeSets);
@@ -83,11 +87,40 @@ const MapParametersSection: React.FC = () => {
     if (next) selectShapeSet(next);
     else dispatch({ type: 'UPDATE_MAP_PARAMS', payload: { regionLevel: 'auto', shapeSetId: null } });
   };
-  const regionValues = regionField ? distinctRegionValues(state.queryResult?.rows ?? [], getResultColumnName(regionField)) : [];
+  // The dialog checks the shapes against the region column's values. On a
+  // points map the main query does not hold that column (the region layer
+  // queries it), so they come from that layer's query reduced to the region
+  // field, with the sheet's filters, while the dialog is open.
+  const filterConfigurations = useMemo(
+    () => buildEffectiveFilterConfigurations({
+      localConfigurations: state.appliedFilterConfigurations ?? {},
+      sessionConfigurations: sessionAppliedFilterConfigurations ?? {},
+      disabledFilterIds: state.disabledFilterIds,
+    }),
+    [state.appliedFilterConfigurations, sessionAppliedFilterConfigurations, state.disabledFilterIds],
+  );
+  const regionValuesLayer = useMemo<MapRegionLayerSpec | undefined>(
+    () => (shapesDialogOpen && isPointMap && regionField
+      ? { regionField, colorField: null, xFacetFields: [], yFacetFields: [] }
+      : undefined),
+    [shapesDialogOpen, isPointMap, regionField],
+  );
+  const regionValueRows = useMapRegionLayer({
+    layer: regionValuesLayer,
+    selectedTable: selectedTable ?? null,
+    selectedDatabase: selectedDatabase ?? null,
+    filterConfigurations,
+    virtualTable: virtualTable ?? null,
+    virtualColumns: virtualColumns ?? [],
+  });
+  const regionRows = isPointMap
+    ? (regionValueRows?.status === 'ready' ? regionValueRows.rows : [])
+    : state.queryResult?.rows ?? [];
+  const regionValues = regionField ? distinctRegionValues(regionRows, getResultColumnName(regionField)) : [];
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-      <RegionFieldControl field={regionField} onDrop={shelfActions.setRegionField} onRemove={removeRegionField} />
+      <RegionFieldControl field={regionField} onDrop={(field) => shelfActions.setField('region', field)} onRemove={removeRegionField} />
       {regionField && isPointMap && (
         <ColorFieldControl
           field={state.regionFillField}
@@ -95,7 +128,7 @@ const MapParametersSection: React.FC = () => {
           colorBias={state.regionFillBias}
           colorReversed={state.regionFillReversed}
           manualColor={state.manualRegionFill}
-          onDrop={shelfActions.setRegionFillField}
+          onDrop={(field) => shelfActions.setField('regionFill', field)}
           onRemove={removeRegionFillField}
           onSchemeChange={(regionFillScheme) => updateRegionFillStyle({ regionFillScheme })}
           onColorChange={(manualRegionFill) => updateRegionFillStyle({ manualRegionFill })}

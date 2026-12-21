@@ -10,6 +10,7 @@ Datafeta uses a visual specification: users place fields on axes and encoding co
 - Color, size, shape, facet background, label, and tooltip fields can affect the query as well as rendering. Query planning must include fields needed to draw marks and tooltips, not just positional fields.
 - Distribution chart families can request specialized grains such as CDF and box-plot summary queries.
 - Measure Groups are the preferred structure for multi-measure charts. They represent related measures that share a comparison frame, not arbitrary independent layers.
+- Rows whose population differs from the plotted rows come from a side query of their own (a "layer"), not from the main query: a map's region fills, a line or scatter chart's events. The event layer (`viewPlanner/eventLayer.ts`) sits on the in-pane continuous dimension (X first, else Y), selects that dimension, the Events field and the facet fields, and keeps only the filters on the dimension and Events columns. It does not change the main query.
 
 ## Planner Boundaries
 

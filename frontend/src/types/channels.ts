@@ -10,6 +10,7 @@
  */
 
 import { Field } from './field';
+import type { EventLayerParams } from '../observable-plot-generator/layers/types';
 
 export interface ColorChannel {
   field: Field | null;
@@ -57,6 +58,12 @@ export interface RegionChannel {
   field: Field | null;
 }
 
+/** Line and scatter charts: the field whose values are drawn as events on the continuous axis. */
+export interface EventChannel {
+  field: Field | null;
+  params: EventLayerParams;
+}
+
 export interface LabelChannel {
   fields: Field[];
   enabled: boolean;
@@ -84,6 +91,7 @@ export interface Channels {
   region: RegionChannel;
   /** Map only, points on regions: colours the regions under the points (Color colours the points). */
   regionFill: ColorChannel;
+  event: EventChannel;
   label: LabelChannel;
   tooltip: TooltipChannel;
   facetBackground: FacetBackgroundChannel;

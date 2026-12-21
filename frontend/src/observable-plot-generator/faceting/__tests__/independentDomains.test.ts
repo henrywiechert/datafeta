@@ -128,7 +128,6 @@ describe('independent X domains per facet', () => {
       'barY',
       'x',
       categoryField,
-      ['A', 'B'],
       undefined,
       undefined,
       undefined,

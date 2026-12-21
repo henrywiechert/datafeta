@@ -7,6 +7,7 @@ import { deriveColorScaleInfo, resolveContextColorChannel } from '../utils/color
 import { computeBandPaddingFromSizeField } from './barCore';
 import { Field } from '../../types';
 import { createTooltipFieldsGetter, resolveFieldByColumn } from '../utils/tooltipUtils';
+import { minMax } from '../utils/minMax';
 
 type Domains = Record<string, [number, number] | [Date, Date] | any[]> | undefined;
 
@@ -324,16 +325,13 @@ export function tickStrip(
     const sample = values[0];
     if (typeof sample === 'number') {
       const nums = values as number[];
-      const min = Math.min(...nums);
-      const max = Math.max(...nums);
-      return [min, max] as [number, number];
+      return minMax(nums);
     }
     // Treat as dates
     const toDate = (v: any) => (v instanceof Date ? v : new Date(v));
     const dates = (values as any[]).map(toDate);
-    const minD = new Date(Math.min(...dates.map((d) => d.getTime())));
-    const maxD = new Date(Math.max(...dates.map((d) => d.getTime())));
-    return [minD, maxD] as [Date, Date];
+    const [minTs, maxTs] = minMax(dates.map((d) => d.getTime()));
+    return [new Date(minTs), new Date(maxTs)] as [Date, Date];
   };
   const axisDomain = computeAxisDomain();
   

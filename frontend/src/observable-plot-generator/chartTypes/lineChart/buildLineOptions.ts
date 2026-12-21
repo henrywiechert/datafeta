@@ -84,6 +84,7 @@ export function buildLineOptions(params: LineBuildParams): Plot.PlotOptions {
     areaFillOpacity = DEFAULT_AREA_FILL_OPACITY,
     lineColorMode = 'alongPath',
     seriesLabels = 'off',
+    includeZero = false,
     colorScaleInfo,
     lineStyle,
     chartViewport,
@@ -142,7 +143,7 @@ export function buildLineOptions(params: LineBuildParams): Plot.PlotOptions {
   const recomputedDependent = recomputeDependentDomain(
     visibleData.length > 0 ? visibleData : plotData,
     dependentColumn,
-    variant === 'area'
+    variant === 'area' || includeZero
   );
   let effectiveDomain = domain;
   if (recomputedDependent) {

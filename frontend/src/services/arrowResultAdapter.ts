@@ -75,6 +75,34 @@ function coerceNumericString(value: string, type?: DataType, force = false): str
 }
 
 /**
+ * The value of an Arrow decimal. Arrow hands it out as its unscaled integer in
+ * 32-bit limbs, lowest first, in two's complement (128 bits, e.g. DuckDB's
+ * SUM over an integer column). Reading only the lower limbs as an unsigned
+ * number turns -1848 into 2^64 - 1848.
+ *
+ * A number when it is exact enough to be one: with a scale always (a float is
+ * what charts need), without one only inside the safe integer range; otherwise
+ * the integer as a string, like other integers beyond that range.
+ */
+function decimalLimbsToValue(limbs: ArrayLike<number>, scale: number): number | string {
+  let unscaled = BigInt(0);
+  for (let i = limbs.length - 1; i >= 0; i--) {
+    unscaled = (unscaled << BigInt(32)) | BigInt(limbs[i] >>> 0);
+  }
+  unscaled = BigInt.asIntN(limbs.length * 32, unscaled);
+
+  if (scale <= 0) {
+    // A negative scale counts zeros to append.
+    const integer = scale < 0 ? BigInt(unscaled.toString() + '0'.repeat(-scale)) : unscaled;
+    return Number.isSafeInteger(Number(integer)) ? Number(integer) : integer.toString();
+  }
+  const negative = unscaled < BigInt(0);
+  const digits = (negative ? -unscaled : unscaled).toString().padStart(scale + 1, '0');
+  const point = digits.length - scale;
+  return Number(`${negative ? '-' : ''}${digits.slice(0, point)}.${digits.slice(point)}`);
+}
+
+/**
  * Normalize Arrow values to standard JavaScript types.
  * Handles special Arrow types like DecimalBigNum, BigInt, Date, etc.
  */
@@ -106,6 +134,14 @@ export function normalizeArrowValue(value: any, fieldType?: DataType, fieldName?
   // Date objects pass through
   if (value instanceof Date) {
     return value;
+  }
+
+  // Decimals arrive as a view of their limbs: signed, and scaled by their type.
+  if (
+    ArrayBuffer.isView(value) &&
+    ((fieldType as any)?.typeId === Type.Decimal || value.constructor?.name === 'DecimalBigNum')
+  ) {
+    return decimalLimbsToValue(value as any, (fieldType as any)?.scale ?? 0);
   }
 
   // Handle TypedArray views (Arrow sometimes exposes 64-bit ints as Uint32Array pairs)

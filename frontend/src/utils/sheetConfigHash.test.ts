@@ -30,6 +30,39 @@ function baseChartConfig(): ChartAffectingConfig {
 }
 
 describe('sheetConfigHash', () => {
+  describe('value axis start', () => {
+    it('changes the chart hash but not the query hash', () => {
+      const fit: ChartAffectingConfig = { ...baseChartConfig(), valueAxisStart: 'fit' };
+      expect(computeChartConfigHash(fit)).not.toBe(computeChartConfigHash(baseChartConfig()));
+      expect(computeQueryConfigHash(fit)).toBe(computeQueryConfigHash(baseChartConfig()));
+    });
+
+    it('treats a missing setting as auto', () => {
+      const auto: ChartAffectingConfig = { ...baseChartConfig(), valueAxisStart: 'auto' };
+      expect(computeChartConfigHash(auto)).toBe(computeChartConfigHash(baseChartConfig()));
+    });
+  });
+
+  describe('event layer', () => {
+    const name = { id: 'name', columnName: 'name', type: 'dimension', flavour: 'discrete', dataType: 'string' } as const;
+
+    it('changes the chart hash when the Events field or its settings change', () => {
+      const none = computeChartConfigHash(baseChartConfig());
+      const withField = computeChartConfigHash({ ...baseChartConfig(), eventField: name });
+      const bands = computeChartConfigHash({
+        ...baseChartConfig(),
+        eventField: name,
+        eventLayerParams: { mode: 'bands', color: '#000', strokeWidth: 1, dashed: false, showLabels: true },
+      });
+      expect(new Set([none, withField, bands]).size).toBe(3);
+    });
+
+    it('leaves the query hash alone: the events have their own query', () => {
+      const withEvents: ChartAffectingConfig = { ...baseChartConfig(), eventField: name };
+      expect(computeQueryConfigHash(withEvents)).toBe(computeQueryConfigHash(baseChartConfig()));
+    });
+  });
+
   describe('computeChartConfigHash with table-refactor pagination (PR 8)', () => {
     it('produces a different hash when tablePage changes', () => {
       const a = computeChartConfigHash({ ...baseChartConfig(), tablePage: 0 });

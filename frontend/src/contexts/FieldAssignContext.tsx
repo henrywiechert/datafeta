@@ -1,6 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React, { createContext, useContext } from 'react';
 import { Field, DragSource } from '../types';
+import type { SingleFieldShelfId } from '../types/shelves';
 
 /**
  * Shelf targets a field can be assigned to from the tablet tap menu.
@@ -10,15 +11,9 @@ export type FieldAssignShelf =
   | 'x'
   | 'y'
   | 'filter'
-  | 'color'
-  | 'size'
-  | 'shape'
-  | 'lineStyle'
-  | 'region'
-  | 'regionFill'
+  | SingleFieldShelfId
   | 'label'
   | 'tooltip'
-  | 'background'
   | 'table'
   | 'measureGroup';
 

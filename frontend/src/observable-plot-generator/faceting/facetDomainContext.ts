@@ -3,6 +3,7 @@ import { Field } from '../../types';
 import { ChartGenerationContext } from '../types';
 import { getFieldColumnName } from '../helpers/fields';
 import { computeSharedDomainsForFaceting, SharedDomains } from './facetDomains';
+import { observedDomainValues } from './facetUtils';
 import type { FacetDataIndex } from './facetDataIndex';
 import type { FacetSpace } from './facetSpace';
 import type { FacetCoordinatorConfig } from './facetTypes';
@@ -13,6 +14,9 @@ export interface FacetDomainContext {
   effectiveSharedDomains: SharedDomains;
   perColumnSharedDomains: SharedDomains[] | null;
   perRowSharedDomains: SharedDomains[] | null;
+  /** Category domain narrowed per facet column / row (see `compactCategoryAxis`). */
+  perColumnCategoryDomains: SharedDomains['categorical'][] | null;
+  perRowCategoryDomains: SharedDomains['categorical'][] | null;
 }
 
 export function buildFacetDomainContext(
@@ -20,7 +24,7 @@ export function buildFacetDomainContext(
   facetSpace: FacetSpace,
   dataIndex: FacetDataIndex
 ): FacetDomainContext {
-  const { context, plan, categoryField, sharedCategoryDomain, stacked } = config;
+  const { context, plan, categoryField, sharedCategoryDomain, stacked, fitMeasuresToData } = config;
   const { xFields, yFields, queryResult, independentDomains } = context;
   const color = resolveContextColorChannel(context);
   const colorField = color.field ?? undefined;
@@ -40,7 +44,8 @@ export function buildFacetDomainContext(
     context.measureValuesSourceFields,
     context.fieldOverrides,
     stacked,
-    color.categories
+    color.categories,
+    fitMeasuresToData
   );
 
   const perColumnSharedDomains = independentDomains?.x
@@ -59,7 +64,9 @@ export function buildFacetDomainContext(
               color.reversed,
               context.measureValuesSourceFields,
               context.fieldOverrides,
-              stacked
+              stacked,
+              undefined,
+              fitMeasuresToData
             )
           : sharedDomains;
 
@@ -86,7 +93,9 @@ export function buildFacetDomainContext(
               color.reversed,
               context.measureValuesSourceFields,
               context.fieldOverrides,
-              stacked
+              stacked,
+              undefined,
+              fitMeasuresToData
             )
           : sharedDomains;
 
@@ -110,7 +119,34 @@ export function buildFacetDomainContext(
     ),
     perColumnSharedDomains,
     perRowSharedDomains,
+    perColumnCategoryDomains: buildCompactCategoryDomains(
+      config,
+      'x',
+      facetSpace.safeColCombos,
+      (colCombo) => dataIndex.getColumnRows(colCombo)
+    ),
+    perRowCategoryDomains: buildCompactCategoryDomains(
+      config,
+      'y',
+      facetSpace.safeRowCombos,
+      (rowCombo) => dataIndex.getRowRows(rowCombo)
+    ),
   };
+}
+
+function buildCompactCategoryDomains(
+  config: FacetCoordinatorConfig,
+  axis: 'x' | 'y',
+  combos: any[][],
+  getRows: (combo: any[]) => any[]
+): SharedDomains['categorical'][] | null {
+  const { categoryField, sharedCategoryDomain, compactCategoryAxis } = config;
+  if (compactCategoryAxis !== axis || !categoryField || !sharedCategoryDomain) return null;
+
+  const column = getFieldColumnName(categoryField);
+  return combos.map((combo) => ({
+    [column]: observedDomainValues(sharedCategoryDomain, getRows(combo), categoryField),
+  }));
 }
 
 export function buildSampleDomains(
@@ -149,6 +185,15 @@ export function buildCellDomains(
 
   if (domainContext.perRowSharedDomains?.[rowIndex]) {
     cellDomains = overlayAxisDomains(cellDomains, domainContext.perRowSharedDomains[rowIndex], yKeys, 'both');
+  }
+
+  const compactCategories = domainContext.perColumnCategoryDomains?.[colIndex]
+    ?? domainContext.perRowCategoryDomains?.[rowIndex];
+  if (compactCategories) {
+    cellDomains = {
+      ...cellDomains,
+      categorical: { ...cellDomains.categorical, ...compactCategories },
+    };
   }
 
   return withGlobalColorScale(cellDomains, domainContext.sharedDomains);

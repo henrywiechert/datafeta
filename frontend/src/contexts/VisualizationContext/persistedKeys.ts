@@ -50,6 +50,7 @@ export const PERSISTED_STATE_KEYS = [
   'tableColumnFields',
   'overlays',
   'chartTypeParams',
+  'valueAxisStart',
   'shapeField',
   'manualShape',
   'lineStyleField',
@@ -60,6 +61,8 @@ export const PERSISTED_STATE_KEYS = [
   'regionFillBias',
   'regionFillReversed',
   'manualRegionFill',
+  'eventField',
+  'eventLayerParams',
   'chartCaption',
   'showChartCaption',
 ] as const;

@@ -13,6 +13,7 @@ import { resolveBarLayoutMarkStyle } from '../helpers/chartTypeResolver';
 import { isMeasureValuesField, combineMeasureValuesOverrides } from '../../utils/syntheticFields';
 import { createBarCellGenerator } from './barFacetGenerator';
 import { generateCartesianPlots } from '../grid/coreGridGenerator';
+import { eventLayerForFacetCell } from '../layers/eventLayerMarks';
 import { buildCdfOptions } from '../chartTypes/cdfChart';
 import { buildDensityOptions } from '../chartTypes/densityChart';
 import { getDensityFieldsOnX } from '../../utils/densityUtils';
@@ -157,7 +158,6 @@ export function generateFacetedGrid(context: ChartGenerationContext, plan: Facet
       barOrientation,
       categoryAxis,
       categoryField,
-      sortedCategoryDomain,
       colorField,
       globalBandPadding,
       labelCfg,
@@ -177,10 +177,13 @@ export function generateFacetedGrid(context: ChartGenerationContext, plan: Facet
       plan: { rowFacetFields: effectiveRowFacetFields, colFacetFields: effectiveColFacetFields },
       cellGenerator: barCellGen,
       categoryField,
-      sharedCategoryDomain: sharedCategoryDomain || undefined,
+      sharedCategoryDomain: sortedCategoryDomain,
+      compactCategoryAxis: categoryAxis,
       // Color stacks every mark style; bar marks also stack rows sharing a category
       // without color (e.g. one row per tooltip dimension value).
       stacked: !!colorField || markStyle === 'bar',
+      // Areas are filled from zero, so they keep it.
+      fitMeasuresToData: context.valueAxisStart === 'fit' && markStyle !== 'area',
     });
   }
   
@@ -233,6 +236,7 @@ export function generateFacetedGrid(context: ChartGenerationContext, plan: Facet
       facetFields,
       manualColorOverride: effectiveManualColor,
       manualSizeOverride: effectiveManualSize,
+      eventLayer: eventLayerForFacetCell(context.eventLayer, facetCellContext),
     });
     
     const plots = generateCartesianPlots(config);

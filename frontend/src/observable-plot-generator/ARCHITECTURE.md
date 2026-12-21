@@ -34,6 +34,9 @@ observable-plot-generator/
 │   ├── facetGrid.ts
 │   ├── facetValidation.ts
 │   └── facetUtils.ts
+├── layers/                      # Marks from side queries
+│   ├── types.ts                 # Layer rows status, event layer params
+│   └── eventLayerMarks.ts       # Events as rules or bands on the continuous axis
 ├── domains/                     # Domain computation
 │   ├── measureDomains.ts
 │   └── numericDomains.ts
@@ -41,6 +44,8 @@ observable-plot-generator/
 │   ├── chartTypeResolver.ts
 │   └── fields.ts
 └── utils/                       # Shared utilities
+    ├── axisBreak.ts
+    ├── cellNote.ts
     ├── colorSchemeUtils.ts
     ├── configBuilder.ts
     ├── dateFormatUtils.ts
@@ -228,11 +233,33 @@ Each module generates `Plot.PlotOptions` for a specific chart type:
 - `tickStrip.ts`: Distribution tick marks
 - `cellCharts.ts`: Dispatches to appropriate renderer by chart type
 
+### 6b. Layers (`layers/`)
+Marks drawn from rows of a side query rather than the cell's data, on the
+cell's scales. The event layer (`eventLayerMarks.ts`): `prepareEventLayer()`
+normalizes, de-duplicates, sorts and caps the events once per generation;
+`eventLayerForFacetCell()` keeps a facet cell's events (an event without a
+facet value belongs to every cell); `applyEventLayer()` is called in
+`coreGridGenerator` after the overlays and draws rules (or bands under the
+data) in the cells whose axis field is the layer's position field.
+
 ### 7. Domain Computation (`domains/`)
+Where a value axis starts is a sheet setting, `context.valueAxisStart`
+(`auto` | `zero` | `fit`, see `ValueAxisStart`):
+- `fit`: `computeSharedMeasureDomains(..., fitToData)` fits one-signed measure
+  domains instead of starting them at zero, unless rows really stack. The bar
+  builders pass `zeroBaseline: false` to `buildBarOptions`, which then draws
+  the bars from the axis edge nearest to zero and adds `axisBreakMark`. Areas
+  keep zero. Three bar paths take part: `barUnified`, `barFacetGenerator` and
+  the bar cells of `cellCharts`; mixed-mark Measure Values cells do not.
+- `zero`: line cells pass `includeZero` to `buildLineOptions`, scatter cells
+  widen their measure domains to zero (`cellCharts`).
+
 - **`measureDomains.ts`**: Computes shared measure domains with padding
 - **`numericDomains.ts`**: Numeric/date domain computation
 
 ### 8. Utilities (`utils/`)
+- **`axisBreak.ts`**: Zigzag at the foot of a value axis that does not start at zero
+- **`cellNote.ts`**: Corner note of a cell (maps, layers)
 - **`configBuilder.ts`**: Builds config objects from context
 - **`colorSchemeUtils.ts`**: Color scale derivation
 - **`labelUtils.ts`**: Data label rendering

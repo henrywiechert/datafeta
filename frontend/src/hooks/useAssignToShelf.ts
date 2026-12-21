@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { Field, DragSource } from '../types';
 import type { FieldAssignApi, FieldAssignShelf } from '../contexts/FieldAssignContext';
 import { resolveSingleEncodingDropField } from '../utils/singleEncodingZone';
+import { isSingleFieldShelfId, singleFieldShelf } from '../types/shelves';
 import { useShelfActions } from './useShelfActions';
 import type { useDragDrop } from './useDragDrop';
 
@@ -29,11 +30,19 @@ export function useAssignToShelf({
     field: Field,
     source: DragSource,
   ) => {
-    const resolveSingle = (
-      zoneSource: DragSource,
-      requiredFlavour?: Field['flavour'],
-    ) => resolveSingleEncodingDropField({ field, source, zoneSource, requiredFlavour });
     const copy = (): Field => ({ ...field, id: uuidv4() });
+
+    if (isSingleFieldShelfId(shelf)) {
+      const { zone, discreteOnly } = singleFieldShelf(shelf);
+      const resolved = resolveSingleEncodingDropField({
+        field,
+        source,
+        zoneSource: zone,
+        requiredFlavour: discreteOnly ? 'discrete' : undefined,
+      });
+      if (resolved) shelfActions.setField(shelf, resolved);
+      return;
+    }
 
     switch (shelf) {
       case 'x':
@@ -48,41 +57,6 @@ export function useAssignToShelf({
       case 'table':
         handleTableColumnsDrop(field, source);
         break;
-      case 'color': {
-        const resolved = resolveSingle('COLOR_ZONE');
-        if (resolved) shelfActions.setColorField(resolved);
-        break;
-      }
-      case 'size': {
-        const resolved = resolveSingle('SIZE_ZONE');
-        if (resolved) shelfActions.setSizeField(resolved);
-        break;
-      }
-      case 'shape': {
-        const resolved = resolveSingle('SHAPE_ZONE', 'discrete');
-        if (resolved) shelfActions.setShapeField(resolved);
-        break;
-      }
-      case 'lineStyle': {
-        const resolved = resolveSingle('LINE_STYLE_ZONE', 'discrete');
-        if (resolved) shelfActions.setLineStyleField(resolved);
-        break;
-      }
-      case 'region': {
-        const resolved = resolveSingle('REGION_ZONE', 'discrete');
-        if (resolved) shelfActions.setRegionField(resolved);
-        break;
-      }
-      case 'regionFill': {
-        const resolved = resolveSingle('REGION_FILL_ZONE');
-        if (resolved) shelfActions.setRegionFillField(resolved);
-        break;
-      }
-      case 'background': {
-        const resolved = resolveSingle('BACKGROUND_ZONE', 'discrete');
-        if (resolved) shelfActions.setBackgroundField(resolved);
-        break;
-      }
       case 'label':
         shelfActions.addLabelField(copy());
         break;

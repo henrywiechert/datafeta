@@ -103,7 +103,8 @@ const {
   handleMoveFieldBetweenAxes,   // X↔Y transfer
   handleFilterDrop,         // Drop onto filter zone
   handleTableColumnsDrop,   // Drop onto table columns
-  // ... removal handlers (encoding drops live in useShelfActions)
+  handleRemoveFromShelf,    // Remove the field of a single-field shelf
+  // ... other removal handlers (encoding drops live in useShelfActions)
 } = useDragDrop(availableFields);
 ```
 
@@ -118,6 +119,11 @@ measure group). Single source of truth shared by the Properties drop zones
 (`FieldOverridesPanel`, `MeasureGroupsPanel`) and the tablet tap-to-assign menu, so both
 input paths produce the same state (undo point, per-field override clearing, color
 scheme switching). Callers pass an already-resolved field; callbacks are stable.
+
+`setField(shelf, field)` covers every single-field shelf of the registry
+`SINGLE_FIELD_SHELVES` (`types/shelves.ts`), which also feeds `DragSource`,
+`FieldAssignShelf`, the tap-to-assign menu, `useAssignToShelf` and
+`useDragDrop().handleRemoveFromShelf`. A new single-field shelf is registered there.
 
 ---
 

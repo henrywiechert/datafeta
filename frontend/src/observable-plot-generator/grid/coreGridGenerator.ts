@@ -11,6 +11,7 @@ import { generateMeasureValuesMultiMarkPlot } from '../chartTypes/measureValuesM
 import { applyOverlays } from '../overlays';
 import { cellChartTypeToUserType } from '../overlays/types';
 import { rebaseLineCell } from '../chartTypes/lineChart/seriesRebase';
+import { applyEventLayer } from '../layers/eventLayerMarks';
 
 export type CartesianPlot = {
   id: string;
@@ -48,7 +49,9 @@ export function generateCartesianPlots(config: CartesianPlotsConfig): CartesianP
     bandThicknessScale,
     chartViewport,
     rebaseSeries = false,
+    valueAxisStart,
     overlays: overlayConfigs,
+    eventLayer,
   } = config;
 
   // Extract encoding options
@@ -284,6 +287,7 @@ export function generateCartesianPlots(config: CartesianPlotsConfig): CartesianP
           areaFillOpacity: cellAreaFillOpacity,
           lineColorMode: cellLineColorMode,
           lineSeriesLabels,
+          valueAxisStart,
           colorScaleInfo: sharedColorScale,
           xTickFormat: config.xTickFormat,
           yTickFormat: config.yTickFormat,
@@ -305,6 +309,10 @@ export function generateCartesianPlots(config: CartesianPlotsConfig): CartesianP
             ? getFieldColumnName(cellColorField)
             : undefined,
         });
+      }
+
+      if (eventLayer) {
+        options = applyEventLayer(options, eventLayer, { xField, yField, data: cellData });
       }
 
       // Apply shared color domain to keep color mapping consistent across the grid

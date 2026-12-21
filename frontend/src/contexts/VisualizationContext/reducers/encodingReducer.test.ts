@@ -2,6 +2,25 @@
 import { encodingReducer } from './encodingReducer';
 import { initialState } from '../initialState';
 
+describe('encodingReducer event layer', () => {
+  const name = { id: 'name', columnName: 'name', type: 'dimension', flavour: 'discrete', dataType: 'string' } as const;
+
+  test('sets and removes the Events field without re-running the main query', () => {
+    const set = encodingReducer(initialState, { type: 'SET_EVENT_FIELD', payload: name })!;
+    expect(set.eventField).toBe(name);
+    expect(set.queryVersion).toBe(initialState.queryVersion);
+
+    const removed = encodingReducer(set, { type: 'REMOVE_EVENT_FIELD' })!;
+    expect(removed.eventField).toBeNull();
+    expect(removed.queryVersion).toBe(initialState.queryVersion);
+  });
+
+  test('merges settings into the current ones', () => {
+    const next = encodingReducer(initialState, { type: 'UPDATE_EVENT_LAYER_PARAMS', payload: { mode: 'bands' } })!;
+    expect(next.eventLayerParams).toEqual({ ...initialState.eventLayerParams, mode: 'bands' });
+  });
+});
+
 describe('encodingReducer facet depth sizing', () => {
   test('stores one top facet depth height override without changing scalar fallback', () => {
     const next = encodingReducer(initialState, {
@@ -176,5 +195,17 @@ describe('encodingReducer category colors', () => {
     const next = encodingReducer(state, { type: 'RESET_CATEGORY_COLORS', payload: { fieldKey: 'region' } })!;
     expect(next.categoryColors).toEqual({ kind: { a: '#333333' } });
     expect(encodingReducer(next, { type: 'RESET_CATEGORY_COLORS', payload: { fieldKey: 'region' } })).toBe(next);
+  });
+});
+
+describe('encodingReducer value axis start', () => {
+  test('stores the choice without re-running the query', () => {
+    const next = encodingReducer(initialState, { type: 'SET_VALUE_AXIS_START', payload: 'fit' })!;
+    expect(next.valueAxisStart).toBe('fit');
+    expect(next.queryVersion).toBe(initialState.queryVersion);
+  });
+
+  test('keeps the state when nothing changes', () => {
+    expect(encodingReducer(initialState, { type: 'SET_VALUE_AXIS_START', payload: 'auto' })).toBe(initialState);
   });
 });

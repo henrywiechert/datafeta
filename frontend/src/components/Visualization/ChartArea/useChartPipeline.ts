@@ -19,7 +19,9 @@ import { useResultPairedViewSpec } from './hooks/useResultPairedViewSpec';
 import { useTablePageSize } from '../../../hooks/useTablePageSize';
 import { useViewportController } from './hooks/useViewportController';
 import { useMapRegionLayer } from './hooks/useMapRegionLayer';
+import { useEventLayer } from './hooks/useEventLayer';
 import { mapRegionKey } from '../../../viewPlanner/mapBinning';
+import { planEventLayer } from '../../../viewPlanner/eventLayer';
 import { useFilterActions } from './hooks/useFilterActions';
 import { useTableRowsFilterActions } from './hooks/useTableRowsFilterActions';
 import { useBrushZoom } from './hooks/useBrushZoom';
@@ -96,6 +98,7 @@ export function useChartPipeline(
     tableColumnFields,
     overlays,
     chartTypeParams,
+    valueAxisStart,
     disabledFilterIds,
     categoryTickStyles,
     axisLabelStyles,
@@ -210,6 +213,27 @@ export function useChartPipeline(
   // axes (viewSpec.axes) so query and render share one field source.
   const plannedX = viewSpec?.axes?.x ?? xAxisFields;
   const plannedY = viewSpec?.axes?.y ?? yAxisFields;
+
+  // Events on the continuous axis come from a query of their own; the main
+  // query does not change with them.
+  const eventLayerSpec = useMemo(
+    () => planEventLayer(channels.event.field, { x: plannedX, y: plannedY }),
+    [channels.event.field, plannedX, plannedY],
+  );
+  const eventLayerRows = useEventLayer({
+    layer: eventLayerSpec,
+    selectedTable,
+    selectedDatabase,
+    filterConfigurations: chartFilterConfigurations,
+    virtualTable,
+    virtualColumns,
+  });
+  const eventLayer = useMemo(
+    () => (eventLayerSpec && eventLayerRows
+      ? { spec: eventLayerSpec, params: channels.event.params, rows: eventLayerRows }
+      : null),
+    [eventLayerSpec, eventLayerRows, channels.event.params],
+  );
   const effectiveChartType =
     globalChartType ?? detectDefaultUserChartType(
       plannedX,
@@ -289,6 +313,8 @@ export function useChartPipeline(
       yAxisTickWidthPx: categoryTickStyles.yWidthPx ?? autoCategoryTickStyles.yWidthPx,
       virtualColumns,
       mapRegionLayer,
+      eventLayer,
+      valueAxisStart,
     });
 
   const {
@@ -481,12 +507,15 @@ export function useChartPipeline(
       labelSamplingStrategy: channels.label.samplingStrategy,
       labelSamplingThreshold: channels.label.samplingThreshold,
       labelSampleEvery: channels.label.sampleEvery,
+      eventField: channels.event.field,
+      eventLayerParams: channels.event.params,
+      valueAxisStart,
     }),
     [
       xAxisFields, yAxisFields, chartFilterConfigurations, channels,
       measureGroup, fieldOverrides, globalChartType, lineVariant, areaFillOpacity, lineColorMode, lineSeriesLabels, distributionVariant,
       isTableMode, tablePage, tablePageSize,
-      independentDomains,
+      independentDomains, valueAxisStart,
     ],
   );
 

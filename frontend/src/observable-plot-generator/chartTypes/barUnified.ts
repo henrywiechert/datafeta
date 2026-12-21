@@ -97,6 +97,8 @@ export function barUnified(
   const bandPadding = computeBandPaddingFromSizeField(data, sizeField, { manualSize: effectiveManualSize }) ?? BAND_PADDING;
 
   const markStyle = resolveBarLayoutMarkStyle(context.globalChartType, context.lineVariant);
+  // Areas are filled from zero, so they keep it.
+  const fitToData = context.valueAxisStart === 'fit' && markStyle !== 'area';
 
   // Shared value domains across measures for consistent scaling (stack-aware)
   const sharedDomains = computeBarUnifiedMeasureDomains(
@@ -107,6 +109,7 @@ export function barUnified(
     categoryAccessor,
     context.facetFields,
     markStyle,
+    fitToData,
   );
 
   // Apply bar sorting if specified on any measure
@@ -157,6 +160,7 @@ export function barUnified(
       colorField: colorField ?? undefined,
       colorScale,
       bandPadding,
+      zeroBaseline: !fitToData,
       valueDomainOverride: useStackedDomain ? undefined : sharedDomains[measureName],
       tooltipFields: tooltipFields,
       // When there's no color field, use the global/effective manualColor as the bar fill
@@ -373,6 +377,7 @@ function computeBarUnifiedMeasureDomains(
   categoryAccessor: ((row: any) => string) | undefined,
   facetFields?: Field[],
   markStyle?: BarLayoutMarkStyle,
+  fitToData?: boolean,
 ): Record<string, [number, number]> {
   const domainData =
     categoryDims.length > 1 && categoryAccessor
@@ -404,6 +409,7 @@ function computeBarUnifiedMeasureDomains(
     categoryField,
     facetFields,
     stacked,
+    fitToData,
   );
 }
 

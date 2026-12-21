@@ -249,7 +249,9 @@ class FilterBuilder:
             not_null_criterion = field.notnull()
             return [not_in_criterion & not_null_criterion]
         if non_null_values:
-            return [~field.isin(tuple(non_null_values))]
+            # SQL's `NULL NOT IN (...)` is NULL, which would silently drop NULL rows.
+            # NULL was not listed, so those rows must stay.
+            return [~field.isin(tuple(non_null_values)) | field.isnull()]
         if has_null:
             return [field.notnull()]
         return []

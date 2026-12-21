@@ -4,7 +4,7 @@ import { fireEvent } from '@testing-library/react';
 import { addTooltipListeners } from './addTooltipListeners';
 import { CustomTooltipConfig } from '../../../types';
 import { useTooltipPreferencesStore } from '../../../stores/tooltipPreferencesStore';
-import { RECT_HOVER_PROXY_CLASS } from '../../../observable-plot-generator/utils/tooltipUtils';
+import { ownTooltipRender, RECT_HOVER_PROXY_CLASS } from '../../../observable-plot-generator/utils/tooltipUtils';
 
 function buildPlot(markCount: number): { plot: SVGSVGElement; marks: SVGRectElement[] } {
   const plot = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -62,6 +62,39 @@ describe('addTooltipListeners', () => {
     expect(removeSpies[0]).toHaveBeenCalledWith('chart-mark--highlighted');
     expect(marks[0].classList.contains('chart-mark--highlighted')).toBe(false);
     expect(marks[1].classList.contains('chart-mark--highlighted')).toBe(true);
+
+    cleanup();
+  });
+
+  it('shows the fields of a mark with tooltips of its own, not a row of the chart', () => {
+    const plot = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    // As Plot renders a clipped mark: the render group wraps the class group.
+    const renderGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    const classGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    classGroup.setAttribute('class', 'overlay-no-tooltip');
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    (line as any).__data__ = 1;
+    classGroup.appendChild(line);
+    renderGroup.appendChild(classGroup);
+    plot.appendChild(renderGroup);
+    document.body.appendChild(plot);
+
+    const events = [{ name: 'warmup' }, { name: 'load' }];
+    const render = ownTooltipRender(events, (row) => [{ label: 'name', value: row.name }]);
+    render([], {} as any, {} as any, {} as any, {} as any, () => renderGroup as any);
+
+    const showTooltip = jest.fn();
+    const config: CustomTooltipConfig = {
+      enabled: true,
+      data: [{ other: 'chart row' }, { other: 'chart row' }],
+      getFields: () => [{ label: 'chart', value: 'row' }],
+    };
+    const cleanup = addTooltipListeners(plot, config, showTooltip, jest.fn(), jest.fn());
+
+    fireEvent.mouseOver(line, { clientX: 5, clientY: 6 });
+
+    expect(showTooltip).toHaveBeenCalledWith(5, 6, [{ label: 'name', value: 'load' }]);
+    expect(line.classList.contains('chart-mark--highlighted')).toBe(false);
 
     cleanup();
   });

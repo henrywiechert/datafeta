@@ -2,6 +2,7 @@
 import React from 'react';
 import { Menu, MenuItem, ListItemText } from '@mui/material';
 import { FieldAssignShelf } from '../../../contexts/FieldAssignContext';
+import { SINGLE_FIELD_SHELVES } from '../../../types/shelves';
 
 export interface ShelfAssignMenuProps {
   anchorEl: HTMLElement | null;
@@ -13,15 +14,9 @@ const SHELF_OPTIONS: Array<{ shelf: FieldAssignShelf; label: string }> = [
   { shelf: 'x', label: 'X Axis' },
   { shelf: 'y', label: 'Y Axis' },
   { shelf: 'filter', label: 'Filters' },
-  { shelf: 'color', label: 'Color' },
-  { shelf: 'size', label: 'Size' },
-  { shelf: 'shape', label: 'Shape' },
-  { shelf: 'lineStyle', label: 'Line style' },
-  { shelf: 'region', label: 'Regions (map)' },
-  { shelf: 'regionFill', label: 'Region fill (map)' },
+  ...SINGLE_FIELD_SHELVES.map(({ shelf, label }) => ({ shelf, label })),
   { shelf: 'label', label: 'Labels' },
   { shelf: 'tooltip', label: 'Tooltip' },
-  { shelf: 'background', label: 'Background' },
   { shelf: 'table', label: 'Table columns' },
   { shelf: 'measureGroup', label: 'Measure group' },
 ];

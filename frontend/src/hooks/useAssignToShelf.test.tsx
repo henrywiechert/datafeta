@@ -12,6 +12,7 @@ import { DataSourceProvider } from '../contexts/DataSourceContext';
 import { VisualizationProvider, useVisualizationContext } from '../contexts/VisualizationContext';
 import { UndoRedoProvider } from '../contexts/UndoRedoContext';
 import { Field } from '../types';
+import { SINGLE_FIELD_SHELVES } from '../types/shelves';
 
 const region: Field = {
   id: 'available-region',
@@ -41,10 +42,14 @@ const wrapper = ({ children }: { children: React.ReactNode }) => (
 
 const renderAssign = () =>
   renderHook(
-    () => ({
-      assign: useAssignToShelf(useDragDrop(availableFields)),
-      state: useVisualizationContext().state,
-    }),
+    () => {
+      const dragDrop = useDragDrop(availableFields);
+      return {
+        assign: useAssignToShelf(dragDrop),
+        removeFromShelf: dragDrop.handleRemoveFromShelf,
+        state: useVisualizationContext().state,
+      };
+    },
     { wrapper },
   );
 
@@ -80,6 +85,22 @@ describe('useAssignToShelf', () => {
 
     expect(result.current.state.shapeField).toBeNull();
     expect(result.current.state.facetBackgroundField).toBeNull();
+  });
+
+  it('assigns to and removes from every single-field shelf', () => {
+    const { result } = renderAssign();
+
+    for (const { shelf, key } of SINGLE_FIELD_SHELVES) {
+      act(() => {
+        result.current.assign(shelf, region, 'AVAILABLE_FIELDS');
+      });
+      expect(result.current.state[key]?.columnName).toBe('region');
+
+      act(() => {
+        result.current.removeFromShelf(shelf);
+      });
+      expect(result.current.state[key]).toBeNull();
+    }
   });
 
   it('adds a tooltip column only once', () => {

@@ -35,6 +35,27 @@ When a Measure is placed on the **Size** drop zone:
 
 ---
 
+## Events (Line and Scatter Charts)
+
+Some datasets mix measurement rows with rare event rows, for example test phases: the event rows carry a timestamp and a name, the measurement rows carry the values. Drop the field that names the events (e.g. `name`) on the **Events** zone in the Properties panel to draw each event at its position on the continuous axis (usually time):
+
+- **Lines** — a vertical line with its label at each event.
+- **Bands (to next)** — a shaded band from each event to the next one, e.g. one band per test phase. The last band ends at the last data point of the chart.
+
+The flag button next to the zone opens the settings: lines or bands, colour, line width, dashed, labels.
+
+Hover near an event line (or anywhere in its band) to see the event's name and time in a tooltip. When many events sit close together and their labels overlap, switch **Labels** off and read them on hover.
+
+How the events are found:
+
+- Every row where the Events field has a value is an event. The events are queried on their own, so sampling and the measurement filters do not drop them.
+- Of the sheet's filters, only those on the time axis field and on the Events field apply to the events. A filter on another column would remove all events, whose value there is empty.
+- With facets, an event appears in the facet cells its own value matches; an event without a value for the facet field appears in every cell.
+- At most 2,000 events are drawn; the chart notes when there are more.
+- Zooming in with the brush narrows the events too; panning does not query them again.
+
+---
+
 ## Sort Order (Bar Charts)
 
 In the Properties panel under **Sort**:
@@ -51,6 +72,20 @@ In the Properties panel under **Sort**:
 - To rename a field's axis label, right-click the field in the axis drop zone and choose **Rename**.
 - Click an axis label (or a facet header) to change its font size and orientation.
 - Drag the line between an axis label or facet header and the chart to resize the label column or row. Use **Reset size** in the label's format dialog to return to the automatic size.
+
+---
+
+## Value Axis Start (Bar, Line and Scatter Charts)
+
+Bars start at zero, because a bar's length shows its value. Lines and points are fitted to the data. **Value axis** in the Properties panel, below the chart type, changes this for the sheet:
+
+- **Auto** — bars and areas start at zero; lines and points are fitted to the data.
+- **From zero** — lines and points start at zero too.
+- **Fit to data** — bars are fitted to the data too, which shows small differences between large values. The bars then start at the edge of the axis, and a small zigzag at the foot of the axis marks that it does not start at zero: compare the bars by the axis values, not by their lengths.
+
+Stacked bars and areas always start at zero: cut off, their segments could not be compared. Values on both sides of zero are not affected either, as zero is inside the axis anyway.
+
+A narrow axis far from zero writes its tick labels out ("3,960" instead of "4K"), so neighbouring ticks stay different.
 
 ---
 

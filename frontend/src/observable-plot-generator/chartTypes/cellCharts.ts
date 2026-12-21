@@ -86,7 +86,7 @@ function createBar(
     colorColumn,
     colorScale,
     bandPadding: dynamicPadding,
-    zeroBaseline: true,
+    zeroBaseline: ctx.valueAxisStart !== 'fit',
     valueDomainOverride: useStackedDomain ? undefined : valueDomain,
     tooltipFields: ctx.tooltipFields,
     manualColor: colorField ? undefined : (ctx.color.manual || undefined),
@@ -132,6 +132,14 @@ function rowsSplitByUnionSource(data: any[]): boolean {
   return sources.size > 1 && !sources.has('\0');
 }
 
+/** A numeric domain widened to reach zero; anything else as it is. */
+function withZero(domain: any): any {
+  if (!Array.isArray(domain) || domain.length !== 2) return domain;
+  const [lower, upper] = domain;
+  if (typeof lower !== 'number' || typeof upper !== 'number') return domain;
+  return [Math.min(lower, 0), Math.max(upper, 0)];
+}
+
 function handleScatter(data: any[], xf: Field, yf: Field, ctx: ChartContext): Plot.PlotOptions {
   // Measure vs discrete category: keep bar layout (band + zero baseline) and
   // draw a single dot at each bar's measure value.
@@ -151,10 +159,13 @@ function handleScatter(data: any[], xf: Field, yf: Field, ctx: ChartContext): Pl
     : (yf.type === 'dimension' && yf.flavour === 'discrete' 
         ? ctx.sharedCategoricalDomains?.[yCol] 
         : ctx.sharedMeasureDomains?.[yCol]);
+  // "From zero": a measure's axis reaches zero.
+  const fromZero = (field: Field, domain: any) =>
+    ctx.valueAxisStart === 'zero' && field.type === 'measure' ? withZero(domain) : domain;
   const domainOptions = {
     x: getFieldDisplayName(xf),
     y: getFieldDisplayName(yf),
-    ...(xDomain || yDomain ? { domain: { x: xDomain, y: yDomain } } : {}),
+    ...(xDomain || yDomain ? { domain: { x: fromZero(xf, xDomain), y: fromZero(yf, yDomain) } } : {}),
     viewport: ctx.chartViewport,
   };
   const hasDiscreteColor = (ctx.color.field ?? undefined)?.flavour === 'discrete';
@@ -229,6 +240,7 @@ function handleLine(data: any[], xf: Field, yf: Field, ctx: ChartContext): Plot.
       areaFillOpacity: ctx.areaFillOpacity,
       lineColorMode: ctx.lineColorMode,
       seriesLabels: ctx.lineSeriesLabels,
+      includeZero: ctx.valueAxisStart === 'zero',
       colorScaleInfo: ctx.colorScaleInfo,
       lineStyle: ctx.lineStyle,
       chartViewport: ctx.chartViewport,
@@ -261,6 +273,7 @@ function handleLine(data: any[], xf: Field, yf: Field, ctx: ChartContext): Plot.
       areaFillOpacity: ctx.areaFillOpacity,
       lineColorMode: ctx.lineColorMode,
       seriesLabels: ctx.lineSeriesLabels,
+      includeZero: ctx.valueAxisStart === 'zero',
       colorScaleInfo: ctx.colorScaleInfo,
       lineStyle: ctx.lineStyle,
       chartViewport: ctx.chartViewport,

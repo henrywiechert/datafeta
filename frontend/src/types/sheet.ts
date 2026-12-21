@@ -145,12 +145,17 @@ export interface VisualizationStateSnapshot {
   regionFillBias?: number;
   regionFillReversed?: boolean;
   manualRegionFill?: string;
+  // Event layer (line and scatter charts, discrete only)
+  eventField?: Field | null;
+  eventLayerParams?: import('../observable-plot-generator/layers/types').EventLayerParams;
   // Data label styling
   labelFontSize?: number;
   // Statistical overlays
   overlays?: import('../observable-plot-generator/overlays/types').OverlayConfig[];
   // Per-chart-type parameter container (density KDE settings, etc.)
   chartTypeParams?: import('../contexts/VisualizationContext/types').ChartTypeParams;
+  // Where value axes start (bars from zero or fitted, lines from zero)
+  valueAxisStart?: import('./field').ValueAxisStart;
   // Filter IDs that are temporarily disabled on this sheet (config preserved)
   disabledFilterIds?: string[];
   // Filter IDs shown as a control next to the chart on this sheet

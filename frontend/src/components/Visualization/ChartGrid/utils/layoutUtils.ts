@@ -26,7 +26,7 @@ import {
 import { UserChartType } from '../../../../types';
 import { formatFacetValue } from './facetLabelUtils';
 import { getUniformCellSizeConstraints } from './uniformCellSizing';
-import { formatNumericTick } from '../../../../observable-plot-generator/utils/numericTickFormat';
+import { numericTickFormatFor } from '../../../../observable-plot-generator/utils/numericTickFormat';
 import type { CSSProperties } from 'react';
 
 // Fallback only: used when real text measurement (canvas) is unavailable, e.g.
@@ -34,6 +34,9 @@ import type { CSSProperties } from 'react';
 // glyphs with `measureTextPx` (real font metrics); see `estimateTextPx`.
 export const TEXT_PX_PER_CHAR = 6; // conservative fallback for 12-14px font
 const MIN_Y_AXIS_GUTTER_PX = 28;
+// Beside a numeric tick label: the tick mark (6), its gap to the label (3) and
+// the 2 px the axis plot keeps free at the gutter's edge (see YAxes).
+const Y_AXIS_TICK_ALLOWANCE_PX = 11;
 const Y_AXIS_BAND_LINE_WIDTH_EM = 12;
 const X_AXIS_BAND_LINE_WIDTH_EM = 6.5;
 const APPROX_AXIS_FONT_PX = 10;
@@ -337,9 +340,10 @@ export function computeDynamicYAxisGutterPx(grid: GridResultModel | null, rows: 
       // renders with, so the gutter matches the actual "2M"-style labels rather
       // than the raw "2000000".
       const [a, b] = yDomain;
+      const formatTick = numericTickFormatFor(yDomain);
       const sizeEndpoint = (v: any): string =>
-        typeof v === 'number' && Number.isFinite(v) ? formatNumericTick(v) : String(v);
-      tickWidth = Math.max(estimateTextPx(sizeEndpoint(a)), estimateTextPx(sizeEndpoint(b))) + 6; // small padding
+        typeof v === 'number' && Number.isFinite(v) ? formatTick(v) : String(v);
+      tickWidth = Math.max(estimateTextPx(sizeEndpoint(a)), estimateTextPx(sizeEndpoint(b))) + Y_AXIS_TICK_ALLOWANCE_PX;
     }
     const rowWidth = Math.max(MIN_Y_AXIS_GUTTER_PX, tickWidth);
     if (rowWidth > maxWidth) maxWidth = rowWidth;

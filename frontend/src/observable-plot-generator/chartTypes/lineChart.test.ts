@@ -526,8 +526,45 @@ describe('buildLineOptions – area variant grouping', () => {
     });
 
     const yDomain = (opts.y as any)?.domain as [number, number];
-    expect(yDomain[0]).toBeLessThanOrEqual(0);
+    expect(yDomain[0]).toBe(0);
     expect(yDomain[1]).toBeGreaterThan(20);
+  });
+
+  describe('includeZero ("From zero")', () => {
+    const lineOptions = (values: number[], includeZero: boolean) => buildLineOptions({
+      data: values.map((value, i) => ({ x: i + 1, 'AVG(y)': value })),
+      xColumn: 'x',
+      yColumn: 'AVG(y)',
+      orientation: 'horizontal',
+      labels: { x: 'X', y: 'AVG(y)' },
+      includeZero,
+    });
+    const yDomainOf = (values: number[], includeZero: boolean) =>
+      (lineOptions(values, includeZero).y as any)?.domain as [number, number];
+
+    test('a line is fitted to its values without it', () => {
+      const [lower, upper] = yDomainOf([1000, 1050], false);
+      expect(lower).toBeGreaterThan(900);
+      expect(upper).toBeGreaterThan(1050);
+    });
+
+    test('starts the axis exactly at zero, with headroom above', () => {
+      const [lower, upper] = yDomainOf([1000, 1050], true);
+      expect(lower).toBe(0);
+      expect(upper).toBeGreaterThan(1050);
+    });
+
+    test('ends the axis at zero for negative values', () => {
+      const [lower, upper] = yDomainOf([-1050, -1000], true);
+      expect(lower).toBeLessThan(-1050);
+      expect(upper).toBe(0);
+    });
+
+    test('leaves values around zero padded on both sides', () => {
+      const [lower, upper] = yDomainOf([-10, 20], true);
+      expect(lower).toBeLessThan(-10);
+      expect(upper).toBeGreaterThan(20);
+    });
   });
 });
 

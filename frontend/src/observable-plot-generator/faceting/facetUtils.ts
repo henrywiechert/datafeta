@@ -106,20 +106,18 @@ export function filterRowsByFacets(
   rowFields: Field[],
   rowValues: any[],
   colFields: Field[],
-  colValues: any[]
+  colValues: any[],
+  /** A row without a value (null) for a facet field belongs to every cell of that field. */
+  nullMatchesAll = false,
 ): any[] {
+  const matches = (row: any, col: string, v: any) =>
+    v === undefined || (nullMatchesAll && row[col] == null) || valuesEqual(row[col], v);
   return rows.filter((row) => {
     for (let i = 0; i < rowFields.length; i++) {
-      const f = rowFields[i];
-      const v = rowValues[i];
-      const col = getFieldColumnName(f);
-      if (v !== undefined && !valuesEqual(row[col], v)) return false;
+      if (!matches(row, getFieldColumnName(rowFields[i]), rowValues[i])) return false;
     }
     for (let j = 0; j < colFields.length; j++) {
-      const f = colFields[j];
-      const v = colValues[j];
-      const col = getFieldColumnName(f);
-      if (v !== undefined && !valuesEqual(row[col], v)) return false;
+      if (!matches(row, getFieldColumnName(colFields[j]), colValues[j])) return false;
     }
     return true;
   });
@@ -155,6 +153,15 @@ export function buildObservedFacetCombos(rows: any[], fields: Field[], valuesLev
       return 0;
     })
     .map((indices) => indices.map((idx, level) => valuesLevels[level][idx]));
+}
+
+/**
+ * Keeps the values of `domain`, in order, that occur in `field` within `rows`.
+ */
+export function observedDomainValues(domain: any[], rows: any[], field: Field): any[] {
+  const col = getFieldColumnName(field);
+  const observed = new Set(rows.map((row) => facetValueKey(row[col])));
+  return domain.filter((value) => observed.has(facetValueKey(value)));
 }
 
 /**

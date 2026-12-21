@@ -1,8 +1,9 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { Field, FieldOverrideState, MeasureGroup, UserChartType, QueryOptimizationSettings, DistributionVariant, LineVariant, LineColorMode, LineSeriesLabelMode, DensityParams, MapChartParams } from '../../types/field';
+import { Field, FieldOverrideState, MeasureGroup, UserChartType, QueryOptimizationSettings, DistributionVariant, LineVariant, LineColorMode, LineSeriesLabelMode, ValueAxisStart, DensityParams, MapChartParams } from '../../types/field';
 import { QueryResult } from '../../types/query';
 import { FilterConfig, FilterMetadata } from '../../types/filter';
 import { OverlayConfig, OverlayType, OverlayParams } from '../../observable-plot-generator/overlays/types';
+import type { EventLayerParams } from '../../observable-plot-generator/layers/types';
 import type { UndoableSnapshot } from './persistedKeys';
 
 // Define loading operation types
@@ -139,6 +140,9 @@ export interface VisualizationState {
   regionFillBias: number;
   regionFillReversed: boolean;
   manualRegionFill: string;
+  // Event layer (line and scatter charts, discrete only): the field's values drawn at their position, from their own query
+  eventField: Field | null;
+  eventLayerParams: EventLayerParams;
   // Label configuration state
   labelFields: Field[];
   labelsEnabled: boolean;
@@ -182,6 +186,8 @@ export interface VisualizationState {
   // Chart-type-specific parameters, keyed by chart-type id. New per-chart-type
   // settings should be added to this container rather than as flat fields.
   chartTypeParams: ChartTypeParams;
+  /** Where value axes start: per chart type (auto), at zero, or fitted to the data. */
+  valueAxisStart: ValueAxisStart;
 }
 
 /** Parameters for the line-family chart type (top-level chart type remains 'line'). */
@@ -291,6 +297,10 @@ export type VisualizationAction =
   | { type: 'SET_REGION_FILL_FIELD'; payload: Field | null }
   | { type: 'REMOVE_REGION_FILL_FIELD' }
   | { type: 'UPDATE_REGION_FILL_STYLE'; payload: RegionFillStyle }
+  // Event layer (line and scatter charts, discrete only)
+  | { type: 'SET_EVENT_FIELD'; payload: Field | null }
+  | { type: 'REMOVE_EVENT_FIELD' }
+  | { type: 'UPDATE_EVENT_LAYER_PARAMS'; payload: Partial<EventLayerParams> }
   // Label actions
   | { type: 'SET_LABEL_FIELDS'; payload: Field[] }
   | { type: 'ADD_LABEL_FIELD'; payload: Field }
@@ -316,6 +326,7 @@ export type VisualizationAction =
   | { type: 'SET_AREA_FILL_OPACITY'; payload: number }
   | { type: 'SET_LINE_COLOR_MODE'; payload: LineColorMode }
   | { type: 'SET_LINE_SERIES_LABELS'; payload: LineSeriesLabelMode }
+  | { type: 'SET_VALUE_AXIS_START'; payload: ValueAxisStart }
   | { type: 'SET_DISTRIBUTION_VARIANT'; payload: DistributionVariant }
   // Table-refactor pagination
   | { type: 'SET_TABLE_PAGE'; payload: number }

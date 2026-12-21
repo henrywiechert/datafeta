@@ -35,6 +35,37 @@ def test_in_filter_with_null_expands_to_is_null():
     assert 'IN' in sql
 
 
+def _not_in_sql(values):
+    qs = QueryService()
+    desc = QueryDescription(
+        target_table="sales",
+        dimensions=[Dimension(field="category", flavour="discrete")],
+        filters=[Filter(field="category", operator="not in", value=values)],
+    )
+    ctx = qs._build_table_context(desc, "duckdb", "sales")
+    builder = FilterBuilder(
+        parse_field_reference=lambda name: ctx.primary_table.field(name),
+        get_field_with_cast=qs._get_field_with_cast,
+    )
+    criteria = builder.build(desc, ctx.table_map, ctx.default_table, "duckdb", ctx.primary_table)
+    return criteria[0].get_sql(quote_char='"')
+
+
+def test_not_in_filter_without_null_keeps_null_rows():
+    sql = _not_in_sql(["Books"])
+
+    assert 'NOT "category" IN' in sql or 'NOT IN' in sql
+    assert '"category" IS NULL' in sql
+    assert ' OR ' in sql
+
+
+def test_not_in_filter_with_null_excludes_null_rows():
+    sql = _not_in_sql(["Books", None])
+
+    assert '"category" IS NOT NULL' in sql or 'NOT "category" IS NULL' in sql
+    assert ' OR ' not in sql
+
+
 def test_not_like_filter_builds_negated_like_sql():
     qs = QueryService()
     desc = QueryDescription(

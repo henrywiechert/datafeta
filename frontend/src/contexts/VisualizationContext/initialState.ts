@@ -5,6 +5,7 @@ import { DEFAULT_MANUAL_COLOR, DEFAULT_SEQUENTIAL_SCHEME } from '../../config/co
 import { DEFAULT_MANUAL_SHAPE } from '../../observable-plot-generator/utils/shapeUtils';
 import { DEFAULT_MANUAL_LINE_STYLE } from '../../observable-plot-generator/utils/lineStyleUtils';
 import { DEFAULT_OVERLAYS } from '../../observable-plot-generator/overlays/types';
+import { DEFAULT_EVENT_LAYER_PARAMS } from '../../observable-plot-generator/layers/types';
 import { DEFAULT_DENSITY_PARAMS, DEFAULT_MAP_PARAMS } from '../../types';
 import { createMeasureGroup } from '../../utils/syntheticFields';
 
@@ -52,6 +53,9 @@ export const initialState: VisualizationState = {
   regionFillBias: 0,
   regionFillReversed: false,
   manualRegionFill: DEFAULT_MANUAL_COLOR,
+  // Event layer (line and scatter charts, discrete only)
+  eventField: null,
+  eventLayerParams: DEFAULT_EVENT_LAYER_PARAMS,
   // Label configuration defaults
   labelFields: [],
   labelsEnabled: false,
@@ -173,5 +177,6 @@ export const initialState: VisualizationState = {
     table: { page: 0 },
     map: DEFAULT_MAP_PARAMS,
   },
+  valueAxisStart: 'auto',
 };
 

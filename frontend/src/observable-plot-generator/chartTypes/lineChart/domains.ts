@@ -58,6 +58,7 @@ export function padIndependentDomain(
  * Recompute the dependent-axis domain from the (possibly bin-aggregated) data.
  * This ensures the Y-axis scale matches the actually-plotted values rather than
  * the pre-binning raw data, which can have a much wider range (especially with AVG).
+ * `includeZero` extends the domain to zero (areas, and lines "from zero").
  */
 export function recomputeDependentDomain(
   rows: any[],
@@ -84,7 +85,11 @@ export function recomputeDependentDomain(
   }
   const span = max - min;
   const pad = span * DOMAIN_PAD_RATIO;
-  return [min - pad, max + pad];
+  // An axis brought to zero starts there, not a padding below (or above) it.
+  return [
+    includeZero && min === 0 ? 0 : min - pad,
+    includeZero && max === 0 ? 0 : max + pad,
+  ];
 }
 
 export function buildLineAxes(params: {

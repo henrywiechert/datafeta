@@ -15,6 +15,7 @@ import { formatDateAxisTick } from '../utils/dateFormatUtils';
 import { normalizeCategoryForChart } from '../../datetime/chartDateTimeNormalizer';
 import { warnIfNonUtc } from '../../datetime/utcWarnings';
 import { boxPlot } from '../chartTypes/boxPlot';
+import { minMax } from '../utils/minMax';
 
 /**
  * Create a cell generator for multi-measure bar charts and tick strips.
@@ -25,8 +26,8 @@ import { boxPlot } from '../chartTypes/boxPlot';
  * @param yFields - Fields on the Y axis
  * @param barOrientation - Whether bars extend horizontally (barX) or vertically (barY)
  * @param categoryAxis - Which axis contains the category ('x' or 'y')
- * @param categoryField - The field used for categories (can be null for single-bar charts)
- * @param sharedCategoryDomain - Domain of category values shared across all facets
+ * @param categoryField - The field used for categories (can be null for single-bar charts);
+ *   its band domain is read per cell from `sharedDomains.categorical`
  * @param colorField - Optional color encoding field
  * @param bandPadding - Band padding for bar spacing
  * @param labelCfg - Label configuration for data labels
@@ -40,7 +41,6 @@ export function createBarCellGenerator(
   barOrientation: 'barX' | 'barY',
   categoryAxis: 'x' | 'y',
   categoryField: Field | null,
-  sharedCategoryDomain: any[],
   colorField?: Field | null,
   bandPadding?: number,
   labelCfg?: LabelConfig,
@@ -66,10 +66,11 @@ export function createBarCellGenerator(
     
     // Normalize categories: convert Date objects to formatted strings for band scale compatibility
     // Observable Plot band scales don't handle Date objects correctly, causing mismatched bars
-    const rawCategories = sharedCategoryDomain && sharedCategoryDomain.length > 0 
-      ? sharedCategoryDomain 
-      : [' '];
     const categoryColumnName = categoryField ? getFieldColumnName(categoryField) : undefined;
+    const cellCategoryDomain = categoryColumnName ? sharedDomains.categorical?.[categoryColumnName] : undefined;
+    const rawCategories = cellCategoryDomain && cellCategoryDomain.length > 0
+      ? cellCategoryDomain
+      : [' '];
     const bandNorm = normalizeCategoryForChart({ domain: rawCategories, rows: cellData, categoryColumn: categoryColumnName });
     if (bandNorm.hasDateLike) {
       warnIfNonUtc(rawCategories, 'Category domain contains offsetful datetimes');
@@ -127,6 +128,7 @@ export function createBarCellGenerator(
           sizeRange,
           manualSize,
           areaFillOpacity,
+          cellContext.valueAxisStart !== 'fit',
         );
         title = resolveMeasureAlias(f);
       } else {
@@ -253,6 +255,7 @@ function buildMeasureBarOptions(
   sizeRange?: [number, number],
   manualSize?: number,
   areaFillOpacity?: number,
+  zeroBaseline: boolean = true,
 ): Plot.PlotOptions {
   const measureName = resolveMeasureAlias(measureField);
   const valueDomain = (sharedDomains.measure as any)[measureName] || [0, 1];
@@ -281,7 +284,7 @@ function buildMeasureBarOptions(
     colorField: colorField ?? undefined,
     colorScale: sharedDomains.colorScale,
     bandPadding: dynamicPadding,
-    zeroBaseline: true,
+    zeroBaseline,
     valueDomainOverride: useStackedDomain ? undefined : (valueDomain as [number, number]),
     tooltipFields: tooltipFields,
     // When there's no color field, use the global/manual bar color for fill
@@ -476,15 +479,12 @@ function computeAxisDomainFromData(
   const sample = values[0];
   if (typeof sample === 'number') {
     const nums = values as number[];
-    const min = Math.min(...nums);
-    const max = Math.max(...nums);
-    return [min, max];
+    return minMax(nums);
   } else {
     const toDate = (v: any) => (v instanceof Date ? v : new Date(v));
     const dates = values.map(toDate);
-    const minD = new Date(Math.min(...dates.map((d: Date) => d.getTime())));
-    const maxD = new Date(Math.max(...dates.map((d: Date) => d.getTime())));
-    return [minD, maxD];
+    const [minTs, maxTs] = minMax(dates.map((d: Date) => d.getTime()));
+    return [new Date(minTs), new Date(maxTs)];
   }
 }
 

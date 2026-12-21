@@ -143,3 +143,46 @@ describe('arrowTableToRows', () => {
     }
   });
 });
+
+describe('arrowTableToRows decimals', () => {
+  // A decimal128 column as Arrow carries it: 4 limbs per value, two's complement.
+  const decimalColumn = (unscaled: bigint[], scale: number) => {
+    const values = new Uint32Array(unscaled.length * 4);
+    unscaled.forEach((value, row) => {
+      let bits = BigInt.asUintN(128, value);
+      for (let limb = 0; limb < 4; limb++) {
+        values[row * 4 + limb] = Number(bits & BigInt(0xffffffff));
+        bits >>= BigInt(32);
+      }
+    });
+    const type = new Arrow.Decimal(scale, 38, 128);
+    return Arrow.makeVector(Arrow.makeData({ type, length: unscaled.length, data: values }));
+  };
+  const rowsOf = (unscaled: bigint[], scale: number) => {
+    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      return arrowTableToRows(new Arrow.Table({ 'SUM(loss)': decimalColumn(unscaled, scale) })).map((row) => row['SUM(loss)']);
+    } finally {
+      logSpy.mockRestore();
+    }
+  };
+
+  test('keeps the sign of a negative integer sum (decimal128(38, 0))', () => {
+    expect(rowsOf([BigInt(-1848), BigInt(1848), BigInt(0), BigInt(-1)], 0)).toEqual([-1848, 1848, 0, -1]);
+  });
+
+  test('applies the scale', () => {
+    expect(rowsOf([BigInt(123456), BigInt(-123456), BigInt(5), BigInt(-5)], 2)).toEqual([1234.56, -1234.56, 0.05, -0.05]);
+  });
+
+  test('appends zeros for a negative scale', () => {
+    expect(rowsOf([BigInt(12), BigInt(-12), BigInt(0)], -2)).toEqual([1200, -1200, 0]);
+  });
+
+  test('reads values beyond 64 bits, as strings when they are not safe integers', () => {
+    const big = BigInt('1180591620717411303424'); // 2^70
+    expect(rowsOf([big, -big], 0)).toEqual(['1180591620717411303424', '-1180591620717411303424']);
+    expect(rowsOf([big, -big], 3)).toEqual([1180591620717411303.424, -1180591620717411303.424]);
+  });
+});
+

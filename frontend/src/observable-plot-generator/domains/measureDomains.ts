@@ -3,6 +3,21 @@ import { getResultColumnName } from '../../utils/fieldUtils';
 import { DOMAIN_PAD_RATIO } from '../../config/chartLayoutConfig';
 
 /**
+ * The domain of a value axis fitted to its data (not started at zero): the
+ * extent with `padRatio` headroom on both sides. The headroom does not carry
+ * the axis across zero, and a domain that would reach zero anyway keeps it.
+ */
+export function fitValueDomain(min: number, max: number, padRatio: number = DOMAIN_PAD_RATIO): [number, number] {
+  if (min === 0 && max === 0) return [0, 1];
+  const span = max - min;
+  const pad = (span === 0 ? Math.abs(min) : span) * padRatio;
+  return [
+    min >= 0 ? Math.max(0, min - pad) : min - pad,
+    max <= 0 ? Math.min(0, max + pad) : max + pad,
+  ];
+}
+
+/**
  * Compute shared numeric domains for all measures used across a grid.
  * Preserves negative ranges and adds DOMAIN_PAD_RATIO headroom to both sides.
  * 
@@ -13,6 +28,10 @@ import { DOMAIN_PAD_RATIO } from '../../config/chartLayoutConfig';
  * `stacked` explicitly.
  * When faceting is present, totals are computed per facet to avoid inflating the
  * domain with data from other facets.
+ *
+ * `fitToData` fits a one-signed domain to the values instead of starting it at
+ * zero (`fitValueDomain`). Marks that really stack (two rows in one stack) keep
+ * zero: cut off, their segments would no longer compare.
  */
 export function computeSharedMeasureDomains(
   data: any[],
@@ -21,7 +40,8 @@ export function computeSharedMeasureDomains(
   colorField?: any,
   categoryField?: any,
   facetFields?: any[],
-  stacked: boolean = !!colorField
+  stacked: boolean = !!colorField,
+  fitToData: boolean = false
 ): Record<string, [number, number]> {
   const measures: string[] = [];
 
@@ -39,6 +59,7 @@ export function computeSharedMeasureDomains(
   measures.forEach((measureName) => {
     let minVal = Infinity;
     let maxVal = -Infinity;
+    let rowsStack = false;
 
     const updateRange = (value: number) => {
       if (typeof value !== 'number' || Number.isNaN(value)) return;
@@ -49,7 +70,7 @@ export function computeSharedMeasureDomains(
     if (stacked) {
       const categoryColumnName = categoryField ? getResultColumnName(categoryField) : undefined;
       const facetColumnNames = facetFields?.map((f: any) => getResultColumnName(f)) ?? [];
-      const stackTotals = new Map<string, { pos: number; neg: number }>();
+      const stackTotals = new Map<string, { pos: number; neg: number; rows: number }>();
 
       for (const row of data) {
         const value = row[measureName];
@@ -59,7 +80,8 @@ export function computeSharedMeasureDomains(
           ? facetColumnNames.map((col: string) => row[col]).join('|')
           : '__global__';
         const key = categoryColumnName ? `${facetKey}::${row[categoryColumnName]}` : facetKey;
-        const entry = stackTotals.get(key) ?? { pos: 0, neg: 0 };
+        const entry = stackTotals.get(key) ?? { pos: 0, neg: 0, rows: 0 };
+        entry.rows += 1;
         if (value >= 0) {
           entry.pos += value;
         } else {
@@ -68,9 +90,10 @@ export function computeSharedMeasureDomains(
         stackTotals.set(key, entry);
       }
 
-      stackTotals.forEach(({ pos, neg }) => {
+      stackTotals.forEach(({ pos, neg, rows }) => {
         if (pos !== 0) updateRange(pos);
         if (neg !== 0) updateRange(neg);
+        if (rows > 1) rowsStack = true;
       });
     } else {
       for (const row of data) {
@@ -85,6 +108,11 @@ export function computeSharedMeasureDomains(
 
     if (minVal === 0 && maxVal === 0) {
       domains[measureName] = [0, 1];
+      return;
+    }
+
+    if (fitToData && !rowsStack) {
+      domains[measureName] = fitValueDomain(minVal, maxVal);
       return;
     }
 

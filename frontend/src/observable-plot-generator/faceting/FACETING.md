@@ -168,7 +168,7 @@ Computes:
 **Layout computation** for grid positioning.
 
 ```typescript
-computeGridLayout(baseCols, baseRows, numRowFacets, numColFacets, ...) → GridLayout
+computeGridLayout(baseCols, baseRows, colFacetTracks, rowFacetTracks) → GridLayout
 computeFacetLabels(rowFields, colFields, ...) → FacetLabels
 ```
 
@@ -182,6 +182,7 @@ computeFacetLabels(rowFields, colFields, ...) → FacetLabels
 | `detectBarChartConfiguration()` | Detect bar/tick strip and category axis |
 | `filterRowsByFacets()` | Filter data for a specific facet cell |
 | `buildObservedFacetCombos()` | Build facet value combinations present in the data |
+| `observedDomainValues()` | Keep the domain values that occur in a set of rows |
 | `uniqueValuesForField()` | Get sorted unique values for a field |
 
 ---
@@ -227,6 +228,30 @@ A city that only exists under `East` therefore gets no row under `West`.
 - `validateFacetCounts()` counts the same observed combinations, so the facet
   limit reflects the grid that is actually rendered.
 - The table chart (`tableGrid.ts`) shares `buildFacetSpace` and behaves the same.
+
+---
+
+## Compact Category Axes (Bar Layout)
+
+Faceted bar-layout charts (bars, tick strips, box plots, and dot/line/area marks
+on a category axis) carry the same idea into the category band. The bar path
+passes `compactCategoryAxis` to the coordinator, so each facet along the
+category axis lists only the categories that occur in it:
+
+- Vertical charts (categories on X): per facet column. Horizontal (categories
+  on Y): per facet row.
+- The global category order (sorted values, or a measure sort over the full
+  data) is kept; facets only drop values (`observedDomainValues`).
+- Cells hand the narrowed domain to the cell generator through
+  `sharedDomains.categorical`, and each facet column/row is sized from its own
+  cells (`FacetTrackSizes`), so a facet is `categories × BAR_STEP_PX` wide (or
+  tall) and bars keep the same thickness everywhere.
+- Cells in one facet column (row) share that column's (row's) categories, since
+  the axis is drawn once per grid column (row). A cell can still have empty
+  slots for categories that only occur in other cells of the column.
+- Facets in the other direction do not narrow the band: with only row facets on
+  a vertical bar chart, every row shows all categories.
+- Gantt, heatmap and the other chart types keep the full category domain.
 
 ---
 

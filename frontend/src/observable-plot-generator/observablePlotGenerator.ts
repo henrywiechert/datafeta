@@ -14,6 +14,7 @@ import { getChartTypeDescriptor, GRID_PLOT_CHART_TYPE_ORDER } from './chartTypeR
 import { planFacets } from './faceting/facetPlanner';
 import { normalizeTimelineData, getResultColumnName, getFieldDisplayName } from '../utils/fieldUtils';
 import { generateCartesianPlots } from './grid/coreGridGenerator';
+import { prepareEventLayer } from './layers/eventLayerMarks';
 import { generateFacetedGrid, generateCdfGrid, generateDensityGrid } from './faceting/facetGenerator';
 import { ganttChart } from './chartTypes/ganttChart';
 import { generatePieGrid } from './chartTypes/pieChart';
@@ -324,7 +325,9 @@ function generatePlotCore(context: ChartGenerationContext, overrides?: ChartType
       bandThicknessScale: context.bandThicknessScale,
       chartViewport: context.chartViewport,
       rebaseSeries: context.rebaseSeries,
+      valueAxisStart: context.valueAxisStart,
       overlays: context.overlays,
+      eventLayer: context.eventLayer,
     });
 
     // Determine column/row sizes from plots
@@ -444,6 +447,7 @@ function generatePlotAsResult(context: ChartGenerationContext, overrides?: Chart
     labelFields: enrichedLabelFields,
     facetFields: enrichedFacetFields,
     distributionVariant: context.distributionVariant,
+    eventLayer: prepareEventLayer(context.eventLayer),
   };
 
   try {

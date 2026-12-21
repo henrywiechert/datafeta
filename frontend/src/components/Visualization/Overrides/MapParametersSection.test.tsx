@@ -8,12 +8,18 @@ import { buildShapeSet, parseShapes } from '../../../utils/shapeImport';
 
 jest.mock('./ShapeSetDialog', () => ({
   __esModule: true,
-  default: () => <div>shape dialog</div>,
+  default: ({ values }: any) => (
+    <div>
+      <span>shape dialog</span>
+      <span data-testid="dialog-values">{values.join(',')}</span>
+    </div>
+  ),
 }));
 
 const mockDispatch = jest.fn();
-const mockSetRegionField = jest.fn();
+const mockSetField = jest.fn();
 const mockRecordUndoPoint = jest.fn();
+const mockUseMapRegionLayer = jest.fn();
 let mockState: any;
 
 jest.mock('../../../contexts/VisualizationContext', () => ({
@@ -26,7 +32,10 @@ jest.mock('../../../contexts/DataSourceContext/useDataSource', () => ({
   useDataSource: () => ({ dataSource: { virtualColumns: [] } }),
 }));
 jest.mock('../../../hooks/useShelfActions', () => ({
-  useShelfActions: () => ({ setRegionField: mockSetRegionField }),
+  useShelfActions: () => ({ setField: mockSetField }),
+}));
+jest.mock('../ChartArea/hooks/useMapRegionLayer', () => ({
+  useMapRegionLayer: (props: any) => mockUseMapRegionLayer(props),
 }));
 jest.mock('../../../hooks/useRecordUndoPoint', () => ({
   useRecordUndoPoint: () => mockRecordUndoPoint,
@@ -72,6 +81,8 @@ describe('MapParametersSection', () => {
   beforeEach(() => {
     mockDispatch.mockClear();
     mockRecordUndoPoint.mockClear();
+    mockUseMapRegionLayer.mockReset();
+    mockUseMapRegionLayer.mockReturnValue(null);
   });
 
   it('shows the grouping controls for a point map, and an empty Regions shelf', () => {
@@ -150,6 +161,31 @@ describe('MapParametersSection', () => {
       fireEvent.click(screen.getByText('Own shapes'));
       expect(await screen.findByText('shape dialog')).toBeInTheDocument();
       expect(mockDispatch).not.toHaveBeenCalled();
+    });
+
+    it('checks the shapes against the main rows on a choropleth', async () => {
+      withShelves([], [], {}, country);
+      mockState.queryResult = { rows: [{ country: 'Germany' }, { country: 'France' }, { country: 'Germany' }] };
+      render(<MapParametersSection />);
+      fireEvent.click(screen.getByText('Own shapes'));
+      expect((await screen.findByTestId('dialog-values')).textContent).toBe('Germany,France');
+      expect(mockUseMapRegionLayer.mock.calls.every(([props]) => props.layer === undefined)).toBe(true);
+    });
+
+    it('queries the region values on a points map, whose main rows do not hold them', async () => {
+      withShelves([lon], [lat], {}, country);
+      mockState.queryResult = { rows: [{ lon: 1, lat: 2 }] };
+      mockUseMapRegionLayer.mockImplementation(({ layer }: any) =>
+        (layer ? { status: 'ready', rows: [{ country: 'Spain' }, { country: 'Italy' }] } : null));
+      render(<MapParametersSection />);
+      // Nothing is queried before the dialog opens.
+      expect(mockUseMapRegionLayer.mock.calls.every(([props]) => props.layer === undefined)).toBe(true);
+
+      fireEvent.click(screen.getByText('Own shapes'));
+      expect((await screen.findByTestId('dialog-values')).textContent).toBe('Spain,Italy');
+      expect(mockUseMapRegionLayer).toHaveBeenLastCalledWith(expect.objectContaining({
+        layer: { regionField: country, colorField: null, xFacetFields: [], yFacetFields: [] },
+      }));
     });
 
     it('uses a loaded set at once', () => {

@@ -12,6 +12,7 @@ import { computeSharedDomainsForFaceting } from '../faceting/facetDomains';
 import { buildCategoryTickFormatter } from './categoryTickFormatter';
 import { resolveContextColorChannel } from './colorSchemeUtils';
 import { buildLineStyleEncoding } from './lineStyleUtils';
+import type { EventLayerContext } from '../layers/types';
 
 /**
  * Compute SharedDomains from ChartGenerationContext.
@@ -66,7 +67,8 @@ export function computeSharedDomainsFromContext(
     context.measureValuesSourceFields,
     context.fieldOverrides,
     undefined,
-    color.categories
+    color.categories,
+    context.valueAxisStart === 'fit'
   );
 
   // Merge with any overrides from context
@@ -149,6 +151,8 @@ export interface CartesianConfigOptions {
   manualSizeOverride?: number;
   /** Optional dataset used to compute size scale domains (defaults to full query result rows) */
   sizeScaleDataOverride?: any[];
+  /** This cell's events (see layers/eventLayerMarks) */
+  eventLayer?: EventLayerContext | null;
 }
 
 /**
@@ -168,6 +172,7 @@ export function buildCartesianPlotsConfig(
     manualColorOverride,
     manualSizeOverride,
     sizeScaleDataOverride,
+    eventLayer = null,
   } = options;
 
   const labelCfg = buildLabelConfig(context);
@@ -222,7 +227,9 @@ export function buildCartesianPlotsConfig(
     bandThicknessScale: context.bandThicknessScale,
     chartViewport: context.chartViewport,
     rebaseSeries: context.rebaseSeries,
+    valueAxisStart: context.valueAxisStart,
     overlays: context.overlays,
+    eventLayer,
     xTickFormat: buildCategoryTickFormatter('x', undefined, context.xAxisTickHeightPx),
     yTickFormat: buildCategoryTickFormatter('y', undefined, context.yAxisTickWidthPx),
   };

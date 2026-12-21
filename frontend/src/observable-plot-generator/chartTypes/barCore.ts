@@ -7,6 +7,8 @@ import { Field } from '../../types';
 import { BarLayoutMarkStyle } from '../helpers/chartTypeResolver';
 import { createTooltipFieldsGetter } from '../utils/tooltipUtils';
 import { createSizeScale } from '../utils/sizeUtils';
+import { fitValueDomain } from '../domains/measureDomains';
+import { axisBreakMark } from '../utils/axisBreak';
 
 export type Orientation = 'vertical' | 'horizontal';
 
@@ -34,7 +36,7 @@ function compareCategoryValues(a: any, b: any): number {
 }
 
 interface ComputeDomainOpts {
-  zeroBaseline?: boolean; // force start at 0
+  zeroBaseline?: boolean; // force start at 0; false fits the domain to the data
   padRatio?: number;      // headroom ratio, default 0.05
 }
 
@@ -50,6 +52,12 @@ export interface BarBuildParams {
   colorField?: Field;           // the full Field object for the color encoding
   colorScale?: ColorScaleInfo | null;
   bandPadding?: number;         // override band padding
+  /**
+   * True (default) starts the measure axis at zero. False fits it to the data
+   * (the `valueDomainOverride` is then expected to be fitted too): bars start
+   * at the axis edge and the axis gets a break mark. Stacked bars and areas
+   * keep zero.
+   */
   zeroBaseline?: boolean;
   valueDomainOverride?: [number, number];
   tooltipFields?: Field[];    // additional fields to show in tooltip
@@ -143,15 +151,30 @@ export function computeValueDomain(rows: any[], measureName: string, opts: Compu
     const pad = span * padRatio;
     return [minVal - pad, maxVal + pad];
   }
-  // auto domain including negatives
-  let lower = minVal;
-  let upper = maxVal;
-  if (lower === upper) {
-    if (lower === 0) return [0, 1];
-    return [lower * 0.95, upper * 1.05];
+  return fitValueDomain(minVal, maxVal, padRatio);
+}
+
+/** Whether two rows share a category (or, without one, the single bar): Plot stacks them. */
+function rowsShareCategory(rows: any[], categoryColumn?: string): boolean {
+  if (!categoryColumn) return rows.length > 1;
+  const seen = new Set<any>();
+  for (const row of rows) {
+    const value = row?.[categoryColumn];
+    const key = value instanceof Date ? value.getTime() : value;
+    if (seen.has(key)) return true;
+    seen.add(key);
   }
-  const spanPad = (upper - lower) * padRatio;
-  return [lower - spanPad, upper + spanPad];
+  return false;
+}
+
+/**
+ * Where bars start on a value axis that leaves out zero: its edge nearest to
+ * zero. Null when zero is inside the domain (bars start there as usual).
+ */
+export function cutBarBaseline(domain: [number, number]): number | null {
+  if (domain[0] > 0) return domain[0];
+  if (domain[1] < 0) return domain[1];
+  return null;
 }
 
 // ---------- Band Padding (Size Field Mapping) -------------------------------
@@ -297,6 +320,8 @@ function createBarLayoutMarks(params: {
   sizeRange?: [number, number];
   manualSize?: number;
   areaFillOpacity: number;
+  /** Bars start here instead of at zero (see cutBarBaseline); null for zero. */
+  barBaseline?: number | null;
 }): Plot.Markish[] {
   const {
     markStyle,
@@ -309,6 +334,7 @@ function createBarLayoutMarks(params: {
     sizeRange,
     manualSize,
     areaFillOpacity,
+    barBaseline = null,
   } = params;
   const O = ORIENTATION[orientation];
 
@@ -365,6 +391,11 @@ function createBarLayoutMarks(params: {
     return marks;
   }
 
+  if (barBaseline !== null) {
+    // Explicit ends instead of the measure channel: no implicit stack from zero.
+    const { [O.measure]: measure, ...rest } = baseConfig;
+    return [O.bar(markData, { ...rest, [`${O.measure}1`]: () => barBaseline, [`${O.measure}2`]: measure })];
+  }
   return [O.bar(markData, baseConfig)];
 }
 
@@ -424,6 +455,14 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
     }
   } else {
     domain = computeValueDomain(data, measureName, { zeroBaseline });
+  }
+
+  // A fitted axis: bars cannot start at zero, which is outside the frame.
+  const fitted = !zeroBaseline && markStyle !== 'area' && !rowsShareCategory(data, categoryColumn);
+  const barBaseline = fitted && markStyle === 'bar' ? cutBarBaseline(domain) : null;
+  if (!zeroBaseline && !fitted && cutBarBaseline(domain) !== null) {
+    // Stacked marks need zero even when the shared domain was fitted for other cells.
+    domain = [Math.min(domain[0], 0), Math.max(domain[1], 0)];
   }
 
   const fillValue = colorColumn
@@ -505,7 +544,11 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
     sizeRange,
     manualSize,
     areaFillOpacity,
+    barBaseline,
   });
+  if (barBaseline !== null) {
+    valueMarks.push(axisBreakMark(O.measure, barBaseline < 0));
+  }
 
   const axisCategory = {
     label: categoryLabel || ' ',
