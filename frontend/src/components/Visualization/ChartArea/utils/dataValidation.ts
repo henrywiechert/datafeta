@@ -13,11 +13,6 @@ export const remapCastExpressionColumns = (result: any, fields?: any[]): any => 
     return result;
   }
 
-  console.log('🔍 Remapping debug:', {
-    resultColumns: result.columns?.map((c: any) => c.name || c),
-    fieldsWithCasting: fields.filter((f: any) => f.castType)
-  });
-
   // Build a map of result-column names -> expected aliases.
   // Historically this was only used for CAST(...) expression columns, but we also need it for
   // qualified aggregation aliases coming from backend/local execution (e.g. COUNT(tbl.col) vs COUNT(col)).
@@ -47,7 +42,6 @@ export const remapCastExpressionColumns = (result: any, fields?: any[]): any => 
         ?.name;
       
       if (castExpression) {
-        console.log(`  ✓ Mapping: "${castExpression}" → "${expectedAlias}"`);
         castExpressionMap[castExpression] = expectedAlias;
       }
     }
@@ -77,7 +71,6 @@ export const remapCastExpressionColumns = (result: any, fields?: any[]): any => 
         });
         const qualifiedName = qualifiedCandidate?.name || qualifiedCandidate;
         if (qualifiedName && typeof qualifiedName === 'string') {
-          console.log(`  ✓ Mapping: "${qualifiedName}" → "${expectedAlias}" (qualified aggregation alias)`);
           castExpressionMap[qualifiedName] = expectedAlias;
         }
       }
@@ -86,7 +79,6 @@ export const remapCastExpressionColumns = (result: any, fields?: any[]): any => 
 
   // If no mappings found, return as-is
   if (Object.keys(castExpressionMap).length === 0) {
-    console.log('  No CAST mappings found, returning result as-is');
     return result;
   }
 
@@ -124,8 +116,6 @@ export const validateAndCleanData = (result: any) => {
     return result;
   }
 
-  console.log(`🧹 Validating and cleaning ${result.rows.length} rows`);
-  
   const mappedRows = result.rows.map((row: any) => {
       const cleanedRow = { ...row };
       
