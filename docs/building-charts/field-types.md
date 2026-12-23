@@ -113,6 +113,8 @@ Right-click a measure chip on an axis and choose **Table Calculation**. The opti
 
     Each database shows a bar only on its first day; later days are empty.
 
+**Zooming:** a zoom brush (Ctrl/Cmd + drag) on the axis of a table calculation only zooms the view: it adds no filter and does not run a new query, so the calculated values stay as they are. Use the zoom reset button to return. This works on line, area and scatter charts; on other chart types the brush does nothing on that axis.
+
 !!! note
     Gaps in the time series are not filled in: if a bucket has no data, **Difference** compares against the last bucket that *does* have data.
 

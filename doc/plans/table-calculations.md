@@ -1,6 +1,6 @@
 # Table calculations (window calcs)
 
-**Status (Dec 21, 2026):** step 1, the registry refactor, is implemented but not committed. The full backend suite passes (1302 tests), and so does the full frontend suite (226 suites, 2446 tests). The type check is clean, and lint is clean on the changed files. Claude reproduced a zoom-brush bug on table-calculation axes in the user's browser; the fix is proposed and waiting for the user's decision. The open items are at the end.
+**Status (Dec 23, 2026):** step 1, the registry refactor, is committed (0009fd2a). The zoom-brush bug on table-calculation axes is fixed (see "Zoom brush on a calc axis: fix"), not yet committed. The open items are at the end.
 
 ## How table calculations work
 
@@ -83,12 +83,18 @@ On the user's ClickHouse table `rukieten.beehive`:
 
 Side note: in that chart the ordering dimension is raw `time`, so Difference is per reading (±0.4 kg), not per day. For the daily increase, set `time` to Day (timeline).
 
+## Zoom brush on a calc axis: fix (Dec 23)
+
+The user chose option a only: a brush on a calc axis sets the chart viewport. No filter, no query, no undo entry (like pan/zoom); Shift changes nothing.
+
+- `PlotArea` passes the brushed axis's viewport column in `PlotBrushEvent.viewportColumn`; `useBrushZoom` hands it to `onZoomViewport`.
+- Line and area charts declared a viewport only on the independent axis. `buildLineOptions` now also declares it on the value axis when that measure has a table calculation, so Alt+wheel and drag work there too.
+- Bar and other charts without a viewport on the axis: the brush does nothing.
+- Checked by Claude on a test CSV (line chart, Difference on Y); the user has not checked it.
+
 ## Open
 
-1. **Brush fix (waiting for the user's decision):**
-   - **a. Calc axis:** the brush sets the chart viewport to the brushed range (`viewportController.set({ [resultColumn]: range })`). There's no filter and no new query, so the values stay correct.
-   - **b. Plain aggregated measure axis:** the brush writes the same `measure` (HAVING) filter as the panel, marked as a zoom filter. Charts that don't aggregate (raw scatter) keep today's raw WHERE, which is correct there.
-   - The user still has to choose: both, or only a.
+1. **Brush on a plain aggregated measure axis (not chosen, option b):** it still writes a raw-column WHERE. It would instead write the same `measure` (HAVING) filter as the panel, marked as a zoom filter. Charts that don't aggregate (raw scatter) keep the raw WHERE.
 2. **Δ chip in the Filters panel:** a `measure` filter on a calc field becomes HAVING on the inner alias. That runs on the plain aggregate, before the calc. This is from reading the code, not tested. Proposal: block calc fields there, as the tooltip already does (`CustomTooltip.tsx`, `!source.windowCalc`).
 3. **New variants:** the first batch is not chosen. From `todo.md`: moving avg, percent of total, rank, YoY (running total already exists).
    - Proposed first batch: Rank, % of total, moving average (N buckets). YoY later, because a version that handles gaps (RANGE frame or date-shifted join, which differ by dialect) is the hard part.

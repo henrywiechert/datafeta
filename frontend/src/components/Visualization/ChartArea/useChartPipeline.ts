@@ -331,6 +331,11 @@ export function useChartPipeline(
 
   const { handleTableCellFilterAction } = useTableRowsFilterActions();
 
+  const handleViewportBrushZoom = useCallback((column: string, range: { min: number; max: number }) => {
+    viewportController.set({ [column]: range });
+    viewportController.flush();
+  }, [viewportController]);
+
   const {
     handleBrushEnd,
     handleZoomOut: handleFilterZoomOut,
@@ -339,6 +344,7 @@ export function useChartPipeline(
   } = useBrushZoom({
     dispatch,
     onClearViewport: viewportController.clear,
+    onZoomViewport: handleViewportBrushZoom,
     filterFields: state.filterFields,
     appliedFilterConfigurations,
     filterMetadata: state.filterMetadata,

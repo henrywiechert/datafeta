@@ -52,6 +52,27 @@ describe('chart viewport through generatePlot', () => {
     }
   });
 
+  test('line: a table calculation value axis shows the viewport, a plain one has none', () => {
+    const rows = [
+      { ts: 0, 'SUM(value)': 1, 'DIFF(SUM(value))': -2 },
+      { ts: 100, 'SUM(value)': 4, 'DIFF(SUM(value))': 8 },
+    ];
+    const generate = (y: Field, column: string) => plotCells(generatePlot({
+      xFields: [ts],
+      yFields: [y],
+      color,
+      globalChartType: 'line',
+      queryResult: { columns: [], rows, row_count: rows.length },
+      chartViewport: { [column]: { min: 0, max: 5 } },
+    }))[0];
+
+    const calc = generate({ ...value, windowCalc: 'difference' }, 'DIFF(SUM(value))');
+    expect(calc.y.domain).toEqual([0, 5]);
+    expect(getViewportAxes(calc)?.y?.column).toBe('DIFF(SUM(value))');
+
+    expect(getViewportAxes(generate(value, 'SUM(value)'))?.y).toBeUndefined();
+  });
+
   test('gantt: timeline axis shows the viewport', () => {
     const rows = [
       { ts: 0, group: 'A', 'SUM(dur)': 10 },

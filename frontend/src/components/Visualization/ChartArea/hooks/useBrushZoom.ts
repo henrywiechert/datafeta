@@ -26,6 +26,7 @@ import { useDataSourceSessionFilters } from '../../../../contexts/DataSourceCont
 import { captureSessionFilterUndo } from '../../../../contexts/sessionFilterUndo';
 import { useRecordUndoPoint } from '../../../../hooks/useRecordUndoPoint';
 import { getResultColumnName } from '../../../../utils/fieldUtils';
+import { getWindowCalcSpec } from '../../../../utils/windowCalcUtils';
 
 /**
  * Format epoch ms to a filter-friendly ISO string using UTC components.
@@ -171,6 +172,8 @@ interface UseBrushZoomParams {
   filterMetadata: Record<string, FilterMetadata>;
   /** Drop the pan/zoom viewport of the given columns. */
   onClearViewport?: (columns: string[]) => void;
+  /** Zoom the view of a column without filtering or re-querying. */
+  onZoomViewport?: (column: string, range: { min: number; max: number }) => void;
 }
 
 /**
@@ -186,6 +189,7 @@ export function useBrushZoom({
   appliedFilterConfigurations,
   filterMetadata,
   onClearViewport,
+  onZoomViewport,
 }: UseBrushZoomParams) {
   const recordUndoPoint = useRecordUndoPoint();
   const {
@@ -273,7 +277,7 @@ export function useBrushZoom({
 
   const handleBrushEnd = useCallback(
     (event: PlotBrushEvent) => {
-      const { brush, plotElement, xField, yField } = event;
+      const { brush, plotElement, xField, yField, viewportColumn } = event;
       // Only the zoom gesture (Ctrl/Cmd+drag, plus Shift for all sheets)
       // creates filters here; measure gesture (Alt/Option+drag) is handled elsewhere.
       if (brush.gesture !== 'zoom') return;
@@ -287,6 +291,16 @@ export function useBrushZoom({
 
       const selection = brushSelection(field, scale, brush.startPx, brush.endPx);
       if (!selection) return;
+
+      // A table calculation's values exist only in the result: a filter would
+      // compare them with the raw column, and change them by filtering before
+      // the calc. Zoom the view instead (no filter, so Shift changes nothing).
+      if (getWindowCalcSpec(field.windowCalc)) {
+        if (viewportColumn && selection.type === 'continuous') {
+          onZoomViewport?.(viewportColumn, { min: selection.min, max: selection.max });
+        }
+        return;
+      }
 
       const existingGlobal = brush.global
         ? findZoomFilter(sessionAppliedFilterConfigurations, field.columnName)
@@ -304,7 +318,7 @@ export function useBrushZoom({
         writeSheetZoom(field, selection);
       }
     },
-    [recordUndoPoint, captureGlobalUndo, onClearViewport, sessionAppliedFilterConfigurations, writeGlobalZoom, writeSheetZoom],
+    [recordUndoPoint, captureGlobalUndo, onClearViewport, onZoomViewport, sessionAppliedFilterConfigurations, writeGlobalZoom, writeSheetZoom],
   );
 
   const handleZoomOut = useCallback(() => {

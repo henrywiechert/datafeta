@@ -23,6 +23,7 @@ import {
 import { LINE_ORIENTATION } from './orientation';
 import { attachLineTooltipMetadata } from './tooltips';
 import { declareViewportAxis, domainExtent } from '../../viewport/chartViewport';
+import { getWindowCalcSpec } from '../../../utils/windowCalcUtils';
 import type { ViewportRange } from '../../viewport/chartViewport';
 import type { LineBuildParams, SeriesPart, XKind } from './types';
 
@@ -98,6 +99,8 @@ export function buildLineOptions(params: LineBuildParams): Plot.PlotOptions {
   const independentColumn = orientation === 'horizontal' ? xColumn : yColumn;
   const dependentColumn = orientation === 'horizontal' ? yColumn : xColumn;
   const colorColumnName = colorField ? getResultColumnName(colorField) : undefined;
+  // The brush can't filter on a table calculation, so its value axis takes a viewport.
+  const calcValueAxis = !!getWindowCalcSpec((orientation === 'horizontal' ? yField : xField)?.windowCalc);
   const lineStyleField = lineStyle?.field;
   const lineStyleColumn = lineStyleField ? getResultColumnName(lineStyleField) : undefined;
   // One line per combination of these columns' values.
@@ -129,6 +132,7 @@ export function buildLineOptions(params: LineBuildParams): Plot.PlotOptions {
     attachLineDomainReceiver({ plotOptions: emptyOptions, axis: O.dependentAxis, column: dependentColumn });
     attachLineDomainReceiver({ plotOptions: emptyOptions, axis: O.independentAxis, column: independentColumn });
     declareViewportAxis(emptyOptions, O.independentAxis, { column: independentColumn });
+    if (calcValueAxis) declareViewportAxis(emptyOptions, O.dependentAxis, { column: dependentColumn });
     return emptyOptions;
   }
 
@@ -368,6 +372,14 @@ export function buildLineOptions(params: LineBuildParams): Plot.PlotOptions {
       extent,
       temporal: axisKind === 'time',
     });
+  }
+  // The extent covers all rows, not only the visible ones, so zooming the
+  // independent axis doesn't narrow how far the value view can go.
+  const calcExtent = calcValueAxis
+    ? recomputeDependentDomain(clean, dependentColumn, variant === 'area' || includeZero)
+    : undefined;
+  if (calcExtent) {
+    declareViewportAxis(plotOptions, O.dependentAxis, { column: dependentColumn, extent: calcExtent });
   }
 
   return plotOptions;

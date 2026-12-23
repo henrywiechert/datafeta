@@ -241,3 +241,45 @@ describe('useBrushZoom zoom-out and reset with global zoom filters', () => {
     expect(actionTypes(dispatch)).toEqual(['FORCE_QUERY_REFRESH']);
   });
 });
+
+describe('useBrushZoom on a table calculation axis', () => {
+  const diff: Field = { ...bill, aggregation: 'sum', windowCalc: 'difference' };
+  const calcEvent = (viewportColumn?: string, global?: boolean): PlotBrushEvent => ({
+    ...brushEvent(global),
+    xField: diff,
+    viewportColumn,
+  });
+
+  function setupCalc() {
+    const dispatch = jest.fn();
+    const onZoomViewport = jest.fn();
+    const { result } = renderHook(() =>
+      useBrushZoom({
+        dispatch,
+        filterFields: [],
+        appliedFilterConfigurations: {},
+        filterMetadata: {},
+        onZoomViewport,
+      }),
+    );
+    return { result, dispatch, onZoomViewport };
+  }
+
+  it.each([false, true])('zooms the viewport and writes no filter (Shift: %s)', (global) => {
+    const { result, dispatch, onZoomViewport } = setupCalc();
+    act(() => result.current.handleBrushEnd(calcEvent('DIFF(SUM(bill_length))', global)));
+
+    expect(onZoomViewport).toHaveBeenCalledWith('DIFF(SUM(bill_length))', { min: 20, max: 40 });
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(mockSetAndApplySessionFilterConfiguration).not.toHaveBeenCalled();
+    expect(mockRecordUndoPoint).not.toHaveBeenCalled();
+  });
+
+  it('does nothing where the chart has no viewport on the axis', () => {
+    const { result, dispatch, onZoomViewport } = setupCalc();
+    act(() => result.current.handleBrushEnd(calcEvent()));
+
+    expect(onZoomViewport).not.toHaveBeenCalled();
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+});

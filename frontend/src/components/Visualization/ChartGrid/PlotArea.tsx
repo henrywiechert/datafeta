@@ -36,6 +36,8 @@ export interface PlotBrushEvent {
   plotElement: SVGSVGElement | HTMLElement;
   xField?: Field;
   yField?: Field;
+  /** Viewport key of the brushed axis; absent when the chart can't pan/zoom it. */
+  viewportColumn?: string;
 }
 
 /** Rendered size of the cell, so Zoom facet can scale marks up from it. */
@@ -396,7 +398,8 @@ const PlotCell: React.FC<PlotCellProps> = ({
 
     const el = plotElementsRef.current[cell.id];
     if (!el) return;
-    onBrushEnd?.({ brush, plotElement: el, xField, yField });
+    const viewportColumn = getViewportAxes(cell.content.options)?.[brush.axis]?.column;
+    onBrushEnd?.({ brush, plotElement: el, xField, yField, viewportColumn });
   };
 
   const handleContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
