@@ -120,6 +120,7 @@ Priorities:
 
 - **Evidence:** `backend/connectors/huggingface_connector.py:172-196,418-422` (**read**). In a standalone test with DuckDB 1.5.6 and 8 threads, a shared connection returned another query's result in 7 of 320 runs and failed in 22; a cursor per call was correct 320 of 320 (**reproduced**). `influxdb_connector.py:344` already uses a cursor per call.
 - **Direction:** cursor per call. The structural follow-up is R6.
+- **Status (Dec 24, 2026): fixed.** Both query methods use a cursor per call. A second defect showed up in the test: the connection is built on the first query, without a lock, so the first queries of a session each materialized the whole dataset (8 concurrent queries, up to 8 downloads). It is now built once. The other DuckDB-backed connectors open a connection per query and were not affected.
 
 ### D6. Row-count cache is process-wide and keyed by table name only
 

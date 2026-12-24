@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import logging
 import os
 import re
+import threading
 from typing import Any, Dict, List, Optional, Tuple
 
 import duckdb
@@ -78,6 +79,7 @@ class HuggingFaceConnector(BaseConnector):
         self.max_split_bytes: int = DEFAULT_MAX_SPLIT_BYTES
         self._tables: Dict[str, HuggingFaceTable] = {}
         self._con: Optional[duckdb.DuckDBPyConnection] = None
+        self._con_lock = threading.Lock()
 
     def connect(self, connection_details: Dict[str, Any]) -> None:
         self.dataset = connection_details.get("hf_dataset")
@@ -173,9 +175,12 @@ class HuggingFaceConnector(BaseConnector):
         if not self._tables:
             raise DataSourceConnectionError("Not connected to a HuggingFace dataset")
         try:
-            con = self._get_con()
-            logger.debug("Executing HuggingFace Arrow query: %s", query)
-            return con.execute(query).to_arrow_table()
+            cursor = self._get_con().cursor()  # one cursor per call: queries arrive from several threads
+            try:
+                logger.debug("Executing HuggingFace Arrow query: %s", query)
+                return cursor.execute(query).to_arrow_table()
+            finally:
+                cursor.close()
         except QueryExecutionError:
             raise
         except Exception as e:
@@ -186,9 +191,12 @@ class HuggingFaceConnector(BaseConnector):
         if not self._tables:
             raise DataSourceConnectionError("Not connected to a HuggingFace dataset")
         try:
-            con = self._get_con()
-            logger.debug("Executing HuggingFace query: %s", query)
-            arrow_table = con.execute(query).to_arrow_table()
+            cursor = self._get_con().cursor()  # one cursor per call: queries arrive from several threads
+            try:
+                logger.debug("Executing HuggingFace query: %s", query)
+                arrow_table = cursor.execute(query).to_arrow_table()
+            finally:
+                cursor.close()
             columns = [
                 {"name": arrow_table.schema.field(i).name, "type": str(arrow_table.schema.field(i).type)}
                 for i in range(len(arrow_table.schema))
@@ -417,9 +425,12 @@ class HuggingFaceConnector(BaseConnector):
 
     def _get_con(self) -> duckdb.DuckDBPyConnection:
         """Return the cached DuckDB connection, building it on first call."""
-        if self._con is None:
-            self._con = self._build_duckdb_con()
-        return self._con
+        # The first queries of a session arrive together; without the lock each
+        # of them would materialize the dataset.
+        with self._con_lock:
+            if self._con is None:
+                self._con = self._build_duckdb_con()
+            return self._con
 
     def _build_duckdb_con(self) -> duckdb.DuckDBPyConnection:
         con = self._create_duckdb_connection()
