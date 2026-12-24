@@ -21,40 +21,6 @@ export function categoryValueKey(value: unknown): string {
   return String(value);
 }
 
-function parseNumeric(v: unknown): number | null {
-  if (typeof v === 'number') return v;
-  if (typeof v === 'string') {
-    const trimmed = v.trim();
-    if (trimmed === '') return null;
-    const num = Number(trimmed);
-    return Number.isFinite(num) ? num : null;
-  }
-  return null;
-}
-
-/**
- * Sort order of categorical color domains:
- * numbers and numeric strings ascending, strings in natural order ("item2"
- * before "item10"), dates chronologically, nulls last.
- */
-export function compareCategoryValues(a: any, b: any): number {
-  if (a == null && b == null) return 0;
-  if (a == null) return 1;
-  if (b == null) return -1;
-  if (a instanceof Date && b instanceof Date) {
-    return a.getTime() - b.getTime();
-  }
-  const numA = parseNumeric(a);
-  const numB = parseNumeric(b);
-  if (numA !== null && numB !== null) {
-    return numA - numB;
-  }
-  if (typeof a === 'string' && typeof b === 'string') {
-    return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
-  }
-  return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
-}
-
 /** True when `categories` changes anything for the field with result column `columnName`. */
 export function categoryColorsApply(categories: CategoryColors | undefined, columnName: string): categories is CategoryColors {
   if (!categories || categories.fieldKey !== columnName) return false;

@@ -39,6 +39,7 @@ import { createSizeScale, HEATMAP_MANUAL_SIZE_MAX, normalizeHeatmapCellScale } f
 import { createTooltipFieldsGetter } from '../utils/tooltipUtils';
 import { ChartGenerationContext, PlotResult, SharedDomains } from '../types';
 import { FacetPlan, planFacets } from '../faceting/facetPlanner';
+import { compareCategoryValues } from '../utils/categoryOrder';
 import {
   coordinateFacetedGrid,
   CellGenerator,
@@ -103,21 +104,7 @@ function getOrderedDistinctValues(data: any[], column: string): any[] {
     values.push(value);
   });
 
-  return values.sort((a, b) => {
-    const numA = typeof a === 'number' && Number.isFinite(a)
-      ? a
-      : (typeof a === 'string' && a.trim() !== '' && Number.isFinite(Number(a)) ? Number(a) : null);
-    const numB = typeof b === 'number' && Number.isFinite(b)
-      ? b
-      : (typeof b === 'string' && b.trim() !== '' && Number.isFinite(Number(b)) ? Number(b) : null);
-    if (numA !== null && numB !== null) {
-      return numA - numB;
-    }
-    if (a instanceof Date && b instanceof Date) {
-      return a.getTime() - b.getTime();
-    }
-    return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
-  });
+  return values.sort(compareCategoryValues);
 }
 
 function computeHeatmapCellSizing(data: any[], xField: Field, yField: Field): {

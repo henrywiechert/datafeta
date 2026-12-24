@@ -77,6 +77,12 @@ return Math.pow(t, exponent);
 
 ---
 
+### categoryOrder.ts
+
+Natural order of discrete values, shared by axes, facets and legends: numbers ascending, text in natural order, dates by time, empty values last. Use `compareCategoryValues()` or `sortedUniqueValues()` instead of a local comparison.
+
+---
+
 ### sizeUtils.ts
 
 Size scale creation for mapping field values to mark sizes.

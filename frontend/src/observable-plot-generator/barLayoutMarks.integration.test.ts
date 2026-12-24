@@ -233,3 +233,29 @@ describe('hover targets of lines', () => {
     expect(bars.__customTooltip.showVerticalGuideLine).toBeFalsy();
   });
 });
+
+describe('category order', () => {
+  const rowsOf = (values: any[]) => values.map((v, idx) => ({ item: v, 'SUM(value)': idx + 1 }));
+  const axisOf = (xFields: Field[], data: any[], yFields = [value]) =>
+    plotOptions(xFields, yFields, data, { globalChartType: 'bar' as any }).map((options) => options.x.domain);
+
+  test('negative numbers ascend, also next to an empty value', () => {
+    expect(axisOf([item], rowsOf(['-5', '3', '-10']))).toEqual([['-10', '-5', '3']]);
+    expect(axisOf([item], rowsOf(['-5', null, '3', '-10']))).toEqual([['-10', '-5', '3', null]]);
+  });
+
+  test('empty values come last, plain and faceted', () => {
+    const data = rowsOf(['west', null, 'alpha']);
+    expect(axisOf([item], data)).toEqual([['alpha', 'west', null]]);
+    axisOf([site, item], data.map((row) => ({ ...row, site: 's1' }))).forEach((domain) =>
+      expect(domain).toEqual(['alpha', 'west', null]));
+  });
+
+  test('dates are sorted by value over all rows of a date', () => {
+    const day = (iso: string, v: number, s: string) => ({ item: new Date(iso), segment: s, site: 's1', 'SUM(value)': v });
+    const data = [day('2026-01-05', 5, 'p'), day('2026-01-02', 4, 'p'), day('2026-01-02', 4, 'q')];
+    const domains = axisOf([site, item], data, [valueDescending]);
+    expect(domains.length).toBeGreaterThan(0);
+    domains.forEach((domain) => expect(domain).toEqual(['2026-01-02', '2026-01-05']));
+  });
+});

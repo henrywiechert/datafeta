@@ -1,17 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { Field } from '../../types';
 import { getFieldColumnName } from '../helpers/fields';
-
-function parseNumericCategory(value: any): number | null {
-  if (typeof value === 'number' && Number.isFinite(value)) return value;
-  if (typeof value === 'string') {
-    const trimmed = value.trim();
-    if (!trimmed) return null;
-    const parsed = Number(trimmed);
-    return Number.isFinite(parsed) ? parsed : null;
-  }
-  return null;
-}
+import { categoryIdentity, sortedUniqueValues } from '../utils/categoryOrder';
 
 /**
  * Result of bar/tick strip detection.
@@ -123,10 +113,6 @@ export function filterRowsByFacets(
   });
 }
 
-function facetValueKey(value: any): any {
-  return value instanceof Date ? value.getTime() : value;
-}
-
 /**
  * Builds the facet value combinations that actually occur in the data, so
  * combinations without any row (e.g. a city under the wrong region) are not
@@ -137,11 +123,11 @@ export function buildObservedFacetCombos(rows: any[], fields: Field[], valuesLev
   if (fields.length === 0) return [];
   const columns = fields.map((f) => getFieldColumnName(f));
   const indexByLevel = valuesLevels.map(
-    (values) => new Map<any, number>(values.map((v, i) => [facetValueKey(v), i]))
+    (values) => new Map<any, number>(values.map((v, i) => [categoryIdentity(v), i]))
   );
   const seen = new Map<string, number[]>();
   for (const row of rows) {
-    const indices = columns.map((col, level) => indexByLevel[level].get(facetValueKey(row[col])) ?? -1);
+    const indices = columns.map((col, level) => indexByLevel[level].get(categoryIdentity(row[col])) ?? -1);
     const key = indices.join(',');
     if (!seen.has(key)) seen.set(key, indices);
   }
@@ -160,8 +146,8 @@ export function buildObservedFacetCombos(rows: any[], fields: Field[], valuesLev
  */
 export function observedDomainValues(domain: any[], rows: any[], field: Field): any[] {
   const col = getFieldColumnName(field);
-  const observed = new Set(rows.map((row) => facetValueKey(row[col])));
-  return domain.filter((value) => observed.has(facetValueKey(value)));
+  const observed = new Set(rows.map((row) => categoryIdentity(row[col])));
+  return domain.filter((value) => observed.has(categoryIdentity(value)));
 }
 
 /**
@@ -180,37 +166,7 @@ export function countUniqueValuesForField(rows: any[], field: Field): number {
 
 /**
  * Returns a sorted list of unique values for a given field from the dataset.
- * Moved from facetPlanner.ts to consolidate utilities.
  */
 export function uniqueValuesForField(rows: any[], field: Field): any[] {
-  const col = getFieldColumnName(field);
-  // Use Map with key function to handle Date objects correctly
-  // (Dates need to be compared by timestamp value, not by reference)
-  const seen = new Map<string | number, any>();
-  const values: any[] = [];
-  rows.forEach((row) => {
-    const v = row[col];
-    // For Date objects, use timestamp as key; for others, use the value itself
-    const key = v instanceof Date ? v.getTime() : v;
-    if (!seen.has(key)) {
-      seen.set(key, v);
-      values.push(v);
-    }
-  });
-  // Sort for consistency, especially important for facet ordering
-  // Smart sorting: dates by timestamp, numbers numerically, others as strings
-  try {
-    const allDates = values.every(v => v instanceof Date);
-    const allNumeric = values.every(v => parseNumericCategory(v) !== null);
-    if (allDates) {
-      values.sort((a, b) => a.getTime() - b.getTime());
-    } else if (allNumeric) {
-      values.sort((a, b) => (parseNumericCategory(a) ?? 0) - (parseNumericCategory(b) ?? 0));
-    } else {
-      values.sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' }));
-    }
-  } catch (e) {
-    // ignore sort errors for complex types
-  }
-  return values;
+  return sortedUniqueValues(rows, getFieldColumnName(field));
 }

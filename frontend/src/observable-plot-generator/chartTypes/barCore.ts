@@ -9,32 +9,10 @@ import { createTooltipFieldsGetter } from '../utils/tooltipUtils';
 import { createSizeScale } from '../utils/sizeUtils';
 import { fitValueDomain } from '../domains/measureDomains';
 import { axisBreakMark } from '../utils/axisBreak';
+import { categoryIdentity, sortedUniqueValues } from '../utils/categoryOrder';
 import { createHoverDotConfig, DEFAULT_LINE_DOT_RADIUS } from './lineChart/marks';
 
 export type Orientation = 'vertical' | 'horizontal';
-
-function toNumericCategory(value: any): number | null {
-  if (typeof value === 'number' && Number.isFinite(value)) return value;
-  if (typeof value === 'string') {
-    const trimmed = value.trim();
-    if (!trimmed) return null;
-    const parsed = Number(trimmed);
-    return Number.isFinite(parsed) ? parsed : null;
-  }
-  return null;
-}
-
-function compareCategoryValues(a: any, b: any): number {
-  const numA = toNumericCategory(a);
-  const numB = toNumericCategory(b);
-  if (numA !== null && numB !== null) {
-    return numA - numB;
-  }
-  if (a instanceof Date && b instanceof Date) {
-    return a.getTime() - b.getTime();
-  }
-  return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
-}
 
 interface ComputeDomainOpts {
   zeroBaseline?: boolean; // force start at 0; false fits the domain to the data
@@ -155,15 +133,12 @@ export function computeValueDomain(rows: any[], measureName: string, opts: Compu
   return fitValueDomain(minVal, maxVal, padRatio);
 }
 
-/** Dates compare by time, not by reference. */
-const categoryKey = (value: any) => (value instanceof Date ? value.getTime() : value);
-
 /** Whether two rows share a category (or, without one, the single bar): Plot stacks them. */
 function rowsShareCategory(rows: any[], categoryColumn?: string): boolean {
   if (!categoryColumn) return rows.length > 1;
   const seen = new Set<any>();
   for (const row of rows) {
-    const key = categoryKey(row?.[categoryColumn]);
+    const key = categoryIdentity(row?.[categoryColumn]);
     if (seen.has(key)) return true;
     seen.add(key);
   }
@@ -230,61 +205,33 @@ export function computeBandPaddingFromSizeField(rows: any[], sizeField?: Field, 
 
 // ---------- Categories & Aggregation ---------------------------------------
 export function deriveCategories(data: any[], categoryColumn?: string): any[] {
-  if (!categoryColumn) return [' '];
-  const categories = Array.from(new Set(data.map(r => r[categoryColumn])));
-  try {
-    categories.sort(compareCategoryValues);
-  } catch {
-    // Keep insertion order if comparison fails for complex values.
-  }
-  return categories;
-}
-
-export function aggregateByCategory(data: any[], categoryColumn: string, measureName: string): Array<{ cat: any; value: number }> {
-  const totals = new Map<any, number>();
-  for (const r of data) {
-    const cat = r[categoryColumn];
-    const v = r[measureName];
-    if (typeof v === 'number' && isFinite(v)) {
-      totals.set(cat, (totals.get(cat) || 0) + v);
-    }
-  }
-  return Array.from(totals.entries()).map(([cat, value]) => ({ cat, value }));
+  return categoryColumn ? sortedUniqueValues(data, categoryColumn) : [' '];
 }
 
 /**
- * Sorts categories by their aggregated values.
- * @param categories - Array of category values
- * @param data - Dataset with category and measure columns
- * @param categoryColumn - Column name for categories
- * @param measureName - Column name for measure values
- * @param sortOrder - 'asc' for ascending, 'desc' for descending, 'none' for natural order
- * @returns Sorted array of categories
+ * Categories in the order chosen with "sort by value": by the category totals
+ * of the first of `measures` that has a sort order. Unchanged without one.
  */
-export function sortCategoriesByValue(
+export function sortCategoriesByMeasure(
   categories: any[],
   data: any[],
   categoryColumn: string,
-  measureName: string,
-  sortOrder: 'asc' | 'desc' | 'none' | undefined
+  measures: Field[],
 ): any[] {
-  if (!sortOrder || sortOrder === 'none') {
-    return categories;
+  const measure = measures.find((m) => m.barSortOrder && m.barSortOrder !== 'none');
+  if (!measure) return categories;
+
+  const measureName = resolveMeasureAlias(measure);
+  const totals = new Map<any, number>();
+  for (const row of data) {
+    const value = row[measureName];
+    if (typeof value !== 'number' || !isFinite(value)) continue;
+    const key = categoryIdentity(row[categoryColumn]);
+    totals.set(key, (totals.get(key) ?? 0) + value);
   }
-
-  // Aggregate values by category
-  const aggregated = aggregateByCategory(data, categoryColumn, measureName);
-  const valueMap = new Map(aggregated.map(item => [item.cat, item.value]));
-
-  // Sort categories by their values
-  const sorted = [...categories].sort((a, b) => {
-    const valA = valueMap.get(a) ?? 0;
-    const valB = valueMap.get(b) ?? 0;
-    const diff = valA - valB;
-    return sortOrder === 'asc' ? diff : -diff;
-  });
-
-  return sorted;
+  const totalOf = (category: any) => totals.get(categoryIdentity(category)) ?? 0;
+  const direction = measure.barSortOrder === 'asc' ? 1 : -1;
+  return [...categories].sort((a, b) => direction * (totalOf(a) - totalOf(b)));
 }
 
 /**
@@ -521,9 +468,9 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
 
   // Lines connect rows in input order, so rows follow the category axis, then
   // the stack order within a category.
-  const categoryRank = new Map<any, number>(categories.map((value, idx) => [categoryKey(value), idx]));
+  const categoryRank = new Map<any, number>(categories.map((value, idx) => [categoryIdentity(value), idx]));
   const rankOf = (row: any) =>
-    categoryColumn ? categoryRank.get(categoryKey(row?.[categoryColumn])) ?? categories.length : 0;
+    categoryColumn ? categoryRank.get(categoryIdentity(row?.[categoryColumn])) ?? categories.length : 0;
   const markData = [...data].sort((a, b) => {
     const rankDiff = rankOf(a) - rankOf(b);
     if (rankDiff !== 0 || !colorColumn) return rankDiff;

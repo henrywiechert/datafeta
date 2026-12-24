@@ -13,7 +13,7 @@ import { buildCdfOptions } from './cdfChart';
 import { buildDensityOptions } from './densityChart';
 import { buildHeatmapOptions } from './heatmapChart';
 import { CellChartType, resolveBarLayoutMarkStyle, resolveChartTypeForPair } from '../helpers/chartTypeResolver';
-import { buildBarOptions, resolveMeasureAlias, computeBandPaddingFromSizeField, sortCategoriesByValue, Orientation } from './barCore';
+import { buildBarOptions, deriveCategories, resolveMeasureAlias, computeBandPaddingFromSizeField, sortCategoriesByMeasure, Orientation } from './barCore';
 import { deriveColorScaleInfo } from '../utils/colorSchemeUtils';
 
 // Types and helpers extracted to separate files
@@ -47,20 +47,12 @@ function createBar(
   
   if (categoryColumn) {
     const sharedCatDomain = ctx.sharedCategoricalDomains?.[categoryColumn];
-    categoriesDomain = sharedCatDomain && Array.isArray(sharedCatDomain) 
-      ? sharedCatDomain 
-      : Array.from(new Set(data.map((row) => row[categoryColumn])));
-    
-    // Apply sorting if specified
-    if ((measure as any).barSortOrder && (measure as any).barSortOrder !== 'none') {
-      categoriesDomain = sortCategoriesByValue(
-        categoriesDomain,
-        data,
-        categoryColumn,
-        measureName,
-        (measure as any).barSortOrder
-      );
-    }
+    categoriesDomain = sortCategoriesByMeasure(
+      Array.isArray(sharedCatDomain) ? sharedCatDomain : deriveCategories(data, categoryColumn),
+      data,
+      categoryColumn,
+      [measure],
+    );
   }
   
   const dynamicPadding = computeBandPaddingFromSizeField(data, ctx.sizeField, {
@@ -212,20 +204,19 @@ function handleLine(data: any[], xf: Field, yf: Field, ctx: ChartContext): Plot.
   const barLayout = tryBarLayoutForDiscreteCategory(data, xf, yf, ctx, lineMark);
   if (barLayout) return barLayout;
 
-  // measure vs continuous dimension – ensure dimension on one axis
-  if (xf.type === 'measure' && yf.type === 'dimension') {
-    // Prefer vertical line when measure is on X and dimension on Y
-    const xCol = getResultColumnName({ ...xf, aggregation: xf.aggregation || 'sum' } as any);
-    const yCol = getResultColumnName(yf);
-    const xDomain = ctx.sharedMeasureDomains?.[xCol];
-    const yDomain = ctx.sharedMeasureDomains?.[yCol];
+  // Measure vs continuous dimension: the line runs along the dimension.
+  const measureOnX = xf.type === 'measure' && yf.type === 'dimension';
+  const measureOnY = xf.type === 'dimension' && yf.type === 'measure';
+  if (measureOnX || measureOnY) {
+    const xCol = getFieldColumnName(xf);
+    const yCol = getFieldColumnName(yf);
     return buildLineOptions({
       data,
       xColumn: xCol,
       yColumn: yCol,
-      orientation: 'vertical',
+      orientation: measureOnX ? 'vertical' : 'horizontal',
       labels: { x: getFieldDisplayName(xf), y: getFieldDisplayName(yf) },
-      domain: { x: xDomain, y: yDomain },
+      domain: { x: ctx.sharedMeasureDomains?.[xCol], y: ctx.sharedMeasureDomains?.[yCol] },
       color: ctx.color,
       sizeField: ctx.sizeField,
       sizeRange: ctx.sizeRange,
@@ -240,40 +231,7 @@ function handleLine(data: any[], xf: Field, yf: Field, ctx: ChartContext): Plot.
       areaFillOpacity: ctx.areaFillOpacity,
       lineColorMode: ctx.lineColorMode,
       seriesLabels: ctx.lineSeriesLabels,
-      includeZero: ctx.valueAxisStartOf?.(xf) === 'zero',
-      colorScaleInfo: ctx.colorScaleInfo,
-      lineStyle: ctx.lineStyle,
-      chartViewport: ctx.chartViewport,
-    });
-  }
-  
-  if (xf.type === 'dimension' && yf.type === 'measure') {
-    const xCol = getResultColumnName(xf);
-    const yCol = getResultColumnName({ ...yf, aggregation: yf.aggregation || 'sum' } as any);
-    const xDomain = ctx.sharedMeasureDomains?.[xCol];
-    const yDomain = ctx.sharedMeasureDomains?.[yCol];
-    return buildLineOptions({
-      data,
-      xColumn: xCol,
-      yColumn: yCol,
-      orientation: 'horizontal',
-      labels: { x: getFieldDisplayName(xf), y: getFieldDisplayName(yf) },
-      domain: { x: xDomain, y: yDomain },
-      color: ctx.color,
-      sizeField: ctx.sizeField,
-      sizeRange: ctx.sizeRange,
-      manualSize: ctx.manualSize,
-      sizeScaleData: ctx.sizeScaleData,
-      labelCfg: ctx.labelCfg,
-      tooltipFields: ctx.tooltipFields,
-      facetFields: ctx.facetFields,
-      xField: xf,
-      yField: yf,
-      variant: ctx.lineVariant,
-      areaFillOpacity: ctx.areaFillOpacity,
-      lineColorMode: ctx.lineColorMode,
-      seriesLabels: ctx.lineSeriesLabels,
-      includeZero: ctx.valueAxisStartOf?.(yf) === 'zero',
+      includeZero: ctx.valueAxisStartOf?.(measureOnX ? xf : yf) === 'zero',
       colorScaleInfo: ctx.colorScaleInfo,
       lineStyle: ctx.lineStyle,
       chartViewport: ctx.chartViewport,

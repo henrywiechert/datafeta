@@ -2,17 +2,7 @@
 import { getResultColumnName } from '../../utils/fieldUtils';
 import { DOMAIN_PAD_RATIO } from '../../config/chartLayoutConfig';
 import { resolveDateTime } from '../../datetime/datetimeSemantics';
-
-function parseNumericCategory(value: any): number | null {
-  if (typeof value === 'number' && Number.isFinite(value)) return value;
-  if (typeof value === 'string') {
-    const trimmed = value.trim();
-    if (!trimmed) return null;
-    const parsed = Number(trimmed);
-    return Number.isFinite(parsed) ? parsed : null;
-  }
-  return null;
-}
+import { sortedUniqueValues } from '../utils/categoryOrder';
 
 function parseNumericValue(value: any): number | null {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
@@ -135,32 +125,7 @@ export function computeSharedCategoricalDomains(data: any[], fields: any[]): Rec
     const col = getResultColumnName(f);
     if (domains[col]) continue;
     
-    // Use Map with a key function to handle Date objects correctly
-    // (Date objects need to be compared by timestamp value, not by reference)
-    const seen = new Map<string | number, any>();
-    const values: any[] = [];
-    for (const row of data) {
-      const v = row[col];
-      // For Date objects, use timestamp as key; for others, use the value itself
-      const key = v instanceof Date ? v.getTime() : v;
-      if (!seen.has(key)) {
-        seen.set(key, v);
-        values.push(v);
-      }
-    }
-    try {
-      // Smart sorting: dates by timestamp, numbers numerically, others as strings
-      const allDates = values.every(v => v instanceof Date);
-      const allNumeric = values.every(v => parseNumericCategory(v) !== null);
-      if (allDates) {
-        values.sort((a, b) => a.getTime() - b.getTime());
-      } else if (allNumeric) {
-        values.sort((a, b) => (parseNumericCategory(a) ?? 0) - (parseNumericCategory(b) ?? 0));
-      } else {
-        values.sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' }));
-      }
-    } catch {}
-    domains[col] = values;
+    domains[col] = sortedUniqueValues(data, col);
   }
   return domains;
 }

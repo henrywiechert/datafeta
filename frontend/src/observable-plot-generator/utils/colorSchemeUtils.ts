@@ -7,7 +7,8 @@ import { DEFAULT_CATEGORICAL_SCHEME, DEFAULT_SEQUENTIAL_SCHEME, PREDEFINED_COLOR
 import { CategoryColors, ColorChannel, Field, FieldOverrideState } from '../../types';
 import { getResultColumnName, getFieldDisplayName } from '../../utils/fieldUtils';
 import { isMeasureNamesField, getMeasureMemberLabel } from '../../utils/syntheticFields';
-import { assignCategoryColors, categoryColorsApply, compareCategoryValues } from './categoryColors';
+import { assignCategoryColors, categoryColorsApply } from './categoryColors';
+import { compareCategoryValues } from './categoryOrder';
 
 export type ColorScaleKind = 'categorical' | 'continuous' | 'seriesGradient';
 

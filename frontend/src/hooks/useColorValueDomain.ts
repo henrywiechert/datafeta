@@ -6,7 +6,7 @@ import { useConnection } from '../contexts/ConnectionContext';
 import { useDataSource } from '../contexts/DataSourceContext';
 import { ColorValueDomain, useColorValueDomainStore } from '../stores/colorValueDomainStore';
 import { isSyntheticField } from '../utils/syntheticFields';
-import { compareCategoryValues } from '../observable-plot-generator/utils/categoryColors';
+import { compareCategoryValues } from '../observable-plot-generator/utils/categoryOrder';
 
 /** Above this many values a field is not listed; its values get hashed palette slots instead. */
 export const COLOR_VALUE_DOMAIN_MAX = 1000;

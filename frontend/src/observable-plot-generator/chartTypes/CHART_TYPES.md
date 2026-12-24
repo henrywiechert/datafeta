@@ -102,7 +102,7 @@ Low-level utilities for building bar charts.
 **Key Exports:**
 - `buildBarOptions()` — Main builder for Plot.PlotOptions
 - `computeBandPaddingFromSizeField()` — Calculate band padding from size field or manual size
-- `sortCategoriesByValue()` — Sort categories by aggregated measure values
+- `sortCategoriesByMeasure()` — "Sort by value": order categories by the totals of the first measure with a sort order
 - `resolveMeasureAlias()` — Get result column name for a measure field
 - `ORIENTATION` — Orientation abstraction (vertical/horizontal)
 
@@ -110,8 +110,7 @@ Low-level utilities for building bar charts.
 
 **Internal Helpers (not exported for external use):**
 - `computeValueDomain()` — Calculate value axis domain with zero-baseline
-- `deriveCategories()` — Extract unique categories from data
-- `aggregateByCategory()` — Sum measure values by category
+- `deriveCategories()` — Extract unique categories from data, in natural order (`utils/categoryOrder.ts`)
 
 ---
 

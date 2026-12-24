@@ -8,7 +8,7 @@ import { FacetPlan } from './facetPlanner';
 import { SharedDomains } from './facetDomains';
 import { buildLabelConfig, buildCartesianPlotsConfig } from '../utils/configBuilder';
 import { coordinateFacetedGrid, CellGenerator, CellResult, FacetCellContext } from './facetCoordinator';
-import { resolveMeasureAlias, computeBandPaddingFromSizeField, sortCategoriesByValue } from '../chartTypes/barCore';
+import { computeBandPaddingFromSizeField, sortCategoriesByMeasure } from '../chartTypes/barCore';
 import { resolveBarLayoutMarkStyle, stacksRows } from '../helpers/chartTypeResolver';
 import { isMeasureValuesField, combineMeasureValuesOverrides } from '../../utils/syntheticFields';
 import { createBarCellGenerator } from './barFacetGenerator';
@@ -123,25 +123,16 @@ export function generateFacetedGrid(context: ChartGenerationContext, plan: Facet
     // Get label configuration
     const labelCfg = buildLabelConfig(context);
     
-    // Check if any measure has sorting enabled and apply it globally (across all facets)
-    let sortedCategoryDomain = sharedCategoryDomain || [];
+    // "Sort by value" uses the full dataset, so all facets share one order.
     const orientedFields = barOrientation === 'barX' ? xFields : yFields;
-    const measures = orientedFields.filter(f => f.type === 'measure');
-    const measureWithSort = measures.find(m => (m as any).barSortOrder && (m as any).barSortOrder !== 'none');
-    
-    if (measureWithSort && categoryField && sortedCategoryDomain.length > 0) {
-      const measureName = resolveMeasureAlias(measureWithSort);
-      const categoryColumnName = getFieldColumnName(categoryField);
-      
-      // Sort using the FULL dataset (all facets combined) to get a consistent order
-      sortedCategoryDomain = sortCategoriesByValue(
-        sortedCategoryDomain,
-        context.queryResult.rows,
-        categoryColumnName,
-        measureName,
-        (measureWithSort as any).barSortOrder
-      );
-    }
+    const sortedCategoryDomain = categoryField
+      ? sortCategoriesByMeasure(
+          sharedCategoryDomain || [],
+          context.queryResult.rows,
+          getFieldColumnName(categoryField),
+          orientedFields.filter(f => f.type === 'measure'),
+        )
+      : sharedCategoryDomain || [];
     
     // Create tick formatter based on available pixels
     const tickFormat = categoryAxis ? buildCategoryTickFormatter(

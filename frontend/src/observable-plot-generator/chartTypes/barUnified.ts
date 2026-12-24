@@ -1,7 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { ChartGenerationContext, LabelConfig, PlotResult } from '../types';
 import { getFieldColumnName } from '../helpers/fields';
-import { resolveMeasureAlias, buildBarOptions, computeBandPaddingFromSizeField, sortCategoriesByValue, createStackOrder } from './barCore';
+import { resolveMeasureAlias, buildBarOptions, computeBandPaddingFromSizeField, sortCategoriesByMeasure, createStackOrder } from './barCore';
 import { BarLayoutMarkStyle, resolveBarLayoutMarkStyle, stacksRows } from '../helpers/chartTypeResolver';
 import { deriveColorScaleInfo, resolveContextColorChannel } from '../utils/colorSchemeUtils';
 import { getResultColumnName, getFieldDisplayName } from '../../utils/fieldUtils';
@@ -15,6 +15,7 @@ import { isMeasureValuesField, combineMeasureValuesOverrides } from '../../utils
 import { Field } from '../../types';
 import { computeSharedMeasureDomains } from '../domains/measureDomains';
 import { createValueAxisStartLookup } from '../utils/fieldOverrides';
+import { compareCategoryValues } from '../utils/categoryOrder';
 
 /**
  * Unified bar chart builder for 1+ measures (and optionally continuous dimensions) on a single axis.
@@ -81,9 +82,7 @@ export function barUnified(
     ? (row: any) => categoryDims.map((d: any) => row[getFieldColumnName(d)]).join(' • ')
     : undefined;
   const categories = hasCategories
-    ? (Array.from(new Set(data.map(categoryAccessor as any))) as any[]).sort((a, b) =>
-        String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' })
-      )
+    ? (Array.from(new Set(data.map(categoryAccessor as any))) as any[]).sort(compareCategoryValues)
     : undefined;
   const categoryColumn = hasCategories ? '__category' : undefined;
 
@@ -114,27 +113,12 @@ export function barUnified(
     fitsData,
   );
 
-  // Apply bar sorting if specified on any measure
-  // Use the first measure with a non-'none' sort order
-  let sortedCategories = categories;
-  if (hasCategories && categories) {
-    const measureWithSort = measures.find((m: any) => m.barSortOrder && m.barSortOrder !== 'none');
-    if (measureWithSort) {
-      const sortMeasureName = resolveMeasureAlias(measureWithSort as any);
-      // Build aggregated data for sorting
-      const aggregatedForSort = data.map(row => ({
-        [sortMeasureName]: row[sortMeasureName],
-        [categoryColumn!]: (categoryAccessor as any)(row)
-      }));
-      sortedCategories = sortCategoriesByValue(
-        categories,
-        aggregatedForSort,
-        categoryColumn!,
-        sortMeasureName,
-        (measureWithSort as any).barSortOrder
-      );
-    }
-  }
+  const sortedCategories = categories && sortCategoriesByMeasure(
+    categories,
+    data.map(row => ({ ...row, [categoryColumn!]: categoryAccessor!(row) })),
+    categoryColumn!,
+    measures as Field[],
+  );
 
   const plots = measures.map((measure, idx) => {
     const measureName = resolveMeasureAlias(measure as any);
