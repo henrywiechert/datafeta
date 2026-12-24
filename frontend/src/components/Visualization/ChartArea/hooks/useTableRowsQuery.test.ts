@@ -11,7 +11,7 @@
  */
 import { renderHook, waitFor } from '@testing-library/react';
 import { useTableRowsQuery } from './useTableRowsQuery';
-import type { Field } from '../../../../types';
+import type { Field, FilterConfig } from '../../../../types';
 
 const mockGetRowCount = jest.fn();
 const mockExecuteQueryArrow = jest.fn();
@@ -109,5 +109,47 @@ describe('useTableRowsQuery synthetic columns', () => {
     await waitFor(() => expect(mockExecuteQueryArrow).toHaveBeenCalledTimes(1));
     const queryDesc = mockExecuteQueryArrow.mock.calls[0][0];
     expect(queryDesc.dimensions.map((d: any) => d.field)).toEqual(['sales', 'profit', 'run_path']);
+  });
+});
+
+describe('useTableRowsQuery filters', () => {
+  const sumFilter = (min: number | null) => ({ fieldId: 'm', columnName: 'SUM(amount)', type: 'measure' as const, min, max: null });
+  const country = { fieldId: 'c', columnName: 'country', type: 'discrete' as const, selectedValues: ['DE'] };
+  const withFilters = (filterConfigurations: Record<string, FilterConfig>) => ({ ...props(COLUMNS), filterConfigurations });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockGetRowCount.mockResolvedValue(1);
+    mockExecuteQueryArrow.mockResolvedValue({ rows: [], columns: [] });
+  });
+
+  it('leaves a filter on an aggregate out of the rows and the count, and says so', async () => {
+    const { result, rerender } = renderHook((p: ReturnType<typeof withFilters>) => useTableRowsQuery(p), {
+      initialProps: withFilters({ m: sumFilter(25), c: country }),
+    });
+
+    await waitFor(() => expect(mockExecuteQueryArrow).toHaveBeenCalledTimes(1));
+    expect(mockExecuteQueryArrow.mock.calls[0][0].filters).toEqual([{ field: 'country', operator: 'in', value: ['DE'] }]);
+    expect(mockGetRowCount.mock.calls[0][2]).toEqual({ c: country });
+    expect(result.current.skipsMeasureFilters).toBe(true);
+
+    // The rows don't depend on it, so moving its bounds needs no query.
+    rerender(withFilters({ m: sumFilter(30), c: country }));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(mockExecuteQueryArrow).toHaveBeenCalledTimes(1);
+  });
+
+  it('has nothing to say about a filter without bounds', async () => {
+    const { result } = renderHook(() => useTableRowsQuery(withFilters({ m: sumFilter(null), c: country })));
+
+    await waitFor(() => expect(mockExecuteQueryArrow).toHaveBeenCalled());
+    expect(result.current.skipsMeasureFilters).toBe(false);
+  });
+
+  it('reports a failed query', async () => {
+    mockExecuteQueryArrow.mockRejectedValue(new Error('Binder Error'));
+    const { result } = renderHook((p: ReturnType<typeof withFilters>) => useTableRowsQuery(p), { initialProps: withFilters({}) });
+
+    await waitFor(() => expect(result.current.error).toBe('Binder Error'));
   });
 });

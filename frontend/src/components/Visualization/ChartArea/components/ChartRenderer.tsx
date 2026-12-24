@@ -9,6 +9,7 @@ import ChartGrid, {
 } from '../../ChartGrid/ChartGrid';
 import { HeatmapSizeToolbarState } from '../../ChartGrid/hooks/useHeatmapSizeToolbar';
 import { CellSizeOverrides } from '../../ChartGrid/hooks/useCellSizeOverrides';
+import TableRowsNotice from '../../Table/TableRowsNotice';
 import TableViewRowsLazy from '../../Table/TableViewRowsLazy';
 import TableRowsPagination from '../../Table/TableRowsPagination';
 import BarSortControl from './BarSortControl';
@@ -46,6 +47,7 @@ interface ChartRendererProps {
     setSortModel: (sort: TableRowsSortModel | null) => void;
     loading: boolean;
     error: string | null;
+    skipsMeasureFilters: boolean;
   };
   /** Callback for context-menu filter actions on table rows. */
   onTableCellFilterAction?: (action: TableCellFilterAction) => void;
@@ -96,15 +98,19 @@ const ChartRenderer: React.FC<ChartRendererProps> = ({
     if (!showTableRows || !tableRowsData) return null;
     return (
       <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+        <TableRowsNotice error={tableRowsData.error} skipsMeasureFilters={tableRowsData.skipsMeasureFilters} />
         <Box sx={{ flex: 1, minHeight: 0 }}>
-          <TableViewRowsLazy
-            rows={tableRowsData.rows}
-            columns={tableRowsData.columns}
-            sortModel={tableRowsData.sortModel}
-            onSortChanged={tableRowsData.setSortModel}
-            loading={tableRowsData.loading}
-            onCellFilterAction={onTableCellFilterAction}
-          />
+          {/* After an error, the rows of the previous query would read as its result. */}
+          {!tableRowsData.error && (
+            <TableViewRowsLazy
+              rows={tableRowsData.rows}
+              columns={tableRowsData.columns}
+              sortModel={tableRowsData.sortModel}
+              onSortChanged={tableRowsData.setSortModel}
+              loading={tableRowsData.loading}
+              onCellFilterAction={onTableCellFilterAction}
+            />
+          )}
         </Box>
         <TableRowsPagination
           page={tableRowsData.page}

@@ -1,6 +1,6 @@
 # Table calculations (window calcs)
 
-**Status (Dec 24, 2026):** the registry refactor (0009fd2a) and the zoom-brush fix (da89f0f5) are committed, and so are the filter and leading-zero fixes (78c2c5de). Built on Dec 24, not committed: percentages for % Difference, Rank and % of Total. The open items are at the end.
+**Status (Dec 24, 2026):** committed: registry refactor (0009fd2a), zoom-brush fix (da89f0f5), filter and leading-zero fixes (78c2c5de), percentages, Rank and % of Total (069c44a4). Rank and % of Total have only run on file data so far, not on ClickHouse. Moving average is parked (user, Dec 24), see the section below.
 
 ## How table calculations work
 
@@ -94,20 +94,41 @@ The user chose option a only: a brush on a calc axis sets the chart viewport. No
 - Bar and other charts without a viewport on the axis: the brush does nothing.
 - Checked by Claude on a test CSV (line chart, Difference on Y); the user has not checked it.
 
+## Parked: moving average (not started)
+
+Parked by the user on Dec 24, because the "Moving average" overlay already covers the need. The notes below are kept in case it comes back. It would be the first calculation with a setting of its own, the window size.
+
+**Questions for the user before building**
+
+1. Window size: fixed choices in the menu (3, 7, 14, 30 points; Claude's suggestion) or a free number?
+2. The first points, where the window is not full yet: average the points there are (suggested), or leave them empty?
+3. Which points: each point and the ones before it (suggested, usual for time series), or centered around it?
+
+**Design notes**
+
+- SQL: `avg(value) OVER (PARTITION BY <others> ORDER BY <ordering dimension> ROWS BETWEEN N-1 PRECEDING AND CURRENT ROW)`, the same on DuckDB and ClickHouse. The frame counts rows, so with gaps "7 points" is not 7 days. Say so in the user manual, as for Difference.
+- It needs an ordering dimension (`needsOrdering: true`), and the partition is the same as for Running Sum, so `planWindowCalc` covers it.
+- The window size has to travel along: `Field` (saved with the chart), `WindowCalc` in `types/query.ts` and `backend/models/query.py` (optional, validated, at least 2), and the builder in `window_calc_builder.py`, whose signature has no parameter yet.
+- The size belongs in the result column, e.g. `MOVING_AVG_7(SUM(x))`: measures are deduplicated by alias, so 7 and 30 points of the same measure would otherwise collapse into one. `isWindowCalcAlias` and `NUMERIC_RESULT_PREFIXES` (`arrowResultAdapter.ts`) match `PREFIX(` and must accept the number.
+- Places that must see a changed size: the memo comparison and `fieldPropertiesKey` in `ChipWithTooltip.tsx`, and the chip label (`FieldChipLabel.tsx`, e.g. `sales (sum) avg 7`). A missing comparison there kept labels stale until Dec 24.
+- Menu: `FieldMenuItems.tsx` builds the entries from `WINDOW_CALC_OPTIONS`; a submenu with the sizes fits there.
+- `noRollup: true`, no percent, normal axis.
+- The overlay "Moving average" (`overlays/movingAverage.ts`) stays. It is centered and its window is a percentage of the points, so the two lines differ. The manual should explain when to use which.
+
 ## Open
 
 1. **Brush on a plain aggregated measure axis (not chosen, option b):** it still writes a raw-column WHERE. It would instead write the same `measure` (HAVING) filter as the panel, marked as a zoom filter. Charts that don't aggregate (raw scatter) keep the raw WHERE.
 2. **Δ chip in the Filters panel (fixed Dec 24, 78c2c5de):** a filter on a calc field became HAVING on the plain aggregate, before the calc. `convertFilterConfigsToFilters` now skips it, also in saved charts, and the filter card explains why. With Table Calculation → None in the chip's menu it becomes a filter on the plain aggregate. The menu no longer offers to add a calc to a filter chip.
-3. **New variants:** Rank and % of Total are built (Dec 24, not committed). Still from `todo.md`: moving avg, YoY (running total already exists).
+3. **New variants:** Rank and % of Total are built (069c44a4). Still from `todo.md`: moving avg, YoY (running total already exists).
    - Both need no ordering dimension (`needsOrdering: false`). `planWindowCalc` decides what is compared: the marks at the same position of the ordering dimension if there is one and other dimensions exist, otherwise all marks, facets included (user, Dec 24).
    - **Rank axis:** 1 is at the top in line and scatter charts (user, Dec 24). `utils/calcAxes.ts` sets `reverse` on the y axis and whole-number ticks. Bars, areas and filled lines keep their direction because they grow from zero. Pan and zoom follow through `axisFrame`.
    - **% of Total** divides by the sum of absolute values, like the 100% charts. That was Claude's choice for negative values, not confirmed by the user.
    - Open ideas: choosing what is compared (e.g. within a facet), smallest first.
-   - Next: moving average (N buckets). YoY later, because a version that handles gaps (RANGE frame or date-shifted join, which differ by dialect) is the hard part.
+   - Moving average (N buckets) is parked. YoY later, because a version that handles gaps (RANGE frame or date-shifted join, which differ by dialect) is the hard part.
    - A Pareto chart (running sum over products sorted by sales) needs ordering by the measure too.
    - Moving average already exists as a visual overlay (`overlays/movingAverage.ts`). A calc version would be a real measure (tooltip, scatter, color, facets).
    - "Index to first" already exists as the toolbar button "Index lines to 100 at the left edge". Do not duplicate it as a calc without a reason.
 4. **Menu hint and docs:** the hint says "Add a date field (e.g. as Day)…" (`FieldMenuItems.tsx`), and the docs say "typically a datetime field". Any continuous dimension works. Rewording was proposed but not decided.
-5. **% results shown as percentages (Dec 24, not committed):** `percentResult` in the registry, `valueFormat: 'percent'` on the fields while drawing (`utils/valueFormat.ts`). Covers axes, tooltips, pinned comparison, value labels, text tables, color and size legends. The values stay fractions. A field is only marked when the calculation runs: without an ordering dimension its column holds the plain sum. Not covered: Measure Values, where one axis can mix units.
+5. **% results shown as percentages (069c44a4):** `percentResult` in the registry, `valueFormat: 'percent'` on the fields while drawing (`utils/valueFormat.ts`). Covers axes, tooltips, pinned comparison, value labels, text tables, color and size legends. The values stay fractions. A field is only marked when the calculation runs: without an ordering dimension its column holds the plain sum. Not covered: Measure Values, where one axis can mix units.
 6. **Leading zeros in text (fixed Dec 24, 78c2c5de):** `arrowResultAdapter.ts` turned the text `MIN(zip)` = "01234" into 1234, and `validateAndCleanData` did the same to every text column, also dimensions. The adapter now only converts results that are always numbers, read from the aggregation registry. `validateAndCleanData` leaves a column alone if one of its values has a leading zero. Other digit-only text is still converted for charts, as before.
-7. **Found on the way, not touched:** the data table fails (error 500, shown as an empty table) while a filter on a plain aggregate such as `SUM(amount)` is active. `useTableRowsQuery` sends the HAVING filter with a raw-row query.
+7. **Data table with a filter on a plain aggregate (fixed Dec 24):** the HAVING filter was sent with a raw-row query, the backend answered 500, and the table looked empty. `useTableRowsQuery` now leaves such filters out, and `TableRowsNotice` says so. It also shows the error of a failed query.

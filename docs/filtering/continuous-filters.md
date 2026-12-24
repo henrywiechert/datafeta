@@ -11,6 +11,8 @@ A range slider opens showing the minimum and maximum values found in the data.
 
 A measure with a [table calculation](../building-charts/field-types.md#table-calculations) can't be filtered by its result, because filters run before the calculation. Its filter card says so and has no effect on the chart. To filter the value before the calculation, set **Table Calculation → None** in the menu of the filter chip.
 
+The data table shows single rows. A filter on an aggregated value, such as `revenue(sum)`, selects groups of rows, so it does not apply there. The table says so while such a filter is set.
+
 ---
 
 ## Setting a range

@@ -43,6 +43,8 @@ export interface UseTableRowsQueryReturn {
   setSortModel: (sort: TableRowsSortModel | null) => void;
   loading: boolean;
   error: string | null;
+  /** A filter on an aggregate is set. It selects groups, so it does not apply to single rows. */
+  skipsMeasureFilters: boolean;
 }
 
 export function useTableRowsQuery({
@@ -73,8 +75,18 @@ export function useTableRowsQuery({
     [tableColumnFields, measureGroupMembers],
   );
 
+  // HAVING needs groups, which raw rows don't have: the backend rejects the query.
+  const rowFilterConfigurations = useMemo(
+    () => Object.fromEntries(Object.entries(filterConfigurations).filter(([, config]) => config.type !== 'measure')),
+    [filterConfigurations],
+  );
+  const skipsMeasureFilters = useMemo(
+    () => convertFilterConfigsToFilters(filterConfigurations).some((filter) => filter.scope === 'group'),
+    [filterConfigurations],
+  );
+
   // Stable key for filter configs to detect changes
-  const filterKey = useMemo(() => JSON.stringify(filterConfigurations), [filterConfigurations]);
+  const filterKey = useMemo(() => JSON.stringify(rowFilterConfigurations), [rowFilterConfigurations]);
 
   /**
    * Whether there is anything to show. This is what the row-count effect
@@ -106,7 +118,7 @@ export function useTableRowsQuery({
     metadataApi.getRowCount(
       selectedTable,
       selectedDatabase ?? undefined,
-      filterConfigurations,
+      rowFilterConfigurations,
       virtualColumns,
       virtualTable ?? undefined,
       controller.signal,
@@ -119,7 +131,7 @@ export function useTableRowsQuery({
       });
 
     return () => controller.abort();
-    // REASON: filterConfigurations summarized into filterKey to avoid refetching on deep-equal but new-reference objects.
+    // REASON: rowFilterConfigurations summarized into filterKey to avoid refetching on deep-equal but new-reference objects.
     //
     // `hasColumns` is a dep because the guard above reads it, even though the
     // count query itself does not use the column list (getRowCount is a
@@ -156,7 +168,7 @@ export function useTableRowsQuery({
       date_mode: f.dateTimeMode,
     }));
 
-    const filters = convertFilterConfigsToFilters(filterConfigurations);
+    const filters = convertFilterConfigsToFilters(rowFilterConfigurations);
     const columnCasts = extractColumnCasts(allFields);
 
     const orderBy: OrderBy[] = sortModel
@@ -204,7 +216,7 @@ export function useTableRowsQuery({
       });
 
     return () => controller.abort();
-    // REASON: same as row-count effect — filterConfigurations is summarized as filterKey; other deps explicitly enumerated.
+    // REASON: same as row-count effect — rowFilterConfigurations is summarized as filterKey; other deps explicitly enumerated.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, selectedTable, selectedDatabase, allFields, filterKey, page, pageSize, sortModel, virtualTable, virtualColumns]);
 
@@ -221,5 +233,6 @@ export function useTableRowsQuery({
     setSortModel,
     loading,
     error,
-  }), [rows, columns, totalRows, page, pageSize, setPage, setPageSize, sortModel, setSortModel, loading, error]);
+    skipsMeasureFilters,
+  }), [rows, columns, totalRows, page, pageSize, setPage, setPageSize, sortModel, setSortModel, loading, error, skipsMeasureFilters]);
 }
