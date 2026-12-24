@@ -11,6 +11,7 @@ jest.mock('@observablehq/plot', () => ({
   ruleY: (vals: any, opts: any) => ({ type: 'ruleY', vals, opts }),
   text: (data: any[], opts: any) => ({ type: 'text', data, opts }),
   dot: (data: any[], opts: any) => ({ type: 'dot', data, opts }),
+  line: (data: any[], opts: any) => ({ type: 'line', data, opts }),
   lineX: (data: any[], opts: any) => ({ type: 'lineX', data, opts }),
   lineY: (data: any[], opts: any) => ({ type: 'lineY', data, opts }),
   areaX: (data: any[], opts: any) => ({ type: 'areaX', data, opts }),
@@ -449,7 +450,7 @@ describe('barChart refactored implementation', () => {
 
     const opts = barChart(ctx);
     const valueMark = opts.marks?.[0] as any;
-    expect(valueMark.type).toBe('lineY');
+    expect(valueMark.type).toBe('line');
     expect(valueMark.opts.y).toBe('SUM(value)');
     expect(valueMark.opts.x).toBe('__category');
     expect(opts.x?.type).toBe('band');

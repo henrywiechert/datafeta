@@ -1,6 +1,6 @@
 # Lines over a discrete field, filled lines and stacked areas
 
-**Status (Dec 24, 2026):** approved by the user. Step 1 is done, not committed; step 2 is next.
+**Status (Dec 24, 2026):** approved by the user. Step 1 is committed. Step 2 is done and checked in the running app, not committed. Step 3 is next.
 
 ## Problem
 
@@ -73,7 +73,9 @@ Move part 2 out of `buildLineOptions`. No visible change. The existing line char
 - One line per combination of color and line style, as in regular lines.
 - The comparison looks up the other series by the **category column**. Today it always uses the x column, so it is also wrong for regular lines with swapped axes (date on Y). This step fixes both.
 
-Result: every row in the table above works for lines.
+Result: every row in the table above works for lines. Areas over a discrete field keep their own code, and the wrong chart with a line style field, until step 4.
+
+Also fixed on the way: with facets, regular lines colored "by series" took their colors from each facet's own values, so they did not match the legend. All cells now use the shared scale.
 
 ### 3. Fill for lines
 

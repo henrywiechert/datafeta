@@ -11,9 +11,14 @@ import { deriveShapeScaleInfo, getSymbolForValue, MANUAL_NO_SHAPE, resolveManual
 import { fitValueDomain } from '../domains/measureDomains';
 import { axisBreakMark } from '../utils/axisBreak';
 import { categoryIdentity, sortedUniqueValues } from '../utils/categoryOrder';
+import { groupRowsBySeries } from './lineChart/dataPrep';
+import { buildLineLayer, LineLayerParams, lineSeriesParts } from './lineChart/lineLayer';
 import { createHoverDotConfig, DEFAULT_LINE_DOT_RADIUS } from './lineChart/marks';
 
 export type Orientation = 'vertical' | 'horizontal';
+
+/** Category column of rows drawn without a category: they sit on one blank band. */
+export const SINGLE_CATEGORY_COLUMN = '__single_category';
 
 interface ComputeDomainOpts {
   zeroBaseline?: boolean; // force start at 0; false fits the domain to the data
@@ -80,6 +85,8 @@ export interface BarBuildParams {
   scaleRows?: any[];
   /** Fill opacity for `'area'` marks. */
   areaFillOpacity?: number;
+  /** Settings of the `'line'` mark. Ignored for the other marks. */
+  line?: Partial<Pick<LineLayerParams, 'lineColorMode' | 'lineStyle' | 'seriesLabels' | 'seriesLabelFontSize'>>;
 }
 
 export const ORIENTATION = {
@@ -326,7 +333,7 @@ function createBarLayoutMarks(params: {
     return [Plot.dot(markData, dotConfig)];
   }
 
-  if (markStyle === 'line' || markStyle === 'area') {
+  if (markStyle === 'area') {
     const sizeScale = createSizeScale(
       scaleRows,
       sizeField ?? null,
@@ -337,41 +344,21 @@ function createBarLayoutMarks(params: {
       ? (d: any) => sizeScale.getSizeForValue(d?.[sizeColumn!])
       : sizeScale.getDefaultSize();
     const { fill: _fill, ...lineBase } = baseConfig;
-    const lineConfig: any = {
-      ...lineBase,
-      stroke: baseConfig.fill,
-      strokeWidth,
-      curve: 'linear',
-    };
-    const marks: Plot.Markish[] = [];
-    if (markStyle === 'area') {
-      const areaConfig: any = {
-        ...baseConfig,
-        fillOpacity: areaFillOpacity,
-      };
-      marks.push(
-        orientation === 'vertical'
-          ? Plot.areaY(markData, areaConfig)
-          : Plot.areaX(markData, areaConfig),
-      );
-    }
-    // Areas stack by color, so their lines follow the stacked outer edge.
-    const onLine = (config: any) => {
-      if (markStyle !== 'area' || !colorColumn) return config;
+    // Areas stack by color, so their lines and dots follow the stacked outer edge.
+    const onEdge = (config: any) => {
+      if (!colorColumn) return config;
       return orientation === 'vertical' ? Plot.stackY2(config) : Plot.stackX2(config);
     };
-    marks.push(
-      orientation === 'vertical'
-        ? Plot.lineY(markData, onLine(lineConfig))
-        : Plot.lineX(markData, onLine(lineConfig)),
-    );
+    const areaConfig: any = { ...baseConfig, fillOpacity: areaFillOpacity };
+    const lineConfig: any = onEdge({ ...lineBase, stroke: baseConfig.fill, strokeWidth, curve: 'linear' });
     // The paths stand for a whole series; the dots carry the tooltip of each row.
     const hoverDotConfig = createHoverDotConfig({ xColumn: baseConfig.x, yColumn: baseConfig.y, z: baseConfig.z });
-    marks.push(
-      Plot.dot(markData, onLine({ ...baseConfig, r: DEFAULT_LINE_DOT_RADIUS })),
-      Plot.dot(markData, onLine({ ...hoverDotConfig, order: baseConfig.order })),
-    );
-    return marks;
+    return [
+      orientation === 'vertical' ? Plot.areaY(markData, areaConfig) : Plot.areaX(markData, areaConfig),
+      orientation === 'vertical' ? Plot.lineY(markData, lineConfig) : Plot.lineX(markData, lineConfig),
+      Plot.dot(markData, onEdge({ ...baseConfig, r: DEFAULT_LINE_DOT_RADIUS })),
+      Plot.dot(markData, onEdge({ ...hoverDotConfig, order: baseConfig.order })),
+    ];
   }
 
   if (barBaseline !== null) {
@@ -380,6 +367,60 @@ function createBarLayoutMarks(params: {
     return [O.bar(markData, { ...rest, [`${O.measure}1`]: () => barBaseline, [`${O.measure}2`]: measure })];
   }
   return [O.bar(markData, baseConfig)];
+}
+
+/**
+ * The series of a line over a discrete axis, drawn like those of any other line
+ * chart. `rows` are in axis order. The line code names an orientation by the
+ * direction of the line, the bar code by the direction of the bars.
+ */
+function buildCategoryLineLayer(rows: any[], categories: any[], measureLabel: string, params: BarBuildParams): Plot.PlotOptions {
+  const { measureName, measureField, categoryField, colorField, sizeField, manualSize, line } = params;
+  const upright = params.orientation === 'vertical';
+  const categoryColumn = params.categoryColumn ?? SINGLE_CATEGORY_COLUMN;
+  const lineRows = params.categoryColumn ? rows : rows.map((row) => ({ ...row, [categoryColumn]: categories[0] }));
+  // A missing value leaves a gap in the line and has no dot or end label.
+  const dotRows = lineRows.filter((row) => Number.isFinite(row[measureName]));
+
+  const lineColorMode = line?.lineColorMode ?? 'alongPath';
+  const seriesParts = lineSeriesParts(colorField, lineColorMode, line?.lineStyle?.field);
+  const seriesLabels = line?.seriesLabels ?? 'off';
+
+  const category = { column: categoryColumn, label: params.labels?.category ?? categoryColumn, field: categoryField };
+  const measure = { column: measureName, label: measureLabel, field: measureField };
+  const [x, y] = upright ? [category, measure] : [measure, category];
+
+  return buildLineLayer({
+    rows: lineRows,
+    dotRows,
+    seriesGroups: seriesParts.length > 0
+      ? groupRowsBySeries(dotRows, seriesParts.map((part) => part.column))
+      : undefined,
+    seriesParts,
+    xColumn: x.column,
+    yColumn: y.column,
+    xLabel: x.label,
+    yLabel: y.label,
+    xField: x.field,
+    yField: y.field,
+    orientation: upright ? 'horizontal' : 'vertical',
+    color: { field: colorField ?? null, scheme: '', bias: 0, reversed: false, manual: params.manualColor ?? '' },
+    colorScaleInfo: params.colorScale,
+    lineColorMode,
+    lineStyle: line?.lineStyle,
+    sizeField: sizeField?.type === 'measure' ? { ...sizeField, aggregation: sizeField.aggregation || 'sum' } : sizeField,
+    sizeRange: params.sizeRange ?? [1, 8],
+    manualSize: manualSize ?? SIZE_DEFAULTS_BY_CHART_TYPE.line,
+    sizeScaleData: params.scaleRows ?? rows,
+    variant: 'line',
+    areaFillOpacity: 0,
+    // A discrete axis has no room to reserve past its last category.
+    seriesLabels: seriesLabels === 'end' ? 'endInside' : seriesLabels,
+    seriesLabelFontSize: line?.seriesLabelFontSize,
+    tooltipFields: params.tooltipFields,
+    tooltipExcludeColumns: params.categoryColumn ? [] : [SINGLE_CATEGORY_COLUMN],
+    facetFields: params.facetFields,
+  });
 }
 
 // ---------- Builder ---------------------------------------------------------
@@ -495,7 +536,7 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
   // Enforce deterministic stack ordering whenever a color field is used.
   if (colorColumn) {
     // A continuous color varies along one line instead of splitting it into series.
-    const colorsAlongLine = colorScale?.kind === 'continuous' && (markStyle === 'line' || markStyle === 'area');
+    const colorsAlongLine = colorScale?.kind === 'continuous' && markStyle === 'area';
     baseConfig.z = colorsAlongLine ? null : colorColumn;
     baseConfig.order = createStackOrder(colorScale, colorColumn);
   }
@@ -522,6 +563,31 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
     channels[sizeColumn] = { value: sizeColumn, label: sizeField.columnName };
   }
 
+  const axisCategory = {
+    label: categoryLabel || ' ',
+    domain: categories as any,
+    type: 'band' as any,
+    padding: bandPadding as any,
+    grid: false,  // Disable grid on category axis to prevent shifting with padding changes
+    ...(params.categoryTickFormat ? { tickFormat: params.categoryTickFormat } : {}),
+    // Don't set explicit range - let Observable Plot compute it naturally
+    // The suppressAxes function ensures margins are 0, so bands will fill available space
+  };
+  const axisMeasure = {
+    label: measureLabel,
+    grid: true,  // Keep grid on measure axis (stable, won't shift with band padding)
+    domain: domain as any,
+    nice: false
+  } as any;
+
+  if (markStyle === 'line') {
+    return {
+      ...buildCategoryLineLayer(markData, categories, measureLabel, params),
+      [O.category]: axisCategory,
+      [O.measure]: axisMeasure,
+    } as Plot.PlotOptions;
+  }
+
   const valueMarks = createBarLayoutMarks({
     markStyle,
     orientation,
@@ -541,23 +607,6 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
   if (barBaseline !== null) {
     valueMarks.push(axisBreakMark(O.measure, barBaseline < 0));
   }
-
-  const axisCategory = {
-    label: categoryLabel || ' ',
-    domain: categories as any,
-    type: 'band' as any,
-    padding: bandPadding as any,
-    grid: false,  // Disable grid on category axis to prevent shifting with padding changes
-    ...(params.categoryTickFormat ? { tickFormat: params.categoryTickFormat } : {}),
-    // Don't set explicit range - let Observable Plot compute it naturally
-    // The suppressAxes function ensures margins are 0, so bands will fill available space
-  };
-  const axisMeasure = {
-    label: measureLabel,
-    grid: true,  // Keep grid on measure axis (stable, won't shift with band padding)
-    domain: domain as any,
-    nice: false
-  } as any;
 
   // NOTE: We intentionally do NOT set explicit height/width here.
   // The intrinsic size is communicated via rowSizes/columnSizes in PlotResult.layout,
@@ -611,7 +660,7 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
   (plot as any).__customTooltip = {
     enabled: true,
     data: markData,
-    showVerticalGuideLine: orientation === 'vertical' && (markStyle === 'line' || markStyle === 'area'),
+    showVerticalGuideLine: orientation === 'vertical' && markStyle === 'area',
     getFields: createTooltipFieldsGetter(
       mainFields,
       colorField,

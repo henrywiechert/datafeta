@@ -31,6 +31,7 @@ const rows = [
   { item: 'item10', 'SUM(value)': 5 },
   { item: 'item2', 'SUM(value)': 20 },
 ];
+const natural = () => ['item1', 'item2', 'item10'];
 const splitBy = (column: string, values: string[]) =>
   values.flatMap((v) => rows.map((row) => ({ ...row, [column]: v })));
 
@@ -56,11 +57,16 @@ function plotOptions(
     .map((cell) => (cell.content as any).options);
 }
 
+/** Lines and areas over a discrete field; the lines of areas are lineX or lineY. */
+const isLine = (mark: any) => ['line', 'lineX', 'lineY'].includes(mark.type);
+/** The column of a channel, given as `column` or as `{ value: column, label }`. */
+const columnOf = (channel: any) => channel?.value ?? channel;
+
 /** Per plot cell: its marks, the line's categories in connection order, and the axis order. */
 const lineCells = (...args: Parameters<typeof plotOptions>) =>
   plotOptions(...args).map((options) => {
-    const line = options.marks.find((mark: any) => mark.type === 'lineX' || mark.type === 'lineY');
-    const categoryAxis = line.type === 'lineX' ? 'y' : 'x';
+    const line = options.marks.find(isLine);
+    const categoryAxis = options.y.type === 'band' ? 'y' : 'x';
     const connected = Array.from(new Set(line.data.map((row: any) => row[line.opts[categoryAxis]])));
     return { marks: options.marks, line, connected, axis: options[categoryAxis].domain };
   });
@@ -126,7 +132,7 @@ describe('discrete color on the bar layout', () => {
 
     test.each([
       ['dots', { globalChartType: 'scatter' }, ['dot']],
-      ['lines', { globalChartType: 'line' }, ['lineY']],
+      ['lines', { globalChartType: 'line' }, ['line']],
     ] as Array<[string, Partial<ChartGenerationContext>, string[]]>)(
       '%s and their labels sit at their own value, on an axis sized for it',
       (_mark, chart, types) => {
@@ -210,13 +216,13 @@ describe('hover targets of lines', () => {
     '%s: a visible and a larger transparent dot sit on every point',
     (_name, lineVariant, xFields, yFields, stack) => {
       const [options] = plotOptions(xFields, yFields, colored, { colorField: segment, lineVariant });
-      const line = options.marks.find((mark: any) => mark.type === 'lineX' || mark.type === 'lineY');
+      const line = options.marks.find(isLine);
       const [visible, hover] = options.marks.filter((mark: any) => mark.type === 'dot');
       [visible, hover].forEach((dot) => {
         // Tooltips look rows up by index, so the dots must bind the same rows.
         expect(dot.data).toBe(options.__customTooltip.data);
         expect(dot.data).toHaveLength(colored.length);
-        expect([dot.opts.x, dot.opts.y, dot.opts.stack]).toEqual([line.opts.x, line.opts.y, stack]);
+        expect([columnOf(dot.opts.x), columnOf(dot.opts.y), dot.opts.stack]).toEqual([line.opts.x, line.opts.y, stack]);
       });
       expect(visible.opts.fill).toBe('segment');
       expect(hover.opts.fill).toBe('transparent');
@@ -275,7 +281,7 @@ describe('size and shape of dots and lines', () => {
     expect(perRow(dots, dotsOf, 'r')).toEqual([4, 5, 13, 24]);
     // Plot must not apply its own size scale on top.
     dots.forEach((options) => expect(options.r).toEqual({ type: 'identity' }));
-    const lineOf = (options: any) => options.marks.find((mark: any) => mark.type === 'lineY');
+    const lineOf = (options: any) => options.marks.find(isLine);
     const lines = plotOptions([site, item], [value], facetRows, encoded);
     expect(perRow(lines, lineOf, 'strokeWidth')).toEqual([4, 5, 13, 24]);
   });
@@ -331,5 +337,113 @@ describe('size and shape of dots and lines', () => {
     expect(perRow(cells, dotsOf, 'r')).toEqual([4, 24]);
     const [, upper] = cells[0].y.domain;
     expect(upper).toBeGreaterThanOrEqual(20);
+  });
+});
+
+describe('series of lines over a discrete field', () => {
+  const kind = dim('kind');
+  const weight = measure('weight');
+  const seriesOf = (line: any) => {
+    const z = typeof line.opts.z === 'function' ? line.opts.z : (row: any) => row[line.opts.z];
+    const drawn = line.data.filter((row: any) => !line.opts.filter || line.opts.filter(row));
+    const groups = new Map<any, any[]>();
+    drawn.forEach((row: any) => groups.set(z(row), [...(groups.get(z(row)) ?? []), row]));
+    return Array.from(groups.values());
+  };
+  const linesOf = (options: any) => options.marks.filter(isLine);
+  const endLabelsOf = (options: any) =>
+    options.marks.find((mark: any) => mark.type === 'text' && String(mark.opts.className).includes('series-end-label'));
+
+  test.each([
+    ['upright', [item], [value], natural()],
+    ['horizontal', [value], [item], natural()],
+    ['sorted by value', [item], [valueDescending], ['item2', 'item1', 'item10']],
+  ] as Array<[string, Field[], Field[], string[]]>)(
+    '%s: a line style field draws one line per value, each through the categories in axis order',
+    (_name, xFields, yFields, order) => {
+      const [options] = plotOptions(xFields, yFields, splitBy('kind', ['a', 'b']), { lineStyleField: kind });
+      const lines = linesOf(options);
+      expect(lines.map((line: any) => line.opts.strokeDasharray)).toEqual([undefined, '6,5']);
+      lines.forEach((line: any) => {
+        const series = seriesOf(line);
+        expect(series).toHaveLength(1);
+        expect(series[0].map((row: any) => row.item)).toEqual(order);
+      });
+      expect(options.__customTooltip.getFields(options.__customTooltip.data[0]).map((f: any) => f.label)).toContain('kind');
+    },
+  );
+
+  test('a value has the same line style in every facet', () => {
+    const data = [['s1', 'a'], ['s1', 'b'], ['s2', 'b']].flatMap(([s, k]) => rows.map((row) => ({ ...row, site: s, kind: k })));
+    const cells = plotOptions([site, item], [value], data, { lineStyleField: kind });
+    // "b" is the most frequent value, so it is solid, as in the legend.
+    expect(cells.map((options) => linesOf(options).map((line: any) => [seriesOf(line)[0][0].kind, line.opts.strokeDasharray])))
+      .toEqual([[['b', undefined], ['a', '6,5']], [['b', undefined]]]);
+  });
+
+  test('a fixed line style applies to the line', () => {
+    const [options] = plotOptions([item], [value], rows, { manualLineStyle: 'dashed' });
+    expect(linesOf(options)[0].opts.strokeDasharray).toBe('6,5');
+  });
+
+  test('color and line style together split the lines', () => {
+    const data = splitBy('kind', ['a', 'b']).flatMap((row) => ['p', 'q'].map((s) => ({ ...row, segment: s })));
+    const [options] = plotOptions([item], [value], data, { colorField: segment, lineStyleField: kind });
+    expect(linesOf(options).flatMap(seriesOf)).toHaveLength(4);
+  });
+
+  test('continuous color "by series" draws one line per value, colored alike in every facet', () => {
+    const data = [['s1', 0], ['s1', 1], ['s2', 100], ['s2', 101]].flatMap(([s, w]) =>
+      rows.map((row) => ({ ...row, site: s, 'SUM(weight)': w })));
+    const cells = plotOptions([site, item], [value], data, { colorField: weight, lineColorMode: 'bySeries' });
+    const colors = cells.flatMap((options) => linesOf(options).flatMap((line: any) =>
+      seriesOf(line).map((series) => line.opts.stroke(series[0]))));
+    expect(colors).toHaveLength(4);
+    // 0 and 1 are close on a scale up to 101; 0 and 100 are not.
+    expect(new Set(colors).size).toBe(4);
+    expect(colors[2]).not.toBe(colors[0]);
+    expect(colors[3]).toBe('#08306b');
+    expect(colors[1]).not.toBe('#08306b');
+  });
+
+  test('series names sit at the last category, inside the axis', () => {
+    const data = splitBy('segment', ['p', 'q']);
+    const [options] = plotOptions([item], [value], data, { colorField: segment, lineSeriesLabels: 'end' });
+    const { data: bound, opts } = endLabelsOf(options);
+    const labelled = bound.filter(opts.filter);
+    expect(labelled.map((row: any) => [row.item, opts.text(row)])).toEqual([['item10', 'p'], ['item10', 'q']]);
+    expect(opts.textAnchor).toBe('end');
+    expect(options.x.domain).toEqual(natural());
+    const [off] = plotOptions([item], [value], data, { colorField: segment });
+    expect(endLabelsOf(off)).toBeUndefined();
+  });
+
+  test('a series without a value at the last category is named at its last point', () => {
+    const data = splitBy('segment', ['p', 'q']).map((row: any) =>
+      row.segment === 'q' && row.item === 'item10' ? { ...row, 'SUM(value)': null } : row);
+    const [options] = plotOptions([item], [value], data, { colorField: segment, lineSeriesLabels: 'end' });
+    const { data: bound, opts } = endLabelsOf(options);
+    expect(bound.filter(opts.filter).map((row: any) => [row.item, row.segment])).toEqual([['item2', 'q'], ['item10', 'p']]);
+  });
+
+  test.each([
+    ['upright', [item], [value]],
+    ['horizontal', [value], [item]],
+  ] as Array<[string, Field[], Field[]]>)('%s: a pinned point is compared with the other series of its category', (_name, xFields, yFields) => {
+    const data = splitBy('segment', ['p', 'q']).map((row, idx) => ({ ...row, 'SUM(value)': idx + 1 }));
+    const [options] = plotOptions(xFields, yFields, data, { colorField: segment });
+    const { data: dots, getPinnedComparison } = options.__customTooltip;
+    const comparison = getPinnedComparison(dots.find((row: any) => row.item === 'item2' && row.segment === 'p'));
+    expect(comparison.items.map((entry: any) => [entry.seriesLabel, entry.value])).toEqual([['q', 6], ['p', 3]]);
+    expect(comparison.xValue).toBe('item2');
+    expect(comparison.items[0].percentDifference).toBeCloseTo(100);
+  });
+
+  test('without a category the blank one is not listed in the tooltip', () => {
+    const data = [{ segment: 'p', 'SUM(value)': 10 }, { segment: 'q', 'SUM(value)': 20 }];
+    const [options] = plotOptions([], [value], data, { colorField: segment });
+    const { data: dots, getFields, getPinnedComparison } = options.__customTooltip;
+    expect(getFields(dots[0]).map((f: any) => f.label)).toEqual(['value(sum)', 'segment']);
+    expect(getPinnedComparison).toBeUndefined();
   });
 });

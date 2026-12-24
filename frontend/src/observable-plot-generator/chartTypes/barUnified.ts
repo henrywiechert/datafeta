@@ -1,7 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { ChartGenerationContext, LabelConfig, PlotResult } from '../types';
 import { getFieldColumnName } from '../helpers/fields';
-import { resolveMeasureAlias, buildBarOptions, computeBandPaddingFromSizeField, sortCategoriesByMeasure, createStackOrder } from './barCore';
+import { resolveMeasureAlias, buildBarOptions, computeBandPaddingFromSizeField, sortCategoriesByMeasure, createStackOrder, SINGLE_CATEGORY_COLUMN } from './barCore';
 import { BarLayoutMarkStyle, resolveBarLayoutMarkStyle, stacksRows } from '../helpers/chartTypeResolver';
 import { deriveColorScaleInfo, resolveContextColorChannel } from '../utils/colorSchemeUtils';
 import { getResultColumnName, getFieldDisplayName } from '../../utils/fieldUtils';
@@ -16,6 +16,7 @@ import { Field } from '../../types';
 import { computeSharedMeasureDomains } from '../domains/measureDomains';
 import { createValueAxisStartLookup } from '../utils/fieldOverrides';
 import { compareCategoryValues } from '../utils/categoryOrder';
+import { buildLineStyleEncoding } from '../utils/lineStyleUtils';
 
 /**
  * Unified bar chart builder for 1+ measures (and optionally continuous dimensions) on a single axis.
@@ -125,7 +126,7 @@ export function barUnified(
 
     // Build aggregated dataset mapping composite category when present
     const aggregated = categoryColumn
-      ? data.map(row => ({ [measureName]: row[measureName], [categoryColumn]: (categoryAccessor as any)(row), ...(colorColumn ? { [colorColumn]: (row as any)[colorColumn] } : {}) }))
+      ? data.map(row => ({ ...row, [categoryColumn]: (categoryAccessor as any)(row) }))
       : (
           // A color stacks the rows, dots and lines show each at its own value; otherwise one bar shows the total.
           colorColumn || !stacksRows(markStyle)
@@ -159,6 +160,12 @@ export function barUnified(
       shapeField: context.shapeField,
       manualShape: context.manualShape,
       areaFillOpacity: context.areaFillOpacity,
+      line: {
+        lineColorMode: context.lineColorMode,
+        lineStyle: buildLineStyleEncoding(context.lineStyleField, context.manualLineStyle, data),
+        seriesLabels: context.lineSeriesLabels,
+        seriesLabelFontSize: labelCfg?.fontSize,
+      },
       labels: {
         measure: getFieldDisplayName(measure),
         category: hasCategories && categoryDims.length === 1 
@@ -225,13 +232,13 @@ export function barUnified(
       // When we have categories only: one row per category -> fine.
       // Without categories the single bar sits on a blank band; give the labels that category.
       if (!categoryColumn) {
-        labelData = labelData.map(r => ({ ...r, __single_category: ' ' }));
+        labelData = labelData.map(r => ({ ...r, [SINGLE_CATEGORY_COLUMN]: ' ' }));
       }
 
       const labelConfig: LabelRenderConfig = {
         data: labelData,
-        xColumn: orientation === 'vertical' ? (categoryColumn || '__single_category') : measureName,
-        yColumn: orientation === 'vertical' ? measureName : (categoryColumn || '__single_category'),
+        xColumn: orientation === 'vertical' ? (categoryColumn || SINGLE_CATEGORY_COLUMN) : measureName,
+        yColumn: orientation === 'vertical' ? measureName : (categoryColumn || SINGLE_CATEGORY_COLUMN),
         labelFields: labelCfg.labelFields as any[],
         labelsEnabled: labelCfg.labelsEnabled,
         samplingStrategy: labelCfg.samplingStrategy,

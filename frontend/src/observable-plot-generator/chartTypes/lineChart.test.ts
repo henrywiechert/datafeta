@@ -414,6 +414,25 @@ describe('buildLineOptions – pinned comparison metadata', () => {
     expect(comparison.items.every((item: any) => item.percentDifference === undefined)).toBe(true);
   });
 
+  test('compares the series at the same dimension value when the axes are swapped', () => {
+    const opts = buildLineOptions({
+      data: [
+        { y: 1, 'AVG(x)': 10, series: 'Alpha' },
+        { y: 1, 'AVG(x)': 15, series: 'Beta' },
+        { y: 2, 'AVG(x)': 10, series: 'Gamma' },
+      ],
+      xColumn: 'AVG(x)',
+      yColumn: 'y',
+      orientation: 'vertical',
+      color: color(discreteColorField),
+    });
+
+    const tooltipConfig = (opts as any).__customTooltip;
+    const comparison = tooltipConfig.getPinnedComparison(tooltipConfig.data[0]);
+    expect(comparison.items.map((item: any) => [item.seriesLabel, item.value])).toEqual([['Beta', 15], ['Alpha', 10]]);
+    expect(comparison.xValue).toBe(1);
+  });
+
   test('does not expose comparison metadata when there is no peer series at the selected X', () => {
     const opts = buildLineOptions({
       data: [

@@ -6,7 +6,7 @@ import { LabelConfig } from '../types';
 import { getFieldColumnName } from '../helpers/fields';
 import { SharedDomains } from './facetDomains';
 import { CellGenerator, CellResult, PositionedPlot } from './facetCoordinator';
-import { BarBuildParams, buildBarOptions, createStackOrder, resolveMeasureAlias } from '../chartTypes/barCore';
+import { BarBuildParams, buildBarOptions, createStackOrder, resolveMeasureAlias, SINGLE_CATEGORY_COLUMN } from '../chartTypes/barCore';
 import { BarLayoutMarkStyle, stacksRows } from '../helpers/chartTypeResolver';
 import { getResultColumnName, getFieldDisplayName } from '../../utils/fieldUtils';
 import { createLegacyLabelMark, prepareLabelData, LabelRenderConfig } from '../utils/labelUtils';
@@ -17,6 +17,9 @@ import { warnIfNonUtc } from '../../datetime/utcWarnings';
 import { boxPlot } from '../chartTypes/boxPlot';
 import { minMax } from '../utils/minMax';
 import { createValueAxisStartLookup } from '../utils/fieldOverrides';
+import { buildLineStyleEncoding } from '../utils/lineStyleUtils';
+
+type MarkEncoding = Pick<BarBuildParams, 'shapeField' | 'manualShape' | 'scaleRows' | 'line'>;
 
 /**
  * Create a cell generator for multi-measure bar charts and tick strips.
@@ -83,19 +86,26 @@ export function createBarCellGenerator(
     const categories = bandNorm.domain || [' '];
     const normalizedCellData = bandNorm.rows;
 
-    // Size and shape scales cover all facets. Their field can be the category
-    // itself, whose dates are text in the cell rows.
-    const encodesCategory = [sizeField, cellContext.shapeField]
+    // Size, shape and line style scales cover all facets. Their field can be the
+    // category itself, whose dates are text in the cell rows.
+    const encodesCategory = [sizeField, cellContext.shapeField, cellContext.lineStyleField]
       .some((field) => field && getFieldColumnName(field) === categoryColumnName);
     const allRows = cellContext.queryResult.rows;
-    const scaleEncoding = {
+    const scaleRows = encodesCategory
+      ? normalizeCategoryForChart({ rows: allRows, categoryColumn: categoryColumnName }).rows
+      : allRows;
+    const markEncoding: MarkEncoding = {
       shapeField: cellContext.shapeField,
       manualShape: cellContext.manualShape,
-      scaleRows: encodesCategory
-        ? normalizeCategoryForChart({ rows: allRows, categoryColumn: categoryColumnName }).rows
-        : allRows,
+      scaleRows,
+      line: markStyle === 'line' ? {
+        lineColorMode: cellContext.lineColorMode,
+        lineStyle: buildLineStyleEncoding(cellContext.lineStyleField, cellContext.manualLineStyle, scaleRows),
+        seriesLabels: cellContext.lineSeriesLabels,
+        seriesLabelFontSize: labelCfg?.fontSize,
+      } : undefined,
     };
-    
+
     // Calculate base dimensions based on category count (scaled for band thickness)
     const thicknessScale = cellContext.bandThicknessScale ?? 1;
     const baseRowHeight = categoryAxis === 'y' 
@@ -145,7 +155,7 @@ export function createBarCellGenerator(
           manualSize,
           areaFillOpacity,
           valueAxisStartOf(f) !== 'fit',
-          scaleEncoding,
+          markEncoding,
         );
         title = resolveMeasureAlias(f);
       } else {
@@ -273,7 +283,7 @@ function buildMeasureBarOptions(
   manualSize?: number,
   areaFillOpacity?: number,
   zeroBaseline: boolean = true,
-  scaleEncoding: Pick<BarBuildParams, 'shapeField' | 'manualShape' | 'scaleRows'> = {},
+  markEncoding: MarkEncoding = {},
 ): Plot.PlotOptions {
   const measureName = resolveMeasureAlias(measureField);
   const valueDomain = (sharedDomains.measure as any)[measureName] || [0, 1];
@@ -313,7 +323,7 @@ function buildMeasureBarOptions(
     sizeField,
     sizeRange,
     manualSize,
-    ...scaleEncoding,
+    ...markEncoding,
     areaFillOpacity,
     labels: {
       measure: getFieldDisplayName(measureField),
@@ -341,7 +351,7 @@ function addBarLabels(
   markStyle: BarLayoutMarkStyle,
 ): void {
   // Without a category the single bar sits on a blank band; give the labels that category.
-  const labelCategoryColumn = categoryColumnName ?? '__single_category';
+  const labelCategoryColumn = categoryColumnName ?? SINGLE_CATEGORY_COLUMN;
   const rows = categoryColumnName ? cellData : cellData.map((row) => ({ ...row, [labelCategoryColumn]: ' ' }));
   let labelData = rows;
   const orientation = barOrientation === 'barX' ? 'horizontal' : 'vertical';

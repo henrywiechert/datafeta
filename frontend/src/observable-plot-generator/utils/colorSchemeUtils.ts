@@ -254,8 +254,10 @@ export function deriveColorScaleInfo(
 export function deriveSplitSeriesGradientColorScale(
   data: any[] | undefined,
   color: ColorChannel,
+  /** Scale shared by all cells, so a value has the same color in each; derived from `data` when omitted. */
+  shared?: ColorScaleInfo | null,
 ): ColorScaleInfo | null {
-  const continuous = deriveColorScaleInfo(data, color);
+  const continuous = shared ?? deriveColorScaleInfo(data, color);
   if (!continuous || continuous.kind !== 'continuous') {
     return null;
   }

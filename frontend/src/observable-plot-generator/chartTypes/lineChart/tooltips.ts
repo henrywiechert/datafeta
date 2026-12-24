@@ -8,30 +8,34 @@ import type { LineOrientation, SeriesPart } from './types';
 
 function buildPinnedLineComparisonResolver(params: {
   dotData: any[];
-  xColumn: string;
-  yColumn: string;
-  xLabel: string;
-  yLabel: string;
+  /** Column the lines run along: the series are compared at one of its values. */
+  independentColumn: string;
+  dependentColumn: string;
+  independentLabel: string;
+  dependentLabel: string;
   seriesParts: readonly SeriesPart[];
   colorContext: {
     scale: ColorScaleInfo | null;
     field?: Field;
     fallbackColor: string;
   };
-  xField?: Field;
+  independentField?: Field;
 }): (datum: any) => PinnedTooltipComparison | undefined {
-  const { dotData, xColumn, yColumn, xLabel, yLabel, seriesParts, colorContext, xField } = params;
+  const {
+    dotData, independentColumn, dependentColumn, independentLabel, dependentLabel,
+    seriesParts, colorContext, independentField,
+  } = params;
   const seriesColumns = seriesParts.map((part) => part.column);
 
   return (datum: any): PinnedTooltipComparison | undefined => {
-    const selectedXKey = normalizeTooltipComparisonKey(datum?.[xColumn]);
-    const peers = dotData.filter((row) => normalizeTooltipComparisonKey(row?.[xColumn]) === selectedXKey);
+    const selectedKey = normalizeTooltipComparisonKey(datum?.[independentColumn]);
+    const peers = dotData.filter((row) => normalizeTooltipComparisonKey(row?.[independentColumn]) === selectedKey);
 
     if (peers.length <= 1) {
       return undefined;
     }
 
-    const selectedValue = datum?.[yColumn];
+    const selectedValue = datum?.[dependentColumn];
     const suppressPercentages = typeof selectedValue !== 'number' || !Number.isFinite(selectedValue) || selectedValue === 0;
 
     const items = peers
@@ -40,7 +44,7 @@ function buildPinnedLineComparisonResolver(params: {
         const seriesLabel = seriesParts
           .map((part) => formatTooltipValue(row?.[part.column], part.field))
           .join(' · ');
-        const rowValue = row?.[yColumn];
+        const rowValue = row?.[dependentColumn];
         const percentDifference = suppressPercentages || typeof rowValue !== 'number' || !Number.isFinite(rowValue)
           ? undefined
           : ((rowValue - selectedValue) / Math.abs(selectedValue)) * 100;
@@ -62,12 +66,12 @@ function buildPinnedLineComparisonResolver(params: {
       });
 
     return {
-      title: `All Values At ${formatTooltipValue(datum?.[xColumn], xField)}`,
+      title: `All Values At ${formatTooltipValue(datum?.[independentColumn], independentField)}`,
       comparisonBasis: 'plotted-dots',
-      xLabel,
-      xValue: datum?.[xColumn],
-      xFormattedValue: formatTooltipValue(datum?.[xColumn], xField),
-      valueLabel: yLabel,
+      xLabel: independentLabel,
+      xValue: datum?.[independentColumn],
+      xFormattedValue: formatTooltipValue(datum?.[independentColumn], independentField),
+      valueLabel: dependentLabel,
       items,
     };
   };
@@ -91,6 +95,7 @@ export function attachLineTooltipMetadata(params: {
   };
   sizeField?: Field;
   tooltipFields?: Field[];
+  tooltipExcludeColumns?: string[];
   facetFields?: Field[];
   xField?: Field;
   yField?: Field;
@@ -109,11 +114,15 @@ export function attachLineTooltipMetadata(params: {
     colorContext,
     sizeField,
     tooltipFields,
+    tooltipExcludeColumns = [],
     facetFields,
     xField,
     yField,
     orientation,
   } = params;
+
+  const alongX = orientation === 'horizontal';
+  const independentColumn = alongX ? xColumn : yColumn;
 
   // Use dotData (not budgetedSorted) because Observable Plot stores numeric
   // indices into the data array passed to Plot.dot() in __data__. The tooltip
@@ -121,18 +130,18 @@ export function attachLineTooltipMetadata(params: {
   (plotOptions as any).__customTooltip = {
     enabled: true,
     data: dotData,
-    showVerticalGuideLine: orientation === 'horizontal',
+    showVerticalGuideLine: alongX,
     comparisonColorContext: colorContext,
-    getPinnedComparison: seriesParts.length > 0
+    getPinnedComparison: seriesParts.length > 0 && !tooltipExcludeColumns.includes(independentColumn)
       ? buildPinnedLineComparisonResolver({
           dotData,
-          xColumn,
-          yColumn,
-          xLabel,
-          yLabel,
+          independentColumn,
+          dependentColumn: alongX ? yColumn : xColumn,
+          independentLabel: alongX ? xLabel : yLabel,
+          dependentLabel: alongX ? yLabel : xLabel,
           seriesParts,
           colorContext,
-          xField,
+          independentField: alongX ? xField : yField,
         })
       : undefined,
     getFields: createTooltipFieldsGetter(
@@ -143,7 +152,7 @@ export function attachLineTooltipMetadata(params: {
       colorField,
       sizeField,
       tooltipFields,
-      undefined, // No excludeColumns
+      tooltipExcludeColumns,
       facetFields,
       [lineStyleField]
     )

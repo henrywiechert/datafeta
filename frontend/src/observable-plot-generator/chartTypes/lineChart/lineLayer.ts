@@ -58,6 +58,8 @@ export interface LineLayerParams {
   seriesLabels: LineSeriesLabelMode;
   seriesLabelFontSize?: number;
   tooltipFields?: Field[];
+  /** Columns left out of the tooltip. Without the independent column there is no comparison either. */
+  tooltipExcludeColumns?: string[];
   facetFields?: Field[];
   xField?: Field;
   yField?: Field;
@@ -95,6 +97,7 @@ export function buildLineLayer(params: LineLayerParams): Plot.PlotOptions {
     seriesLabels,
     seriesLabelFontSize,
     tooltipFields,
+    tooltipExcludeColumns,
     facetFields,
     xField,
     yField,
@@ -117,7 +120,7 @@ export function buildLineLayer(params: LineLayerParams): Plot.PlotOptions {
   const useSeriesGradient = colorField?.flavour === 'continuous' && lineColorMode === 'bySeries';
   const colorInfo = colorField
     ? useSeriesGradient
-      ? deriveSplitSeriesGradientColorScale(rows, color)
+      ? deriveSplitSeriesGradientColorScale(rows, color, colorScaleInfo)
       : (colorScaleInfo ?? deriveColorScaleInfo(rows, color))
     : null;
   const comparisonColorContext = applyLineColorEncoding({
@@ -207,6 +210,7 @@ export function buildLineLayer(params: LineLayerParams): Plot.PlotOptions {
     colorContext: comparisonColorContext,
     sizeField,
     tooltipFields,
+    tooltipExcludeColumns,
     facetFields,
     xField,
     yField,

@@ -76,6 +76,7 @@ function createBar(
     categoryTickFormat: orientation === 'vertical' ? ctx.xTickFormat : ctx.yTickFormat,
     categoriesDomain,
     colorColumn,
+    colorField,
     colorScale,
     bandPadding: dynamicPadding,
     zeroBaseline: ctx.valueAxisStartOf?.(measure) !== 'fit',
@@ -90,6 +91,12 @@ function createBar(
     manualShape: ctx.manualShape,
     scaleRows: ctx.sizeScaleData,
     areaFillOpacity: ctx.areaFillOpacity,
+    line: {
+      lineColorMode: ctx.lineColorMode,
+      lineStyle: ctx.lineStyle,
+      seriesLabels: ctx.lineSeriesLabels,
+      seriesLabelFontSize: ctx.labelCfg?.fontSize,
+    },
     labels: {
       measure: getFieldDisplayName(measure),
       category: categoryDimension ? getFieldDisplayName(categoryDimension) : undefined,
