@@ -9,7 +9,7 @@ import { SharedDomains } from './facetDomains';
 import { buildLabelConfig, buildCartesianPlotsConfig } from '../utils/configBuilder';
 import { coordinateFacetedGrid, CellGenerator, CellResult, FacetCellContext } from './facetCoordinator';
 import { computeBandPaddingFromSizeField, sortCategoriesByMeasure } from '../chartTypes/barCore';
-import { resolveBarLayoutMarkStyle, stacksRows } from '../helpers/chartTypeResolver';
+import { keepsZero, resolveBarLayoutMarkStyle, stacksRows } from '../helpers/chartTypeResolver';
 import { isMeasureValuesField, combineMeasureValuesOverrides } from '../../utils/syntheticFields';
 import { createBarCellGenerator } from './barFacetGenerator';
 import { generateCartesianPlots } from '../grid/coreGridGenerator';
@@ -176,8 +176,7 @@ export function generateFacetedGrid(context: ChartGenerationContext, plan: Facet
       // Rows sharing a category stack by color, or without one (e.g. one row per
       // tooltip dimension value).
       stacked: stacksRows(markStyle),
-      // Areas are filled from zero, so they keep it.
-      fitsData: (field) => valueAxisStartOf(field) === 'fit' && markStyle !== 'area',
+      fitsData: (field) => valueAxisStartOf(field) === 'fit' && !keepsZero(markStyle, context.lineVariant),
     });
   }
   

@@ -15,6 +15,7 @@ import { getResultColumnName, getFieldDisplayName } from '../../utils/fieldUtils
 import { ColorScaleInfo } from '../utils/colorSchemeUtils';
 import { createSeriesEndLabelMark, MAX_SERIES_LABELS } from '../utils/seriesEndLabels';
 import { createTooltipFieldsGetter } from '../utils/tooltipUtils';
+import { fillsToZero } from '../../types/field';
 import { PREDEFINED_COLORS } from '../../config/colorSchemes';
 import { T } from '../../theme/tokens';
 
@@ -223,7 +224,7 @@ function createMarksForType(
         stroke: 'transparent',
         strokeWidth: 0,
       };
-      const lineMarks = lineVariant === 'area'
+      const lineMarks = fillsToZero(lineVariant)
         ? [
             orientation === 'vertical'
               ? Plot.areaY(lineData, areaConfig)

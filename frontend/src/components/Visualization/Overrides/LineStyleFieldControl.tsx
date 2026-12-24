@@ -17,6 +17,7 @@ interface LineStyleFieldControlProps {
   onDrop: (field: Field) => void;
   onManualLineStyleChange: (style: LineStyleOption) => void;
   onRemove: (fieldIds: string[]) => void;
+  trailing?: React.ReactNode;
 }
 
 const renderLineStyleOption = (style: LineStyleOption) => <LineStylePreview style={style} fontSize="small" />;
@@ -27,6 +28,7 @@ const LineStyleFieldControl: React.FC<LineStyleFieldControlProps> = ({
   onDrop,
   onManualLineStyleChange,
   onRemove,
+  trailing,
 }) => (
   <DiscreteEncodingControl
     label="Line style"
@@ -40,6 +42,7 @@ const LineStyleFieldControl: React.FC<LineStyleFieldControlProps> = ({
     onDrop={onDrop}
     onManualChange={onManualLineStyleChange}
     onRemove={onRemove}
+    trailing={trailing}
   />
 );
 

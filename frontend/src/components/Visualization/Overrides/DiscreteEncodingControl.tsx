@@ -23,6 +23,8 @@ export interface DiscreteEncodingControlProps<V extends string> {
   onDrop: (field: Field) => void;
   onManualChange: (value: V) => void;
   onRemove: (fieldIds: string[]) => void;
+  /** Extra control at the end of the row. */
+  trailing?: React.ReactNode;
 }
 
 /**
@@ -42,6 +44,7 @@ function DiscreteEncodingControl<V extends string>({
   onDrop,
   onManualChange,
   onRemove,
+  trailing,
 }: DiscreteEncodingControlProps<V>): React.ReactElement {
   const [anchorEl, setAnchorEl] = React.useState<HTMLElement | null>(null);
   const pickerOpen = Boolean(anchorEl);
@@ -77,7 +80,7 @@ function DiscreteEncodingControl<V extends string>({
       <Box
         sx={{
           display: 'grid',
-          gridTemplateColumns: 'auto minmax(0, 1fr)',
+          gridTemplateColumns: trailing ? 'auto minmax(0, 1fr) auto' : 'auto minmax(0, 1fr)',
           alignItems: 'center',
           gap: 0.5,
         }}
@@ -195,6 +198,8 @@ function DiscreteEncodingControl<V extends string>({
             )}
           </PropertyDropZone>
         </Box>
+
+        {trailing}
       </Box>
     </Box>
   );

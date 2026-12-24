@@ -99,6 +99,7 @@ export function createBarCellGenerator(
       manualShape: cellContext.manualShape,
       scaleRows,
       line: markStyle === 'line' ? {
+        variant: cellContext.lineVariant,
         lineColorMode: cellContext.lineColorMode,
         lineStyle: buildLineStyleEncoding(cellContext.lineStyleField, cellContext.manualLineStyle, scaleRows),
         seriesLabels: cellContext.lineSeriesLabels,

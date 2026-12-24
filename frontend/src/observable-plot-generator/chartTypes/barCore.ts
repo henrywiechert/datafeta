@@ -4,7 +4,7 @@ import { getResultColumnName } from '../../utils/fieldUtils';
 import { ColorScaleInfo } from '../utils/colorSchemeUtils';
 import { DEFAULT_AREA_FILL_OPACITY, DEFAULT_CHART_COLOR, BAND_PADDING, SIZE_DEFAULTS_BY_CHART_TYPE } from '../../config/chartLayoutConfig';
 import { Field } from '../../types';
-import { BarLayoutMarkStyle, stacksRows } from '../helpers/chartTypeResolver';
+import { BarLayoutMarkStyle, keepsZero, stacksRows } from '../helpers/chartTypeResolver';
 import { createTooltipFieldsGetter } from '../utils/tooltipUtils';
 import { createSizeScale } from '../utils/sizeUtils';
 import { deriveShapeScaleInfo, getSymbolForValue, MANUAL_NO_SHAPE, resolveManualShapeOption } from '../utils/shapeUtils';
@@ -83,10 +83,10 @@ export interface BarBuildParams {
    * match the legends. Defaults to `data`.
    */
   scaleRows?: any[];
-  /** Fill opacity for `'area'` marks. */
+  /** Fill opacity for `'area'` marks and filled lines. */
   areaFillOpacity?: number;
   /** Settings of the `'line'` mark. Ignored for the other marks. */
-  line?: Partial<Pick<LineLayerParams, 'lineColorMode' | 'lineStyle' | 'seriesLabels' | 'seriesLabelFontSize'>>;
+  line?: Partial<Pick<LineLayerParams, 'variant' | 'lineColorMode' | 'lineStyle' | 'seriesLabels' | 'seriesLabelFontSize'>>;
 }
 
 export const ORIENTATION = {
@@ -412,8 +412,8 @@ function buildCategoryLineLayer(rows: any[], categories: any[], measureLabel: st
     sizeRange: params.sizeRange ?? [1, 8],
     manualSize: manualSize ?? SIZE_DEFAULTS_BY_CHART_TYPE.line,
     sizeScaleData: params.scaleRows ?? rows,
-    variant: 'line',
-    areaFillOpacity: 0,
+    variant: line?.variant ?? 'line',
+    areaFillOpacity: params.areaFillOpacity ?? DEFAULT_AREA_FILL_OPACITY,
     // A discrete axis has no room to reserve past its last category.
     seriesLabels: seriesLabels === 'end' ? 'endInside' : seriesLabels,
     seriesLabelFontSize: line?.seriesLabelFontSize,
@@ -486,7 +486,7 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
 
   // A fitted axis: bars cannot start at zero, which is outside the frame.
   const rowsStack = stacksRows(markStyle) && rowsShareCategory(data, categoryColumn);
-  const fitted = !zeroBaseline && markStyle !== 'area' && !rowsStack;
+  const fitted = !zeroBaseline && !keepsZero(markStyle, params.line?.variant) && !rowsStack;
   const barBaseline = fitted && markStyle === 'bar' ? cutBarBaseline(domain) : null;
   if (!zeroBaseline && !fitted && cutBarBaseline(domain) !== null) {
     // Stacked marks need zero even when the shared domain was fitted for other cells.

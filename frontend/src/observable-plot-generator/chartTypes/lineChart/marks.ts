@@ -69,7 +69,18 @@ export function buildAreaMarks(params: {
 }): any[] {
   const { variant, orientation, budgetedSorted, seriesGroups, areaConfig, colorField, colorInfo, manualColor } = params;
 
-  if (variant !== 'area') return [];
+  if (variant === 'line') return [];
+
+  if (variant === 'filled') {
+    // Both ends are given explicitly: with only one, Plot stacks the series.
+    const { x, y, ...config } = areaConfig;
+    const zero = () => 0;
+    return [
+      orientation === 'horizontal'
+        ? Plot.areaY(budgetedSorted, { ...config, x, y1: zero, y2: y })
+        : Plot.areaX(budgetedSorted, { ...config, y, x1: zero, x2: x }),
+    ];
+  }
 
   if (colorField && seriesGroups && (colorInfo?.kind === 'categorical' || colorInfo?.kind === 'seriesGradient')) {
     return Array.from(seriesGroups.values()).map((seriesRows) => {

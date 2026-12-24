@@ -11,9 +11,9 @@ interface AxisStartOption<V extends string> {
 }
 
 const OPTIONS: AxisStartOption<ValueAxisStart>[] = [
-  { value: 'auto', label: 'Auto', hint: 'Bars, areas and charts over a discrete field start at zero; other lines and points fit the data.' },
+  { value: 'auto', label: 'Auto', hint: 'Bars, areas, filled lines and charts over a discrete field start at zero; other lines and points fit the data.' },
   { value: 'zero', label: 'From zero', hint: 'Lines and points start at zero too.' },
-  { value: 'fit', label: 'Fit to data', hint: 'Bars fit the data too. Stacked bars and areas keep zero.' },
+  { value: 'fit', label: 'Fit to data', hint: 'Bars fit the data too. Stacked bars, areas and filled lines keep zero.' },
 ];
 
 interface AxisStartButtonsProps<V extends string> {

@@ -1,6 +1,6 @@
 # Lines over a discrete field, filled lines and stacked areas
 
-**Status (Dec 24, 2026):** approved by the user. Step 1 is committed. Step 2 is done and checked in the running app, not committed. Step 3 is next.
+**Status (Dec 24, 2026):** approved by the user. Steps 1 and 2 are committed. Step 3 is done and checked in the running app, not committed. Step 4 is next.
 
 ## Problem
 
@@ -82,6 +82,9 @@ Also fixed on the way: with facets, regular lines colored "by series" took their
 - New option for line charts: no fill, or a fill with an opacity. Works on every axis.
 - Each line is filled down to zero, so the value axis starts at zero, as in today's overlapping areas. The fills overlap.
 - A gradient comes later. One that fades out could also work on an axis that does not start at zero.
+
+- Built as a third line variant, `filled`, next to `line` and `area`. It is saved, undone and overridden per measure like the other two, and converting saved areas in step 4 only changes the variant. A gradient would be a style of this variant.
+- The setting is a button in the Line style row, because next to the chart type it made those buttons rearrange.
 
 This comes before step 4 because today's overlapping area chart *is* a line with a fill.
 

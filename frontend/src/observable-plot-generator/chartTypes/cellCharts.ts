@@ -92,6 +92,7 @@ function createBar(
     scaleRows: ctx.sizeScaleData,
     areaFillOpacity: ctx.areaFillOpacity,
     line: {
+      variant: ctx.lineVariant,
       lineColorMode: ctx.lineColorMode,
       lineStyle: ctx.lineStyle,
       seriesLabels: ctx.lineSeriesLabels,

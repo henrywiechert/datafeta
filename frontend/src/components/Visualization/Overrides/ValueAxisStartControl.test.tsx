@@ -6,7 +6,7 @@ import ValueAxisStartControl, { FieldValueAxisStartControl } from './ValueAxisSt
 describe('ValueAxisStartControl', () => {
   test('explains the current choice', () => {
     render(<ValueAxisStartControl value="auto" onChange={jest.fn()} />);
-    expect(screen.getByText('Bars, areas and charts over a discrete field start at zero; other lines and points fit the data.')).toBeInTheDocument();
+    expect(screen.getByText('Bars, areas, filled lines and charts over a discrete field start at zero; other lines and points fit the data.')).toBeInTheDocument();
   });
 
   test('reports a new choice', () => {

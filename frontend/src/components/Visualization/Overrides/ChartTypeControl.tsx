@@ -142,7 +142,8 @@ const ChartTypeControl: React.FC<ChartTypeControlProps> = ({
       onLineVariantChange?.('area');
       onChange('line');
     } else if (newValue === 'line') {
-      onLineVariantChange?.('line');
+      // Keep the fill: it is a setting of the line, not a chart type.
+      onLineVariantChange?.(lineVariant === 'filled' ? 'filled' : 'line');
       onChange('line');
     } else {
       onChange(newValue as UserChartType);

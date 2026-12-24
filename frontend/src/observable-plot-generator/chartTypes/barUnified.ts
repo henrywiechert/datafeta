@@ -2,7 +2,7 @@
 import { ChartGenerationContext, LabelConfig, PlotResult } from '../types';
 import { getFieldColumnName } from '../helpers/fields';
 import { resolveMeasureAlias, buildBarOptions, computeBandPaddingFromSizeField, sortCategoriesByMeasure, createStackOrder, SINGLE_CATEGORY_COLUMN } from './barCore';
-import { BarLayoutMarkStyle, resolveBarLayoutMarkStyle, stacksRows } from '../helpers/chartTypeResolver';
+import { BarLayoutMarkStyle, keepsZero, resolveBarLayoutMarkStyle, stacksRows } from '../helpers/chartTypeResolver';
 import { deriveColorScaleInfo, resolveContextColorChannel } from '../utils/colorSchemeUtils';
 import { getResultColumnName, getFieldDisplayName } from '../../utils/fieldUtils';
 import { BAR_STEP_PX, MIN_BAR_STEP_PX, BAND_PADDING } from '../../config/chartLayoutConfig';
@@ -98,9 +98,8 @@ export function barUnified(
   const bandPadding = computeBandPaddingFromSizeField(data, sizeField, { manualSize: effectiveManualSize }) ?? BAND_PADDING;
 
   const markStyle = resolveBarLayoutMarkStyle(context.globalChartType, context.lineVariant);
-  // Areas are filled from zero, so they keep it.
   const valueAxisStartOf = createValueAxisStartLookup(context);
-  const fitsData = (measure: Field) => valueAxisStartOf(measure) === 'fit' && markStyle !== 'area';
+  const fitsData = (measure: Field) => valueAxisStartOf(measure) === 'fit' && !keepsZero(markStyle, context.lineVariant);
 
   // Shared value domains across measures for consistent scaling (stack-aware)
   const sharedDomains = computeBarUnifiedMeasureDomains(
@@ -161,6 +160,7 @@ export function barUnified(
       manualShape: context.manualShape,
       areaFillOpacity: context.areaFillOpacity,
       line: {
+        variant: context.lineVariant,
         lineColorMode: context.lineColorMode,
         lineStyle: buildLineStyleEncoding(context.lineStyleField, context.manualLineStyle, data),
         seriesLabels: context.lineSeriesLabels,

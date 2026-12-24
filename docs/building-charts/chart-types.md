@@ -22,6 +22,9 @@ DataSlicer automatically selects the most appropriate chart type based on the fi
 - A date field starts out **discrete** (one bar per distinct value). Right-click it on the shelf
   and choose **Continuous** to put it on a timeline; the bars become a line.
 - Multiple lines appear when a Color Dimension is added.
+- **Fill:** the button in the **Line style** row of the Properties panel fills each line down to zero,
+  with an adjustable opacity. The fills of several lines overlap. The value axis of a filled line
+  always starts at zero.
 - Works well for comparing multiple measures using [Measure Groups](measure-groups.md).
 - To compare **growth** rather than absolute values (like a stock comparison chart), click the
   **100** toggle in the chart toolbar. Every line is divided by its value at the left edge of

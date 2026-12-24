@@ -1,5 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { DistributionVariant, Field, LineVariant, UserChartType } from '../../types/field';
+import { DistributionVariant, Field, fillsToZero, LineVariant, UserChartType } from '../../types/field';
 import { analyzeFields } from '../analysis/fieldAnalysis';
 export { isCdfAllowed } from '../../utils/cdfUtils';
 
@@ -14,7 +14,8 @@ export type BarLayoutMarkStyle = 'bar' | 'dot' | 'line' | 'area';
 
 /**
  * Map a user/cell chart-type override onto a bar-layout mark.
- * Scatter → dots at bar values; line/area → a path through those values.
+ * Scatter → dots at bar values; line/area → a path through those values. A
+ * filled line is a line: its fill is a setting of the mark.
  * Other types keep the default bar mark.
  */
 export function resolveBarLayoutMarkStyle(
@@ -32,6 +33,14 @@ export function resolveBarLayoutMarkStyle(
  */
 export function stacksRows(markStyle: BarLayoutMarkStyle): boolean {
   return markStyle === 'bar' || markStyle === 'area';
+}
+
+/**
+ * Whether the value axis keeps zero even when it is set to fit the data: areas
+ * and filled lines are drawn from there.
+ */
+export function keepsZero(markStyle: BarLayoutMarkStyle, lineVariant?: LineVariant): boolean {
+  return markStyle === 'area' || (markStyle === 'line' && fillsToZero(lineVariant));
 }
 
 export type ChartTypeOverrides = {

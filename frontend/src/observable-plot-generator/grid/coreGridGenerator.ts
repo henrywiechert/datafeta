@@ -137,7 +137,9 @@ export function generateCartesianPlots(config: CartesianPlotsConfig): CartesianP
       let cellSizeField: Field | undefined | null = sizeField;
       let cellSizeRange: [number, number] | undefined = sizeRange;
       let cellManualSize: number | undefined = manualSize;
-      let cellLineVariant = cellOverride?.lineVariant ?? (globalChartType === 'line' ? lineVariant : 'line');
+      // A fill is styling, so it also applies to lines that were picked automatically.
+      const variantApplies = globalChartType === 'line' || (!globalChartType && lineVariant === 'filled');
+      let cellLineVariant = cellOverride?.lineVariant ?? (variantApplies ? lineVariant : 'line');
       let cellAreaFillOpacity = cellOverride?.areaFillOpacity ?? areaFillOpacity;
       const cellLineColorMode = lineColorMode;
 

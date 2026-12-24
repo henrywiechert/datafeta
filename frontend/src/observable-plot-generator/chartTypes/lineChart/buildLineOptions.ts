@@ -1,7 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import * as Plot from '@observablehq/plot';
 import { DEFAULT_AREA_FILL_OPACITY } from '../../../config/chartLayoutConfig';
-import type { LineSeriesLabelMode } from '../../../types';
+import { fillsToZero, type LineSeriesLabelMode } from '../../../types/field';
 import { getResultColumnName } from '../../../utils/fieldUtils';
 import { resolveContextColorChannel } from '../../utils/colorSchemeUtils';
 import { createLegacyLabelMark, prepareLabelData, LabelRenderConfig } from '../../utils/labelUtils';
@@ -118,7 +118,7 @@ export function buildLineOptions(params: LineBuildParams): Plot.PlotOptions {
   const recomputedDependent = recomputeDependentDomain(
     visibleData.length > 0 ? visibleData : plotData,
     dependentColumn,
-    variant === 'area' || includeZero
+    fillsToZero(variant) || includeZero
   );
   let effectiveDomain = domain;
   if (recomputedDependent) {
@@ -256,7 +256,7 @@ export function buildLineOptions(params: LineBuildParams): Plot.PlotOptions {
   // The extent covers all rows, not only the visible ones, so zooming the
   // independent axis doesn't narrow how far the value view can go.
   const calcExtent = calcValueAxis
-    ? recomputeDependentDomain(clean, dependentColumn, variant === 'area' || includeZero)
+    ? recomputeDependentDomain(clean, dependentColumn, fillsToZero(variant) || includeZero)
     : undefined;
   if (calcExtent) {
     declareViewportAxis(plotOptions, O.dependentAxis, { column: dependentColumn, extent: calcExtent });

@@ -447,3 +447,67 @@ describe('series of lines over a discrete field', () => {
     expect(getPinnedComparison).toBeUndefined();
   });
 });
+
+describe('filled lines', () => {
+  const colored = splitBy('segment', ['p', 'q']);
+  const time: Field = { ...dim('t'), flavour: 'continuous', dataType: 'integer' };
+  const overTime = ['p', 'q'].flatMap((s, i) => [1, 2, 3].map((t) => ({ t, segment: s, kind: s, 'SUM(value)': 100 + i * 10 + t })));
+  const areaOf = (options: any) => options.marks.find((mark: any) => mark.type === 'areaX' || mark.type === 'areaY');
+
+  test.each([
+    ['discrete, upright', [item], [value], colored, 'areaY'],
+    ['discrete, horizontal', [value], [item], colored, 'areaX'],
+    ['continuous, upright', [time], [value], overTime, 'areaY'],
+    ['continuous, horizontal', [value], [time], overTime, 'areaX'],
+  ] as Array<[string, Field[], Field[], any[], string]>)(
+    '%s: every line is filled down to zero, without stacking',
+    (_name, xFields, yFields, data, type) => {
+      const [options] = plotOptions(xFields, yFields, data, { colorField: segment, lineVariant: 'filled', areaFillOpacity: 0.4 });
+      const area = areaOf(options);
+      const line = options.marks.find(isLine);
+      const axis = type === 'areaY' ? 'y' : 'x';
+      expect(area.type).toBe(type);
+      // Both ends are given: with one, Plot stacks the series.
+      expect(area.opts[axis]).toBeUndefined();
+      expect(area.opts[`${axis}1`](data[0])).toBe(0);
+      expect(area.opts[`${axis}2`]).toBe('SUM(value)');
+      expect(area.opts).toMatchObject({ z: line.opts.z, fill: 'segment', fillOpacity: 0.4 });
+      // Highlighting finds the series of a path by its row index.
+      expect(area.data).toBe(options.__seriesHighlightData);
+      expect(line.opts.stack).toBeUndefined();
+      expect(options.marks.indexOf(area)).toBeLessThan(options.marks.indexOf(line));
+    },
+  );
+
+  test.each([
+    ['discrete', [item], rows.map((row) => ({ ...row, 'SUM(value)': 1000 + row['SUM(value)'] }))],
+    ['discrete, faceted', [site, item], splitBy('site', ['s1', 's2']).map((row) => ({ ...row, 'SUM(value)': 1000 + row['SUM(value)'] }))],
+    ['continuous', [time], overTime],
+  ] as Array<[string, Field[], any[]]>)('%s: the value axis keeps zero, also when fitted to the data', (_name, xFields, data) => {
+    (['auto', 'fit'] as const).forEach((valueAxisStart) =>
+      plotOptions(xFields, [value], data, { lineVariant: 'filled', valueAxisStart }).forEach((options) =>
+        expect(options.y.domain[0]).toBe(0)));
+    // Without the fill, "fit" still leaves zero out.
+    plotOptions(xFields, [value], data, { valueAxisStart: 'fit' }).forEach((options) =>
+      expect(options.y.domain[0]).toBeGreaterThan(0));
+  });
+
+  test('lines split by line style only are filled separately', () => {
+    const [options] = plotOptions([time], [value], overTime, { lineStyleField: dim('kind'), lineVariant: 'filled' });
+    const { z } = areaOf(options).opts;
+    expect(new Set(overTime.map((row) => z(row))).size).toBe(2);
+  });
+
+  test('applies to a line chart picked automatically, and not to other charts', () => {
+    const [auto] = plotOptions([time], [value], overTime, { colorField: segment, lineVariant: 'filled', globalChartType: null });
+    expect(areaOf(auto)).toBeDefined();
+    (['bar', 'scatter'] as any[]).forEach((globalChartType) => {
+      const [other] = plotOptions([item], [value], colored, { colorField: segment, lineVariant: 'filled', globalChartType });
+      expect(areaOf(other)).toBeUndefined();
+    });
+  });
+
+  test('plain lines have no fill', () => {
+    expect(areaOf(plotOptions([item], [value], colored, { colorField: segment })[0])).toBeUndefined();
+  });
+});

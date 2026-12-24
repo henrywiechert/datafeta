@@ -79,11 +79,11 @@ In the Properties panel under **Sort**:
 
 Bars start at zero, because a bar's length shows its value. Lines and points are fitted to the data, unless they are drawn over a discrete field: these start at zero like the bars, so the axis stays put when you switch a bar chart to a line or scatter chart. **Value axis** in the Properties panel, below the chart type, changes this for the sheet:
 
-- **Auto** — bars, areas and charts over a discrete field start at zero; other lines and points are fitted to the data.
+- **Auto** — bars, areas, filled lines and charts over a discrete field start at zero; other lines and points are fitted to the data.
 - **From zero** — lines and points start at zero too.
 - **Fit to data** — bars are fitted to the data too, which shows small differences between large values. The bars then start at the edge of the axis, and a small zigzag at the foot of the axis marks that it does not start at zero: compare the bars by the axis values, not by their lengths.
 
-Stacked bars and areas always start at zero: cut off, their segments could not be compared. Values on both sides of zero are not affected either, as zero is inside the axis anyway.
+Stacked bars, areas and filled lines always start at zero: cut off, their segments and fills could not be compared. Values on both sides of zero are not affected either, as zero is inside the axis anyway.
 
 With several measures on an axis, each measure can have its own setting: open the measure in the Properties panel and choose under **Value axis**. **Sheet** follows the setting of the sheet. Changing the sheet setting resets the measures to it. The same measure placed twice shares one axis range, so its bars are fitted only when both are set to fit. Measures combined in Measure Values share one axis and always follow the sheet.
 

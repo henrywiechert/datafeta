@@ -1,6 +1,6 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Box, IconButton, Popover, Slider, SvgIcon, SvgIconProps, Tooltip, Typography } from '@mui/material';
+import { Box } from '@mui/material';
 import TuneIcon from '@mui/icons-material/Tune';
 import { PropertySection } from '../Properties';
 import { useVisualizationContext } from '../../../contexts/VisualizationContext';
@@ -11,9 +11,6 @@ import { Field } from '../../../types';
 import { computeOverrideTargets } from '../../../observable-plot-generator/utils/fieldOverrides';
 import { detectDefaultUserChartType } from '../../../observable-plot-generator/helpers/chartTypeResolver';
 import {
-  DEFAULT_AREA_FILL_OPACITY,
-  MAX_AREA_FILL_OPACITY,
-  MIN_AREA_FILL_OPACITY,
   SIZE_DEFAULTS_BY_CHART_TYPE,
   SIZE_DEFAULT_FALLBACK,
 } from '../../../config/chartLayoutConfig';
@@ -34,85 +31,13 @@ import DensityParametersSection from './DensityParametersSection';
 import MapParametersSection from './MapParametersSection';
 import FieldOverrideRow from './FieldOverrideRow';
 import LineColorModeControl from './LineColorModeControl';
+import LineFillControl from './LineFillControl';
 import SeriesLabelControl from './SeriesLabelControl';
 import { shouldShowLineColorModeControl, shouldShowSeriesLabelControl } from '../../../utils/lineColorEncoding';
 import { resolveColorChannel } from '../../../utils/colorChannel';
 import { isEffectiveEventLayerChart, isEffectiveLineChart, isEffectiveValueAxisChart } from '../../../utils/effectiveChartType';
 import { getMeasureMemberLabel } from '../../../utils/syntheticFields';
 import { T } from '../../../theme/tokens';
-
-interface AreaFillOpacityControlProps {
-  value: number;
-  onChange: (value: number) => void;
-}
-
-const AreaOpacityIcon: React.FC<SvgIconProps> = (props) => (
-  <SvgIcon {...props} viewBox="0 0 24 24">
-    <path
-      d="M4 18 L4 15 C 7 15, 8 13, 10 11 C 12 9, 14 10, 16 7 C 18 4, 20 5, 21 4 L21 18 Z"
-      fill="currentColor"
-      opacity="0.32"
-    />
-    <path
-      d="M4 15 C 7 15, 8 13, 10 11 C 12 9, 14 10, 16 7 C 18 4, 20 5, 21 4"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    <circle cx="7" cy="7" r="2.4" fill="currentColor" opacity="0.45" />
-  </SvgIcon>
-);
-
-const AreaFillOpacityControl: React.FC<AreaFillOpacityControlProps> = ({ value, onChange }) => {
-  const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
-  const normalizedValue = Number.isFinite(value) ? value : DEFAULT_AREA_FILL_OPACITY;
-  const popoverOpen = Boolean(anchorEl);
-
-  return (
-    <>
-      <Tooltip title={`Area opacity: ${Math.round(normalizedValue * 100)}%`} placement="top" arrow enterDelay={500} leaveDelay={100}>
-        <IconButton
-          size="small"
-          sx={{ width: 28, height: 28 }}
-          onClick={(event) => setAnchorEl(event.currentTarget)}
-          aria-label="area fill opacity"
-        >
-          <AreaOpacityIcon sx={{ fontSize: 18 }} />
-        </IconButton>
-      </Tooltip>
-      <Popover
-        open={popoverOpen}
-        anchorEl={anchorEl}
-        onClose={() => setAnchorEl(null)}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-        transformOrigin={{ vertical: 'top', horizontal: 'left' }}
-        PaperProps={{ sx: { p: 1, width: 260 } }}
-      >
-        <Box sx={{ px: 0.5 }}>
-          <Typography variant="body2" sx={{ mb: 0.25 }}>
-            Fill opacity: {Math.round(normalizedValue * 100)}%
-          </Typography>
-          <Slider
-            size="small"
-            value={normalizedValue}
-            min={MIN_AREA_FILL_OPACITY}
-            max={MAX_AREA_FILL_OPACITY}
-            step={0.05}
-            onChange={(_, nextValue) => onChange(nextValue as number)}
-            marks={[
-              { value: MIN_AREA_FILL_OPACITY, label: `${Math.round(MIN_AREA_FILL_OPACITY * 100)}%` },
-              { value: DEFAULT_AREA_FILL_OPACITY, label: `${Math.round(DEFAULT_AREA_FILL_OPACITY * 100)}%` },
-              { value: MAX_AREA_FILL_OPACITY, label: `${Math.round(MAX_AREA_FILL_OPACITY * 100)}%` },
-            ]}
-            sx={{ mx: 0.5 }}
-          />
-        </Box>
-      </Popover>
-    </>
-  );
-};
 
 const FieldOverridesPanel: React.FC = () => {
   const { state, dispatch } = useVisualizationContext();
@@ -323,10 +248,12 @@ const FieldOverridesPanel: React.FC = () => {
             onLineVariantChange={(variant) => handleUpdateOverride(targetField.id, { lineVariant: variant })}
           />
 
-          {override.chartType === 'line' && (override.lineVariant ?? 'line') === 'area' && (
-            <AreaFillOpacityControl
-              value={override.areaFillOpacity ?? areaFillOpacity ?? DEFAULT_AREA_FILL_OPACITY}
-              onChange={(opacity) => handleUpdateOverride(targetField.id, { areaFillOpacity: opacity })}
+          {override.chartType === 'line' && (
+            <LineFillControl
+              variant={override.lineVariant ?? 'line'}
+              opacity={override.areaFillOpacity ?? areaFillOpacity}
+              onVariantChange={(variant) => handleUpdateOverride(targetField.id, { lineVariant: variant })}
+              onOpacityChange={(opacity) => handleUpdateOverride(targetField.id, { areaFillOpacity: opacity })}
             />
           )}
         </Box>
@@ -491,15 +418,6 @@ const FieldOverridesPanel: React.FC = () => {
               applyGlobalAction({ type: 'SET_DISTRIBUTION_VARIANT', payload: variant });
             }}
           />
-
-          {globalChartType === 'line' && lineVariant === 'area' && (
-            <AreaFillOpacityControl
-              value={areaFillOpacity ?? DEFAULT_AREA_FILL_OPACITY}
-              onChange={(opacity) => {
-                applyGlobalAction({ type: 'SET_AREA_FILL_OPACITY', payload: opacity });
-              }}
-            />
-          )}
         </Box>
 
         {isValueAxisChart && (
@@ -636,6 +554,19 @@ const FieldOverridesPanel: React.FC = () => {
             onRemove={(_fieldIds) => {
               applyGlobalAction({ type: 'REMOVE_LINE_STYLE_FIELD' });
             }}
+            trailing={(
+              <LineFillControl
+                // Areas are never picked automatically, so an unused "area" means a plain line.
+                variant={!globalChartType && lineVariant === 'area' ? 'line' : lineVariant}
+                opacity={areaFillOpacity}
+                onVariantChange={(variant) => {
+                  applyGlobalAction({ type: 'SET_LINE_VARIANT', payload: variant });
+                }}
+                onOpacityChange={(opacity) => {
+                  applyGlobalAction({ type: 'SET_AREA_FILL_OPACITY', payload: opacity });
+                }}
+              />
+            )}
           />
         )}
 
