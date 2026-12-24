@@ -500,6 +500,21 @@ describe('buildHeatmapOptions label encoding', () => {
     expect(text).toContain('100');
   });
 
+  test('lets the hover through the label to the cell underneath', () => {
+    // A label fills most of a small cell. If it took pointer events, the
+    // tooltip would only appear at the cell's uncovered border.
+    const opts = buildHeatmapOptions({
+      data: SAMPLE_ROWS,
+      xField: dim('region'),
+      yField: dim('product'),
+      color: color(meas('sales')),
+      labelFields: [meas('sales')],
+    });
+
+    const textMark = (opts.marks as any[])[1];
+    expect(textMark.opts.pointerEvents).toBe('none');
+  });
+
   test('uses the configured label font size for heatmap text labels', () => {
     const opts = buildHeatmapOptions({
       data: SAMPLE_ROWS,

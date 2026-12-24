@@ -317,6 +317,9 @@ export function buildHeatmapOptions(input: HeatmapOptionsInput): Plot.PlotOption
         fill: getLabelFill,
         fontSize: labelFontSize ?? 11,
         frameAnchor: 'middle',
+        // The label covers most of a small cell; without this it takes the
+        // hover and the cell's tooltip only shows at the uncovered border.
+        pointerEvents: 'none',
       } as Plot.TextOptions),
     );
   }
