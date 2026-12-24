@@ -186,6 +186,11 @@ export function VisualizationProvider({ children, sheetId, initialState: initial
       }),
       filterConfigurations: normalizeFilterConfigKeys(merged.filterFields, merged.filterConfigurations),
       appliedFilterConfigurations: normalizeFilterConfigKeys(merged.filterFields, merged.appliedFilterConfigurations),
+      // Sheets from before the setting keep the colors they had.
+      categoryColorOrder:
+        initialStateProp && !('categoryColorOrder' in initialStateProp)
+          ? 'stable' as const
+          : merged.categoryColorOrder,
       // Older sheets had no showChartCaption flag and always showed the title.
       showChartCaption:
         initialStateProp && !('showChartCaption' in initialStateProp)

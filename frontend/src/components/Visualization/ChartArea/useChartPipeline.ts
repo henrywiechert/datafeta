@@ -69,7 +69,7 @@ export function useChartPipeline(
   const renderingCoordinator = useRenderingCoordinator();
   const sheetChannels = useChannels();
   // All values of a discrete color field give each value a fixed palette slot.
-  const colorValueDomain = useColorValueDomain(sheetChannels.color.field);
+  const colorValueDomain = useColorValueDomain(state.categoryColorOrder === 'stable' ? sheetChannels.color.field : null);
   const channels = useMemo(() => {
     const categories = sheetChannels.color.categories;
     if (!categories || !colorValueDomain) return sheetChannels;

@@ -50,6 +50,8 @@ export function encodingReducer(state: VisualizationState, action: Visualization
         categoryColors: Object.keys(next).length > 0 ? { ...others, [fieldKey]: next } : others,
       };
     }
+    case 'SET_CATEGORY_COLOR_ORDER':
+      return { ...state, categoryColorOrder: action.payload };
     case 'RESET_CATEGORY_COLORS': {
       if (!state.categoryColors[action.payload.fieldKey]) return state;
       const { [action.payload.fieldKey]: _removed, ...others } = state.categoryColors;

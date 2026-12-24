@@ -11,11 +11,18 @@ Controls how the **Color** encoding is rendered.
 - **Categorical palettes** (e.g. Tableau 10, Set1) — for Dimension fields with distinct values. Each value gets a unique colour.
 - **Sequential / diverging palettes** (e.g. Viridis, Blues, RdBu) — for Measure fields on Color. Values are mapped to a colour gradient.
 
-To change the palette, open **Color** in the Properties panel and select from the dropdown.
+To change the palette, click the palette icon next to **Color** in the Properties panel.
+
+**Color assignment** — in the same menu, for a discrete field on Color:
+
+- **Palette order** (default): the first value shown gets the first colour of the palette, the second value the second colour, and so on. Filtering can change the colours.
+- **Stable**: a value keeps its colour when you filter. The colour depends on the value's position among all values of the field, so a chart with a few values may not use the first colours of the palette.
+
+Sheets saved before this setting existed stay on **Stable**.
 
 **Color bias** — a slider that shifts the luminance/saturation of the selected palette. Useful when the default colours are too light or dark for your display.
 
-**Manual colour** — click any legend item to open a colour picker and assign a specific colour to one value.
+**Manual colour** — right-click a value in the legend and choose **Color…** to give it a colour of its own. **Edit colors…** in the palette menu lists the values with their colours and can reset them.
 
 ---
 

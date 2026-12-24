@@ -1,6 +1,6 @@
 # Manual colors for discrete values, stable automatic colors
 
-**Status (Dec 21, 2026):** implemented, not committed. Unit tests and the full frontend suite pass (225 suites, 2436 tests); type check and lint are clean. Claude checked it in the browser on a test CSV; the user has not confirmed it yet. The open items are at the end.
+**Status (Dec 25, 2026):** committed (b77ec8d9). The color assignment switch below is implemented, not committed. State of Dec 21: Unit tests and the full frontend suite pass (225 suites, 2436 tests); type check and lint are clean. Claude checked it in the browser on a test CSV; the user has not confirmed it yet. The open items are at the end.
 
 ## Problem
 
@@ -24,6 +24,15 @@ Rejected for automatic colors:
 | B. Stable only for fields with ≤ 10 values | Gives up stability for the fields where it matters (countries, products) |
 
 Added on Dec 21 after the user hit shifting colors on a field with more than 1000 values: above the listing limit, a **hash of the value** is its slot. Raising the limit instead was not chosen: it costs a large query and still fails for fields with millions of values, while palette order means little for such fields.
+
+## Color assignment per sheet (user, Dec 25, 2026)
+
+Rule C surprised the user: a chart with only Germany and Italy was drawn in the tenth and eighth color of Tableau 10. `categoryColorOrder` (sheet state) now chooses:
+
+- `palette`, the default for new sheets: slots are the positions among the values shown. `useColorValueDomain` is not asked for the full list, so there is one query less per field.
+- `stable`: rule C as decided on Dec 20. Sheets without the setting get this one on load (`VisualizationProvider`), so their colors do not change.
+
+Manual colors win in both. The switch is in the scheme menu of the Color field; Measure Names have none, because they are always in palette order. **Edit colors…** lists only the values in the chart in palette order. The scheme menus now show all colors of a scheme, not only the first eight.
 
 ## As built
 

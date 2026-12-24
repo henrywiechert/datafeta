@@ -4,6 +4,7 @@ import { act, renderHook } from '@testing-library/react';
 import { resolveChartTypeParams, LegacyChartTypeParamFields, VisualizationProvider } from './VisualizationProvider';
 import { useVisualizationContext } from './useVisualizationContext';
 import { initialState } from './initialState';
+import { createEmptyVisualizationState } from '../SheetContext';
 import { DEFAULT_MAP_PARAMS } from '../../types';
 
 describe('resolveChartTypeParams', () => {
@@ -147,6 +148,26 @@ describe('resolveChartTypeParams: map', () => {
   it('keeps the 100% setting and defaults it for older sheets', () => {
     expect(resolveChartTypeParams(base, { chartTypeParams: { stack: { percent: true } } }).stack.percent).toBe(true);
     expect(resolveChartTypeParams(base, {}).stack.percent).toBe(false);
+  });
+});
+
+describe('color assignment of discrete values', () => {
+  const orderWith = (saved?: Record<string, unknown>) =>
+    renderHook(() => useVisualizationContext(), {
+      wrapper: ({ children }: { children: React.ReactNode }) =>
+        React.createElement(VisualizationProvider, { initialState: saved as any, children }),
+    }).result.current.state.categoryColorOrder;
+
+  it('is palette order for new sheets', () => {
+    expect(orderWith()).toBe('palette');
+    expect(orderWith({ ...createEmptyVisualizationState() })).toBe('palette');
+  });
+
+  it('stays stable for sheets saved before the setting, and is kept once saved', () => {
+    const { categoryColorOrder: _missing, ...older } = createEmptyVisualizationState();
+    expect(orderWith(older)).toBe('stable');
+    expect(orderWith({ ...older, categoryColorOrder: 'stable' })).toBe('stable');
+    expect(orderWith({ ...older, categoryColorOrder: 'palette' })).toBe('palette');
   });
 });
 

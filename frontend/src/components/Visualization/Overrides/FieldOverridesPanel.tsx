@@ -40,7 +40,7 @@ import { shouldShowLineColorModeControl, shouldShowSeriesLabelControl } from '..
 import { resolveColorChannel } from '../../../utils/colorChannel';
 import { canShowShares } from '../../../utils/stackShare';
 import { isEffectiveEventLayerChart, isEffectiveLineChart, isEffectiveValueAxisChart, resolveEffectiveChartType } from '../../../utils/effectiveChartType';
-import { getMeasureMemberLabel, isMeasureNamesField } from '../../../utils/syntheticFields';
+import { getMeasureMemberLabel, isMeasureNamesField, isSyntheticField } from '../../../utils/syntheticFields';
 import { T } from '../../../theme/tokens';
 
 const FieldOverridesPanel: React.FC = () => {
@@ -86,6 +86,7 @@ const FieldOverridesPanel: React.FC = () => {
     eventLayerParams,
     valueAxisStart,
     measureGroup,
+    categoryColorOrder,
   } = state;
 
   const { variant: lineVariant, areaFillOpacity, colorMode: lineColorMode, seriesLabels: lineSeriesLabels } = chartTypeParams.line;
@@ -505,6 +506,11 @@ const FieldOverridesPanel: React.FC = () => {
             );
           }}
           onEditValueColors={() => setValueColorsOpen(true)}
+          colorOrder={categoryColorOrder}
+          // Measure names are always colored in palette order.
+          onColorOrderChange={resolvedGlobalColorField && !isSyntheticField(resolvedGlobalColorField)
+            ? (order) => applyGlobalAction({ type: 'SET_CATEGORY_COLOR_ORDER', payload: order })
+            : undefined}
           trailing={showSeriesLabels ? (
             <SeriesLabelControl
               value={lineSeriesLabels}

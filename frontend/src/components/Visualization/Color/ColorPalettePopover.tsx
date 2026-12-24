@@ -6,6 +6,8 @@ import {
   IconButton,
   MenuItem,
   Popover,
+  ToggleButton,
+  ToggleButtonGroup,
   Tooltip,
   Typography,
 } from '@mui/material';
@@ -20,6 +22,7 @@ import {
   divergingSchemes,
   PREDEFINED_COLORS,
 } from '../../../config/colorSchemes';
+import type { CategoryColorOrder } from '../../../types/channels';
 import { T } from '../../../theme/tokens';
 
 interface ColorPalettePopoverProps {
@@ -44,7 +47,15 @@ interface ColorPalettePopoverProps {
 
   /** Opens the per-value color editor (only offered for discrete fields). */
   onEditValueColors?: () => void;
+  /** How discrete values get their automatic colors; offered with a change handler. */
+  colorOrder?: CategoryColorOrder;
+  onColorOrderChange?: (order: CategoryColorOrder) => void;
 }
+
+const COLOR_ORDERS: Array<{ value: CategoryColorOrder; label: string; hint: string }> = [
+  { value: 'palette', label: 'Palette order', hint: 'The first value shown gets the first color. Filtering can change the colors.' },
+  { value: 'stable', label: 'Stable', hint: 'A value keeps its color when you filter. The first colors of the palette may stay unused.' },
+];
 
 const ColorPalettePopover: React.FC<ColorPalettePopoverProps> = ({
   fieldFlavour,
@@ -57,6 +68,8 @@ const ColorPalettePopover: React.FC<ColorPalettePopoverProps> = ({
   manualColor,
   onManualColorChange,
   onEditValueColors,
+  colorOrder,
+  onColorOrderChange,
 }) => {
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const open = Boolean(anchorEl);
@@ -209,8 +222,8 @@ const ColorPalettePopover: React.FC<ColorPalettePopoverProps> = ({
                             <CheckIcon fontSize="small" sx={{ ml: 0.5, color: 'primary.main' }} />
                           )}
                         </Box>
-                        <Box sx={{ display: 'flex', gap: '2px' }}>
-                          {scheme.colors.slice(0, 8).map((color, idx) => (
+                        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '2px' }}>
+                          {scheme.colors.map((color, idx) => (
                             <Box
                               key={idx}
                               sx={{
@@ -229,6 +242,35 @@ const ColorPalettePopover: React.FC<ColorPalettePopoverProps> = ({
                 ))}
               </Box>
             ))}
+
+            {fieldFlavour === 'discrete' && onColorOrderChange && (
+              <>
+                <Divider sx={{ my: 0.5 }} />
+                <Box sx={{ px: 1, py: 0.5 }}>
+                  <Typography variant="caption" sx={{ display: 'block', mb: 0.5, fontWeight: 600, color: T.textMuted }}>
+                    Color assignment
+                  </Typography>
+                  <ToggleButtonGroup
+                    exclusive
+                    fullWidth
+                    size="small"
+                    value={colorOrder}
+                    onChange={(_e, next: CategoryColorOrder | null) => {
+                      if (next) onColorOrderChange(next);
+                    }}
+                  >
+                    {COLOR_ORDERS.map(({ value, label }) => (
+                      <ToggleButton key={value} value={value} sx={{ textTransform: 'none', fontSize: '0.7rem', py: 0.25 }}>
+                        {label}
+                      </ToggleButton>
+                    ))}
+                  </ToggleButtonGroup>
+                  <Typography variant="caption" sx={{ display: 'block', mt: 0.5, color: T.textMuted, fontSize: '0.65rem', lineHeight: 1.3 }}>
+                    {COLOR_ORDERS.find(({ value }) => value === colorOrder)?.hint}
+                  </Typography>
+                </Box>
+              </>
+            )}
 
             {fieldFlavour === 'discrete' && onEditValueColors && (
               <>

@@ -154,8 +154,8 @@ const BackgroundFieldControl: React.FC<BackgroundFieldControlProps> = ({
                         <CheckIcon fontSize="small" sx={{ ml: 0.5, color: 'primary.main' }} />
                       )}
                     </Box>
-                    <Box sx={{ display: 'flex', gap: '2px' }}>
-                      {scheme.colors.slice(0, 8).map((color, idx) => (
+                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '2px' }}>
+                      {scheme.colors.map((color, idx) => (
                         <Box
                           key={idx}
                           sx={{

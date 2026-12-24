@@ -89,6 +89,8 @@ export interface VisualizationStateSnapshot {
   colorReversed?: boolean;
   manualColor?: string;
   categoryColors?: Record<string, Record<string, string>>;
+  /** Missing in sheets saved before the setting existed: 'stable' */
+  categoryColorOrder?: import('./channels').CategoryColorOrder;
   sizeField: Field | null;
   sizeRange: [number, number];
   manualSize: number;

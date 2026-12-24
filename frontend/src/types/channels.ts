@@ -22,6 +22,13 @@ export interface ColorChannel {
   categories?: CategoryColors;
 }
 
+/**
+ * How the values of a discrete color field get their automatic colors.
+ * `palette`: in the order of the palette, by position among the values shown.
+ * `stable`: by position among all values of the field, so filtering does not change them.
+ */
+export type CategoryColorOrder = 'palette' | 'stable';
+
 /** Colors for the values of one discrete color field. */
 export interface CategoryColors {
   /** Result column of the field these apply to; any other field ignores them. */
@@ -31,7 +38,7 @@ export interface CategoryColors {
   /**
    * All values of the field, sorted; a value's position is its palette slot.
    * 'too-many': the field has too many values to list; a hash of each value is its slot.
-   * Null while unknown: the slots are the positions among the visible values.
+   * Null in palette order and while unknown: the slots are the positions among the visible values.
    */
   allValues: any[] | 'too-many' | null;
 }

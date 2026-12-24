@@ -48,8 +48,9 @@ const labelOf = (value: unknown) =>
 const CategoryColorsDialog: React.FC<CategoryColorsDialogProps> = ({ open, onClose }) => {
   const { state, dispatch } = useVisualizationContext();
   const color = useChannels().color;
-  const allValues = useColorValueDomain(color.field);
-  // The field's values are listed only up to COLOR_VALUE_DOMAIN_MAX; else the chart's values.
+  const allValues = useColorValueDomain(state.categoryColorOrder === 'stable' ? color.field : null);
+  // All values are listed only for stable colors, up to COLOR_VALUE_DOMAIN_MAX; else the chart's
+  // values. In palette order a value has no color before it is shown.
   const listed = Array.isArray(allValues);
   const recordUndoPoint = useRecordUndoPoint();
   const [search, setSearch] = useState('');

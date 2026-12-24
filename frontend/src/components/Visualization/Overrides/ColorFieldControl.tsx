@@ -4,6 +4,7 @@ import { Box } from '@mui/material';
 import { PropertyDropZone } from '../Properties/PropertyDropZone';
 import ColorPalettePopover from '../Color/ColorPalettePopover';
 import { DragSource, Field } from '../../../types';
+import type { CategoryColorOrder } from '../../../types/channels';
 import FieldChip from '../FieldChip';
 import { parseDragData } from './overrideUtils';
 import { resolveSingleEncodingDropField } from '../../../utils/singleEncodingZone';
@@ -22,6 +23,9 @@ interface ColorFieldControlProps {
   onReverseChange: (reversed: boolean) => void;
   /** Opens the per-value color editor; offered for a discrete field when given. */
   onEditValueColors?: () => void;
+  /** How discrete values get their automatic colors; offered with a change handler. */
+  colorOrder?: CategoryColorOrder;
+  onColorOrderChange?: (order: CategoryColorOrder) => void;
   /** Optional control on the right of the color row (e.g. series labels). */
   trailing?: React.ReactNode;
   /** The zone this shelf is (default Color); another colour shelf, such as the map's region fill, reuses it. */
@@ -43,6 +47,8 @@ const ColorFieldControl: React.FC<ColorFieldControlProps> = ({
   onBiasChange,
   onReverseChange,
   onEditValueColors,
+  colorOrder,
+  onColorOrderChange,
   trailing,
   zoneSource = 'COLOR_ZONE',
   emptyMessage = 'Color',
@@ -81,6 +87,8 @@ const ColorFieldControl: React.FC<ColorFieldControlProps> = ({
           manualColor={manualColor}
           onManualColorChange={onColorChange}
           onEditValueColors={onEditValueColors}
+          colorOrder={colorOrder}
+          onColorOrderChange={onColorOrderChange}
         />
 
         <Box sx={{ minWidth: 0 }}>
