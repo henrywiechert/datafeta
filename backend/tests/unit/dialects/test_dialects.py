@@ -59,6 +59,10 @@ class TestClickHouseDialect:
         result = dialect.cast_null_expr('col', type_hint='number')
         assert result == 'CAST(NULL AS Nullable(Float64)) AS `col`'
 
+    def test_nullable_cast_type_wraps_in_nullable(self, dialect: ClickHouseDialect):
+        assert dialect.nullable_cast_type('text') == 'Nullable(String)'
+        assert dialect.nullable_cast_type('DateTime64(6)') == 'Nullable(DATETIME64(6))'
+
     def test_cast_null_for_measure(self, dialect: ClickHouseDialect):
         result = dialect.cast_null_expr('amount', is_measure=True)
         assert result == 'CAST(NULL AS Nullable(Float64)) AS `amount`'
@@ -140,6 +144,9 @@ class TestDuckDbDialect:
 
     def test_to_epoch_expr(self, dialect: DuckDbDialect):
         assert dialect.to_epoch_expr('ts') == 'epoch(ts)'
+
+    def test_nullable_cast_type_is_the_type(self, dialect: DuckDbDialect):
+        assert dialect.nullable_cast_type('text') == 'TEXT'
 
     def test_cast_null_ignores_type_hints(self, dialect: DuckDbDialect):
         result = dialect.cast_null_expr('col', type_hint='number')

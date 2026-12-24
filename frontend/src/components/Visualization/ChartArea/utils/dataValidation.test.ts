@@ -3,7 +3,7 @@
  * Test for data validation utilities to ensure numeric aggregation results are handled correctly.
  */
 
-import { validateAndCleanData, remapCastExpressionColumns } from '../utils/dataValidation';
+import { validateAndCleanData, remapCastExpressionColumns, withoutEmptyRows } from '../utils/dataValidation';
 
 describe('Data Validation', () => {
   let logSpy: jest.SpyInstance;
@@ -167,5 +167,39 @@ describe('Data Validation', () => {
 
     const remapped = remapCastExpressionColumns(mockResult, fields);
     expect(remapped.rows[0]['COUNT(slotUtilizationAvg)']).toBe(508532);
+  });
+});
+describe('rows without any value', () => {
+  const rows = [
+    { region: 'East', 'MIN(sales)': 5 },
+    { region: null, 'MIN(sales)': null },
+    { region: '', 'MIN(sales)': null },
+    { region: 'South', 'MIN(sales)': null },
+  ];
+
+  test('stay in the result: in a table the NULL group is content', () => {
+    const cleaned = validateAndCleanData({ rows, row_count: rows.length });
+
+    expect(cleaned.rows).toEqual(rows);
+    expect(cleaned.row_count).toBe(4);
+  });
+
+  test('are left out of what a chart is drawn from', () => {
+    const result = { rows, row_count: rows.length };
+
+    expect(withoutEmptyRows(result).rows).toEqual([rows[0], rows[3]]);
+  });
+
+  test('leave the result object as it is when there are none', () => {
+    const result = { rows: [rows[0], rows[3]], row_count: 2 };
+
+    expect(withoutEmptyRows(result)).toBe(result);
+    expect(withoutEmptyRows(null)).toBeNull();
+  });
+
+  test('keep a single row: a lone aggregate without a value still reaches the chart', () => {
+    const result = { rows: [{ 'SUM(amount)': null }], row_count: 1 };
+
+    expect(withoutEmptyRows(result)).toBe(result);
   });
 });

@@ -1,6 +1,6 @@
 # Refactoring scan: where the code should change before the next features
 
-**Status (Dec 24, 2026):** findings recorded at commit `15a399d9`; line numbers refer to that state. The defects D1 to D8 are fixed on branch `refactor`, one commit each, with a status line in each section. R1, R9 and the quick win of R7 are implemented and not yet committed. The other refactorings are undecided.
+**Status (Dec 24, 2026):** findings recorded at commit `15a399d9`; line numbers refer to that state. The defects D1 to D8 are fixed on branch `refactor`, one commit each, with a status line in each section. R1, R9 and the quick win of R7 are implemented and committed (`ce8e4a01`). The other refactorings are undecided.
 
 ## Resume here
 
@@ -9,23 +9,24 @@ The user decided three steps on Dec 24, 2026. State at the end of that day:
 | Step | State |
 |---|---|
 | 1. Verification gaps: D3, D8 | done, see the status lines in D3 and D8 |
-| 1. Verification gap: D1 against ClickHouse | **open**, waits for a browser tab connected to a ClickHouse dataset |
-| 2. Arrow column lookup (quick win of R7) | done, not committed |
-| 2. R9, DuckDB WASM only in local mode | done, not committed |
+| 1. Verification gap: D1 against ClickHouse | done, see the status lines in D1 |
+| 2. Arrow column lookup (quick win of R7) | done, committed (`ce8e4a01`) |
+| 2. R9, DuckDB WASM only in local mode | done, committed (`ce8e4a01`) |
 | 2. Why a field drop generates the chart three times | investigated, **decision open**, see the finding under R8 |
-| 3. R1 | done, not committed |
+| 3. R1 | done, committed (`ce8e4a01`) |
 
 **Still to do**
 
-1. **Commit**, one commit per item; the user commits unless they say otherwise. The three items share no file:
-   - Arrow quick win: `frontend/src/services/arrowResultAdapter.ts`.
-   - R9: `frontend/src/components/Visualization/ChartArea/hooks/useQueryExecution.ts` and its test, `frontend/DUCKDB_WASM.md`.
-   - R1: everything else that is changed under `frontend/src` and `backend`.
-2. **D1 against ClickHouse**: check a few charts in the tab the user provides, including a filter value and a field name with unusual characters if the data has any.
-3. **Decide on the stale chart generations** (finding under R8): options A and B there.
-4. **Decide on two things seen on the way**, both in `ChartArea/hooks/useQueryExecutor.ts`:
+1. **Decide on the stale chart generations** (finding under R8): options A and B there.
+2. **Decide on two things seen on the way**, both in `ChartArea/hooks/useQueryExecutor.ts`:
    - A remote query that fails is sent a second time. The default (remote) branch sits inside the `try` whose `catch` is the fallback for a failed local execution, so every backend error costs a second identical request (seen in the running app: two 400 responses for one refresh).
    - After Cancel the chart keeps the previous result while the shelves already show the new fields, for example a color legend with the single entry "NULL". It stays like that until the next query.
+3. **Defect found in the ClickHouse check, fixed, not committed:** a calculated column with an output type ("text" in the editor) failed on ClickHouse as soon as its expression was NULL for a row. The query cast with `CAST(... AS TEXT)`, a non-nullable `String` there: "Cannot convert NULL value to non-Nullable type" (code 349). The cast target now comes from the dialect (`SqlDialect.nullable_cast_type`); ClickHouse returns `Nullable(<type>)` with the type names that `cast_null_expr` already uses, DuckDB SQL is unchanged. Confirmed on the ClickHouse 23.7 server for the output types text, VARCHAR, datetime, DateTime64(6), DOUBLE and INTEGER: each query runs and returns the NULL row where the data has one.
+4. **Rows that are entirely NULL, done, not committed.** The frontend used to drop a result row whose columns were all NULL or empty text (`dataValidation.ts`, since Dec 2025, any data source). A single discrete field therefore lost its NULL value, and whether an empty "null" facet showed depended on the aggregation: SUM and AVG come back as 0 from the backend (`COALESCE(..., 0)`), MIN as NULL.
+   - Now the result keeps every row. Tables show the NULL group. Charts and legends get the result without fully empty rows (`withoutEmptyRows`, applied once in `useChartPipeline`), so nothing changes for them from that alone.
+   - Facet rows/columns and bar categories are listed from the rows that put a mark on a value axis (`createValueToDrawTest` in `faceting/facetUtils.ts`): a bar needs its measure, a point both coordinates. A group whose values are all NULL gets no facet and no bar slot, also when its dimensions are not NULL; before, such a group left empty slots. The facet limit counts the same facets.
+   - Unchanged: with SUM or AVG a group without values still shows (0 is a value). Whether those should be NULL is a backend question. A color that occurs only in hidden rows stays in the legend. Heatmaps and box plots list all rows.
+   - Checked in the running app with a small CSV: single field (NULL shown), table of two fields (NULL row and column), faceted and plain bar chart with SUM (as before) and MIN (no "null" facet, no empty slots). Tests: `faceting/__tests__/valueToDraw.test.ts`, `ChartArea/utils/dataValidation.test.ts`.
 
 ## Purpose and method
 
@@ -115,6 +116,13 @@ Priorities:
   - **Identifiers (separate commit).** `SqlDialect.quote_identifier` doubles the quote character and, on ClickHouse, the backslash. The roughly 60 hand-built sites in the query builders use it, and so do the dialect's own `table_ref`, `star_except` and `cast_null_expr`. Names that PyPika renders get the same escaping through a second wrapper in `pypika_quoting.py`, on its `format_quotes`.
   - Found on the way and fixed with it: the row count behind small-table detection wrote `database.table` with no quotes at all; the ClickHouse connector's `SHOW TABLES` and `DESCRIBE` rejected backticks but not backslashes; a Hive partition name with a quote broke its view.
   - Output for ordinary names is byte-identical (the existing SQL assertions pass unchanged). Names that contain a quote character now work in every query mode; this runs against DuckDB in `backend/tests/unit/services/query/test_identifier_quoting.py`. Not run against a ClickHouse server.
+  - **Checked against a ClickHouse server (Dec 24, 2026)**, version 23.7, on a table with 32.7M rows whose column names contain dots (`dlFdSchedData.dciFormat`). The fields that were used hold no value with a quote or backslash, so those came from filter values and a calculated column.
+    - Injection value `x\' OR 1=1 -- `: as `=`, in an `IN` list, as a LIKE pattern typed into the filter's pattern mode in the app, and as a source-table filter of a stacked query. Every time the query ran and matched nothing; the SQL reads `'x\\'' OR 1=1 -- '`.
+    - A value ending in a backslash runs without error.
+    - Round trip: a calculated column that appends a quote and backslashes to a column, filtered with the same text, returns exactly its row; with one backslash less it returns none.
+    - LIKE and ILIKE with an escaped underscore (`DL\_10%`) match as intended.
+    - Dotted column names work in every query that was run: bar chart with color, value-list filter, date parts on the time column `utc`, box plot, CDF, stacked tables.
+    - Not run: a column or table name that contains a backtick or backslash (the data has none), window calculations, joins, the field profile.
   - **Known limit, not a hole:** in stacked-table queries a measure alias that contains a backslash or the quote character is not recognised when the per-table SELECT is rebuilt: the alias is then read as a column and the query fails. It failed before too. It goes away with R14.
 
 ### D2. Session cookie used as a file path; session list endpoint open by default
@@ -188,7 +196,7 @@ Priorities:
 - **Direction:** one `request()` that throws `ApiError {status, code, detail}`, used by `queryApi` and the upload too, with one 401 hook. Add a `code` to the backend `AppException` payload and let it pass through the relationships router. D3 is part of this.
 - **Effort / risk:** S–M / low to medium; callers and tests match on message strings.
 - **Performance:** none. The Arrow path's buffer handling stays untouched.
-- **Status (Dec 24, 2026): done, not committed.**
+- **Status (Dec 24, 2026): done, committed (`ce8e4a01`).**
   - Frontend: `fetchWithErrorHandling` in `services/api/apiClient.ts` is the single fetch path and keeps its name (42 call sites). It throws `ApiError` with `status`, `code` and `detail`; the message is the text to show and is unchanged. The three query functions use it, and the upload (which needs `XMLHttpRequest` for its progress) fails with the same error. `setUnauthorizedHandler` is the one hook for 401 responses; nothing registers it yet.
   - Cancellation is asked with `isCancelled(error)`. The nine message comparisons are gone, and so are two checks for `AbortError` that never matched.
   - `ConnectionContext` no longer parses JSON out of the message. A request validation error used to show as "[object Object]"; it now reads "body -> port: Input should be a valid integer".
@@ -259,7 +267,7 @@ This is the largest item and the one most planned features run into.
 
 - **Problem:** column types are dropped on the way, so three layers guess from values. The backend JSON path turns any numeric-looking string into a number regardless of column type (`backend/utils/type_conversion.py:29-70`, **re-read**; the reviewer ran `'01234' → 1234`). Local results are labelled `type: 'unknown'` (`frontend/src/services/queryExecutionOrchestrator.ts:313,410`, **re-read**). `ChartArea/utils/dataValidation.ts:110-226` scans all rows, regex-tests every string cell and copies every row on the main chart path (**re-read**). The leading-zero fix in `78c2c5de` and four earlier fixes belong to this class.
 - **Quick win, do now (S):** `frontend/src/services/arrowResultAdapter.ts:297-320` calls `table.getChild(col)` per cell (**re-read**). In a node benchmark of 200k rows × 6 columns, hoisting the vectors out of the row loop cut 244 ms to 108 ms for one record batch and 865 ms to 131 ms for 20 batches (**reproduced**, loop shape only).
-  - **Status (Dec 24, 2026): done, not committed.** Measured with the real function under Jest, 200k rows × 6 columns: 695 ms to 253 ms for one record batch, 4300 ms to 558 ms for 20 batches. Same rows out.
+  - **Status (Dec 24, 2026): done, committed (`ce8e4a01`).** Measured with the real function under Jest, 200k rows × 6 columns: 695 ms to 253 ms for one record batch, 4300 ms to 558 ms for 20 batches. Same rows out.
 - **Direction for the rest (M):** the one Arrow adapter emits a small logical type per column and downstream trusts it; the backend JSON coercion becomes type-aware.
 - **Risk:** medium; it touches every chart's input and needs golden tests.
 - **Performance:** positive, it removes per-cell regex tests and row copies.
@@ -284,7 +292,7 @@ This is the largest item and the one most planned features run into.
 - **Problem:** `forceRemote: true` is the default (`contexts/VisualizationContext/initialState.ts:70`) and dashboard tiles force it, but DuckDB WASM is initialized on every sheet mount (`useQueryExecution.ts:66-81`, **re-read**), with worker and wasm fetched from jsDelivr. That is a download and instantiation without use in the default mode, and a CDN dependency for the desktop build.
 - **Direction:** initialize on the first query that is not `forceRemote`.
 - **Effort / risk:** S / low. **Performance:** positive at session start.
-- **Status (Dec 24, 2026): done, not committed.** DuckDB WASM starts when a sheet is in local mode ("Force remote query" off), at mount or when the setting is switched, so the first local query does not wait longer than before. Checked in the running app: in the default mode nothing is loaded from jsDelivr; after switching the setting the worker loads and the next query runs locally. Side effect: the "Run locally" buttons of the SQL viewer (a dev tool) stay disabled until a sheet has used local mode.
+- **Status (Dec 24, 2026): done, committed (`ce8e4a01`).** DuckDB WASM starts when a sheet is in local mode ("Force remote query" off), at mount or when the setting is switched, so the first local query does not wait longer than before. Checked in the running app: in the default mode nothing is loaded from jsDelivr; after switching the setting the worker loads and the next query runs locally. Side effect: the "Run locally" buttons of the SQL viewer (a dev tool) stay disabled until a sheet has used local mode.
 
 ### R10. Migrations at the load boundary, newer-version guard
 
@@ -375,7 +383,7 @@ Examined and judged fine. Listed so that nobody reopens them without a new reaso
 
 ## Not examined
 
-- Behaviour against a real ClickHouse server, and anything in the running app.
+- Behaviour against a real ClickHouse server beyond the D1 check, and in the running app beyond the checks named in the status lines.
 - Bundle sizes, build time, `npm audit`.
 - Internals of `file_handlers/`, `influxql_client.py`, `table_merge_service.py`, `fk_detection.py`, the ClickHouse estimators.
 - Internals of the line, map, gantt, heatmap, pie and table generators, `rules/chartRules.ts`, `domains/`, `overlays/`, legends, ag-grid tables.

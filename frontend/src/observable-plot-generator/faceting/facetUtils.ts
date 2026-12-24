@@ -114,6 +114,43 @@ export function filterRowsByFacets(
 }
 
 /**
+ * Tells whether a row puts a mark on a value axis: on every axis that has
+ * continuous fields (measures, continuous dimensions), one of them has a
+ * value. A bar needs its measure, a point both of its coordinates.
+ *
+ * Facet rows/columns and bar categories are listed from the rows that pass, so
+ * a group whose values are all NULL takes no space in the grid. The cells
+ * still receive all of their rows; what a NULL inside a series means is the
+ * chart type's decision.
+ *
+ * Every row passes when the view has no continuous axis field in its result
+ * (heatmap, box-plot summary) or when no row has a value at all; the grid is
+ * then laid out as the data lists it.
+ */
+export function createValueToDrawTest(rows: any[], xFields: Field[], yFields: Field[]): (row: any) => boolean {
+  const everyRow = () => true;
+  if (rows.length === 0) return everyRow;
+  const valueColumns = (fields: Field[]) => fields
+    .filter((f) => f.flavour === 'continuous')
+    .map((f) => getFieldColumnName(f))
+    .filter((column) => column in rows[0]);
+  const xColumns = valueColumns(xFields);
+  const yColumns = valueColumns(yFields);
+  if (xColumns.length === 0 && yColumns.length === 0) return everyRow;
+
+  const hasValue = (row: any, columns: string[]) =>
+    columns.length === 0 || columns.some((column) => row[column] != null);
+  const test = (row: any) => hasValue(row, xColumns) && hasValue(row, yColumns);
+  return rows.some(test) ? test : everyRow;
+}
+
+/** The rows that pass `createValueToDrawTest`; the same array when all do. */
+export function rowsWithValueToDraw(rows: any[], xFields: Field[], yFields: Field[]): any[] {
+  const drawable = rows.filter(createValueToDrawTest(rows, xFields, yFields));
+  return drawable.length === rows.length ? rows : drawable;
+}
+
+/**
  * Builds the facet value combinations that actually occur in the data, so
  * combinations without any row (e.g. a city under the wrong region) are not
  * rendered as empty grid rows/columns. Combinations are ordered

@@ -156,6 +156,13 @@ class ClickHouseDialect(SqlDialect):
         else:
             return f"CAST(NULL AS Nullable(String)) AS {quoted_alias}"
 
+    def nullable_cast_type(self, type_name: str) -> str:
+        # A plain type is non-nullable: "Cannot convert NULL value to
+        # non-Nullable type" as soon as one row is NULL. Same type names as
+        # cast_null_expr, so a column has one type whether computed or NULL.
+        ch_type = CLICKHOUSE_TYPE_MAPPING.get(type_name.upper(), type_name.upper())
+        return f"Nullable({ch_type})"
+
     def wrap_datetime_comparison(self, value: Any, is_datetime_string: bool) -> Any:
         if is_datetime_string and isinstance(value, str):
             return f"parseDateTime64BestEffort('{value}', {DATETIME64_PRECISION})"

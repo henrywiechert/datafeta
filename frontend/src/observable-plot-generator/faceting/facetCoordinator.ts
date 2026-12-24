@@ -4,6 +4,7 @@ import { computeGridLayout, computeFacetLabels } from './facetGrid';
 import { computeAllFacetBackgrounds } from '../utils/facetBackgroundUtils';
 import { harmonizeLineChartDomains } from '../chartTypes/lineChart';
 import { buildFacetSpace } from './facetSpace';
+import { rowsWithValueToDraw } from './facetUtils';
 import { buildFacetDomainContext } from './facetDomainContext';
 import { generateFacetCells, generateSampleCellLayout } from './facetCells';
 import { FacetDataIndex } from './facetDataIndex';
@@ -39,7 +40,13 @@ export function coordinateFacetedGrid(config: FacetCoordinatorConfig): PlotResul
   
   // Set up facet background computation if configured
   const backgroundHelper = buildBackgroundHelper(context);
-  const facetSpace = buildFacetSpace(queryResult.rows, rowFacetFields, colFacetFields);
+  // A facet row/column needs a row with a value to draw; the cells still get
+  // all of their rows from the index below.
+  const facetSpace = buildFacetSpace(
+    rowsWithValueToDraw(queryResult.rows, context.xFields, context.yFields),
+    rowFacetFields,
+    colFacetFields,
+  );
   const dataIndex = new FacetDataIndex(queryResult.rows, rowFacetFields, colFacetFields);
   const domainContext = buildFacetDomainContext(config, facetSpace, dataIndex);
   const { baseCols, baseRows } = generateSampleCellLayout(context, facetSpace, dataIndex, domainContext, cellGenerator);

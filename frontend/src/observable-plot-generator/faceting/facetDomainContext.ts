@@ -3,7 +3,7 @@ import { Field } from '../../types';
 import { ChartGenerationContext } from '../types';
 import { getFieldColumnName } from '../helpers/fields';
 import { computeSharedDomainsForFaceting, SharedDomains } from './facetDomains';
-import { observedDomainValues } from './facetUtils';
+import { createValueToDrawTest, observedDomainValues } from './facetUtils';
 import type { FacetDataIndex } from './facetDataIndex';
 import type { FacetSpace } from './facetSpace';
 import type { FacetCoordinatorConfig } from './facetTypes';
@@ -143,9 +143,11 @@ function buildCompactCategoryDomains(
   const { categoryField, sharedCategoryDomain, compactCategoryAxis } = config;
   if (compactCategoryAxis !== axis || !categoryField || !sharedCategoryDomain) return null;
 
+  const { queryResult, xFields, yFields } = config.context;
+  const hasValueToDraw = createValueToDrawTest(queryResult.rows, xFields, yFields);
   const column = getFieldColumnName(categoryField);
   return combos.map((combo) => ({
-    [column]: observedDomainValues(sharedCategoryDomain, getRows(combo), categoryField),
+    [column]: observedDomainValues(sharedCategoryDomain, getRows(combo).filter(hasValueToDraw), categoryField),
   }));
 }
 

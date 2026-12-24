@@ -3,7 +3,7 @@ import { BAND_PADDING, BAR_STEP_PX, MIN_BAND_TRACKS } from '../../config/chartLa
 import { Field } from '../../types';
 import { getFieldColumnName } from '../helpers/fields';
 import { ChartGenerationContext, PlotResult } from '../types';
-import { uniqueValuesForField, detectBarChartConfiguration } from './facetUtils';
+import { uniqueValuesForField, detectBarChartConfiguration, rowsWithValueToDraw } from './facetUtils';
 import { FacetPlan } from './facetPlanner';
 import { SharedDomains } from './facetDomains';
 import { buildLabelConfig, buildCartesianPlotsConfig } from '../utils/configBuilder';
@@ -57,7 +57,11 @@ function deriveChartConfig(
   // If we have a category axis, compute the shared domain
   if (categoryAxis) {
     if (categoryField) {
-      sharedCategoryDomain = uniqueValuesForField(queryResult.rows, categoryField);
+      // Only categories with a value to draw get a slot.
+      sharedCategoryDomain = uniqueValuesForField(
+        rowsWithValueToDraw(queryResult.rows, xFields, yFields),
+        categoryField,
+      );
     } else {
       // Fallback single category when none present
       sharedCategoryDomain = [' '];

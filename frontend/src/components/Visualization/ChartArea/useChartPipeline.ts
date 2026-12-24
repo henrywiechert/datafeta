@@ -15,6 +15,7 @@ import {
   useTableRowsQuery,
 } from './hooks';
 import { useAdditionalFields } from './hooks/useAdditionalFields';
+import { withoutEmptyRows } from './utils/dataValidation';
 import { useResultPairedViewSpec } from './hooks/useResultPairedViewSpec';
 import { useTablePageSize } from '../../../hooks/useTablePageSize';
 import { useViewportController } from './hooks/useViewportController';
@@ -243,6 +244,12 @@ export function useChartPipeline(
   // table-presentation chart types pick up the pager/cache-key behaviour
   // automatically.
   const isTableMode = isTablePresentation(effectiveChartType);
+  // A row without any value is content in a table; a chart and its legends
+  // would only get a NULL facet, category or legend entry from it.
+  const chartQueryResult = useMemo(
+    () => (isTableMode ? queryResult : withoutEmptyRows(queryResult)),
+    [isTableMode, queryResult],
+  );
 
   // Line series rebase (index to first visible = 100): chart-only view state,
   // never queried or persisted. The toggle shows only when a line cell exists.
@@ -279,7 +286,7 @@ export function useChartPipeline(
       yAxisFields,
       channels,
       showTableRows,
-      queryResult,
+      queryResult: chartQueryResult,
       startOperation,
       completeOperation,
       showOperationModal,
@@ -611,7 +618,7 @@ export function useChartPipeline(
     showLegend,
     legends: {
       channels,
-      queryResult,
+      queryResult: chartQueryResult,
       regionFillQueryResult,
       showColorLegend,
       showRegionFillLegend,

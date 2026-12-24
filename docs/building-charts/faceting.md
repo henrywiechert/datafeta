@@ -24,6 +24,10 @@ Each facet column of a bar chart (each facet row for horizontal bars) shows only
 that have data in it, so facets with fewer categories take less space. The same applies to tick
 strips and box plots. The value axis stays shared.
 
+A facet or a category whose values are all empty (NULL) is not drawn at all. Zero counts as a
+value, and a sum or an average over no values is zero, so with those the facet stays. In a table
+every combination is listed, also the one where all fields are empty.
+
 <video src="../../assets/snippets/faceted-bar-chart.webm" poster="../../assets/snippets/faceted-bar-chart.png" controls loop muted playsinline width="100%"></video>
 
 The same works for scatter plots. Here `Datacenter` on X splits the scatter plot of every row

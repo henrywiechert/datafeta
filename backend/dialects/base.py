@@ -160,6 +160,16 @@ class SqlDialect(ABC):
             SQL expression like "CAST(NULL AS Nullable(Float64)) AS `alias`"
         """
 
+    def nullable_cast_type(self, type_name: str) -> str:
+        """
+        The type to write in ``CAST(expr AS <type>)`` when expr can be NULL.
+
+        Most engines keep a NULL through any cast, so this is the name itself.
+        ClickHouse needs ``Nullable(<type>)``: a cast to a plain type fails on
+        the first NULL.
+        """
+        return type_name.upper()
+
     def wrap_datetime_comparison(self, value: Any, is_datetime_string: bool) -> Any:
         """
         Wrap datetime string values for comparison if needed.

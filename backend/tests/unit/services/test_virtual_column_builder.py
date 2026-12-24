@@ -97,7 +97,8 @@ class TestVirtualColumnExpressionBuilder:
         term = self.builder.register_virtual_column(vc)
         sql = term.get_sql(quote_char='"')
         assert 'CAST' in sql
-        assert 'DOUBLE' in sql
+        # The default builder is ClickHouse, where DOUBLE is Float64.
+        assert 'Nullable(Float64)' in sql
     
     # ========================================================================
     # Function Calls
@@ -1009,6 +1010,26 @@ class TestVirtualColumnExpressionBuilder:
 
         assert 'CAST' in sql
         assert 'DOUBLE' in sql
+
+    def test_output_type_cast_keeps_null_on_clickhouse(self):
+        """ClickHouse fails a cast to a plain type on the first NULL row
+        ("Cannot convert NULL value to non-Nullable type"), so the target is
+        Nullable. Seen with CONCAT over a nullable column and output type text."""
+        builder = VirtualColumnExpressionBuilder(self.table_map, self.table, db_type='clickhouse')
+        vc = VirtualColumnDefinition(name='label', expression="CONCAT(region, '_x')", output_type='text')
+
+        sql = builder.register_virtual_column(vc).get_sql(quote_char='`')
+
+        assert sql == "CAST(CONCAT(`region`,'_x') AS Nullable(String))"
+
+    def test_output_type_cast_is_plain_on_duckdb(self):
+        """DuckDB keeps NULL through a cast; its SQL is as before."""
+        builder = VirtualColumnExpressionBuilder(self.table_map, self.table, db_type='duckdb')
+        vc = VirtualColumnDefinition(name='label', expression="CONCAT(region, '_x')", output_type='text')
+
+        sql = builder.register_virtual_column(vc).get_sql(quote_char='"')
+
+        assert sql == """CAST(CONCAT("region",'_x') AS TEXT)"""
 
 
 

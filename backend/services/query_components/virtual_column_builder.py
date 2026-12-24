@@ -8,6 +8,7 @@ import logging
 
 from pypika.terms import Term, Field, ValueWrapper
 from pypika import Case
+from pypika.enums import SqlType
 from pypika.functions import (
     Function, Abs, Coalesce, Concat, Upper, Lower, 
     Length, Substring, Cast
@@ -219,7 +220,10 @@ class VirtualColumnExpressionBuilder:
             # Apply type cast if specified
             resolved_output_type = self._resolve_output_type(output_type)
             if resolved_output_type:
-                pypika_term = Cast(pypika_term, resolved_output_type)
+                # The expression can be NULL; SqlType keeps pypika from
+                # upper-casing the dialect's type (ClickHouse: Nullable(...)).
+                cast_type = get_dialect(self.db_type).nullable_cast_type(resolved_output_type)
+                pypika_term = Cast(pypika_term, SqlType(cast_type))
             
             # Store in maps
             self.virtual_column_map[name] = pypika_term

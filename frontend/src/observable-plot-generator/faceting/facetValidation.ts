@@ -9,7 +9,7 @@
 import { Field } from '../../types';
 import { ChartGenerationContext } from '../types';
 import { FacetPlan } from './facetPlanner';
-import { buildObservedFacetCombos, uniqueValuesForField, detectBarChartConfiguration } from './facetUtils';
+import { buildObservedFacetCombos, uniqueValuesForField, detectBarChartConfiguration, rowsWithValueToDraw } from './facetUtils';
 
 /**
  * Maximum number of facets allowed in a single direction (rows or columns)
@@ -79,8 +79,9 @@ export function validateFacetCounts(
   // Facet counts are the value combinations that occur in the data, matching
   // the grid built by buildFacetSpace (empty combinations are not rendered).
   // No facet fields in a direction means 1 implicit row/column.
-  const rowFacetCount = countObservedFacetCombos(queryResult.rows, effectiveRowFacetFields);
-  const colFacetCount = countObservedFacetCombos(queryResult.rows, effectiveColFacetFields);
+  const drawableRows = rowsWithValueToDraw(queryResult.rows, context.xFields, context.yFields);
+  const rowFacetCount = countObservedFacetCombos(drawableRows, effectiveRowFacetFields);
+  const colFacetCount = countObservedFacetCombos(drawableRows, effectiveColFacetFields);
 
   // Determine which direction(s) exceed the limit
   const rowExceeds = rowFacetCount > FACET_LIMIT;

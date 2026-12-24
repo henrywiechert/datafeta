@@ -229,6 +229,24 @@ A city that only exists under `East` therefore gets no row under `West`.
   limit reflects the grid that is actually rendered.
 - The table chart (`tableGrid.ts`) shares `buildFacetSpace` and behaves the same.
 
+### Rows with a value to draw
+
+In mark charts, "occurs in the query result" means: in a row that puts a mark
+on a value axis (`createValueToDrawTest`). On every axis with continuous fields
+one of them must have a value, so a bar needs its measure and a point both
+coordinates.
+
+- A group whose values are all NULL (e.g. `MIN` over NULLs) gets no facet
+  row/column, and no category slot in a bar layout (also without facets).
+- Zero is a value. `SUM` and `AVG` come back as 0 for a group without values,
+  so such a group keeps its facet and slot.
+- The cells still receive all of their rows from `FacetDataIndex`.
+- Every row counts when the result has no column of a continuous axis field
+  (heatmap, box-plot summary) or when no row has a value at all.
+- The table chart lists every row: there a NULL group is content. For the same
+  reason the query result keeps rows whose columns are all NULL; charts and
+  legends get the result without them (`withoutEmptyRows` in `useChartPipeline`).
+
 ---
 
 ## Compact Category Axes (Bar Layout)

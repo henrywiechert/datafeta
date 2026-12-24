@@ -125,7 +125,7 @@ const findCodeColumns = (rows: any[]): Set<string> => {
 
 /**
  * Validates and cleans data for chart consumption
- * Removes invalid numeric values and filters out empty rows
+ * Removes invalid numeric values; keeps every row
  */
 export const validateAndCleanData = (result: any) => {
   if (!result.rows || result.rows.length === 0) {
@@ -225,35 +225,33 @@ export const validateAndCleanData = (result: any) => {
       return cleanedRow;
     });
 
-  const cleanedRows = mappedRows.filter((row: any) => {
-    // Filter out rows that are completely null/undefined
-    const hasValidData = Object.values(row).some(value =>
-      value !== null && value !== undefined && value !== ''
-    );
-    return hasValidData;
-  });
-
-  const filteredCount = result.rows.length - cleanedRows.length;
-  if (filteredCount > 0) {
-    console.warn(`🧹 Filtered out ${filteredCount} invalid rows`);
-  }
-
-  // Special-case: single-row aggregate results can legitimately be "all NULL" (e.g. SUM over non-numeric strings).
-  // Dropping it makes downstream charts show nothing and hides the actual issue.
-  // Keep the row so the UI can surface "no numeric data"/nulls deterministically.
-  if (cleanedRows.length === 0 && mappedRows.length === 1) {
-    return {
-      ...result,
-      rows: mappedRows,
-      row_count: 1,
-    };
-  }
-
+  // Every row the query returned is kept, also one whose columns are all NULL:
+  // in a table that row is content. Charts leave such rows out themselves
+  // (withoutEmptyRows).
   return {
     ...result,
-    rows: cleanedRows,
-    row_count: cleanedRows.length
+    rows: mappedRows,
+    row_count: mappedRows.length
   };
+};
+
+const isEmptyRow = (row: any): boolean =>
+  Object.values(row).every((value) => value === null || value === undefined || value === '');
+
+/**
+ * The result a chart is drawn from: without the rows that have no value at all
+ * (every column NULL or empty text). In a chart such a row draws nothing and
+ * only adds a NULL facet, category or legend entry.
+ *
+ * A single empty row stays: a lone aggregate without a value still reaches the
+ * chart, which then shows its nulls instead of "No data available".
+ * Returns the same object when no row is left out.
+ */
+export const withoutEmptyRows = <T extends { rows?: any[] } | null | undefined>(result: T): T => {
+  const rows = result?.rows;
+  if (!result || !rows || rows.length <= 1) return result;
+  const kept = rows.filter((row) => !isEmptyRow(row));
+  return kept.length === rows.length ? result : { ...result, rows: kept };
 };
 
 /**
