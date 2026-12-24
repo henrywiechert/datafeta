@@ -2,30 +2,18 @@
 import * as Plot from '@observablehq/plot';
 import { DEFAULT_AREA_FILL_OPACITY } from '../../../config/chartLayoutConfig';
 import type { LineSeriesLabelMode } from '../../../types';
-import { getFieldDisplayName, getResultColumnName } from '../../../utils/fieldUtils';
-import { lineColorSplitsSeries } from '../../../utils/lineColorEncoding';
-import {
-  deriveColorScaleInfo,
-  deriveSplitSeriesGradientColorScale,
-  resolveContextColorChannel,
-} from '../../utils/colorSchemeUtils';
+import { getResultColumnName } from '../../../utils/fieldUtils';
+import { resolveContextColorChannel } from '../../utils/colorSchemeUtils';
 import { createLegacyLabelMark, prepareLabelData, LabelRenderConfig } from '../../utils/labelUtils';
-import { prepareLineData, seriesKeyOf, toXNumber } from './dataPrep';
+import { prepareLineData, toXNumber } from './dataPrep';
 import { attachLineDomainMetadata, attachLineDomainReceiver, buildLineAxes, padIndependentDomain, recomputeDependentDomain } from './domains';
-import { applyLineColorEncoding, applyLineSizeEncoding, attachLineColorScale, buildStyledLineMarks } from './encodings';
-import {
-  buildAreaMarks,
-  buildSeriesEndLabelMarks,
-  createBaseMarkConfigs,
-  createHoverDotConfig,
-  seriesEndLabelTexts,
-} from './marks';
+import { buildLineLayer, lineSeriesParts } from './lineLayer';
+import { seriesEndLabelTexts } from './marks';
 import { LINE_ORIENTATION } from './orientation';
-import { attachLineTooltipMetadata } from './tooltips';
 import { declareViewportAxis, domainExtent } from '../../viewport/chartViewport';
 import { getWindowCalcSpec } from '../../../utils/windowCalcUtils';
 import type { ViewportRange } from '../../viewport/chartViewport';
-import type { LineBuildParams, SeriesPart, XKind } from './types';
+import type { LineBuildParams, XKind } from './types';
 
 /** Rows whose independent value falls inside the viewport (for fitting the dependent axis). */
 function rowsInViewport(rows: any[], column: string, axisKind: XKind, viewport: ViewportRange): any[] {
@@ -52,13 +40,6 @@ function independentExtent(
   if (!padded) return shared;
   if (!shared) return padded;
   return [Math.min(padded[0], shared[0]), Math.max(padded[1], shared[1])];
-}
-
-function attachSeriesHighlightData(plotOptions: Plot.PlotOptions, budgetedSorted: any[]): void {
-  // Series highlight stamping should resolve category values for line paths too.
-  // Line marks bind against budgetedSorted, while tooltip lookup uses dotData.
-  // Provide the line dataset explicitly for stampColorCategories.
-  (plotOptions as any).__seriesHighlightData = budgetedSorted;
 }
 
 /**
@@ -92,8 +73,6 @@ export function buildLineOptions(params: LineBuildParams): Plot.PlotOptions {
   } = params;
   const color = resolveContextColorChannel(params as any);
   const colorField = color.field ?? undefined;
-  const colorBias = color.bias;
-  const manualColor = color.manual || undefined;
 
   const O = LINE_ORIENTATION[orientation];
   const independentColumn = orientation === 'horizontal' ? xColumn : yColumn;
@@ -101,15 +80,7 @@ export function buildLineOptions(params: LineBuildParams): Plot.PlotOptions {
   const colorColumnName = colorField ? getResultColumnName(colorField) : undefined;
   // The brush can't filter on a table calculation, so its value axis takes a viewport.
   const calcValueAxis = !!getWindowCalcSpec((orientation === 'horizontal' ? yField : xField)?.windowCalc);
-  const lineStyleField = lineStyle?.field;
-  const lineStyleColumn = lineStyleField ? getResultColumnName(lineStyleField) : undefined;
-  // One line per combination of these columns' values.
-  const seriesParts: SeriesPart[] = [
-    ...(colorColumnName && lineColorSplitsSeries(colorField, lineColorMode)
-      ? [{ column: colorColumnName, field: colorField }]
-      : []),
-    ...(lineStyleColumn ? [{ column: lineStyleColumn, field: lineStyleField }] : []),
-  ];
+  const seriesParts = lineSeriesParts(colorField, lineColorMode, lineStyle?.field);
   const seriesColumns = seriesParts.map((part) => part.column);
   const viewportRange = chartViewport?.[independentColumn];
   const { clean, budgetedSorted, dotData, axisKind, seriesGroups } = prepareLineData({
@@ -182,88 +153,11 @@ export function buildLineOptions(params: LineBuildParams): Plot.PlotOptions {
 
   const xLabel = labels?.x || xColumn;
   const yLabel = labels?.y || yColumn;
-  const { lineConfig, areaConfig, dotConfig } = createBaseMarkConfigs({
-    xColumn,
-    yColumn,
-    xLabel,
-    yLabel,
-    areaFillOpacity,
-  });
-
-  const useSeriesGradient =
-    colorField &&
-    colorField.flavour === 'continuous' &&
-    lineColorMode === 'bySeries';
-  const colorInfo = colorField
-    ? useSeriesGradient
-      ? deriveSplitSeriesGradientColorScale(budgetedSorted, color)
-      : (colorScaleInfo ?? deriveColorScaleInfo(budgetedSorted, color))
-    : null;
-  const comparisonColorContext = applyLineColorEncoding({
-    lineConfig,
-    areaConfig,
-    dotConfig,
-    colorField,
-    colorInfo,
-    colorColumnName,
-    colorBias,
-    manualColor,
-  });
-
-  // A line-style field splits lines further than color does, so group every
-  // series-aware mark by the full series key.
-  const seriesZ = lineStyleColumn ? (d: any) => seriesKeyOf(d, seriesColumns) : undefined;
-  if (seriesZ && lineStyleField) {
-    lineConfig.z = seriesZ;
-    areaConfig.z = seriesZ;
-    dotConfig.channels[lineStyleField.columnName] = { value: lineStyleColumn, label: getFieldDisplayName(lineStyleField) };
-  }
-
-  applyLineSizeEncoding({
-    lineConfig,
-    dotConfig,
-    budgetedSorted,
-    sizeField,
-    sizeRange,
-    manualSize,
-    sizeScaleData,
-  });
-
-  // Add invisible larger dots for better hover detection.
-  // Include the same z/stroke grouping as the visible dots so that Observable
-  // Plot's pointer selection stays within the correct series when multiple
-  // series overlap at the same x position.
-  const hoverDotConfig = createHoverDotConfig({
-    xColumn,
-    yColumn,
-    z: seriesZ ?? colorColumnName,
-  });
-
   // axisKind describes the independent axis, which is y for vertical lines.
   const independentIsTime = axisKind === 'time';
   const xIsTime = (O.independentAxis === 'x' && independentIsTime) || (effectiveDomain?.x?.[0] instanceof Date);
   const yIsTime = (O.independentAxis === 'y' && independentIsTime) || (effectiveDomain?.y?.[0] instanceof Date);
 
-  const areaMarks = buildAreaMarks({
-    variant,
-    orientation,
-    budgetedSorted,
-    seriesGroups,
-    areaConfig,
-    colorField,
-    colorInfo,
-    manualColor,
-  });
-
-  const styledLineMarks = buildStyledLineMarks({
-    data: budgetedSorted,
-    lineConfig,
-    lineStyle,
-    lineStyleColumn,
-  });
-  const lineMarks = variant === 'area'
-    ? [...areaMarks, ...styledLineMarks]
-    : styledLineMarks;
   const axes = buildLineAxes({
     xColumn,
     yColumn,
@@ -275,25 +169,33 @@ export function buildLineOptions(params: LineBuildParams): Plot.PlotOptions {
 
   const plotOptions: Plot.PlotOptions = {
     ...axes,
-    marks: [
-      ...lineMarks,
-      Plot.dot(dotData, dotConfig),
-      Plot.dot(dotData, hoverDotConfig),
-      ...buildSeriesEndLabelMarks({
-        mode: effectiveSeriesLabels,
-        orientation,
-        seriesGroups,
-        sourceRows: budgetedSorted,
-        xColumn,
-        yColumn,
-        colorColumnName,
-        seriesColumns,
-        colorField,
-        colorInfo,
-        fallbackColor: comparisonColorContext.fallbackColor,
-        fontSize: labelCfg?.fontSize,
-      }),
-    ],
+    ...buildLineLayer({
+      rows: budgetedSorted,
+      dotRows: dotData,
+      seriesGroups,
+      seriesParts,
+      xColumn,
+      yColumn,
+      xLabel,
+      yLabel,
+      orientation,
+      color,
+      colorScaleInfo,
+      lineColorMode,
+      lineStyle,
+      sizeField,
+      sizeRange,
+      manualSize,
+      sizeScaleData,
+      variant,
+      areaFillOpacity,
+      seriesLabels: effectiveSeriesLabels,
+      seriesLabelFontSize: labelCfg?.fontSize,
+      tooltipFields,
+      facetFields,
+      xField,
+      yField,
+    }),
   };
 
   if (labelCfg) {
@@ -315,26 +217,6 @@ export function buildLineOptions(params: LineBuildParams): Plot.PlotOptions {
       (plotOptions.marks = plotOptions.marks || []).push(labelMark as any);
     }
   }
-  attachLineColorScale({ plotOptions, colorField, colorInfo });
-
-  attachLineTooltipMetadata({
-    plotOptions,
-    dotData,
-    xColumn,
-    yColumn,
-    xLabel,
-    yLabel,
-    colorField,
-    seriesParts,
-    lineStyleField,
-    colorContext: comparisonColorContext,
-    sizeField,
-    tooltipFields,
-    facetFields,
-    xField,
-    yField,
-    orientation,
-  });
 
   // Metadata for facet-grid harmonization: the coordinator merges per-cell
   // domains so all facets share the same scale (see harmonizeLineChartDomains).
@@ -353,8 +235,6 @@ export function buildLineOptions(params: LineBuildParams): Plot.PlotOptions {
     column: independentColumn,
     domain: paddedIndependent,
   });
-
-  attachSeriesHighlightData(plotOptions, budgetedSorted);
 
   const extent = (axisKind === 'time' || axisKind === 'number')
     ? independentExtent(
