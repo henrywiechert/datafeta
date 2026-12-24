@@ -5,6 +5,8 @@ from typing import Any, List, Optional
 
 from pypika.terms import Field, Term, ValueWrapper
 
+from backend.dialects import quote_identifier
+
 
 class ExtractTerm(Term):
     """Custom pypika term for EXTRACT(part FROM field) syntax."""
@@ -21,7 +23,7 @@ class ExtractTerm(Term):
 
         if hasattr(self, "alias") and self.alias:
             quote_char = kwargs.get("quote_char", '"')
-            sql = f"{sql} AS {quote_char}{self.alias}{quote_char}"
+            sql = f"{sql} AS {quote_identifier(self.alias, quote_char)}"
 
         return sql
 
@@ -48,7 +50,7 @@ class QuotedField(Term):
     def get_sql(self, **kwargs) -> str:
         """Return the field name with quotes (handles spaces and special characters)."""
         quote_char = kwargs.get("quote_char", '"')
-        return f"{quote_char}{self.name}{quote_char}"
+        return quote_identifier(self.name, quote_char)
 
 
 class TableQualifiedField(Field):
@@ -87,7 +89,7 @@ class CastField(Term):
 
         if hasattr(self, "alias") and self.alias:
             quote_char = kwargs.get("quote_char", '"')
-            sql = f"{sql} AS {quote_char}{self.alias}{quote_char}"
+            sql = f"{sql} AS {quote_identifier(self.alias, quote_char)}"
 
         return sql
 
@@ -120,7 +122,7 @@ class DuckDBFlexibleTimestamp(Term):
 
         if hasattr(self, "alias") and self.alias:
             quote_char = kwargs.get("quote_char", '"')
-            sql = f"{sql} AS {quote_char}{self.alias}{quote_char}"
+            sql = f"{sql} AS {quote_identifier(self.alias, quote_char)}"
 
         return sql
 
@@ -150,6 +152,6 @@ class CustomFunction(Term):
 
         if hasattr(self, "alias") and self.alias:
             quote_char = kwargs.get("quote_char", '"')
-            sql = f"{sql} AS {quote_char}{self.alias}{quote_char}"
+            sql = f"{sql} AS {quote_identifier(self.alias, quote_char)}"
 
         return sql

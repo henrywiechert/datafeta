@@ -248,7 +248,7 @@ class HiveParquetConnector(BaseConnector):
     def _create_all_views(self, con: duckdb.DuckDBPyConnection) -> None:
         """Create views for all loaded partitions in the DuckDB connection."""
         for partition_name in self._loaded_partitions:
-            safe_view_name = f'"{partition_name}"'
+            safe_view_name = self.sql_dialect.quote_identifier(partition_name)
             reader_sql = self._build_partition_reader_sql(partition_name)
             create_view_sql = f"CREATE OR REPLACE TEMPORARY VIEW {safe_view_name} AS SELECT * FROM {reader_sql};"
             logger.debug(f"Creating view: {create_view_sql}")

@@ -143,23 +143,27 @@ class ClickHouseDialect(SqlDialect):
         is_measure: bool = False,
         column_type: Optional[str] = None,
     ) -> str:
-        q = self.quote_char
+        quoted_alias = self.quote_identifier(alias)
         
         if type_hint:
             ch_type = CLICKHOUSE_TYPE_MAPPING.get(type_hint.upper(), type_hint)
-            return f"CAST(NULL AS Nullable({ch_type})) AS {q}{alias}{q}"
+            return f"CAST(NULL AS Nullable({ch_type})) AS {quoted_alias}"
         elif is_measure:
-            return f"CAST(NULL AS Nullable(Float64)) AS {q}{alias}{q}"
+            return f"CAST(NULL AS Nullable(Float64)) AS {quoted_alias}"
         elif column_type:
             base_type = _extract_base_type(column_type)
-            return f"CAST(NULL AS Nullable({base_type})) AS {q}{alias}{q}"
+            return f"CAST(NULL AS Nullable({base_type})) AS {quoted_alias}"
         else:
-            return f"CAST(NULL AS Nullable(String)) AS {q}{alias}{q}"
+            return f"CAST(NULL AS Nullable(String)) AS {quoted_alias}"
 
     def wrap_datetime_comparison(self, value: Any, is_datetime_string: bool) -> Any:
         if is_datetime_string and isinstance(value, str):
             return f"parseDateTime64BestEffort('{value}', {DATETIME64_PRECISION})"
         return value
+
+    def escape_identifier_value(self, name: str) -> str:
+        # A backslash is an escape inside backticks too.
+        return name.replace('\\', '\\\\')
 
     def escape_string_value(self, value: str) -> str:
         # ClickHouse reads a backslash inside a string literal as an escape, so

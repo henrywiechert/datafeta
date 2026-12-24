@@ -5,6 +5,7 @@ import logging
 from abc import ABC, abstractmethod
 from typing import Any, Iterable, List, Optional
 
+from backend.dialects import quote_identifier
 from backend.models.query import QueryDescription
 from backend.connectors.base import BaseConnector
 
@@ -106,22 +107,24 @@ class BasicEstimator(ResultSizeEstimator):
         
         # Get table reference
         if query_desc.target_database:
-            table_ref = f"`{query_desc.target_database}`.`{query_desc.target_table}`"
+            table_ref = f"{quote_identifier(query_desc.target_database, '`')}.{quote_identifier(query_desc.target_table, '`')}"
         else:
-            table_ref = f"`{query_desc.target_table}`"
-        
+            table_ref = quote_identifier(query_desc.target_table, '`')
+
+        x_field, y_field = (quote_identifier(f, '`') for f in fields)
+
         # Build WHERE clause for non-null values
-        where_clauses = [f"`{f}` IS NOT NULL" for f in fields]
+        where_clauses = [f"{f} IS NOT NULL" for f in (x_field, y_field)]
         where_sql = " AND ".join(where_clauses)
         
         # Build estimation SQL
         estimation_sql = f"""
         SELECT 
             COUNT(*) as total_rows,
-            MIN(`{fields[0]}`) as x_min,
-            MAX(`{fields[0]}`) as x_max,
-            MIN(`{fields[1]}`) as y_min,
-            MAX(`{fields[1]}`) as y_max
+            MIN({x_field}) as x_min,
+            MAX({x_field}) as x_max,
+            MIN({y_field}) as y_min,
+            MAX({y_field}) as y_max
         FROM {table_ref}
         WHERE {where_sql}
         """

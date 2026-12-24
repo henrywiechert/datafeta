@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 from pypika import Criterion, Order, Query, Table
 
+from backend.dialects import quote_identifier
 from backend.exceptions import QueryGenerationError
 from backend.models.query import Dimension, Filter, Measure, OrderBy, QueryDescription
 from backend.services.query_components.contexts import (
@@ -471,9 +472,9 @@ class QueryService:
             filter_fragment = f"WHERE {combined.get_sql(quote_char=quote_char)}"
 
         # Build FROM clause (handles JOINs if present)
-        from_clause = f"FROM {quote_char}{query_desc.target_table}{quote_char}"
+        from_clause = f"FROM {quote_identifier(query_desc.target_table, quote_char)}"
         if query_desc.target_database:
-            from_clause = f"FROM {quote_char}{query_desc.target_database}{quote_char}.{quote_char}{query_desc.target_table}{quote_char}"
+            from_clause = f"FROM {quote_identifier(query_desc.target_database, quote_char)}.{quote_identifier(query_desc.target_table, quote_char)}"
 
         sql = build_cdf_sql(
             query_desc,

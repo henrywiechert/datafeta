@@ -23,14 +23,13 @@ def build_source_filter_where_clauses(
     Returns:
         List of WHERE clause strings
     """
-    quote_char = dialect.quote_char
     where_clauses = []
 
     def literal(value) -> str:
         return dialect.string_literal(str(value))
 
     for filt in filters:
-        field_quoted = f"{quote_char}{filt.field}{quote_char}"
+        field_quoted = dialect.quote_identifier(filt.field)
         
         if filt.operator == '=':
             where_clauses.append(f"{field_quoted} = {literal(filt.value)}")
@@ -70,9 +69,9 @@ def build_source_only_query(
     """
     quote_char = dialect.quote_char
     if database:
-        table_reference = f"{quote_char}{database}{quote_char}.{quote_char}{table_name}{quote_char}"
+        table_reference = f"{dialect.quote_identifier(database)}.{dialect.quote_identifier(table_name)}"
     else:
-        table_reference = f"{quote_char}{table_name}{quote_char}"
+        table_reference = dialect.quote_identifier(table_name)
     
     source_cols = []
     if has_source_db_dim:

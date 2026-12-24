@@ -251,7 +251,8 @@ class FileConnector(BaseConnector):
     ) -> Dict[str, str]:
         """Lower-cased column name -> type of the view over ``members``."""
         self._create_view(con, view_name, members)
-        return {row[0].lower(): row[1] for row in con.execute(f'DESCRIBE "{view_name}";').fetchall()}
+        describe_sql = f"DESCRIBE {self.sql_dialect.quote_identifier(view_name)};"
+        return {row[0].lower(): row[1] for row in con.execute(describe_sql).fetchall()}
 
     def add_file(
         self,
@@ -356,7 +357,7 @@ class FileConnector(BaseConnector):
         con = None
         try:
             con = duckdb.connect(database=':memory:', read_only=False)
-            safe_view_name = f'"{table}"'
+            safe_view_name = self.sql_dialect.quote_identifier(table)
             self._create_view(con, table, members)
 
             describe_query = f"DESCRIBE {safe_view_name};"
@@ -393,7 +394,7 @@ class FileConnector(BaseConnector):
         """
         selects = []
         for index, member in enumerate(members):
-            raw_view_name = f'"{table_name}__raw{index or ""}"'
+            raw_view_name = self.sql_dialect.quote_identifier(f"{table_name}__raw{index or ''}")
             reader_sql = member.handler.build_reader_sql(member.file_path)
             create_raw_view_sql = f"CREATE OR REPLACE TEMPORARY VIEW {raw_view_name} AS SELECT * FROM {reader_sql};"
             logger.debug(f"Creating raw view with SQL: {create_raw_view_sql}")
@@ -407,7 +408,8 @@ class FileConnector(BaseConnector):
             selects.append(f"SELECT {', '.join(select_parts)} FROM {raw_view_name}")
 
         create_view_sql = (
-            f'CREATE OR REPLACE TEMPORARY VIEW "{table_name}" AS ' + " UNION ALL BY NAME ".join(selects) + ";"
+            f"CREATE OR REPLACE TEMPORARY VIEW {self.sql_dialect.quote_identifier(table_name)} AS "
+            + " UNION ALL BY NAME ".join(selects) + ";"
         )
         logger.debug(f"Creating view with SQL: {create_view_sql}")
         con.execute(create_view_sql)

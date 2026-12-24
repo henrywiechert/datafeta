@@ -6,6 +6,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, List
 
+from backend.dialects import quote_identifier
 from backend.services.query_components.sql_text import split_at_top_level_from
 
 if TYPE_CHECKING:
@@ -46,7 +47,7 @@ def _resolve_preserve_quote_fields(
     seen: set[str] = set()
 
     def add_if_present(output_name: str) -> None:
-        qf = f"{quote_char}{output_name}{quote_char}"
+        qf = quote_identifier(output_name, quote_char)
         if qf in select_region and output_name not in seen:
             seen.add(output_name)
             resolved.append(qf)
@@ -151,7 +152,7 @@ def _apply_stratified_sampling(
         SQL string with stratified sampling, or None if stratify field not found.
     """
     quote_char = dialect.quote_char
-    qf = f"{quote_char}{stratify_field}{quote_char}"
+    qf = quote_identifier(stratify_field, quote_char)
     
     select_region = _select_region(base_sql)
     
@@ -250,7 +251,7 @@ def _apply_preserve_extremes(
     keep_predicates: List[str] = []
 
     def add_rank(name: str, order_sql: str, predicate_tmpl: str) -> None:
-        quoted_name = f"{quote_char}{name}{quote_char}"
+        quoted_name = quote_identifier(name, quote_char)
         rank_names.append(name)
         rank_exprs.append(f"row_number() OVER (ORDER BY {order_sql}) AS {quoted_name}")
         keep_predicates.append(predicate_tmpl.format(col=quoted_name))

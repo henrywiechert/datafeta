@@ -4,6 +4,7 @@
 import gc
 import weakref
 
+from backend.dialects import DuckDbDialect
 from backend.models.query import Dimension, QueryDescription
 from backend.services.optimization.config import OptimizerConfig
 from backend.services.optimization.count_cache import clear_count_cache
@@ -12,6 +13,8 @@ from backend.services.optimization.table_size_detector import SmallTableDetector
 
 class CountingConnector:
     """Stands in for a session's connector: answers COUNT(*) and counts the questions."""
+
+    sql_dialect = DuckDbDialect()
 
     def __init__(self, row_count: int):
         self.row_count = row_count

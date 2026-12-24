@@ -200,9 +200,7 @@ class SqlDialect(ABC):
         """
         if not columns:
             return '*'
-        quoted = ', '.join(
-            f"{self.quote_char}{c}{self.quote_char}" for c in columns
-        )
+        quoted = ', '.join(self.quote_identifier(c) for c in columns)
         return f"* {self.star_except_keyword()} ({quoted})"
 
     def table_ref(self, table_name: str, database: Optional[str] = None) -> str:
@@ -218,8 +216,31 @@ class SqlDialect(ABC):
             otherwise just "table"
         """
         if self.supports_schema_prefix and database:
-            return f"{self.quote_char}{database}{self.quote_char}.{self.quote_char}{table_name}{self.quote_char}"
-        return f"{self.quote_char}{table_name}{self.quote_char}"
+            return f"{self.quote_identifier(database)}.{self.quote_identifier(table_name)}"
+        return self.quote_identifier(table_name)
+
+    def escape_identifier_value(self, name: str) -> str:
+        """
+        Escape what this engine's quoted identifiers treat as an escape, other
+        than the quote character itself (which every renderer doubles).
+
+        Standard SQL has nothing else to escape. Engines that read a backslash
+        as an escape character override this.
+        """
+        return name
+
+    def quote_identifier(self, name: str) -> str:
+        """
+        Quoted identifier (column, table, alias), for SQL that is assembled as
+        text. Names come from requests and files, so they are never written
+        between quote characters as they are.
+
+        SQL rendered by PyPika gets the same escaping through
+        ``backend.dialects.pypika_quoting``.
+        """
+        quote = self.quote_char
+        escaped = self.escape_identifier_value(str(name)).replace(quote, quote * 2)
+        return f"{quote}{escaped}{quote}"
 
     def escape_string_value(self, value: str) -> str:
         """
@@ -236,7 +257,7 @@ class SqlDialect(ABC):
         Quoted string literal, for SQL that is assembled as text.
 
         SQL rendered by PyPika gets the same escaping through
-        ``backend.dialects.pypika_literals``.
+        ``backend.dialects.pypika_quoting``.
         """
         escaped = self.escape_string_value(value).replace("'", "''")
         return f"'{escaped}'"

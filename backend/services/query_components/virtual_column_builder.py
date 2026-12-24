@@ -13,7 +13,7 @@ from pypika.functions import (
     Length, Substring, Cast
 )
 
-from backend.dialects import get_dialect, ClickHouseDialect
+from backend.dialects import get_dialect, quote_identifier, ClickHouseDialect
 from backend.exceptions import QueryGenerationError
 from backend.models.data_source import VirtualColumnDefinition
 
@@ -120,7 +120,7 @@ class SplitFunctionTerm(Term):
 
         if getattr(self, 'alias', None):
             quote_char = kwargs.get('quote_char', '"')
-            sql = f"{sql} {quote_char}{self.alias}{quote_char}"
+            sql = f"{sql} {quote_identifier(self.alias, quote_char)}"
 
         return sql
 

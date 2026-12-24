@@ -81,18 +81,13 @@ class SmallTableDetector:
         """
         Build a table reference suitable for the underlying connector's SQL dialect.
 
-        Important: the FileConnector path uses DuckDB over a temporary VIEW named after
-        `target_table`. It does NOT support database/schema qualification, and the
-        string 'default' (common ClickHouse database name) is a DuckDB keyword and
-        will cause `default.<table>` to fail to parse.
+        The dialect decides whether the database qualifies the table: DuckDB-backed
+        connectors query a view named after `target_table` and take no database
+        ('default', a common ClickHouse database name, is a DuckDB keyword).
         """
-        if self._connector and type(self._connector).__name__ == "FileConnector":
-            # DuckDB temp view name – always quote to handle spaces/special chars.
-            return f'"{query_desc.target_table}"'
-
-        if query_desc.target_database:
-            return f"{query_desc.target_database}.{query_desc.target_table}"
-        return query_desc.target_table
+        return self._connector.sql_dialect.table_ref(  # type: ignore[union-attr]
+            query_desc.target_table, query_desc.target_database
+        )
 
     def _get_row_count(self, table_ref: str) -> Optional[int]:
         cache = None

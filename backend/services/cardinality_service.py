@@ -12,7 +12,7 @@ from backend.connectors.base import BaseConnector
 from backend.models.data_source import ConnectionDetails
 from backend.models.query import Filter, QueryDescription
 from backend.exceptions import QueryExecutionError, InvalidInputError
-from backend.dialects import get_dialect
+from backend.dialects import get_dialect, quote_identifier
 from backend.services.validation_service import ValidationService
 from backend.services.query_components.cast_field_applier import get_field_with_cast
 from backend.services.query_components.column_source_resolver import (
@@ -237,7 +237,7 @@ class CardinalityService:
         if self._dialect.name == 'clickhouse' and database:
             should_wrap = not (virtual_table and virtual_table.joined_tables) or resolved_from_join
             if should_wrap:
-                table_ref = f'{quote_char}{database}{quote_char}.{quote_char}{resolved_table_name}{quote_char}'
+                table_ref = f'{quote_identifier(database, quote_char)}.{quote_identifier(resolved_table_name, quote_char)}'
                 expr_sql = field_expr.get_sql(quote_char=quote_char)
                 expr_alias = f"{quote_char}_expr{quote_char}"
                 # Sibling filters reference other columns — keep them on the inner FROM.
@@ -361,10 +361,7 @@ class CardinalityService:
         # Joins match on source columns too (see TableMergeService), so keys need only be unique per source.
         columns = list(columns) + [c for c in self.connector.source_columns(table) if c not in columns]
 
-        quote_char = self._dialect.quote_char
-
-        def q(name: str) -> str:
-            return quote_char + name + quote_char
+        q = self._dialect.quote_identifier
 
         if self._dialect.name == 'clickhouse' and database:
             table_ref = f'{q(database)}.{q(table)}'

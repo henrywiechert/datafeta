@@ -22,12 +22,16 @@ Usage:
 from backend.dialects.base import SqlDialect
 from backend.dialects.clickhouse import ClickHouseDialect
 from backend.dialects.duckdb import DuckDbDialect
-from backend.dialects.pypika_literals import install_literal_escaping
+from backend.dialects.pypika_quoting import install_dialect_quoting
 
 _clickhouse_dialect = ClickHouseDialect()
 _duckdb_dialect = DuckDbDialect()
 
-install_literal_escaping([_clickhouse_dialect, _duckdb_dialect])
+install_dialect_quoting([_clickhouse_dialect, _duckdb_dialect])
+
+_DIALECT_BY_QUOTE_CHAR = {
+    dialect.quote_char: dialect for dialect in (_clickhouse_dialect, _duckdb_dialect)
+}
 
 # Engine names (and the legacy 'file' alias). Connector ids such as 'csv' or
 # 'kaggle' resolve through the connector registry, which declares each
@@ -72,6 +76,18 @@ def get_dialect(db_type: str) -> SqlDialect:
     return spec.dialect
 
 
+def quote_identifier(name: str, quote_char: str) -> str:
+    """
+    Quoted identifier for builders that carry only the dialect's quote character.
+
+    Prefer ``dialect.quote_identifier(name)`` where a dialect is at hand.
+    """
+    dialect = _DIALECT_BY_QUOTE_CHAR.get(quote_char)
+    if dialect is not None:
+        return dialect.quote_identifier(name)
+    return f"{quote_char}{str(name).replace(quote_char, quote_char * 2)}{quote_char}"
+
+
 def engine_name(db_type) -> str:
     """The query engine ('duckdb', 'clickhouse', ...) behind a db_type or dialect.
 
@@ -91,5 +107,6 @@ __all__ = [
     'ClickHouseDialect',
     'DuckDbDialect',
     'get_dialect',
+    'quote_identifier',
     'engine_name',
 ]

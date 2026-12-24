@@ -7,6 +7,7 @@ import logging
 import re
 from typing import Dict, List, Optional, Set, Tuple, TYPE_CHECKING
 
+from backend.dialects import quote_identifier
 from backend.services.query_components.sql_text import split_at_top_level_from
 
 if TYPE_CHECKING:
@@ -130,9 +131,9 @@ def build_null_only_query(
     quote_char = dialect.quote_char
     
     if database:
-        table_reference = f"{quote_char}{database}{quote_char}.{quote_char}{table_name}{quote_char}"
+        table_reference = f"{quote_identifier(database, quote_char)}.{quote_identifier(table_name, quote_char)}"
     else:
-        table_reference = f"{quote_char}{table_name}{quote_char}"
+        table_reference = quote_identifier(table_name, quote_char)
     
     # Build a lookup map for virtual column output types
     vc_type_map: Dict[str, Optional[str]] = {}
@@ -312,15 +313,15 @@ def rebuild_select_with_nulls(
                         "in table %s with direct column reference",
                         field_key, table_name,
                     )
-                    expr = f"{quote_char}{field_key}{quote_char}"
+                    expr = quote_identifier(field_key, quote_char)
             else:
                 # Fallback: select the (already-aliased) output column name.
                 # This is critical for derived dimension aliases like datetime parts:
                 # e.g. dim.field="utc" but field_key="utc_second_timeline". In optimized/budget-wrapped SQL,
                 # the top-level FROM may not expose the raw base field ("utc"), but it does expose the alias.
-                expr = f"{quote_char}{field_key}{quote_char}"
+                expr = quote_identifier(field_key, quote_char)
             
-            select_items.append(f"{expr} AS {quote_char}{field_key}{quote_char}")
+            select_items.append(f"{expr} AS {quote_identifier(field_key, quote_char)}")
         else:
             # Field missing - NULL (use virtual column output_type if available,
             # then fall back to actual column types from other tables in the UNION)
@@ -350,14 +351,14 @@ def rebuild_select_with_nulls(
             if field_key in existing_expressions:
                 expr = existing_expressions[field_key]
             else:
-                expr = f"{quote_char}{field_key}{quote_char}"
+                expr = quote_identifier(field_key, quote_char)
             
             if dialect.name == 'clickhouse':
                 select_items.append(
-                    f"CAST({expr} AS Nullable(Float64)) AS {quote_char}{field_key}{quote_char}"
+                    f"CAST({expr} AS Nullable(Float64)) AS {quote_identifier(field_key, quote_char)}"
                 )
             else:
-                select_items.append(f"{expr} AS {quote_char}{field_key}{quote_char}")
+                select_items.append(f"{expr} AS {quote_identifier(field_key, quote_char)}")
         else:
             select_items.append(build_null_column(field_key, True, dialect))
     

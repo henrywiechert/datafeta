@@ -1,6 +1,6 @@
 # Refactoring scan: where the code should change before the next features
 
-**Status (Dec 24, 2026):** findings recorded at commit `15a399d9`; line numbers refer to that state. The defects D1 to D8 are fixed on branch `refactor`, one commit each, with a status line in each section. Open from D1: identifier quoting. The refactorings R1 to R15 are undecided.
+**Status (Dec 24, 2026):** findings recorded at commit `15a399d9`; line numbers refer to that state. The defects D1 to D8 are fixed on branch `refactor`, one commit each, with a status line in each section. The refactorings R1 to R15 are undecided.
 
 ## Purpose and method
 
@@ -83,11 +83,14 @@ Priorities:
 - **Why it matters today:** `backend/routers/demo.py` connects visitors with server-held ClickHouse credentials. A legitimate value ending in `\` also breaks the query.
 - **Direction:** `dialect.string_literal()` and `dialect.quote_identifier()` as the only way to render both; pre-escape backslashes for PyPika values on dialects that need it. This is also the structural fix that every later dialect and the chat bot need.
 - **Risk:** low.
-- **Status (Dec 24, 2026): string literals fixed, identifiers open.**
-  - Every string literal now gets the dialect's escaping. SQL rendered by PyPika is covered in one place: `backend/dialects/pypika_literals.py` wraps PyPika's literal formatter and applies `SqlDialect.escape_string_value`. PyPika has no hook for this, so it is a patch of its `ValueWrapper` class; a test fails if a PyPika upgrade breaks it. Hand-assembled SQL uses the new `SqlDialect.string_literal`.
+- **Status (Dec 24, 2026): fixed, string literals and identifiers.**
+  - Every string literal now gets the dialect's escaping. SQL rendered by PyPika is covered in one place: `backend/dialects/pypika_quoting.py` wraps PyPika's literal formatter and applies `SqlDialect.escape_string_value`. PyPika has no hook for this, so it is a patch of its `ValueWrapper` class; a test fails if a PyPika upgrade breaks it. Hand-assembled SQL uses the new `SqlDialect.string_literal`.
   - Found while fixing, same class, fixed in the same commit: source-table filter values in stacked-table queries were inserted with no escaping at all (any dialect), and the cast type and the calculated-column output type were written into SQL as they came. Both type names are now validated in the request models.
   - Tests: `backend/tests/unit/services/query/test_string_literal_escaping.py`. Not run against a ClickHouse server.
-  - **Open: identifiers.** Field, table and alias names from a request are still quoted without escaping at about 30 hand-built sites, and on ClickHouse a name ending in a backslash also escapes PyPika's quoting. This needs `dialect.quote_identifier()` at those sites plus a rule for PyPika-rendered names; it is a scattered change and awaits a decision.
+  - **Identifiers (separate commit).** `SqlDialect.quote_identifier` doubles the quote character and, on ClickHouse, the backslash. The roughly 60 hand-built sites in the query builders use it, and so do the dialect's own `table_ref`, `star_except` and `cast_null_expr`. Names that PyPika renders get the same escaping through a second wrapper in `pypika_quoting.py`, on its `format_quotes`.
+  - Found on the way and fixed with it: the row count behind small-table detection wrote `database.table` with no quotes at all; the ClickHouse connector's `SHOW TABLES` and `DESCRIBE` rejected backticks but not backslashes; a Hive partition name with a quote broke its view.
+  - Output for ordinary names is byte-identical (the existing SQL assertions pass unchanged). Names that contain a quote character now work in every query mode; this runs against DuckDB in `backend/tests/unit/services/query/test_identifier_quoting.py`. Not run against a ClickHouse server.
+  - **Known limit, not a hole:** in stacked-table queries a measure alias that contains a backslash or the quote character is not recognised when the per-table SELECT is rebuilt: the alias is then read as a column and the query fails. It failed before too. It goes away with R14.
 
 ### D2. Session cookie used as a file path; session list endpoint open by default
 

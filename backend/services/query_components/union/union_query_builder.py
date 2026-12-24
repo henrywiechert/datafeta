@@ -7,6 +7,7 @@ import logging
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 from backend.dialects.aggregations import union_reaggregation
+from backend.dialects import quote_identifier
 from backend.dialects.base import SqlDialect
 from backend.models.query import Dimension, Filter, Measure, QueryDescription
 
@@ -251,7 +252,7 @@ class UnionQueryBuilder:
             # Re-aggregate across all union results to get overall min/max/sum/etc
             select_parts = []
             for field_key, measure in all_measure_fields:
-                quoted = f"{quote_char}{field_key}{quote_char}"
+                quoted = quote_identifier(field_key, quote_char)
                 # How each aggregation merges across branches lives in one table
                 # (backend.dialects.aggregations.UNION_REAGGREGATION).  Reaching
                 # here with an unmergeable one is impossible: translate() rejects
@@ -297,7 +298,7 @@ class UnionQueryBuilder:
             order_fragments = []
             for order in query_desc.orderBy:
                 direction = "DESC" if order.direction == 'desc' else "ASC"
-                order_fragments.append(f"{quote_char}{order.field}{quote_char} {direction}")
+                order_fragments.append(f"{quote_identifier(order.field, quote_char)} {direction}")
             outer_sql += f"\nORDER BY {', '.join(order_fragments)}"
 
         if query_desc.limit is not None:
@@ -427,7 +428,7 @@ class UnionQueryBuilder:
                 order_fragments = []
                 for order in query_desc.orderBy:
                     direction = "DESC" if order.direction == "desc" else "ASC"
-                    order_fragments.append(f"{quote_char}{order.field}{quote_char} {direction}")
+                    order_fragments.append(f"{quote_identifier(order.field, quote_char)} {direction}")
                 final_sql += f"\nORDER BY {', '.join(order_fragments)}"
 
             if query_desc.limit is not None:
@@ -549,7 +550,7 @@ class UnionQueryBuilder:
                 order_fragments = []
                 for order in query_desc.orderBy:
                     direction = "DESC" if order.direction == "desc" else "ASC"
-                    order_fragments.append(f"{quote_char}{order.field}{quote_char} {direction}")
+                    order_fragments.append(f"{quote_identifier(order.field, quote_char)} {direction}")
                 final_sql += f"\nORDER BY {', '.join(order_fragments)}"
 
             if query_desc.limit is not None:
@@ -798,7 +799,7 @@ class UnionQueryBuilder:
         # instead of generating invalid SQL like `FROM (\n\n) AS union_result`.
         if not union_queries:
             if all_measure_fields:
-                parts = [f"0 AS {quote_char}{field_key}{quote_char}" for field_key, _m in all_measure_fields]
+                parts = [f"0 AS {quote_identifier(field_key, quote_char)}" for field_key, _m in all_measure_fields]
                 return f"SELECT {', '.join(parts)}", []
             return "SELECT 1 WHERE 1=0", []
 
@@ -826,13 +827,13 @@ class UnionQueryBuilder:
                 if dim.field in ("_source_database", "_source_table"):
                     if query_desc.fetch_filter_values:
                         # Include source tracking column - we want unique values for the filter dropdown
-                        distinct_columns.append(f"{quote_char}{dim.field}{quote_char}")
+                        distinct_columns.append(quote_identifier(dim.field, quote_char))
                     continue
                 if dim.date_part and dim.date_mode:
                     col_name = f"{dim.field}_{dim.date_part}_{dim.date_mode}"
                 else:
                     col_name = dim.field
-                distinct_columns.append(f"{quote_char}{col_name}{quote_char}")
+                distinct_columns.append(quote_identifier(col_name, quote_char))
             
             if query_desc.fetch_filter_values:
                 self._logger.info(

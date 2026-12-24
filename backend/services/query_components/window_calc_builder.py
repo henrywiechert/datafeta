@@ -39,6 +39,8 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Callable, Dict, List, Optional
 
+from backend.dialects import quote_identifier
+
 if TYPE_CHECKING:
     from backend.dialects import SqlDialect
     from backend.models.query import Dimension, Measure, QueryDescription
@@ -136,14 +138,14 @@ def _windowed_measure_expr(
     calc = measure.window_calc
     assert calc is not None
     q = dialect.quote_char
-    quoted_alias = f"{q}{measure.alias}{q}"
+    quoted_alias = quote_identifier(measure.alias, q)
 
     if calc.function in _ORDERED_BY_VALUE:
         order_by = f"{quoted_alias} DESC NULLS LAST"
     elif calc.function in _UNORDERED:
         order_by = None
     elif calc.order_by_field in dim_output_names:
-        order_by = f"{q}{calc.order_by_field}{q}"
+        order_by = quote_identifier(calc.order_by_field, q)
     else:
         logger.warning(
             "Window calc '%s' on measure '%s' skipped: order_by_field '%s' is not "
@@ -162,7 +164,7 @@ def _windowed_measure_expr(
 
     over_parts: List[str] = []
     if partition_fields:
-        over_parts.append("PARTITION BY " + ", ".join(f"{q}{p}{q}" for p in partition_fields))
+        over_parts.append("PARTITION BY " + ", ".join(quote_identifier(p, q) for p in partition_fields))
     if order_by:
         over_parts.append(f"ORDER BY {order_by}")
     over_content = " ".join(over_parts)
@@ -205,7 +207,7 @@ def apply_window_calcs(
     wrapped_any = False
 
     for name in dim_output_names:
-        select_parts.append(f"{q}{name}{q}")
+        select_parts.append(quote_identifier(name, q))
 
     for measure in query_desc.measures or []:
         if measure.window_calc:
@@ -214,7 +216,7 @@ def apply_window_calcs(
                 select_parts.append(expr)
                 wrapped_any = True
                 continue
-        select_parts.append(f"{q}{measure.alias}{q}")
+        select_parts.append(quote_identifier(measure.alias, q))
 
     # Label fields projected by the inner query (mirrors SelectClauseBuilder).
     dim_fields = {d.field for d in dims}
@@ -222,7 +224,7 @@ def apply_window_calcs(
     for lbl in query_desc.label_fields or []:
         if lbl in dim_fields or lbl in measure_fields:
             continue
-        select_parts.append(f"{q}{lbl}{q}")
+        select_parts.append(quote_identifier(lbl, q))
 
     if not wrapped_any:
         return sql
@@ -239,7 +241,7 @@ def apply_window_calcs(
         order_fragments = []
         for order in query_desc.orderBy:
             direction = "DESC" if order.direction == "desc" else "ASC"
-            order_fragments.append(f"{q}{order.field}{q} {direction}")
+            order_fragments.append(f"{quote_identifier(order.field, q)} {direction}")
         outer_sql += f"\nORDER BY {', '.join(order_fragments)}"
 
     logger.info("Applied window calc wrapper (%d windowed measure(s))",

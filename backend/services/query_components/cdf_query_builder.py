@@ -25,7 +25,7 @@ from __future__ import annotations
 import logging
 from typing import List
 
-from backend.dialects import get_dialect, ClickHouseDialect
+from backend.dialects import get_dialect, quote_identifier, ClickHouseDialect
 from backend.models.query import QueryDescription
 from backend.services.query_components.finite_guard_sql import (
     filter_finite_sql,
@@ -69,23 +69,23 @@ def _build_duckdb_sql(
     bp_strs = _format_float_list(breakpoints)
     bp_array = f"[{', '.join(bp_strs)}]"
 
-    table_ref = from_clause or f"FROM {q}{query_desc.target_table}{q}"
+    table_ref = from_clause or f"FROM {quote_identifier(query_desc.target_table, q)}"
     pfs = query_desc.cdf_partition_fields or []
 
     select_parts: list[str] = []
     for pf in pfs:
-        select_parts.append(f"{q}{pf}{q}")
+        select_parts.append(quote_identifier(pf, q))
 
     for cdf in query_desc.cdf_fields:
         # Guarded like the box plot and the median measure: a NaN sorts highest
         # and would drag the whole upper tail of the curve with it.
-        field_sql = f"{q}{cdf.field}{q}"
+        field_sql = quote_identifier(cdf.field, q)
         select_parts.append(
             f"unnest(quantile_cont({field_sql}, {bp_array})"
             f"{filter_finite_sql(field_sql)}) AS {field_sql}"
         )
         select_parts.append(
-            f"unnest({bp_array}) AS {q}{cdf.alias}{q}"
+            f"unnest({bp_array}) AS {quote_identifier(cdf.alias, q)}"
         )
 
     select_clause = ", ".join(select_parts)
@@ -94,14 +94,14 @@ def _build_duckdb_sql(
     if filter_sql_fragment:
         sql = f"{sql} {filter_sql_fragment}"
     if pfs:
-        group_cols = ", ".join(f"{q}{pf}{q}" for pf in pfs)
+        group_cols = ", ".join(quote_identifier(pf, q) for pf in pfs)
         sql = f"{sql} GROUP BY {group_cols}"
 
     order_parts: list[str] = []
     for pf in pfs:
-        order_parts.append(f"{q}{pf}{q}")
+        order_parts.append(quote_identifier(pf, q))
     for cdf in query_desc.cdf_fields:
-        order_parts.append(f"{q}{cdf.field}{q}")
+        order_parts.append(quote_identifier(cdf.field, q))
     sql = f"{sql} ORDER BY {', '.join(order_parts)}"
 
     return sql
@@ -122,18 +122,18 @@ def _build_clickhouse_sql(
     bp_args = ", ".join(bp_strs)
     bp_array = f"[{bp_args}]"
 
-    table_ref = from_clause or f"FROM {q}{query_desc.target_table}{q}"
+    table_ref = from_clause or f"FROM {quote_identifier(query_desc.target_table, q)}"
     pfs = query_desc.cdf_partition_fields or []
 
     # Inner sub-select: compute quantile arrays per group
     inner_select_parts: list[str] = []
     for pf in pfs:
-        inner_select_parts.append(f"{q}{pf}{q}")
+        inner_select_parts.append(quote_identifier(pf, q))
 
     array_join_parts: list[str] = []
     outer_select_parts: list[str] = []
     for pf in pfs:
-        outer_select_parts.append(f"{q}{pf}{q}")
+        outer_select_parts.append(quote_identifier(pf, q))
 
     for idx, cdf in enumerate(query_desc.cdf_fields):
         vals_alias = f"_vals{idx}"
@@ -141,7 +141,7 @@ def _build_clickhouse_sql(
         val_alias = f"_v{idx}"
         cdf_prob_alias = f"_c{idx}"
 
-        field_sql = f"{q}{cdf.field}{q}"
+        field_sql = quote_identifier(cdf.field, q)
         inner_select_parts.append(
             f"quantilesExactInclusiveIf({bp_args})"
             f"({field_sql}, {finite_predicate_sql(field_sql)}) AS {vals_alias}"
@@ -151,15 +151,15 @@ def _build_clickhouse_sql(
         array_join_parts.append(f"{vals_alias} AS {val_alias}")
         array_join_parts.append(f"{cdfs_alias} AS {cdf_prob_alias}")
 
-        outer_select_parts.append(f"{val_alias} AS {q}{cdf.field}{q}")
-        outer_select_parts.append(f"{cdf_prob_alias} AS {q}{cdf.alias}{q}")
+        outer_select_parts.append(f"{val_alias} AS {quote_identifier(cdf.field, q)}")
+        outer_select_parts.append(f"{cdf_prob_alias} AS {quote_identifier(cdf.alias, q)}")
 
     inner_select = ", ".join(inner_select_parts)
     inner_sql = f"SELECT {inner_select} {table_ref}"
     if filter_sql_fragment:
         inner_sql = f"{inner_sql} {filter_sql_fragment}"
     if pfs:
-        group_cols = ", ".join(f"{q}{pf}{q}" for pf in pfs)
+        group_cols = ", ".join(quote_identifier(pf, q) for pf in pfs)
         inner_sql = f"{inner_sql} GROUP BY {group_cols}"
 
     outer_select = ", ".join(outer_select_parts)
@@ -167,9 +167,9 @@ def _build_clickhouse_sql(
 
     order_parts: list[str] = []
     for pf in pfs:
-        order_parts.append(f"{q}{pf}{q}")
+        order_parts.append(quote_identifier(pf, q))
     for cdf in query_desc.cdf_fields:
-        order_parts.append(f"{q}{cdf.field}{q}")
+        order_parts.append(quote_identifier(cdf.field, q))
     order_clause = ", ".join(order_parts)
 
     sql = (

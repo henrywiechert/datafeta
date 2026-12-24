@@ -273,7 +273,7 @@ class ClickHouseConnector(BaseConnector):
             # Only disallow truly problematic characters like backticks in the name itself
             if '`' in database:
                 raise ValueError(f"Invalid database name (contains backtick): {database}")
-            query = f'SHOW TABLES FROM `{database}`'
+            query = f'SHOW TABLES FROM {self.sql_dialect.quote_identifier(database)}'
             with self._client_lock:
                 result = self.client.query(query)
             return [Table(name=row[0]) for row in result.result_rows]
@@ -294,7 +294,7 @@ class ClickHouseConnector(BaseConnector):
             if '`' in database or '`' in table:
                 raise ValueError(f"Invalid database or table name (contains backtick): {database}.{table}")
 
-            query = f'DESCRIBE TABLE `{database}`.`{table}`'
+            query = f'DESCRIBE TABLE {self.sql_dialect.table_ref(table, database)}'
             with self._client_lock:
                 result = self.client.query(query)
             columns = []

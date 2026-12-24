@@ -98,8 +98,7 @@ class DuckDbDialect(SqlDialect):
         is_measure: bool = False,
         column_type: Optional[str] = None,
     ) -> str:
-        q = self.quote_char
-        return f"NULL AS {q}{alias}{q}"
+        return f"NULL AS {self.quote_identifier(alias)}"
 
     def count_star_sql(self) -> str:
         return "COUNT(*)"

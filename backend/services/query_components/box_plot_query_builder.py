@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import List, Optional, Sequence, Tuple
 
-from backend.dialects import get_dialect, ClickHouseDialect
+from backend.dialects import get_dialect, quote_identifier, ClickHouseDialect
 from backend.models.query import QueryDescription
 from backend.services.query_components.finite_guard_sql import (
     filter_finite_sql,
@@ -26,7 +26,7 @@ BOX_PLOT_COLOR_DISTINCT_COUNT_COLUMN = "__box_plot_color_distinct_count"
 
 
 def _quote(identifier: str, quote_char: str) -> str:
-    return f"{quote_char}{identifier}{quote_char}"
+    return quote_identifier(identifier, quote_char)
 
 
 def _summary_alias(value_alias: str, stat: str) -> str:

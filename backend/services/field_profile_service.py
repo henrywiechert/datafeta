@@ -712,8 +712,7 @@ class FieldProfileService:
         return f"{expr_sql} AS {self._quote(alias)}"
 
     def _quote(self, identifier: str) -> str:
-        q = self._dialect.quote_char
-        return f"{q}{identifier}{q}"
+        return self._dialect.quote_identifier(identifier)
 
     # --- Execution and row access --- #
 

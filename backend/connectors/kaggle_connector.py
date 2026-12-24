@@ -334,7 +334,7 @@ class KaggleConnector(BaseConnector):
             con = duckdb.connect(database=':memory:', read_only=False)
             
             # Create a temporary view from the CSV
-            safe_view_name = f'"{table}"'
+            safe_view_name = self.sql_dialect.quote_identifier(table)
             csv_reader_sql = self._csv_handler.build_reader_sql(file_path)
             create_view_sql = f"CREATE OR REPLACE TEMPORARY VIEW {safe_view_name} AS SELECT * FROM {csv_reader_sql};"
             logger.debug(f"Creating view with SQL: {create_view_sql}")
@@ -371,7 +371,7 @@ class KaggleConnector(BaseConnector):
         for csv_file in csv_files:
             table_name = self._sanitize_table_name(csv_file)
             file_path = os.path.join(self.download_dir, os.path.basename(csv_file))
-            safe_view_name = f'"{table_name}"'
+            safe_view_name = self.sql_dialect.quote_identifier(table_name)
             csv_reader_sql = self._csv_handler.build_reader_sql(file_path)
             create_view_sql = f"CREATE OR REPLACE TEMPORARY VIEW {safe_view_name} AS SELECT * FROM {csv_reader_sql};"
             logger.debug(f"Creating view {table_name} from {csv_file}")
