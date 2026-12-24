@@ -5,6 +5,7 @@ import ObservablePlot from '../ObservablePlot';
 import { GridResultModel, getPlotGridCellAtRow } from '../../../observable-plot-generator/gridModel';
 import { MIN_GRID_ROW_PX, GRID_DIVIDER_COLOR } from '../../../config/chartLayoutConfig';
 import { TEXT_PX_PER_CHAR } from './utils/layoutUtils';
+import { buildCategoryTickFormatter } from '../../../observable-plot-generator/utils/categoryTickFormatter';
 import { isContinuousNumericDomain, numericTickFormatFor } from '../../../observable-plot-generator/utils/numericTickFormat';
 import type { ViewportController } from './viewport/viewportController';
 import { AXIS_LIVE_UPDATE_INTERVAL_MS, liveAxisDomain, useLiveViewportVersion } from './viewport/useViewportPreview';
@@ -68,6 +69,8 @@ function buildYAxisOptions(
 const YAxes: React.FC<YAxesProps> = ({ grid, rows, dynamicYAxisPx, rowHeights, hasRowFacets, viewportController, yIndependent }) => {
   useLiveViewportVersion(viewportController, AXIS_LIVE_UPDATE_INTERVAL_MS);
   const tickLineWidth = Math.max(3, Math.floor((dynamicYAxisPx - 8) / TEXT_PX_PER_CHAR));
+  // Category ticks are cut to what the gutter holds (see XAxes).
+  const fitCategoryTick = buildCategoryTickFormatter('y', undefined, dynamicYAxisPx);
 
   return (
     <>
@@ -83,7 +86,9 @@ const YAxes: React.FC<YAxesProps> = ({ grid, rows, dynamicYAxisPx, rowHeights, h
         // Default continuous numeric axes to a compact SI formatter so large
         // values render as "2M" rather than long, gutter-widening numbers.
         const yIsNumeric = isContinuousNumericDomain(yDomain, yType);
-        const effectiveYTickFormat = yTickFormat ?? (yIsNumeric ? numericTickFormatFor(yDomain) : undefined);
+        const effectiveYTickFormat = yType === 'band' && yTickFormat
+          ? (value: unknown) => fitCategoryTick(yTickFormat(value))
+          : yTickFormat ?? (yIsNumeric ? numericTickFormatFor(yDomain) : undefined);
         const trackHeightPx = Math.max(1, rowHeights[r] ?? MIN_GRID_ROW_PX);
         return (
           <AxisZoomGutter

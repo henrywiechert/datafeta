@@ -8,6 +8,7 @@ import AxisLabel from './AxisLabel';
 import AxisLabelStylePopover from './AxisLabelStylePopover';
 import { XAxisLabelStyle } from '../../../contexts/VisualizationContext/types';
 import { TEXT_PX_PER_CHAR } from './utils/layoutUtils';
+import { buildCategoryTickFormatter } from '../../../observable-plot-generator/utils/categoryTickFormatter';
 import { isContinuousNumericDomain, numericTickFormatFor } from '../../../observable-plot-generator/utils/numericTickFormat';
 import type { ViewportController } from './viewport/viewportController';
 import { AXIS_LIVE_UPDATE_INTERVAL_MS, liveAxisDomain, useLiveViewportVersion } from './viewport/useViewportPreview';
@@ -119,6 +120,10 @@ const XAxes: React.FC<XAxesProps> = ({
   const hasFlexible = !colSizes || colSizes.some((c) => typeof c !== 'number');
   const containerWidthStyle = hasFlexible ? '100%' : `${totalContentWidthPx}px`;
   const tickLineWidth = Math.max(2, Math.floor((dynamicXAxisPx - 8) / TEXT_PX_PER_CHAR));
+  // Category ticks are cut to what the gutter holds. Done here, where the
+  // gutter size is known: feeding it back into chart generation regenerated
+  // and redrew every band-axis chart a second time.
+  const fitCategoryTick = buildCategoryTickFormatter('x', undefined, dynamicXAxisPx);
 
   return (
     <>
@@ -137,7 +142,9 @@ const XAxes: React.FC<XAxesProps> = ({
             // Default continuous numeric axes to a compact SI formatter so large
             // values render as "2M" rather than overlapping full numbers.
             const xIsNumeric = isContinuousNumericDomain(xDomain, xType);
-            const effectiveXTickFormat = xTickFormat ?? (xIsNumeric ? numericTickFormatFor(xDomain) : undefined);
+            const effectiveXTickFormat = xType === 'band' && xTickFormat
+              ? (value: unknown) => fitCategoryTick(xTickFormat(value))
+              : xTickFormat ?? (xIsNumeric ? numericTickFormatFor(xDomain) : undefined);
             const xTickSpacing = xIsNumeric && xTicks === undefined ? NUMERIC_X_TICK_SPACING_PX : undefined;
             // Category tick rotation is controlled independently of the field-name
             // label (xAxisLabelStyle.orientation) via categoryOrientation, so users

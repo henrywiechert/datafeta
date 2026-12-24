@@ -88,7 +88,6 @@ export function useChartPipeline(
     yAxisFields,
     queryResult,
     queryError,
-    queryVersion,
     appliedFilterConfigurations,
     fieldOverrides,
     globalChartType,
@@ -122,10 +121,6 @@ export function useChartPipeline(
     sessionAppliedFilterConfigurations,
   } = dataSource;
 
-  const [autoCategoryTickStyles, setAutoCategoryTickStyles] = useState({
-    xHeightPx: null as number | null,
-    yWidthPx: null as number | null,
-  });
   const [heatmapSizeToolbarState, setHeatmapSizeToolbarState] =
     useState<HeatmapSizeToolbarState | null>(null);
 
@@ -249,19 +244,6 @@ export function useChartPipeline(
   // automatically.
   const isTableMode = isTablePresentation(effectiveChartType);
 
-  useEffect(() => {
-    setAutoCategoryTickStyles({ xHeightPx: null, yWidthPx: null });
-  }, [queryVersion, xAxisFields, yAxisFields, globalChartType, distributionVariant]);
-
-  const handleAutoCategoryTickMeasure = useCallback((sizes: { xHeightPx: number | null; yWidthPx: number | null }) => {
-    setAutoCategoryTickStyles((prev) => {
-      if (prev.xHeightPx === sizes.xHeightPx && prev.yWidthPx === sizes.yWidthPx) {
-        return prev;
-      }
-      return sizes;
-    });
-  }, []);
-
   // Line series rebase (index to first visible = 100): chart-only view state,
   // never queried or persisted. The toggle shows only when a line cell exists.
   const [rebaseSeries, setRebaseSeries] = useState(false);
@@ -319,8 +301,8 @@ export function useChartPipeline(
       densityParams: chartTypeParams?.density,
       mapParams: chartTypeParams?.map,
       viewSpec: chartViewSpec,
-      xAxisTickHeightPx: categoryTickStyles.xHeightPx ?? autoCategoryTickStyles.xHeightPx,
-      yAxisTickWidthPx: categoryTickStyles.yWidthPx ?? autoCategoryTickStyles.yWidthPx,
+      xAxisTickHeightPx: categoryTickStyles.xHeightPx,
+      yAxisTickWidthPx: categoryTickStyles.yWidthPx,
       virtualColumns,
       mapRegionLayer,
       eventLayer,
@@ -611,7 +593,6 @@ export function useChartPipeline(
     grid,
     renderer: {
       grid: gridWithTooltipAction,
-      onAutoCategoryTickMeasure: handleAutoCategoryTickMeasure,
       queryResult,
       xAxisFields,
       yAxisFields,

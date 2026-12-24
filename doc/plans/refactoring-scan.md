@@ -1,6 +1,6 @@
 # Refactoring scan: where the code should change before the next features
 
-**Status (Dec 24, 2026):** findings recorded, nothing decided, no code changed. Scanned at commit `15a399d9`; line numbers refer to that state.
+**Status (Dec 24, 2026):** findings recorded at commit `15a399d9`; line numbers refer to that state. The defects D1 to D8 are fixed on branch `refactor`, one commit each, with a status line in each section. Open from D1: identifier quoting. The refactorings R1 to R15 are undecided.
 
 ## Purpose and method
 
@@ -142,6 +142,10 @@ Priorities:
 - **Direction:** build the tick formatter where the axis strip is drawn (the strips already receive the gutter size), or compute the gutter in the generator, then remove the state and callback chain.
 - **Performance:** one generation and draw fewer on first paint for every bar chart, more per dashboard tile.
 - **Risk:** low to medium; heatmap and tick strips wrap the same formatter.
+- **Status (Dec 24, 2026): fixed.** The axis strips cut the category ticks to their gutter themselves (`XAxes.tsx`, `YAxes.tsx`); the callback and state that fed the gutter size back into generation are removed. The labels are the same as before: a test shows that cutting the generated label to the gutter equals cutting the raw label to it, for every gutter size the layout can produce and for a gutter the user dragged. A gutter size set by the user still goes into generation, as before.
+  - **Checked in the running app** with a bar chart with long category names, horizontal and vertical: same tick labels as with the old code. Dropping the measure on the shelf took 4 chart generations and 11 plot insertions with the old code, 3 and 8 with the fix. In that test the extra pass hit the intermediate picture, not the final one, so "drawn twice" was not seen as such; one generation and three redraws less were.
+  - Not checked: opening a saved sheet, dashboards, facets, heatmaps.
+  - **Seen on the way, not part of this fix:** a single field drop still generates the chart three times. Worth a look together with R8.
 
 ## Refactorings to do before the feature they block (P1)
 

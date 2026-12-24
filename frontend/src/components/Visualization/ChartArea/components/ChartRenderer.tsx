@@ -22,7 +22,6 @@ import { UserChartType } from '../../../../types';
 interface ChartRendererProps {
   grid: GridResultModel | null;
   cellSizeOverrides: CellSizeOverrides;
-  onAutoCategoryTickMeasure?: (sizes: { xHeightPx: number | null; yWidthPx: number | null }) => void;
   queryResult: any;
   xAxisFields: any[];
   yAxisFields: any[];
@@ -73,7 +72,6 @@ interface ChartRendererProps {
 const ChartRenderer: React.FC<ChartRendererProps> = ({
   grid,
   cellSizeOverrides,
-  onAutoCategoryTickMeasure,
   xAxisFields,
   yAxisFields,
   onPlotRenderComplete,
@@ -131,7 +129,6 @@ const ChartRenderer: React.FC<ChartRendererProps> = ({
       <ChartGrid 
         grid={grid} 
         cellSizeOverrides={cellSizeOverrides}
-        onAutoCategoryTickMeasure={onAutoCategoryTickMeasure}
         onPlotRenderComplete={onPlotRenderComplete}
         onHeatmapSizeToolbarChange={onHeatmapSizeToolbarChange}
         globalChartType={globalChartType}
@@ -157,7 +154,7 @@ const ChartRenderer: React.FC<ChartRendererProps> = ({
         />
       </Box>
     );
-  }, [tableRowsContent, grid, cellSizeOverrides, onAutoCategoryTickMeasure, onPlotRenderComplete, gantt, viewport, brush, tableRefactorPagerData, onHeatmapSizeToolbarChange, labelStyles, globalChartType]);
+  }, [tableRowsContent, grid, cellSizeOverrides, onPlotRenderComplete, gantt, viewport, brush, tableRefactorPagerData, onHeatmapSizeToolbarChange, labelStyles, globalChartType]);
 
   return (
     <Box 
