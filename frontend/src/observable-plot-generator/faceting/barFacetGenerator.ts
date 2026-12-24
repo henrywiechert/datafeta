@@ -404,6 +404,7 @@ function addBarLabels(
     samplingThreshold: labelCfg.samplingThreshold,
     sampleEvery: labelCfg.sampleEvery,
     fontSize: labelCfg.fontSize,
+    percentColumns: labelCfg.percentColumns,
     chartType: 'bar',
     orientation,
     colorColumn: seriesColumn,

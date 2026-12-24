@@ -43,6 +43,8 @@ export interface LabelConfig {
   samplingThreshold: number;
   sampleEvery: number;
   fontSize: number;
+  /** Result columns whose values are shown as percentages */
+  percentColumns?: string[];
 }
 
 /**

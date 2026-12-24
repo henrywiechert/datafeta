@@ -22,9 +22,9 @@ export type ColumnCasts = Record<string, ColumnCastConfig>;
 
 export interface WindowCalc {
   function: WindowCalcType;
-  /** Output alias of the ordering dimension (e.g. "ts_day_timeline") */
-  order_by_field: string;
-  /** Output aliases of the partitioning dimensions (all other dims) */
+  /** Output alias of the ordering dimension (e.g. "ts_day_timeline"); rank and percent of total have none */
+  order_by_field?: string;
+  /** Output aliases of the dimensions whose values are calculated separately */
   partition_by: string[];
 }
 

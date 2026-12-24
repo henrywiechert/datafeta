@@ -12,6 +12,7 @@ import {
 } from '../../../observable-plot-generator/utils/sizeUtils';
 import DiscreteEncodingLegendPanel from './DiscreteEncodingLegendPanel';
 import type { LegendFilterAction } from './LegendPanel';
+import { formatPercent } from '../../../utils/valueFormat';
 import styles from './LegendPanel.module.css';
 
 interface SizeLegendPanelProps {
@@ -118,6 +119,9 @@ const SizeLegendPanel: React.FC<SizeLegendPanelProps> = ({
     );
   }
 
+  const formatSize = (value: number) =>
+    (sizeField.valueFormat === 'percent' ? formatPercent(value) : numberFormat.format(value));
+
   return (
     <Box className={styles.container}>
       <Box className={styles.header}>
@@ -133,9 +137,9 @@ const SizeLegendPanel: React.FC<SizeLegendPanelProps> = ({
             ))}
           </Box>
           <Box className={styles.gradientLabels}>
-            <Typography className={styles.gradientLabel}>{numberFormat.format(info.min)}</Typography>
+            <Typography className={styles.gradientLabel}>{formatSize(info.min)}</Typography>
             {info.sizes.length > 1 && (
-              <Typography className={styles.gradientLabel}>{numberFormat.format(info.max)}</Typography>
+              <Typography className={styles.gradientLabel}>{formatSize(info.max)}</Typography>
             )}
           </Box>
         </Box>

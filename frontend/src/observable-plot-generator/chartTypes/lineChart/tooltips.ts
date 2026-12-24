@@ -20,10 +20,11 @@ function buildPinnedLineComparisonResolver(params: {
     fallbackColor: string;
   };
   independentField?: Field;
+  dependentField?: Field;
 }): (datum: any) => PinnedTooltipComparison | undefined {
   const {
     dotData, independentColumn, dependentColumn, independentLabel, dependentLabel,
-    seriesParts, colorContext, independentField,
+    seriesParts, colorContext, independentField, dependentField,
   } = params;
   const seriesColumns = seriesParts.map((part) => part.column);
 
@@ -54,7 +55,7 @@ function buildPinnedLineComparisonResolver(params: {
           seriesLabel,
           colorHex: resolveColorForRow(row, colorContext.scale, colorContext.field, colorContext.fallbackColor),
           value: rowValue,
-          formattedValue: formatTooltipValue(rowValue),
+          formattedValue: formatTooltipValue(rowValue, dependentField),
           percentDifference,
           isSelected: row === datum,
         };
@@ -142,6 +143,7 @@ export function attachLineTooltipMetadata(params: {
           seriesParts,
           colorContext,
           independentField: alongX ? xField : yField,
+          dependentField: alongX ? yField : xField,
         })
       : undefined,
     getFields: createTooltipFieldsGetter(

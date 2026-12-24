@@ -12,9 +12,11 @@ class WindowCalc(BaseModel):
     ``order_by_field`` and ``partition_by`` reference the OUTPUT aliases of the
     query's dimensions (e.g. ``ts_day_timeline``), not raw column names, because
     the calculation runs in an outer SELECT wrapped around the aggregated query.
+    ``order_by_field`` is required by every function except 'rank', which orders
+    by the measure itself, and 'percent_of_total', which has no order.
     """
-    function: Literal['difference', 'percent_difference', 'running_sum', 'first_only']
-    order_by_field: str
+    function: Literal['difference', 'percent_difference', 'running_sum', 'first_only', 'rank', 'percent_of_total']
+    order_by_field: Optional[str] = None
     partition_by: List[str] = []
 
 

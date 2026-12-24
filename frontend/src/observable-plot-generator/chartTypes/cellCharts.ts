@@ -70,6 +70,7 @@ function createBar(
   return buildBarOptions({
     data,
     measureName,
+    measureFormat: measure.valueFormat,
     orientation,
     categoryColumn,
     categoryField: categoryDimension ?? undefined,
@@ -171,6 +172,7 @@ function handleScatter(data: any[], xf: Field, yf: Field, ctx: ChartContext): Pl
     y: getFieldDisplayName(yf),
     ...(xDomain || yDomain ? { domain: { x: fromZero(xf, xDomain), y: fromZero(yf, yDomain) } } : {}),
     viewport: ctx.chartViewport,
+    valueFormats: { x: xf.valueFormat, y: yf.valueFormat },
   };
   const hasDiscreteColor = (ctx.color.field ?? undefined)?.flavour === 'discrete';
 

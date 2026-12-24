@@ -4,6 +4,8 @@ import { useVisualizationContext } from './useVisualizationContext';
 import { Channels } from '../../types/channels';
 import { isEffectiveEventLayerChart, isEffectiveLineChart, isEffectiveMapChart } from '../../utils/effectiveChartType';
 import { getResultColumnName } from '../../utils/fieldUtils';
+import { listEncodingFields } from '../../utils/encodingFields';
+import { createValueFormatMarker } from '../../utils/valueFormat';
 
 const NO_CATEGORY_COLORS: Record<string, string> = {};
 
@@ -32,9 +34,20 @@ export function useChannels(): Channels {
     ? getResultColumnName(state.colorField)
     : null;
 
+  const { colorField, sizeField } = useMemo(() => {
+    const mark = createValueFormatMarker([
+      ...state.xAxisFields, ...state.yAxisFields, ...state.tooltipFields, ...state.labelFields, ...listEncodingFields(state),
+    ]);
+    return { colorField: mark(state.colorField), sizeField: mark(state.sizeField) };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- every field listEncodingFields reads that can order a calculation
+  }, [
+    state.xAxisFields, state.yAxisFields, state.tooltipFields, state.labelFields,
+    state.colorField, state.sizeField, state.shapeField, state.lineStyleField, state.facetBackgroundField,
+  ]);
+
   return useMemo<Channels>(() => ({
     color: {
-      field: state.colorField,
+      field: colorField,
       scheme: state.colorScheme,
       bias: state.colorBias,
       reversed: state.colorReversed ?? false,
@@ -44,7 +57,7 @@ export function useChannels(): Channels {
         : undefined,
     },
     size: {
-      field: state.sizeField,
+      field: sizeField,
       range: state.sizeRange,
       manual: state.manualSize,
       bandThicknessScale: state.bandThicknessScale,
@@ -88,9 +101,9 @@ export function useChannels(): Channels {
       opacity: state.facetBackgroundOpacity,
     },
   }), [
-    state.colorField, state.colorScheme, state.colorBias, state.colorReversed, state.manualColor,
+    colorField, state.colorScheme, state.colorBias, state.colorReversed, state.manualColor,
     colorFieldKey, state.categoryColors,
-    state.sizeField, state.sizeRange, state.manualSize, state.bandThicknessScale,
+    sizeField, state.sizeRange, state.manualSize, state.bandThicknessScale,
     state.shapeField, state.manualShape,
     lineChart, state.lineStyleField, state.manualLineStyle,
     mapChart, state.regionField,

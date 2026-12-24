@@ -227,7 +227,7 @@ export function currentRange(controller: ViewportController, axis: CellViewportA
  * range in SVG units and the SVG's on-screen size.
  */
 export interface AxisFrame {
-  /** Plot scale range [start, end] in SVG units (y runs bottom → top). */
+  /** Where the axis's minimum and maximum are, in SVG units (y runs bottom → top, unless reversed). */
   r0: number;
   r1: number;
   /** Client position → SVG units along this axis. */
@@ -258,9 +258,12 @@ export function axisFrame(
   const attr = Number(svg.getAttribute(axis === 'x' ? 'width' : 'height'));
   const size = (axis === 'x' ? svg.clientWidth : svg.clientHeight) || attr;
   const scale = size > 0 && attr > 0 ? attr / size : 1;
+  // Plot reverses the domain of a reversed scale, not its range.
+  const domain = (plotElement as any).scale?.(axis)?.domain;
+  const reversed = Array.isArray(domain) && Number(domain[0]) > Number(domain[domain.length - 1]);
   return {
-    r0: range[0],
-    r1: range[1],
+    r0: range[reversed ? 1 : 0],
+    r1: range[reversed ? 0 : 1],
     scale,
     toSvg: (clientX, clientY) => (axis === 'x' ? clientX - rect.left : clientY - rect.top) * scale,
   };
@@ -297,7 +300,7 @@ interface UseAxisGutterZoomArgs {
 /**
  * Zoom one axis alone: the zoom wheel gesture (see isViewportZoomWheel) over
  * its external gutter. The gutter's full length shows the live viewport (x
- * left→right, y bottom→top), so the pointer's fraction along it locates the
+ * left→right, y bottom→top, a reversed axis the other way), so the pointer's fraction along it locates the
  * anchor. Shares the cells' document-level wheel claim, so no blocking
  * listener sits on the gutter.
  */
@@ -328,7 +331,8 @@ export function useAxisGutterZoom({ gutterRef, options, axis, controller, indepe
       const rect = gutter.getBoundingClientRect();
       const length = axis === 'x' ? rect.width : rect.height;
       if (dy === 0 || !(length > 0)) return;
-      const fraction = axis === 'x' ? (e.clientX - rect.left) / length : 1 - (e.clientY - rect.top) / length;
+      const fromStart = axis === 'x' ? (e.clientX - rect.left) / length : 1 - (e.clientY - rect.top) / length;
+      const fraction = (opts as any)?.[axis]?.reverse ? 1 - fromStart : fromStart;
       const range = currentRange(ctrl, info);
       const anchor = range.min + Math.min(1, Math.max(0, fraction)) * (range.max - range.min);
       const next = zoomAt(range, anchor, Math.exp(dy * WHEEL_ZOOM_SPEED), info.bounds, minSpanFor(info.bounds, info.temporal));

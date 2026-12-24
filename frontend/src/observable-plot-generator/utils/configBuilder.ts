@@ -134,6 +134,9 @@ export function buildLabelConfig(context: ChartGenerationContext): LabelConfig |
     samplingThreshold: labelSamplingThreshold,
     sampleEvery: labelSampleEvery,
     fontSize: labelFontSize,
+    percentColumns: [...context.xFields, ...context.yFields]
+      .filter((f) => f.valueFormat === 'percent')
+      .map(getResultColumnName),
   };
 }
 

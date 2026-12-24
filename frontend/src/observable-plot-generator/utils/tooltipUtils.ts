@@ -1,4 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
+import { formatPercent } from '../../utils/valueFormat';
 import type * as Plot from '@observablehq/plot';
 import { getAggregationSpec } from '../../aggregations';
 import { TooltipField, Field } from '../../types';
@@ -98,7 +99,7 @@ function isDateTimeDisplayField(field?: Field): boolean {
  * rendered as human-readable UTC strings, consistent with axis ticks and the
  * table view. Everything else keeps its numeric/string formatting.
  */
-export function formatTooltipValue(val: any, sourceField?: Field): string {
+export function formatTooltipValue(val: any, sourceField?: Field, valueFormat = sourceField?.valueFormat): string {
   if (val == null) return 'null';
   // 'auto' shows only the precision the value actually carries: whole seconds
   // stay as-is, while a DateTime64(6) column keeps its microseconds.
@@ -111,6 +112,7 @@ export function formatTooltipValue(val: any, sourceField?: Field): string {
   }
   if (typeof val === 'number') {
     if (!Number.isFinite(val)) return String(val);
+    if (valueFormat === 'percent') return formatPercent(val);
     return Number.isInteger(val) ? val.toString() : val.toFixed(2);
   }
   return String(val);
@@ -135,7 +137,8 @@ export function resolveFieldByColumn(context: ChartGenerationContext, columnName
 /**
  * Create tooltip field configuration for chart types
  * 
- * @param mainFields - Primary fields to show (e.g., X, Y, dimension).
+ * @param mainFields - Primary fields to show (e.g., X, Y, dimension). `valueFormat` formats the value where
+ *   no `sourceField` is given.
  *   Each entry may optionally carry the originating `sourceField` so that
  *   downstream consumers (e.g. filter-from-tooltip) have full metadata.
  * @param colorField - Optional color encoding field
@@ -146,7 +149,7 @@ export function resolveFieldByColumn(context: ChartGenerationContext, columnName
  * @param encodingFields - Further encoding fields (e.g. shape, line style), shown after size
  */
 export function createTooltipFieldsGetter(
-  mainFields: { label: string; column: string; sourceField?: Field }[],
+  mainFields: { label: string; column: string; sourceField?: Field; valueFormat?: Field['valueFormat'] }[],
   colorField?: Field,
   sizeField?: Field,
   tooltipFields?: Field[],
@@ -177,13 +180,13 @@ export function createTooltipFieldsGetter(
     }
     
     // Add main fields (e.g., X, Y, dimension, etc.)
-    mainFields.forEach(({ label, column, sourceField }) => {
+    mainFields.forEach(({ label, column, sourceField, valueFormat }) => {
       if (!exclude.has(column)) {
         const value = d[column];
         fields.push({ 
           label: enrichLabelWithAggregation(label, sourceField), 
           value: value,
-          formattedValue: formatTooltipValue(value, sourceField),
+          formattedValue: formatTooltipValue(value, sourceField, valueFormat),
           sourceField,
           rawValue: value,
         });

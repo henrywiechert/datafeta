@@ -235,6 +235,7 @@ export function buildLineOptions(params: LineBuildParams): Plot.PlotOptions {
       samplingThreshold: labelCfg.samplingThreshold,
       sampleEvery: labelCfg.sampleEvery,
       fontSize: labelCfg.fontSize,
+      percentColumns: labelCfg.percentColumns,
       chartType: O.chartType
     };
     const prepared = prepareLabelData(labelConfig);

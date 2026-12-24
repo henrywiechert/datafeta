@@ -35,6 +35,17 @@ describe('axisViewportWindow', () => {
   });
 });
 
+it('a reversed axis is measured from its other end', () => {
+  const controller = createViewportController(10);
+  controller.set({ v: { min: 1, max: 4 } });
+  const options = makeOptions();
+  options.y.reverse = true;
+  const { start, end } = axisViewportWindow(options, 'y', controller)!;
+  expect(start).toBeCloseTo(0.6);
+  expect(end).toBeCloseTo(0.9);
+  controller.dispose();
+});
+
 describe('AxisViewportBar', () => {
   it('renders only while zoomed and resets its axis on double-click', () => {
     const controller = createViewportController(10);

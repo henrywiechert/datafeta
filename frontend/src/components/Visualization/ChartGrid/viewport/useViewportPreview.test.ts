@@ -1,5 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { axisPreviewTransform, liveAxisDomain, registerPreviewCell, schedulePreviewRefresh } from './useViewportPreview';
+import { axisPreviewTransform, liveAxisDomain, registerPreviewCell, schedulePreviewRefresh, liveAxisProjection } from './useViewportPreview';
 import { axisFrame } from './useViewportGestures';
 import { PREVIEW_LAYER_ATTR, previewLayerOf } from './previewLayer';
 import { createViewportController } from './viewportController';
@@ -132,6 +132,19 @@ describe('axisFrame', () => {
     const frame = axisFrame(svg, 'x')!;
     expect(frame.scale).toBe(1);
     expect(frame.toSvg(150, 0)).toBe(50);
+  });
+
+  test('a reversed axis has its minimum at the top', () => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg') as SVGSVGElement;
+    svg.setAttribute('height', '100');
+    document.createElement('div').appendChild(svg);
+    // Plot reports the reversed domain and the usual bottom-to-top range.
+    (svg as any).scale = () => ({ domain: [3, 1], range: [100, 0] });
+
+    expect(axisFrame(svg, 'y')).toMatchObject({ r0: 0, r1: 100 });
+    const projection = liveAxisProjection({}, 'y', undefined, svg)!;
+    expect(projection.project(1)).toBe(0);
+    expect(projection.project(3)).toBe(100);
   });
 
   test('a geo axis without a scale spans the whole frame', () => {

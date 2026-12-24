@@ -199,6 +199,39 @@ def test_percent_difference_clickhouse_uses_lag_in_frame():
     assert "lag(`" not in sql
 
 
+def _rank_measure(partition_by=None, aggregation: str = "sum") -> Measure:
+    return Measure(
+        field="weight",
+        aggregation=aggregation,
+        alias=f"RANK({aggregation.upper()}(weight))",
+        window_calc=WindowCalc(function="rank", partition_by=partition_by or []),
+    )
+
+
+@pytest.mark.parametrize("dialect, q", [(DuckDbDialect(), '"'), (ClickHouseDialect(), "`")])
+def test_rank_orders_by_the_measure_itself(dialect, q):
+    desc = _desc(
+        dimensions=[Dimension(field="day", flavour="continuous"),
+                    Dimension(field="category", flavour="discrete")],
+        measures=[_rank_measure(partition_by=["day"])],
+    )
+    sql = apply_window_calcs("SELECT 1", desc, dialect=dialect)
+    alias = f"{q}RANK(SUM(weight)){q}"
+    assert (
+        f"CASE WHEN {alias} IS NOT NULL THEN rank() OVER "
+        f"(PARTITION BY {q}day{q} ORDER BY {alias} DESC NULLS LAST) END AS {alias}"
+    ) in sql
+
+
+def test_skipped_without_order_by_field_unless_rank():
+    desc = _desc(
+        dimensions=[Dimension(field="day", flavour="continuous")],
+        measures=[_diff_measure()],
+    )
+    desc.measures[0].window_calc.order_by_field = None
+    assert apply_window_calcs("SELECT 1", desc, dialect=DuckDbDialect()) == "SELECT 1"
+
+
 def test_skipped_when_order_by_field_not_a_dimension():
     desc = _desc(
         dimensions=[Dimension(field="category", flavour="discrete")],
@@ -377,6 +410,88 @@ def test_percent_difference_execution(qs: QueryService, con):
     assert rows[2][2] == pytest.approx(15 / 35)           # (50-35)/35
     assert rows[3] == ("B", 1, None)
     assert rows[4][2] == pytest.approx(2.0)               # (15-5)/5
+
+
+def test_rank_execution_over_all_rows_with_ties_and_missing_values(qs: QueryService, con):
+    con.execute("INSERT INTO t VALUES ('B', 1, 20), ('C', 1, 20), ('D', 1, NULL), ('E', 1, 1)")
+    desc = _desc(
+        dimensions=[Dimension(field="category", flavour="discrete")],
+        measures=[_rank_measure(aggregation="max")],
+        orderBy=[OrderBy(field="category")],
+    )
+    # MAX(weight): A 50, B 20, C 20, D NULL, E 1 (an empty SUM would be 0, not NULL)
+    assert con.execute(_translate(qs, desc)).fetchall() == [
+        ("A", 1), ("B", 2), ("C", 2), ("D", None), ("E", 4),
+    ]
+
+
+def _share_measure(partition_by=None) -> Measure:
+    return Measure(
+        field="weight",
+        aggregation="sum",
+        alias="PCT_TOTAL(SUM(weight))",
+        window_calc=WindowCalc(function="percent_of_total", partition_by=partition_by or []),
+    )
+
+
+@pytest.mark.parametrize("dialect, q", [(DuckDbDialect(), '"'), (ClickHouseDialect(), "`")])
+@pytest.mark.parametrize("partition_by", [[], ["day"]])
+def test_percent_of_total_sql_shape(dialect, q, partition_by):
+    desc = _desc(
+        dimensions=[Dimension(field="day", flavour="continuous")],
+        measures=[_share_measure(partition_by)],
+    )
+    alias = f"{q}PCT_TOTAL(SUM(weight)){q}"
+    over = f"PARTITION BY {q}day{q}" if partition_by else ""
+    assert (
+        f"{alias} / nullif(sum(abs({alias})) OVER ({over}), 0) AS {alias}"
+    ) in apply_window_calcs("SELECT 1", desc, dialect=dialect)
+
+
+def test_percent_of_total_execution(qs: QueryService, con):
+    dims = [Dimension(field="day", flavour="continuous"), Dimension(field="category", flavour="discrete")]
+    order = [OrderBy(field="day"), OrderBy(field="category")]
+    # SUM(weight): day 1 A 30, B 5; day 2 A 35, B 15; day 3 A 50
+    per_day = _desc(dimensions=dims, measures=[_share_measure(["day"])], orderBy=order)
+    shares = [row[2] for row in con.execute(_translate(qs, per_day)).fetchall()]
+    assert shares == pytest.approx([30 / 35, 5 / 35, 0.7, 0.3, 1.0])
+
+    overall = _desc(dimensions=dims, measures=[_share_measure()], orderBy=order)
+    shares = [row[2] for row in con.execute(_translate(qs, overall)).fetchall()]
+    assert shares == pytest.approx([30 / 135, 5 / 135, 35 / 135, 15 / 135, 50 / 135])
+
+
+def test_percent_of_total_counts_negative_values_by_size(qs: QueryService):
+    con = duckdb.connect()
+    con.execute("CREATE TABLE t (category VARCHAR, weight INTEGER)")
+    con.execute("INSERT INTO t VALUES ('a', 60), ('b', 20), ('c', -20)")
+    desc = _desc(
+        dimensions=[Dimension(field="category", flavour="discrete")],
+        measures=[_share_measure()],
+        orderBy=[OrderBy(field="category")],
+    )
+    sql = _translate(qs, desc)
+    assert [float(row[1]) for row in con.execute(sql).fetchall()] == pytest.approx([0.6, 0.2, -0.2])
+    con.execute("UPDATE t SET weight = 0")
+    assert [row[1] for row in con.execute(sql).fetchall()] == [None, None, None]
+    con.close()
+
+
+def test_rank_execution_per_partition(qs: QueryService, con):
+    con.execute("INSERT INTO t VALUES ('B', 2, 100)")
+    desc = _desc(
+        dimensions=[
+            Dimension(field="day", flavour="continuous"),
+            Dimension(field="category", flavour="discrete"),
+        ],
+        measures=[_rank_measure(partition_by=["day"])],
+        orderBy=[OrderBy(field="day"), OrderBy(field="category")],
+    )
+    assert con.execute(_translate(qs, desc)).fetchall() == [
+        (1, "A", 1), (1, "B", 2),   # 30 vs 5
+        (2, "A", 2), (2, "B", 1),   # 35 vs 115
+        (3, "A", 1),
+    ]
 
 
 def test_first_only_execution_keeps_earliest_value_of_first_day(qs: QueryService):

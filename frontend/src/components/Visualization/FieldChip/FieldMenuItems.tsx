@@ -299,7 +299,7 @@ const FieldMenuItems: React.FC<FieldMenuItemsProps> = ({
         </>
       )}
 
-      {/* Table Calculation (window calc) - measures only, needs an ordering dimension on the shelf.
+      {/* Table Calculation (window calc) - measures only; all but Rank and % of Total need an ordering dimension on the shelf.
           A filter can't use one, so its chip only offers it to remove a calculation it came with. */}
       {menuConfig.allowAggregationChange && allAreMeasures && (source !== 'FILTER_ZONE' || field.windowCalc) && (
         <>
@@ -310,7 +310,7 @@ const FieldMenuItems: React.FC<FieldMenuItemsProps> = ({
                 className={menuStyles.menuItem}
                 style={{ color: T.textFaint, fontStyle: 'italic', cursor: 'default', whiteSpace: 'normal', maxWidth: 240 }}
               >
-                Add a date field (e.g. as Day) to an axis or Tooltip to enable table calculations
+                Add a date field (e.g. as Day) to an axis or Tooltip to enable the greyed-out calculations
               </div>
             )}
             <div
@@ -319,15 +319,18 @@ const FieldMenuItems: React.FC<FieldMenuItemsProps> = ({
             >
               None {!isBulkEdit && !field.windowCalc && '✔'}
             </div>
-            {WINDOW_CALC_OPTIONS.map(({ value, label }) => (
-              <div
-                key={value}
-                className={`${menuStyles.menuItem} ${!windowCalcEligible ? menuStyles.disabled : ''}`}
-                onClick={windowCalcEligible ? () => onUpdate({ windowCalc: value }) : undefined}
-              >
-                {label} {!isBulkEdit && field.windowCalc === value && '✔'}
-              </div>
-            ))}
+            {WINDOW_CALC_OPTIONS.map(({ value, label, needsOrdering }) => {
+              const enabled = windowCalcEligible || !needsOrdering;
+              return (
+                <div
+                  key={value}
+                  className={`${menuStyles.menuItem} ${!enabled ? menuStyles.disabled : ''}`}
+                  onClick={enabled ? () => onUpdate({ windowCalc: value }) : undefined}
+                >
+                  {label} {!isBulkEdit && field.windowCalc === value && '✔'}
+                </div>
+              );
+            })}
           </SubMenu>
         </>
       )}

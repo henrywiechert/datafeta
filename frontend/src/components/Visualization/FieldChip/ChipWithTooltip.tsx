@@ -46,8 +46,8 @@ const ChipWithTooltip: React.FC<ChipWithTooltipProps> = ({
   // Create a stable key for field properties to minimize re-renders
   // Note: displayAlias is NOT included here because it's looked up from context at render time
   const fieldPropertiesKey = useMemo(() =>
-    `${field.columnName}|${field.aggregation || ''}|${field.flavour}|${field.dataType}|${field.dateTimePart || ''}|${field.dateTimeMode || ''}|${field.barSortOrder || ''}`,
-    [field.columnName, field.aggregation, field.flavour, field.dataType, field.dateTimePart, field.dateTimeMode, field.barSortOrder]
+    `${field.columnName}|${field.aggregation || ''}|${field.windowCalc || ''}|${field.flavour}|${field.dataType}|${field.dateTimePart || ''}|${field.dateTimeMode || ''}|${field.barSortOrder || ''}`,
+    [field.columnName, field.aggregation, field.windowCalc, field.flavour, field.dataType, field.dateTimePart, field.dateTimeMode, field.barSortOrder]
   );
 
   // Use custom hook for truncation detection and tooltip management
@@ -270,6 +270,7 @@ export default React.memo(ChipWithTooltip, (prevProps, nextProps) => {
     prevProps.field.id === nextProps.field.id &&
     prevProps.field.columnName === nextProps.field.columnName &&
     prevProps.field.aggregation === nextProps.field.aggregation &&
+    prevProps.field.windowCalc === nextProps.field.windowCalc &&
     prevProps.field.flavour === nextProps.field.flavour &&
     prevProps.field.dataType === nextProps.field.dataType &&
     prevProps.field.dateTimePart === nextProps.field.dateTimePart &&

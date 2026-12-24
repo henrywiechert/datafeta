@@ -2,6 +2,7 @@
 import * as Plot from '@observablehq/plot';
 import { Field } from '../../types';
 import { T } from '../../theme/tokens';
+import { formatPercent } from '../../utils/valueFormat';
 
 // ============================================================================
 // Generic Label Utilities (chart-agnostic)
@@ -71,8 +72,9 @@ export function prepareLabelData(cfg: LabelSamplingConfig): { shouldRender: bool
 /**
  * Format a value for display in labels.
  */
-export function formatValue(v: any): string {
+export function formatValue(v: any, percent = false): string {
   if (typeof v === 'number') {
+    if (percent) return formatPercent(v);
     if (!Number.isInteger(v)) return v.toFixed(2);
     return v.toString();
   }
@@ -84,7 +86,7 @@ export function formatValue(v: any): string {
  * Build label string from explicit label fields.
  * Used when user has dropped fields onto the label zone.
  */
-export function buildLabelStringFromFields(d: any, labelFields: Field[], fallbackColumn?: string): string {
+export function buildLabelStringFromFields(d: any, labelFields: Field[], fallbackColumn?: string, percentColumns: string[] = []): string {
   if (labelFields.length === 0) {
     // No explicit fields - return empty, let chart provide default
     return '';
@@ -93,7 +95,7 @@ export function buildLabelStringFromFields(d: any, labelFields: Field[], fallbac
   const parts: string[] = [];
   for (const f of labelFields) {
     if (f.columnName === '__current_measure__' && fallbackColumn) {
-      parts.push(formatValue(d[fallbackColumn]));
+      parts.push(formatValue(d[fallbackColumn], percentColumns.includes(fallbackColumn)));
       continue;
     }
     
@@ -116,7 +118,7 @@ export function buildLabelStringFromFields(d: any, labelFields: Field[], fallbac
       }
     }
     if (found === undefined) continue;
-    parts.push(formatValue(found));
+    parts.push(formatValue(found, f.valueFormat === 'percent'));
   }
   
   if (parts.length === 0) return '';
@@ -235,6 +237,8 @@ export interface LabelRenderConfig {
   /** Stacked bars: segment order matching the bars' stack order */
   stackOrder?: (d: any) => number | string;
   durationColumn?: string;
+  /** Columns whose values are shown as percentages */
+  percentColumns?: string[];
 }
 
 /**
@@ -244,30 +248,32 @@ export function buildLabelString(d: any, cfg: LabelRenderConfig): string {
   // Rows kept only so they take their place in the stack, but without a label of their own.
   if (d?.[HIDDEN_LABEL_KEY]) return '';
 
+  const format = (column: string) => formatValue(d[column], cfg.percentColumns?.includes(column));
+
   // First try explicit label fields
-  const fromFields = buildLabelStringFromFields(d, cfg.labelFields, cfg.yColumn);
+  const fromFields = buildLabelStringFromFields(d, cfg.labelFields, cfg.yColumn, cfg.percentColumns);
   if (fromFields.length > 0) {
     return fromFields;
   }
   
   // Chart-specific defaults (legacy - charts should handle this themselves)
   if (cfg.chartType === 'scatter') {
-    return `${formatValue(d[cfg.xColumn])}\n${formatValue(d[cfg.yColumn])}`;
+    return `${format(cfg.xColumn)}\n${format(cfg.yColumn)}`;
   }
   if (cfg.chartType === 'bar') {
     if (cfg.orientation === 'horizontal') {
-      return `${formatValue(d[cfg.xColumn])}`;
+      return `${format(cfg.xColumn)}`;
     }
-    return `${formatValue(d[cfg.yColumn])}`;
+    return `${format(cfg.yColumn)}`;
   }
   if (cfg.chartType === 'gantt') {
     if (cfg.durationColumn && d[cfg.durationColumn] !== undefined) {
-      return `${formatValue(d[cfg.durationColumn])}`;
+      return `${format(cfg.durationColumn)}`;
     }
     return '';
   }
   // line & verticalLine default: y value
-  return `${formatValue(d[cfg.yColumn])}`;
+  return `${format(cfg.yColumn)}`;
 }
 
 /**

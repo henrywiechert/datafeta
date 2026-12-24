@@ -22,6 +22,12 @@ import type { ViewportController } from './viewportController';
 import { axisFrame, plotSvgSize } from './useViewportGestures';
 import { previewLayerOf } from './previewLayer';
 
+/** Extent a rendered scale was drawn with, also when it is reversed. */
+function drawnExtent(plotElement: Element | undefined, axis: 'x' | 'y'): [number, number] | null {
+  const domain = (plotElement as any)?.scale?.(axis)?.domain;
+  return domainExtent(domain) ?? (Array.isArray(domain) ? domainExtent([...domain].reverse()) : null);
+}
+
 /** Live domain for an axis of a plot's options, as Plot expects it (Dates on time axes). */
 export function liveAxisDomain(
   options: Plot.PlotOptions | undefined,
@@ -50,7 +56,7 @@ export function liveAxisProjection(
   const frame = axisFrame(plotElement, axis);
   if (!frame) return null;
   const info = getViewportAxes(options)?.[axis];
-  const rendered = domainExtent((plotElement as any)?.scale?.(axis)?.domain);
+  const rendered = drawnExtent(plotElement, axis);
   const range = (info && controller?.get(info.column))
     ?? info?.natural
     ?? (rendered ? { min: rendered[0], max: rendered[1] } : null);
@@ -240,7 +246,7 @@ export function useViewportPreview({
         : ctrl.get(info.column) ?? (info.geo && size ? info.geo.home(size.width, size.height) : info.natural);
       // The domain the CURRENT svg was drawn with (it may predate `opts`); a
       // projected map has no scale domain and reports the range its frame shows.
-      const drawn = domainExtent((plotElement as any).scale?.(axis)?.domain);
+      const drawn = drawnExtent(plotElement, axis);
       const extent = drawn
         ? { min: drawn[0], max: drawn[1] }
         : (info.geo && size ? info.geo.drawn(size.width, size.height) : undefined);

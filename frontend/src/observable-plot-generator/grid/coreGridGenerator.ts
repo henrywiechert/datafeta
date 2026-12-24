@@ -196,8 +196,10 @@ export function generateCartesianPlots(config: CartesianPlotsConfig): CartesianP
       // Series rebase (index to first visible = 100): swap in rebased rows
       // and an "(index)" measure label for line cells. Mixed-mark Measure
       // Values cells are left alone (bars would be indexed too), and so are
-      // stacked series: a sum of indexes says nothing.
-      const rebased = rebaseSeries && !needsMultiMark && !cellStacksSeries
+      // stacked series: a sum of indexes says nothing. Nor does an index of
+      // percent changes, which can start at zero or below.
+      const showsPercent = xField.valueFormat === 'percent' || yField.valueFormat === 'percent';
+      const rebased = rebaseSeries && !needsMultiMark && !cellStacksSeries && !showsPercent
         ? rebaseLineCell({
             data,
             xField,

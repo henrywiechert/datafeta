@@ -24,7 +24,9 @@ import { generateTableGrid, TableGridInput } from './chartTypes/tableGrid';
 import { isTablePresentation } from './chartTypes/chartTypePresentation';
 import { resolveContextColorChannel } from './utils/colorSchemeUtils';
 import { T } from '../theme/tokens';
-import { listMarkEncodingFields } from '../utils/encodingFields';
+import { listEncodingFields, listMarkEncodingFields } from '../utils/encodingFields';
+import { createValueFormatMarker } from '../utils/valueFormat';
+import { styleCalcAxes } from './utils/calcAxes';
 import { buildLineStyleEncoding } from './utils/lineStyleUtils';
 import { cellNoteMark } from './utils/cellNote';
 import { stacksLineSeries } from '../utils/lineColorEncoding';
@@ -49,6 +51,24 @@ const GRID_PLOT_GENERATORS: Partial<Record<string, (ctx: ChartGenerationContext)
   heatmap: generateHeatmapGrid,
   map: generateMapGrid,
 };
+
+/** The context with percent fields marked (see utils/valueFormat.ts). */
+function withValueFormats(context: ChartGenerationContext): ChartGenerationContext {
+  const color = resolveContextColorChannel(context);
+  const mark = createValueFormatMarker([
+    ...context.xFields, ...context.yFields, ...(context.tooltipFields ?? []), ...(context.labelFields ?? []),
+    ...listEncodingFields({ ...context, colorField: color.field }),
+  ]);
+  return {
+    ...context,
+    xFields: context.xFields.map(mark),
+    yFields: context.yFields.map(mark),
+    color: { ...color, field: mark(color.field) },
+    sizeField: mark(context.sizeField),
+    tooltipFields: context.tooltipFields?.map(mark),
+    labelFields: context.labelFields?.map(mark),
+  };
+}
 
 function tableGridInputFromContext(context: ChartGenerationContext): TableGridInput {
   const rawRows = Array.isArray(context.queryResult?.rows) ? context.queryResult.rows : [];
@@ -529,6 +549,8 @@ function generatePlotAsResult(context: ChartGenerationContext, overrides?: Chart
       result = generatePlotCore(effectiveContext, overrides);
     }
 
+    styleCalcAxes(result.plots, effectiveContext);
+
     // Pan/zoom: charts declare their pannable axes; the viewport becomes the
     // domain of those axes once the whole grid (incl. line harmonization) exists.
     applyChartViewport(result.plots, effectiveContext.chartViewport);
@@ -583,9 +605,9 @@ function generatePlotAsResult(context: ChartGenerationContext, overrides?: Chart
  */
 export function generatePlot(context: ChartGenerationContext, overrides?: ChartTypeOverrides): GridResultModel {
   if (isTablePresentation(context.globalChartType)) {
-    return generateTableGrid(tableGridInputFromContext(context));
+    return generateTableGrid(tableGridInputFromContext(withValueFormats(context)));
   }
-  return buildGridFromPlotResult(generatePlotAsResult(context, overrides));
+  return buildGridFromPlotResult(generatePlotAsResult(withValueFormats(context), overrides));
 }
 
 /**

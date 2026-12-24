@@ -61,6 +61,7 @@ import {
 import { deriveColorScaleInfo, ColorScaleInfo, resolveColorForRow } from '../utils/colorSchemeUtils';
 import { createSizeScale, SizeScale } from '../utils/sizeUtils';
 import { formatTooltipValue } from '../utils/tooltipUtils';
+import { getWindowCalcSpec } from '../../utils/windowCalcUtils';
 
 export interface TableGridInput {
   xFields: Field[];
@@ -549,7 +550,8 @@ function resolveBandValue(field: Field, bucket: any[], column: string): string {
   const aggregation = (field.aggregation
     || (field.flavour === 'continuous' ? 'sum' : 'count')) as string;
   // Only an exact roll-up may be shown: an approximation (mean of means, summed
-  // distinct counts) would read as a real band total.
+  // distinct counts, summed ranks) would read as a real band total.
+  if (getWindowCalcSpec(field.windowCalc)?.noRollup) return '';
   const rollup = getAggregationSpec(aggregation)?.rollup;
   if (!rollup?.exact) return '';
 

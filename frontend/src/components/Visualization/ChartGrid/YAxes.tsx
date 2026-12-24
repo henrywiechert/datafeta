@@ -33,6 +33,7 @@ function buildYAxisOptions(
   padding?: number,
   ticks?: any,
   tickFormat?: any,
+  reverse?: boolean,
 ) {
   const isCategorical = type === 'band';
 
@@ -58,6 +59,7 @@ function buildYAxisOptions(
       ...(padding !== undefined && isCategorical ? { padding } : {}),
       ...(ticks !== undefined ? { ticks } : {}),
       ...(tickFormat !== undefined ? { tickFormat } : {}),
+      ...(reverse ? { reverse } : {}),
     },
     marks: [Plot.axisY()],
   } as any;
@@ -76,6 +78,7 @@ const YAxes: React.FC<YAxesProps> = ({ grid, rows, dynamicYAxisPx, rowHeights, h
         const yType = (sample?.content.options as any)?.y?.type;
         const yPadding = (sample?.content.options as any)?.y?.padding;
         const yTicks = (sample?.content.options as any)?.y?.ticks;
+        const yReverse = (sample?.content.options as any)?.y?.reverse;
         const yTickFormat = (sample?.content.options as any)?.y?.tickFormat;
         // Default continuous numeric axes to a compact SI formatter so large
         // values render as "2M" rather than long, gutter-widening numbers.
@@ -97,7 +100,7 @@ const YAxes: React.FC<YAxesProps> = ({ grid, rows, dynamicYAxisPx, rowHeights, h
               borderBottom: r < rows - 1 ? `1px solid ${GRID_DIVIDER_COLOR}` : undefined,
             }}
           >
-            <ObservablePlot options={{ ...buildYAxisOptions(yDomain, dynamicYAxisPx, yType, yPadding, yTicks, effectiveYTickFormat), height: trackHeightPx, marks: [Plot.axisY({ ...(yTicks !== undefined ? { ticks: yTicks } : {}), ...(effectiveYTickFormat !== undefined ? { tickFormat: effectiveYTickFormat } : {}), ...(yType === 'band' ? { textOverflow: 'ellipsis', lineWidth: tickLineWidth } : {}) })] as any }} />
+            <ObservablePlot options={{ ...buildYAxisOptions(yDomain, dynamicYAxisPx, yType, yPadding, yTicks, effectiveYTickFormat, yReverse), height: trackHeightPx, marks: [Plot.axisY({ ...(yTicks !== undefined ? { ticks: yTicks } : {}), ...(effectiveYTickFormat !== undefined ? { tickFormat: effectiveYTickFormat } : {}), ...(yType === 'band' ? { textOverflow: 'ellipsis', lineWidth: tickLineWidth } : {}) })] as any }} />
             <AxisViewportBar options={sample?.content.options} axis="y" controller={viewportController} />
           </AxisZoomGutter>
         );

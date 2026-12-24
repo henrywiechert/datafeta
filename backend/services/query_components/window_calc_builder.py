@@ -3,7 +3,7 @@
 
 Measures can carry a :class:`~backend.models.query.WindowCalc` describing a
 calculation (per-bucket difference, percent difference, running sum, first
-bucket only) computed over the *aggregated* result.  Window functions run after GROUP BY, so this
+bucket only, rank, percent of total) computed over the *aggregated* result.  Window functions run after GROUP BY, so this
 module wraps the fully compiled aggregated SQL in an outer SELECT:
 
     SELECT
@@ -30,6 +30,8 @@ Invariants / guards:
   'percent_difference' (and the latter also when the previous value is 0).
 - 'first_only' keeps the value on the first row of each partition and yields
   NULL on every later row.
+- 'rank' orders by the measure itself and 'percent_of_total' has no order, so
+  they need no ``order_by_field``.
 """
 
 from __future__ import annotations
@@ -72,6 +74,24 @@ def _first_only(value: str, over: str, dialect: "SqlDialect") -> str:
     return f"CASE WHEN row_number() OVER ({over}) = 1 THEN {value} END"
 
 
+def _rank(value: str, over: str, dialect: "SqlDialect") -> str:
+    # 1 is the largest value; equal values share a rank and the next one is
+    # skipped (1, 2, 2, 4). A missing value has no rank.
+    return f"CASE WHEN {value} IS NOT NULL THEN rank() OVER ({over}) END"
+
+
+def _percent_of_total(value: str, over: str, dialect: "SqlDialect") -> str:
+    # Fraction (0.05 = 5%) of the sum of all sizes, as in 100% charts: 60, 20
+    # and -20 become 0.6, 0.2 and -0.2. NULL when everything is 0.
+    return f"{value} / nullif(sum(abs({value})) OVER ({over}), 0)"
+
+
+# Calcs that order by the measure's own value, largest first, instead of a dimension.
+_ORDERED_BY_VALUE = {"rank"}
+# Calcs over all rows of a partition, in no order.
+_UNORDERED = {"percent_of_total"}
+
+
 # Keyed by ``WindowCalc.function``; must cover every name of that Literal
 # (checked by test) and match the frontend registry WINDOW_CALCS
 # (frontend/src/utils/windowCalcUtils.ts).
@@ -80,6 +100,8 @@ WINDOW_CALC_BUILDERS: Dict[str, Callable[[str, str, "SqlDialect"], str]] = {
     "percent_difference": _percent_difference,
     "running_sum": _running_sum,
     "first_only": _first_only,
+    "rank": _rank,
+    "percent_of_total": _percent_of_total,
 }
 
 
@@ -114,8 +136,15 @@ def _windowed_measure_expr(
     calc = measure.window_calc
     assert calc is not None
     q = dialect.quote_char
+    quoted_alias = f"{q}{measure.alias}{q}"
 
-    if calc.order_by_field not in dim_output_names:
+    if calc.function in _ORDERED_BY_VALUE:
+        order_by = f"{quoted_alias} DESC NULLS LAST"
+    elif calc.function in _UNORDERED:
+        order_by = None
+    elif calc.order_by_field in dim_output_names:
+        order_by = f"{q}{calc.order_by_field}{q}"
+    else:
         logger.warning(
             "Window calc '%s' on measure '%s' skipped: order_by_field '%s' is not "
             "a dimension output of this query (%s)",
@@ -134,7 +163,8 @@ def _windowed_measure_expr(
     over_parts: List[str] = []
     if partition_fields:
         over_parts.append("PARTITION BY " + ", ".join(f"{q}{p}{q}" for p in partition_fields))
-    over_parts.append(f"ORDER BY {q}{calc.order_by_field}{q}")
+    if order_by:
+        over_parts.append(f"ORDER BY {order_by}")
     over_content = " ".join(over_parts)
 
     builder = WINDOW_CALC_BUILDERS.get(calc.function)
@@ -143,7 +173,6 @@ def _windowed_measure_expr(
                        calc.function, measure.alias)
         return None
 
-    quoted_alias = f"{q}{measure.alias}{q}"
     return f"{builder(quoted_alias, over_content, dialect)} AS {quoted_alias}"
 
 

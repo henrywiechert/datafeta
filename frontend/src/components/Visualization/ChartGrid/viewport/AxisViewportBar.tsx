@@ -47,7 +47,9 @@ export function axisViewportWindow(
   const start = clamp((range.min - bounds.min) / span);
   const end = clamp((range.max - bounds.min) / span);
   if (!(end > start)) return null;
-  return { column: info.column, start, end };
+  return (options as any)?.[axis]?.reverse
+    ? { column: info.column, start: 1 - end, end: 1 - start }
+    : { column: info.column, start, end };
 }
 
 interface AxisViewportBarProps {

@@ -2,7 +2,7 @@
 import { Field, QueryDescription, Measure, OrderBy, Filter, FilterConfig, ColumnCasts, ColumnCastConfig, CdfField, BoxPlotField, VirtualTableDefinition, UserChartType, DistributionVariant } from '../types';
 import { getResultColumnName } from '../utils/fieldUtils';
 import { isCdfAllowed } from '../utils/cdfUtils';
-import { findWindowCalcOrderByDimension, isWindowCalcAlias } from '../utils/windowCalcUtils';
+import { findWindowCalcOrderByDimension, isWindowCalcAlias, planWindowCalc } from '../utils/windowCalcUtils';
 import {
   dateTimeOutputName,
   resolveDateTime,
@@ -311,7 +311,7 @@ export const buildAggregatedQuery = ({
     (dim) => dateTimeOutputName(dim.field, resolveDateTime(dim))
   );
 
-  // Window calcs (table calculations) need an ordering dimension.  If the
+  // Window calcs (table calculations) other than rank and percent of total need an ordering dimension.  If the
   // shelf has none (e.g. the timeline dimension was removed after the calc
   // was configured), the stored calc is silently ignored.
   const windowOrderByDim = findWindowCalcOrderByDimension(allFieldsForQuery);
@@ -344,14 +344,8 @@ export const buildAggregatedQuery = ({
       if (aggregationArg) {
         measure.aggregation_arg = aggregationArg;
       }
-      if (m.windowCalc && windowOrderByName) {
-        measure.window_calc = {
-          function: m.windowCalc,
-          order_by_field: windowOrderByName,
-          // All other dimensions define independent series (color, facets, ...)
-          partition_by: dimensionOutputNames.filter((name) => name !== windowOrderByName),
-        };
-      }
+      const windowCalc = planWindowCalc(m.windowCalc, windowOrderByName, dimensionOutputNames);
+      if (windowCalc) measure.window_calc = windowCalc;
       return measure;
     }),
     (m) => m.alias

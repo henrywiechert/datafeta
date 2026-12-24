@@ -1,7 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { Field, WindowCalcType } from '../types';
 import { getResultColumnName } from './fieldUtils';
-import { WINDOW_CALCS, WINDOW_CALC_OPTIONS, getWindowCalcSpec, isWindowCalcAlias } from './windowCalcUtils';
+import { WINDOW_CALCS, WINDOW_CALC_OPTIONS, getWindowCalcSpec, isWindowCalcAlias, planWindowCalc } from './windowCalcUtils';
 
 const names = Object.keys(WINDOW_CALCS) as WindowCalcType[];
 
@@ -34,10 +34,12 @@ describe('window calc registry', () => {
 
   test('menu options follow registry order', () => {
     expect(WINDOW_CALC_OPTIONS).toEqual([
-      { value: 'difference', label: 'Difference' },
-      { value: 'percent_difference', label: '% Difference' },
-      { value: 'running_sum', label: 'Running Sum' },
-      { value: 'first_only', label: 'First Only' },
+      { value: 'difference', label: 'Difference', needsOrdering: true },
+      { value: 'percent_difference', label: '% Difference', needsOrdering: true },
+      { value: 'running_sum', label: 'Running Sum', needsOrdering: true },
+      { value: 'first_only', label: 'First Only', needsOrdering: true },
+      { value: 'rank', label: 'Rank', needsOrdering: false },
+      { value: 'percent_of_total', label: '% of Total', needsOrdering: false },
     ]);
   });
 
@@ -46,6 +48,8 @@ describe('window calc registry', () => {
     ['percent_difference', 'PCT_DIFF(SUM(weight))'],
     ['running_sum', 'RUNNING_SUM(SUM(weight))'],
     ['first_only', 'FIRST_ONLY(SUM(weight))'],
+    ['rank', 'RANK(SUM(weight))'],
+    ['percent_of_total', 'PCT_TOTAL(SUM(weight))'],
   ] as [WindowCalcType, string][])('%s wraps the aggregation alias as %s', (windowCalc, expected) => {
     const field: Field = {
       id: 'weight-id',
@@ -70,5 +74,28 @@ describe('window calc registry', () => {
       windowCalc: 'removed_calc',
     } as unknown as Field;
     expect(getResultColumnName(field)).toBe('SUM(weight)');
+  });
+});
+
+describe('planWindowCalc', () => {
+  test('calculations along a dimension run separately for all others', () => {
+    expect(planWindowCalc('difference', 'day', ['day', 'product', 'site'])).toEqual({
+      function: 'difference', order_by_field: 'day', partition_by: ['product', 'site'],
+    });
+    expect(planWindowCalc('difference', undefined, ['product'])).toBeUndefined();
+  });
+
+  test.each(['rank', 'percent_of_total'])('%s compares the marks of each day', (calc) => {
+    expect(planWindowCalc(calc, 'day', ['day', 'product', 'site'])).toEqual({ function: calc, partition_by: ['day'] });
+  });
+
+  test.each(['rank', 'percent_of_total'])('%s compares all marks when there is no day, or only the day', (calc) => {
+    expect(planWindowCalc(calc, undefined, ['product', 'site'])).toEqual({ function: calc, partition_by: [] });
+    expect(planWindowCalc(calc, 'day', ['day'])).toEqual({ function: calc, partition_by: [] });
+  });
+
+  test('unknown calculations are not sent', () => {
+    expect(planWindowCalc('removed_calc', 'day', ['day'])).toBeUndefined();
+    expect(planWindowCalc(undefined, 'day', ['day'])).toBeUndefined();
   });
 });

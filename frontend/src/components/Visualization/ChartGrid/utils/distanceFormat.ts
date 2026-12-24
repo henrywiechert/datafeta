@@ -6,6 +6,7 @@
  * computed delta the same way the rest of the app already describes it.
  */
 import { Field } from '../../../../types';
+import { formatPercent } from '../../../../utils/valueFormat';
 import { formatDuration, formatNumber } from '../../FieldChip/quickViewFormat';
 
 const UNIT_LABELS: Record<string, string> = {
@@ -45,6 +46,8 @@ export function formatFieldDistance(field: Field | undefined, diff: number): str
     }
     return formatDuration(Math.abs(diff) / 1000);
   }
+
+  if (field?.valueFormat === 'percent') return formatPercent(Math.abs(diff));
 
   return formatNumber(Math.abs(diff));
 }

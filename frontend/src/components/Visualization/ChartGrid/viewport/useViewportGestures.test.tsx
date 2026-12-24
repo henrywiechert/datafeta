@@ -88,9 +88,10 @@ describe('useViewportGestures', () => {
   });
 
   describe('axis gutter zoom', () => {
-    const gutter = (props: { axis?: 'x' | 'y'; independent?: boolean } = {}) => {
+    const gutter = (props: { axis?: 'x' | 'y'; independent?: boolean; reverse?: boolean } = {}) => {
       const controller = createViewportController(50);
       const options = makeOptions();
+      if (props.reverse) (options as any)[props.axis ?? 'x'].reverse = true;
       const utils = render(
         <AxisZoomGutter options={options} axis={props.axis ?? 'x'} controller={controller} independent={props.independent}>
           <span data-testid="tick" />
@@ -116,6 +117,13 @@ describe('useViewportGestures', () => {
       expect(e.defaultPrevented).toBe(true);
       expect(range.max - range.min).toBeCloseTo(100 * Math.exp(-0.2));
       expect((25 - range.min) / (range.max - range.min)).toBeCloseTo(0.25);
+    });
+
+    test('a reversed axis zooms around the value under the pointer too', () => {
+      const { controller, wheel } = gutter({ reverse: true });
+      wheel({ clientX: 50 });
+      const range = controller.get('t')!;
+      expect((75 - range.min) / (range.max - range.min)).toBeCloseTo(0.75);
     });
 
     test('plain wheel over the gutter is left alone', () => {

@@ -9,6 +9,7 @@ import { DEFAULT_CATEGORICAL_SCHEME, PREDEFINED_COLORS, getSchemeById } from '..
 import CategoryColorPicker from '../Color/CategoryColorPicker';
 import ContextMenu from '../ContextMenu';
 import menuStyles from '../ContextMenu.module.css';
+import { formatPercent } from '../../../utils/valueFormat';
 import styles from './LegendPanel.module.css';
 
 /** Action the user can perform on the selected legend items. */
@@ -81,10 +82,12 @@ const LegendPanel: React.FC<LegendPanelProps> = ({
     });
   }, [colorField, colorScheme, colorBias, colorReversed, categories, legendRows]);
 
-  const formatValue = (value: any): string => {
+  const valueFormat = colorField?.valueFormat;
+  const formatValue = useCallback((value: any): string => {
     if (value === null || value === undefined) return 'NULL';
     if (value instanceof Date) return value.toLocaleString();
     if (typeof value === 'number') {
+      if (valueFormat === 'percent') return formatPercent(value);
       const formatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
       return formatter.format(value);
     }
@@ -92,7 +95,7 @@ const LegendPanel: React.FC<LegendPanelProps> = ({
       return value;
     }
     return String(value);
-  };
+  }, [valueFormat]);
 
   /** Raw domain values from the colour scale (categorical only). */
   const domainValues = useMemo(() => {
@@ -110,7 +113,7 @@ const LegendPanel: React.FC<LegendPanelProps> = ({
       color: range[index % range.length],
       value,
     }));
-  }, [colorField, colorScale, domainValues]);
+  }, [colorField, colorScale, domainValues, formatValue]);
 
   const continuousLegend = useMemo(() => {
     if (!colorField || !colorScale || colorScale.kind !== 'continuous' || colorScale.range.length === 0) {
@@ -121,7 +124,7 @@ const LegendPanel: React.FC<LegendPanelProps> = ({
     const minLabel = formatValue(colorScale.rawMin ?? domain[0]);
     const maxLabel = formatValue(colorScale.rawMax ?? domain[1]);
     return { gradient, minLabel, maxLabel };
-  }, [colorField, colorScale]);
+  }, [colorField, colorScale, formatValue]);
 
   // ── Selection state ─────────────────────────────────────────────────
   const isInteractive = Boolean(

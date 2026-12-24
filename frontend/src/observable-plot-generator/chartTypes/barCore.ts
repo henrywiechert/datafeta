@@ -11,6 +11,7 @@ import { deriveShapeScaleInfo, getSymbolForValue, MANUAL_NO_SHAPE, resolveManual
 import { fitValueDomain } from '../domains/measureDomains';
 import { axisBreakMark } from '../utils/axisBreak';
 import { categoryIdentity, sortedUniqueValues } from '../utils/categoryOrder';
+import { formatPercent } from '../../utils/valueFormat';
 import { describeShares, SHARE_COLUMN, shareDomain, withCategoryShares } from '../utils/shareAxis';
 import { groupRowsBySeries } from './lineChart/dataPrep';
 import { attachLineDomainMetadata, attachLineDomainReceiver } from './lineChart/domains';
@@ -67,6 +68,8 @@ export interface BarBuildParams {
    * The original measure Field, used to enrich tooltip labels with aggregation info.
    */
   measureField?: Field;
+  /** How to show the measure's values, where no `measureField` is given */
+  measureFormat?: Field['valueFormat'];
   /**
    * Mark drawn on the bar layout (band category axis, zero-based measure axis).
    * `'dot'` / `'line'` / `'area'` keep that layout when the user overrides the
@@ -430,6 +433,7 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
     facetFields,
     labels,
     measureField,
+    measureFormat = params.measureField?.valueFormat,
     markStyle = 'bar',
     sizeField,
     sizeRange,
@@ -564,7 +568,8 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
     label: measureLabel,
     grid: true,  // Keep grid on measure axis (stable, won't shift with band padding)
     domain: domain as any,
-    nice: false
+    nice: false,
+    ...(measureFormat === 'percent' ? { tickFormat: formatPercent } : {}),
   } as any;
 
   /** Facets share the largest extent; an empty cell only adopts it. */
@@ -639,8 +644,8 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
   }
 
   // Add custom tooltip configuration
-  const mainFields: { label: string; column: string; sourceField?: Field }[] = [
-    { label: measureLabel, column: measureName, sourceField: measureField }
+  const mainFields: Parameters<typeof createTooltipFieldsGetter>[0] = [
+    { label: measureLabel, column: measureName, sourceField: measureField, valueFormat: measureFormat }
   ];
   
   if (categoryColumn) {

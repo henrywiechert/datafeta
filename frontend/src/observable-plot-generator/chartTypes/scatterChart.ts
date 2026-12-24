@@ -176,6 +176,8 @@ export function scatterChart(
     domain?: { x?: [number, number] | [Date, Date] | any[]; y?: [number, number] | [Date, Date] | any[] };
     /** Pan/zoom window; entries for the x/y columns apply to continuous axes. */
     viewport?: ChartViewport | null;
+    /** How the tooltip shows the x/y values */
+    valueFormats?: { x?: Field['valueFormat']; y?: Field['valueFormat'] };
   },
   color?: ColorChannel,
   sizeField?: Field,
@@ -478,6 +480,7 @@ export function scatterChart(
       samplingThreshold: labelCfg.samplingThreshold,
       sampleEvery: labelCfg.sampleEvery,
       fontSize: labelCfg.fontSize,
+      percentColumns: labelCfg.percentColumns,
       chartType: 'scatter'
     };
     const prepared = prepareLabelData(labelConfig);
@@ -517,8 +520,8 @@ export function scatterChart(
     data: budgeted,
     getFields: createTooltipFieldsGetter(
       [
-        { label: xLabel, column: xColumn },
-        { label: yLabel, column: yColumn }
+        { label: xLabel, column: xColumn, valueFormat: options?.valueFormats?.x },
+        { label: yLabel, column: yColumn, valueFormat: options?.valueFormats?.y }
       ],
       colorField,
       sizeField,

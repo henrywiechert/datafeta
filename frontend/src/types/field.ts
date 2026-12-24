@@ -43,6 +43,7 @@ export interface Field {
   aggregation?: Aggregation; // Optional, as dimensions don't have it
   aggregationArg?: string; // Ordering column for arg_max/arg_min ("latest/earliest value by <col>")
   windowCalc?: WindowCalcType; // Optional table calculation (measures only), computed post-aggregation
+  valueFormat?: 'percent'; // How to show the values; derived for drawing (see utils/valueFormat.ts), never stored
   flavour: Flavour;
   dataType: DataType;
   axis?: 'x' | 'y';  // Optional: which axis the field is on (for query optimization)
