@@ -127,8 +127,8 @@ export function barUnified(
     const aggregated = categoryColumn
       ? data.map(row => ({ [measureName]: row[measureName], [categoryColumn]: (categoryAccessor as any)(row), ...(colorColumn ? { [colorColumn]: (row as any)[colorColumn] } : {}) }))
       : (
-          // When no categories but we do have a color column, keep per-row data for stacking by color.
-          colorColumn
+          // A color stacks the rows, dots and lines show each at its own value; otherwise one bar shows the total.
+          colorColumn || !stacksRows(markStyle)
             ? data
             : buildTotalOnlyData(data, measureName)
         );
@@ -156,6 +156,8 @@ export function barUnified(
       sizeField,
       sizeRange: context.sizeRange,
       manualSize: effectiveManualSize,
+      shapeField: context.shapeField,
+      manualShape: context.manualShape,
       areaFillOpacity: context.areaFillOpacity,
       labels: {
         measure: getFieldDisplayName(measure),

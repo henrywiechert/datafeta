@@ -410,3 +410,26 @@ describe('a map faceted by a field filtered down to one value', () => {
     expect([...(plan?.rowFacetFields ?? []), ...(plan?.colFacetFields ?? [])].map((f) => f.columnName)).toEqual(['country']);
   });
 });
+
+test('a shape field gives a value the same symbol in every facet, as in the legend', () => {
+  const dimension = (name: string) =>
+    ({ id: name, columnName: name, type: 'dimension', flavour: 'discrete', dataType: 'string' }) as Field;
+  const rows = [['US', 'port'], ['US', 'airport'], ['MX', 'port'], ['MX', 'station']].map(([country, kind], i) => ({
+    country, kind, longitude: -100 + i, latitude: 30 + i,
+  }));
+  const result = generateMapGrid({
+    xFields: [dimension('country'), contDim('longitude')],
+    yFields: [contDim('latitude')],
+    color: COLOR,
+    shapeField: dimension('kind'),
+    globalChartType: 'map',
+    queryResult: { columns: [], rows, row_count: rows.length },
+  } as unknown as ChartGenerationContext);
+
+  const symbols = result.plots.flatMap((plot) => {
+    const dots = (plot.options as any).marks.find((mark: any) => mark.type === 'dot');
+    return dots.data.map((row: any) => [row.country, row.kind, dots.opts.symbol(row)].join(' '));
+  });
+  // "port" is the most frequent value; the others follow alphabetically.
+  expect(symbols.sort()).toEqual(['MX port circle', 'MX station diamond', 'US airport square', 'US port circle']);
+});

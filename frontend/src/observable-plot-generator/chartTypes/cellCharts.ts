@@ -86,6 +86,9 @@ function createBar(
     sizeField: ctx.sizeField,
     sizeRange: ctx.sizeRange,
     manualSize: ctx.manualSize,
+    shapeField: ctx.shapeField,
+    manualShape: ctx.manualShape,
+    scaleRows: ctx.sizeScaleData,
     areaFillOpacity: ctx.areaFillOpacity,
     labels: {
       measure: getFieldDisplayName(measure),

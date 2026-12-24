@@ -240,9 +240,10 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
   }
 
   const defaultDotRadius = manualSize ?? SIZE_DEFAULTS_BY_CHART_TYPE.map;
+  // All rows of the chart, so size and shape are the same in every facet and match the legends.
+  const scaleRows = Array.isArray(sizeScaleData) && sizeScaleData.length > 0 ? sizeScaleData : clean;
   if (sizeField && sizeRange) {
-    const sizeScaleSource = Array.isArray(sizeScaleData) && sizeScaleData.length > 0 ? sizeScaleData : clean;
-    const sizeScale = createSizeScale(sizeScaleSource, sizeField, sizeRange, defaultDotRadius);
+    const sizeScale = createSizeScale(scaleRows, sizeField, sizeRange, defaultDotRadius);
     let sizeColumnName = getResultColumnName(sizeField);
     if (sizeField.type === 'measure' && !sizeField.aggregation) {
       const sumAlias = `SUM(${sizeField.columnName})`;
@@ -263,7 +264,7 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
   const hasManualShapeOverride = effectiveManualShape !== MANUAL_NO_SHAPE;
   if (shapeField) {
     const shapeColumnName = getResultColumnName(shapeField);
-    const shapeInfo = deriveShapeScaleInfo(budgeted, shapeField);
+    const shapeInfo = deriveShapeScaleInfo(scaleRows, shapeField);
     dotConfig.symbol = (d: any) => getSymbolForValue(d[shapeColumnName], shapeInfo);
     dotConfig.channels[shapeField.columnName] = {
       value: shapeColumnName,

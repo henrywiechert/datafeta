@@ -346,10 +346,12 @@ export function scatterChart(
     dotConfig.fill = manualColor || DEFAULT_CHART_COLOR;
   }
 
+  // All rows of the chart, so size and shape are the same in every facet and match the legends.
+  const scaleRows = Array.isArray(sizeScaleData) && sizeScaleData.length > 0 ? sizeScaleData : clean;
+
   // Apply size configuration
   if (sizeField && sizeRange) {
-    const sizeScaleSource = Array.isArray(sizeScaleData) && sizeScaleData.length > 0 ? sizeScaleData : clean;
-    const sizeScale = createSizeScale(sizeScaleSource, sizeField, sizeRange, manualSize || 4);
+    const sizeScale = createSizeScale(scaleRows, sizeField, sizeRange, manualSize || 4);
     // Determine actual column name (handle implicit SUM aggregation alias like sizeUtils does)
     let sizeColumnName = getResultColumnName(sizeField);
     if (sizeField.type === 'measure' && !sizeField.aggregation) {
@@ -368,7 +370,7 @@ export function scatterChart(
   // Apply shape configuration
   if (shapeField) {
     const shapeColumnName = getResultColumnName(shapeField);
-    const shapeInfo = deriveShapeScaleInfo(clean, shapeField);
+    const shapeInfo = deriveShapeScaleInfo(scaleRows, shapeField);
     dotConfig.symbol = (d: any) => getSymbolForValue(d[shapeColumnName], shapeInfo);
     dotConfig.channels[shapeField.columnName] = { value: shapeColumnName, label: getFieldDisplayName(shapeField) };
     // Hollow style: move color from fill → stroke so the symbol outline is visible

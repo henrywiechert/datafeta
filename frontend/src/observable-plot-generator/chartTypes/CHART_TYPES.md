@@ -106,7 +106,7 @@ Low-level utilities for building bar charts.
 - `resolveMeasureAlias()` — Get result column name for a measure field
 - `ORIENTATION` — Orientation abstraction (vertical/horizontal)
 
-**Mark styles:** switching a bar chart to scatter, line or area keeps the bar layout and changes the mark. Bars and areas stack rows that share a category; dots and lines show each row at its own value. Marks, value domain and labels must agree on this, so all ask `stacksRows()` (`helpers/chartTypeResolver.ts`).
+**Mark styles:** switching a bar chart to scatter, line or area keeps the bar layout and changes the mark. Bars and areas stack rows that share a category; dots and lines show each row at its own value. Marks, value domain and labels must agree on this, so all ask `stacksRows()` (`helpers/chartTypeResolver.ts`). Dots support size and shape like scatter charts, lines support size; pass all rows as `scaleRows` so every facet shares the scales of the legends.
 
 **Internal Helpers (not exported for external use):**
 - `computeValueDomain()` — Calculate value axis domain with zero-baseline

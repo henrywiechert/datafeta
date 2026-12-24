@@ -7,6 +7,7 @@ import { Field } from '../../types';
 import { BarLayoutMarkStyle, stacksRows } from '../helpers/chartTypeResolver';
 import { createTooltipFieldsGetter } from '../utils/tooltipUtils';
 import { createSizeScale } from '../utils/sizeUtils';
+import { deriveShapeScaleInfo, getSymbolForValue, MANUAL_NO_SHAPE, resolveManualShapeOption } from '../utils/shapeUtils';
 import { fitValueDomain } from '../domains/measureDomains';
 import { axisBreakMark } from '../utils/axisBreak';
 import { categoryIdentity, sortedUniqueValues } from '../utils/categoryOrder';
@@ -69,6 +70,14 @@ export interface BarBuildParams {
   sizeField?: Field;
   sizeRange?: [number, number];
   manualSize?: number;
+  /** Shape encoding for `'dot'`. Ignored for the other marks. */
+  shapeField?: Field;
+  manualShape?: string;
+  /**
+   * Rows the size and shape scales are built from, so facets share them and
+   * match the legends. Defaults to `data`.
+   */
+  scaleRows?: any[];
   /** Fill opacity for `'area'` marks. */
   areaFillOpacity?: number;
 }
@@ -250,6 +259,21 @@ export function createStackOrder(colorScale: ColorScaleInfo | null | undefined, 
   };
 }
 
+/** Shape channels of a dot mark. Symbols are hollow, as in scatter charts. */
+function dotShapeConfig(scaleRows: any[], fill: any, shapeField?: Field, manualShape?: string): any {
+  const manualSymbol = resolveManualShapeOption(manualShape);
+  if (!shapeField && manualSymbol === MANUAL_NO_SHAPE) return {};
+
+  let symbol: any = manualSymbol;
+  if (shapeField) {
+    const shapeColumn = getResultColumnName(shapeField);
+    const shapeScale = deriveShapeScaleInfo(scaleRows, shapeField);
+    symbol = (d: any) => getSymbolForValue(d?.[shapeColumn], shapeScale);
+  }
+  // Without pointerEvents only the outline of a hollow symbol could be hovered.
+  return { symbol, stroke: fill, fill: 'none', strokeWidth: 1.5, pointerEvents: 'all' };
+}
+
 function createBarLayoutMarks(params: {
   markStyle: BarLayoutMarkStyle;
   orientation: Orientation;
@@ -260,6 +284,9 @@ function createBarLayoutMarks(params: {
   sizeColumn?: string;
   sizeRange?: [number, number];
   manualSize?: number;
+  shapeField?: Field;
+  manualShape?: string;
+  scaleRows: any[];
   areaFillOpacity: number;
   /** Bars start here instead of at zero (see cutBarBaseline); null for zero. */
   barBaseline?: number | null;
@@ -274,6 +301,9 @@ function createBarLayoutMarks(params: {
     sizeColumn,
     sizeRange,
     manualSize,
+    shapeField,
+    manualShape,
+    scaleRows,
     areaFillOpacity,
     barBaseline = null,
   } = params;
@@ -281,7 +311,7 @@ function createBarLayoutMarks(params: {
 
   if (markStyle === 'dot') {
     const sizeScale = createSizeScale(
-      markData,
+      scaleRows,
       sizeField ?? null,
       sizeRange ?? [4, 20],
       manualSize ?? SIZE_DEFAULTS_BY_CHART_TYPE.scatter,
@@ -291,13 +321,14 @@ function createBarLayoutMarks(params: {
       r: sizeField
         ? (d: any) => sizeScale.getSizeForValue(d?.[sizeColumn!])
         : sizeScale.getDefaultSize(),
+      ...dotShapeConfig(scaleRows, baseConfig.fill, shapeField, manualShape),
     };
     return [Plot.dot(markData, dotConfig)];
   }
 
   if (markStyle === 'line' || markStyle === 'area') {
     const sizeScale = createSizeScale(
-      markData,
+      scaleRows,
       sizeField ?? null,
       sizeRange ?? [1, 8],
       manualSize ?? SIZE_DEFAULTS_BY_CHART_TYPE.line,
@@ -375,6 +406,9 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
     sizeField,
     sizeRange,
     manualSize,
+    shapeField,
+    manualShape,
+    scaleRows = data,
     areaFillOpacity = DEFAULT_AREA_FILL_OPACITY,
   } = params;
 
@@ -498,6 +532,9 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
     sizeColumn,
     sizeRange,
     manualSize,
+    shapeField,
+    manualShape,
+    scaleRows,
     areaFillOpacity,
     barBaseline,
   });
@@ -532,6 +569,8 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
     // Size is handled by layout system, not here - enables resize handles
     [O.category]: axisCategory,
     [O.measure]: axisMeasure,
+    // Dot sizes are already pixels; Plot would rescale them per facet otherwise.
+    ...(markStyle === 'dot' ? { r: { type: 'identity' } } : {}),
   } as any;
 
   if (colorColumn && colorScale) {
@@ -579,7 +618,8 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
       markStyle !== 'bar' ? sizeField : undefined,
       tooltipFields.length > 0 ? tooltipFields : undefined,
       undefined, // No excludeColumns
-      facetFields
+      facetFields,
+      markStyle === 'dot' ? [shapeField] : undefined,
     )
   };
 

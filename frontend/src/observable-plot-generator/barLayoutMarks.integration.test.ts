@@ -259,3 +259,77 @@ describe('category order', () => {
     domains.forEach((domain) => expect(domain).toEqual(['2026-01-02', '2026-01-05']));
   });
 });
+
+describe('size and shape of dots and lines', () => {
+  const weight = measure('weight');
+  const facetRows = [['s1', 'a', 10], ['s1', 'b', 20], ['s2', 'a', 100], ['s2', 'c', 210]].map(
+    ([s, i, w]) => ({ site: s, item: i, 'SUM(value)': 1, 'SUM(weight)': w }));
+  const dotsOf = (options: any) => options.marks.find((mark: any) => mark.type === 'dot');
+  /** One channel of the visible marks per row, over all cells. */
+  const perRow = (cells: any[], mark: (options: any) => any, channel: string) =>
+    cells.flatMap((options) => mark(options).data.map((row: any) => mark(options).opts[channel](row)));
+
+  test('sizes are comparable across facets', () => {
+    const encoded = { sizeField: weight, sizeRange: [4, 24] as [number, number] };
+    const dots = plotOptions([site, item], [value], facetRows, { ...encoded, globalChartType: 'scatter' });
+    expect(perRow(dots, dotsOf, 'r')).toEqual([4, 5, 13, 24]);
+    // Plot must not apply its own size scale on top.
+    dots.forEach((options) => expect(options.r).toEqual({ type: 'identity' }));
+    const lineOf = (options: any) => options.marks.find((mark: any) => mark.type === 'lineY');
+    const lines = plotOptions([site, item], [value], facetRows, encoded);
+    expect(perRow(lines, lineOf, 'strokeWidth')).toEqual([4, 5, 13, 24]);
+  });
+
+  test('a size field that is also the date axis keeps its sizes', () => {
+    const data = ['2026-01-02', '2026-01-05'].map((day) => ({ item: new Date(day), 'SUM(value)': 1 }));
+    const dots = plotOptions([item], [value], data, { sizeField: item, sizeRange: [4, 24], globalChartType: 'scatter' });
+    expect(perRow(dots, dotsOf, 'r')).toEqual([4, 24]);
+  });
+
+  test('a shape field gives a value the same hollow symbol in every facet', () => {
+    const cells = plotOptions([site, item], [value], facetRows, { shapeField: item, globalChartType: 'scatter' });
+    // "a" is the most frequent value, then "b" and "c", as in the legend.
+    expect(perRow(cells, dotsOf, 'symbol')).toEqual(['circle', 'square', 'circle', 'diamond']);
+    cells.forEach((options) => {
+      const { opts } = dotsOf(options);
+      expect(opts.fill).toBe('none');
+      expect(opts.stroke).toBeTruthy();
+      // The inside of a hollow symbol reacts to the pointer too.
+      expect(opts.pointerEvents).toBe('all');
+    });
+  });
+
+  test('regular scatter charts share the symbols across facets as well', () => {
+    const cells = plotOptions([item, weight], [value], facetRows, { shapeField: item, globalChartType: 'scatter' });
+    expect(cells).toHaveLength(3);
+    expect(perRow(cells, dotsOf, 'symbol')).toEqual(['circle', 'circle', 'square', 'diamond']);
+  });
+
+  test('the shape field is listed in the tooltip', () => {
+    const data = splitBy('segment', ['p', 'q']);
+    const [options] = plotOptions([item], [value], data, { shapeField: segment, globalChartType: 'scatter' });
+    expect(options.__customTooltip.getFields(data[0]).map((f: any) => f.label)).toContain('segment');
+    const [bars] = plotOptions([item], [value], data, { shapeField: segment, globalChartType: 'bar' as any });
+    expect(bars.__customTooltip.getFields(data[0]).map((f: any) => f.label)).not.toContain('segment');
+  });
+
+  test('a manual shape applies to all dots, "none" keeps them filled', () => {
+    const dotWith = (manualShape: string, xFields = [item]) =>
+      dotsOf(plotOptions(xFields, [value], rows, { manualShape, globalChartType: 'scatter' })[0]).opts;
+    expect(dotWith('star')).toMatchObject({ symbol: 'star', fill: 'none' });
+    expect(dotWith('star', [])).toMatchObject({ symbol: 'star', fill: 'none' });
+    expect(dotWith('none').symbol).toBeUndefined();
+    expect(dotWith('none').fill).not.toBe('none');
+  });
+
+  test('without a category every row is its own dot, with its shape and size', () => {
+    const data = [['p', 10], ['q', 20]].map(([s, w]) => ({ segment: s, 'SUM(value)': w, 'SUM(weight)': w }));
+    const cells = plotOptions([], [value], data, {
+      shapeField: segment, sizeField: weight, sizeRange: [4, 24], globalChartType: 'scatter',
+    });
+    expect(perRow(cells, dotsOf, 'symbol')).toEqual(['circle', 'square']);
+    expect(perRow(cells, dotsOf, 'r')).toEqual([4, 24]);
+    const [, upper] = cells[0].y.domain;
+    expect(upper).toBeGreaterThanOrEqual(20);
+  });
+});

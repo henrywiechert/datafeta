@@ -6,7 +6,7 @@ import { LabelConfig } from '../types';
 import { getFieldColumnName } from '../helpers/fields';
 import { SharedDomains } from './facetDomains';
 import { CellGenerator, CellResult, PositionedPlot } from './facetCoordinator';
-import { buildBarOptions, createStackOrder, resolveMeasureAlias } from '../chartTypes/barCore';
+import { BarBuildParams, buildBarOptions, createStackOrder, resolveMeasureAlias } from '../chartTypes/barCore';
 import { BarLayoutMarkStyle, stacksRows } from '../helpers/chartTypeResolver';
 import { getResultColumnName, getFieldDisplayName } from '../../utils/fieldUtils';
 import { createLegacyLabelMark, prepareLabelData, LabelRenderConfig } from '../utils/labelUtils';
@@ -82,6 +82,19 @@ export function createBarCellGenerator(
     }
     const categories = bandNorm.domain || [' '];
     const normalizedCellData = bandNorm.rows;
+
+    // Size and shape scales cover all facets. Their field can be the category
+    // itself, whose dates are text in the cell rows.
+    const encodesCategory = [sizeField, cellContext.shapeField]
+      .some((field) => field && getFieldColumnName(field) === categoryColumnName);
+    const allRows = cellContext.queryResult.rows;
+    const scaleEncoding = {
+      shapeField: cellContext.shapeField,
+      manualShape: cellContext.manualShape,
+      scaleRows: encodesCategory
+        ? normalizeCategoryForChart({ rows: allRows, categoryColumn: categoryColumnName }).rows
+        : allRows,
+    };
     
     // Calculate base dimensions based on category count (scaled for band thickness)
     const thicknessScale = cellContext.bandThicknessScale ?? 1;
@@ -132,6 +145,7 @@ export function createBarCellGenerator(
           manualSize,
           areaFillOpacity,
           valueAxisStartOf(f) !== 'fit',
+          scaleEncoding,
         );
         title = resolveMeasureAlias(f);
       } else {
@@ -259,6 +273,7 @@ function buildMeasureBarOptions(
   manualSize?: number,
   areaFillOpacity?: number,
   zeroBaseline: boolean = true,
+  scaleEncoding: Pick<BarBuildParams, 'shapeField' | 'manualShape' | 'scaleRows'> = {},
 ): Plot.PlotOptions {
   const measureName = resolveMeasureAlias(measureField);
   const valueDomain = (sharedDomains.measure as any)[measureName] || [0, 1];
@@ -298,6 +313,7 @@ function buildMeasureBarOptions(
     sizeField,
     sizeRange,
     manualSize,
+    ...scaleEncoding,
     areaFillOpacity,
     labels: {
       measure: getFieldDisplayName(measureField),
