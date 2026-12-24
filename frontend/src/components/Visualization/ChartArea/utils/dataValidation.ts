@@ -107,6 +107,22 @@ export const remapCastExpressionColumns = (result: any, fields?: any[]): any => 
   };
 };
 
+/** A code such as the zip code "01234": written with digits, but not a number. */
+const LEADING_ZERO_CODE = /^\s*0\d+\s*$/;
+
+/** Columns with at least one such code. All their values stay text, so "10001" does not become a number next to "01234". */
+const findCodeColumns = (rows: any[]): Set<string> => {
+  const columns = new Set<string>();
+  rows.forEach((row) => {
+    Object.keys(row).forEach((key) => {
+      if (typeof row[key] === 'string' && !columns.has(key) && LEADING_ZERO_CODE.test(row[key])) {
+        columns.add(key);
+      }
+    });
+  });
+  return columns;
+};
+
 /**
  * Validates and cleans data for chart consumption
  * Removes invalid numeric values and filters out empty rows
@@ -115,6 +131,8 @@ export const validateAndCleanData = (result: any) => {
   if (!result.rows || result.rows.length === 0) {
     return result;
   }
+
+  const codeColumns = findCodeColumns(result.rows);
 
   const mappedRows = result.rows.map((row: any) => {
       const cleanedRow = { ...row };
@@ -147,7 +165,7 @@ export const validateAndCleanData = (result: any) => {
         }
         
         // Handle string representations of numeric values
-        if (typeof value === 'string') {
+        if (typeof value === 'string' && !codeColumns.has(key)) {
           const trimmed = value.trim();
 
           // Some sources (or transformations) can produce numeric strings wrapped in quotes,

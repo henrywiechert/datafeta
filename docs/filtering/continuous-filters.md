@@ -9,6 +9,8 @@ Continuous filters let you restrict a numeric measure or a numeric dimension to 
 Drag any **Measure** or continuous numeric field onto the **Filters** drop zone.  
 A range slider opens showing the minimum and maximum values found in the data.
 
+A measure with a [table calculation](../building-charts/field-types.md#table-calculations) can't be filtered by its result, because filters run before the calculation. Its filter card says so and has no effect on the chart. To filter the value before the calculation, set **Table Calculation → None** in the menu of the filter chip.
+
 ---
 
 ## Setting a range

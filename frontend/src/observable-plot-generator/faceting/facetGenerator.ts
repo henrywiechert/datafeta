@@ -13,6 +13,7 @@ import { keepsZero, resolveBarLayoutMarkStyle, stacksRows } from '../helpers/cha
 import { isMeasureValuesField, combineMeasureValuesOverrides } from '../../utils/syntheticFields';
 import { createBarCellGenerator } from './barFacetGenerator';
 import { generateCartesianPlots } from '../grid/coreGridGenerator';
+import { drawsBarCells } from '../grid/cellChartType';
 import { eventLayerForFacetCell } from '../layers/eventLayerMarks';
 import { buildCdfOptions } from '../chartTypes/cdfChart';
 import { buildDensityOptions } from '../chartTypes/densityChart';
@@ -294,6 +295,8 @@ export function generateFacetedGrid(context: ChartGenerationContext, plan: Facet
     ? uniqueValuesForField(context.queryResult.rows, ganttCategoryField)
     : undefined;
   
+  const valueAxisStartOf = createValueAxisStartLookup(context);
+
   // Use the coordinator for faceting
   return coordinateFacetedGrid({
     context,
@@ -301,6 +304,8 @@ export function generateFacetedGrid(context: ChartGenerationContext, plan: Facet
     cellGenerator: cartesianCellGenerator,
     categoryField: ganttCategoryField || undefined,
     sharedCategoryDomain: ganttSharedCategoryDomain,
+    stacked: drawsBarCells(context, xCandidates, yCandidates) || undefined,
+    fitsData: (field) => valueAxisStartOf(field) === 'fit',
   });
 }
 

@@ -251,6 +251,7 @@ export function generateCartesianPlots(config: CartesianPlotsConfig): CartesianP
           xField: cellXField,
           yField: cellYField,
           sharedMeasureDomains: { ...sharedMeasureDomains, ...sharedNumeric },
+          sharedBarDomains: sharedMeasureDomains,
           overrides: cellChartTypeOverrides,
           color: cellColor,
           sizeField: cellSizeField || undefined,

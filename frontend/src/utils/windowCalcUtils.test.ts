@@ -1,7 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { Field, WindowCalcType } from '../types';
 import { getResultColumnName } from './fieldUtils';
-import { WINDOW_CALCS, WINDOW_CALC_OPTIONS, getWindowCalcSpec } from './windowCalcUtils';
+import { WINDOW_CALCS, WINDOW_CALC_OPTIONS, getWindowCalcSpec, isWindowCalcAlias } from './windowCalcUtils';
 
 const names = Object.keys(WINDOW_CALCS) as WindowCalcType[];
 
@@ -24,6 +24,12 @@ describe('window calc registry', () => {
     expect(getWindowCalcSpec('moving_average')).toBeUndefined();
     expect(getWindowCalcSpec('toString')).toBeUndefined();
     expect(getWindowCalcSpec(undefined)).toBeUndefined();
+  });
+
+  test('a calculation is recognised by its result column', () => {
+    expect(isWindowCalcAlias('DIFF(SUM(weight))')).toBe(true);
+    expect(isWindowCalcAlias('FIRST_ONLY(EARLIEST(size))')).toBe(true);
+    expect(isWindowCalcAlias('SUM(weight)')).toBe(false);
   });
 
   test('menu options follow registry order', () => {

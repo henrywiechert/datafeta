@@ -107,6 +107,23 @@ describe('Data Validation', () => {
     expect(cleanedResult.rows[0]['SUM(amount)']).toBe(150235288461);
   });
 
+  test('keeps a column of codes with leading zeros as text, also the codes without one', () => {
+    const cleaned = validateAndCleanData({
+      rows: [
+        { zip: '10001', 'MIN(zip)': '10001', 'SUM(amount)': '250' },
+        { zip: '01234', 'MIN(zip)': '01234', 'SUM(amount)': '0' },
+        { zip: null, 'MIN(zip)': null, 'SUM(amount)': '0.5' },
+      ],
+      row_count: 3,
+    });
+
+    expect(cleaned.rows).toEqual([
+      { zip: '10001', 'MIN(zip)': '10001', 'SUM(amount)': 250 },
+      { zip: '01234', 'MIN(zip)': '01234', 'SUM(amount)': 0 },
+      { zip: null, 'MIN(zip)': null, 'SUM(amount)': 0.5 },
+    ]);
+  });
+
   test('should reject invalid numeric values', () => {
     const mockResult = {
       rows: [

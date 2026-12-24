@@ -2,6 +2,7 @@
 import { DataType, Table as ArrowTable, TimeUnit, Type } from 'apache-arrow';
 import { devLog } from '../utils/devLog';
 import { epochUnitToPreciseDate, EpochUnit } from '../datetime/datetimeDisplayFormat';
+import { AGGREGATIONS } from '../aggregations';
 import { WINDOW_CALCS } from '../utils/windowCalcUtils';
 
 const ARROW_UNIT_TO_EPOCH_UNIT: Record<number, EpochUnit> = {
@@ -15,16 +16,18 @@ const ARROW_UNIT_TO_EPOCH_UNIT: Record<number, EpochUnit> = {
 const NUMERIC_TYPE_IDS = new Set([Type.Int, Type.Float, Type.Decimal]);
 
 // Result-column prefixes (lowercase) whose string values are coerced to numbers
-// even without numeric Arrow type metadata. Table calcs come from their registry.
-const AGGREGATE_RESULT_PREFIXES = [
-  'sum(', 'avg(', 'count(', 'min(', 'max(',
-  ...Object.values(WINDOW_CALCS).map((spec) => `${spec.aliasPrefix.toLowerCase()}(`),
-];
+// even without numeric Arrow type metadata, because the result is always a number.
+// MIN, MAX, LATEST, EARLIEST and FIRST_ONLY are left out: they return a value of the
+// column, which can be text such as the zip code "01234".
+const NUMERIC_RESULT_PREFIXES = [
+  ...Object.values(AGGREGATIONS).filter((spec) => spec.numericOnly || !spec.preservesColumnType),
+  ...Object.values(WINDOW_CALCS).filter((spec) => spec !== WINDOW_CALCS.first_only),
+].map((spec) => `${spec.aliasPrefix.toLowerCase()}(`);
 
-function isAggregateField(name?: string): boolean {
+function hasNumericResult(name?: string): boolean {
   if (!name) return false;
   const n = name.toLowerCase();
-  return AGGREGATE_RESULT_PREFIXES.some((prefix) => n.startsWith(prefix));
+  return NUMERIC_RESULT_PREFIXES.some((prefix) => n.startsWith(prefix));
 }
 
 // Remove one or more layers of quotes (including escaped quotes) around a value
@@ -112,10 +115,10 @@ export function normalizeArrowValue(value: any, fieldType?: DataType, fieldName?
   }
 
   // Some runtimes return numeric columns as strings (e.g., Arrow decimal/int wrappers);
-  // if the field is numeric—or clearly an aggregate—coerce parseable strings back to numbers
+  // if the field is numeric—or clearly a numeric aggregate—coerce parseable strings back to numbers
   // while preserving precision for values outside the JS safe integer range.
   if (typeof value === 'string') {
-    return coerceNumericString(value, fieldType, isAggregateField(fieldName));
+    return coerceNumericString(value, fieldType, hasNumericResult(fieldName));
   }
   
   // Handle native BigInt

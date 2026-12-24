@@ -1,6 +1,6 @@
 # Table calculations (window calcs)
 
-**Status (Dec 23, 2026):** step 1, the registry refactor, is committed (0009fd2a). The zoom-brush bug on table-calculation axes is fixed (see "Zoom brush on a calc axis: fix"), not yet committed. The open items are at the end.
+**Status (Dec 23, 2026):** step 1, the registry refactor, is committed (0009fd2a). The zoom-brush bug on table-calculation axes is fixed (see "Zoom brush on a calc axis: fix"), committed (da89f0f5). The open items are at the end.
 
 ## How table calculations work
 
@@ -95,7 +95,7 @@ The user chose option a only: a brush on a calc axis sets the chart viewport. No
 ## Open
 
 1. **Brush on a plain aggregated measure axis (not chosen, option b):** it still writes a raw-column WHERE. It would instead write the same `measure` (HAVING) filter as the panel, marked as a zoom filter. Charts that don't aggregate (raw scatter) keep the raw WHERE.
-2. **Δ chip in the Filters panel:** a `measure` filter on a calc field becomes HAVING on the inner alias. That runs on the plain aggregate, before the calc. This is from reading the code, not tested. Proposal: block calc fields there, as the tooltip already does (`CustomTooltip.tsx`, `!source.windowCalc`).
+2. **Δ chip in the Filters panel (fixed Dec 24, not committed):** a filter on a calc field became HAVING on the plain aggregate, before the calc. `convertFilterConfigsToFilters` now skips it, also in saved charts, and the filter card explains why. With Table Calculation → None in the chip's menu it becomes a filter on the plain aggregate. The menu no longer offers to add a calc to a filter chip.
 3. **New variants:** the first batch is not chosen. From `todo.md`: moving avg, percent of total, rank, YoY (running total already exists).
    - Proposed first batch: Rank, % of total, moving average (N buckets). YoY later, because a version that handles gaps (RANGE frame or date-shifted join, which differ by dialect) is the hard part.
    - Design point: % of total and Rank need no ordering dimension. Rank orders by the measure itself. % of total needs a "compute across" choice: today the partition is always "all other dimensions", but the share of each hive *per day* needs the partition to be the day.
@@ -104,4 +104,5 @@ The user chose option a only: a brush on a calc axis sets the chart viewport. No
    - "Index to first" already exists as the toolbar button "Index lines to 100 at the left edge". Do not duplicate it as a calc without a reason.
 4. **Menu hint and docs:** the hint says "Add a date field (e.g. as Day)…" (`FieldMenuItems.tsx`), and the docs say "typically a datetime field". Any continuous dimension works. Rewording was proposed but not decided.
 5. **% results** are shown as fractions (0.05), not as 5 %. A `percentResult` flag in the registry could fix this for % Difference and a later % of total.
-6. **Found on the way, not touched:** `isAggregateField` in `arrowResultAdapter.ts` forces string results of `MIN(`/`MAX(` (and `FIRST_ONLY(` around them) to numbers. A text column such as zip `"01234"` would likely become `1234`. Meanwhile `median(`, `count_distinct(`, `latest(` and `earliest(` are missing from the list. A separate session was suggested.
+6. **Leading zeros in text (fixed Dec 24, not committed):** `arrowResultAdapter.ts` turned the text `MIN(zip)` = "01234" into 1234, and `validateAndCleanData` did the same to every text column, also dimensions. The adapter now only converts results that are always numbers, read from the aggregation registry. `validateAndCleanData` leaves a column alone if one of its values has a leading zero. Other digit-only text is still converted for charts, as before.
+7. **Found on the way, not touched:** the data table fails (error 500, shown as an empty table) while a filter on a plain aggregate such as `SUM(amount)` is active. `useTableRowsQuery` sends the HAVING filter with a raw-row query.

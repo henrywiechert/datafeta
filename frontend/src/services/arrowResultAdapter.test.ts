@@ -66,6 +66,17 @@ describe('normalizeArrowValue', () => {
     expect(normalizeArrowValue('-3', undefined, 'DIFF(SUM(weight))')).toBe(-3);
   });
 
+  test.each(['MIN(zip)', 'MAX(zip)', 'EARLIEST(zip)', 'FIRST_ONLY(MIN(zip))'])(
+    'keeps the text of %s, which has the type of its column',
+    (alias) => {
+      expect(normalizeArrowValue('01234', new Arrow.Utf8(), alias)).toBe('01234');
+    },
+  );
+
+  test('coerces MIN strings of a numeric column', () => {
+    expect(normalizeArrowValue('12', new Arrow.Float64(), 'MIN(price)')).toBe(12);
+  });
+
   test('preserves unsafe integer strings for integer fields', () => {
     const unsafe = String(Number.MAX_SAFE_INTEGER + 10);
 

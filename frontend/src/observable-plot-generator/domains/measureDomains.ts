@@ -1,6 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { getResultColumnName } from '../../utils/fieldUtils';
 import { DOMAIN_PAD_RATIO } from '../../config/chartLayoutConfig';
+import { categoryIdentity } from '../utils/categoryOrder';
 
 /**
  * The domain of a value axis fitted to its data (not started at zero): the
@@ -26,6 +27,8 @@ export function fitValueDomain(min: number, max: number, padRatio: number = DOMA
  * extent. Charts stack by default when there is a color field; bar marks also stack
  * rows that share a category without one (e.g. a tooltip dimension), so they pass
  * `stacked` explicitly.
+ * With several category fields the domain fits the stacks over each of them (a
+ * measure drawn against more than one field shares one axis).
  * When faceting is present, totals are computed per facet to avoid inflating the
  * domain with data from other facets.
  *
@@ -39,7 +42,7 @@ export function computeSharedMeasureDomains(
   xCandidates: any[],
   yCandidates: any[],
   colorField?: any,
-  categoryField?: any,
+  categoryField?: any | any[],
   facetFields?: any[],
   stacked: boolean = !!colorField,
   fitsData: (field: any) => boolean = () => false
@@ -71,33 +74,39 @@ export function computeSharedMeasureDomains(
     };
     
     if (stacked) {
-      const categoryColumnName = categoryField ? getResultColumnName(categoryField) : undefined;
       const facetColumnNames = facetFields?.map((f: any) => getResultColumnName(f)) ?? [];
-      const stackTotals = new Map<string, { pos: number; neg: number; rows: number }>();
 
-      for (const row of data) {
-        const value = row[measureName];
-        if (typeof value !== 'number' || Number.isNaN(value)) continue;
+      const addStacks = (categoryColumnName: string | undefined) => {
+        const stackTotals = new Map<string, { pos: number; neg: number; rows: number }>();
 
-        const facetKey = facetColumnNames.length > 0
-          ? facetColumnNames.map((col: string) => row[col]).join('|')
-          : '__global__';
-        const key = categoryColumnName ? `${facetKey}::${row[categoryColumnName]}` : facetKey;
-        const entry = stackTotals.get(key) ?? { pos: 0, neg: 0, rows: 0 };
-        entry.rows += 1;
-        if (value >= 0) {
-          entry.pos += value;
-        } else {
-          entry.neg += value;
+        for (const row of data) {
+          const value = row[measureName];
+          if (typeof value !== 'number' || Number.isNaN(value)) continue;
+
+          const facetKey = facetColumnNames.length > 0
+            ? facetColumnNames.map((col: string) => row[col]).join('|')
+            : '__global__';
+          const key = categoryColumnName ? `${facetKey}::${categoryIdentity(row[categoryColumnName])}` : facetKey;
+          const entry = stackTotals.get(key) ?? { pos: 0, neg: 0, rows: 0 };
+          entry.rows += 1;
+          if (value >= 0) {
+            entry.pos += value;
+          } else {
+            entry.neg += value;
+          }
+          stackTotals.set(key, entry);
         }
-        stackTotals.set(key, entry);
-      }
 
-      stackTotals.forEach(({ pos, neg, rows }) => {
-        if (pos !== 0) updateRange(pos);
-        if (neg !== 0) updateRange(neg);
-        if (rows > 1) rowsStack = true;
-      });
+        stackTotals.forEach(({ pos, neg, rows }) => {
+          if (pos !== 0) updateRange(pos);
+          if (neg !== 0) updateRange(neg);
+          if (rows > 1) rowsStack = true;
+        });
+      };
+
+      const categoryFields = [categoryField].flat().filter(Boolean);
+      if (categoryFields.length === 0) addStacks(undefined);
+      else categoryFields.forEach((field: any) => addStacks(getResultColumnName(field)));
     } else {
       for (const row of data) {
         updateRange(row[measureName]);

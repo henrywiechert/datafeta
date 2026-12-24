@@ -299,8 +299,9 @@ const FieldMenuItems: React.FC<FieldMenuItemsProps> = ({
         </>
       )}
 
-      {/* Table Calculation (window calc) - measures only, needs an ordering dimension on the shelf */}
-      {menuConfig.allowAggregationChange && allAreMeasures && (
+      {/* Table Calculation (window calc) - measures only, needs an ordering dimension on the shelf.
+          A filter can't use one, so its chip only offers it to remove a calculation it came with. */}
+      {menuConfig.allowAggregationChange && allAreMeasures && (source !== 'FILTER_ZONE' || field.windowCalc) && (
         <>
           <div className={menuStyles.separator} />
           <SubMenu label={`Table Calculation${field.windowCalc ? ' ✔' : ''}`}>

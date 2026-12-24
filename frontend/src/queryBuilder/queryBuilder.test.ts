@@ -12,6 +12,18 @@ const field = (columnName: string, overrides?: Partial<Field>): Field => ({
 });
 
 describe('convertFilterConfigsToFilters', () => {
+  // HAVING runs before the table calculation, so the range would be compared with the plain sum.
+  test('ignores a measure filter on a table calculation', () => {
+    const range = (columnName: string): FilterConfig => ({ fieldId: columnName, columnName, type: 'measure', min: 5, max: null });
+
+    const filters = convertFilterConfigsToFilters({
+      calc: range('DIFF(SUM(weight))'),
+      plain: range('SUM(weight)'),
+    });
+
+    expect(filters).toEqual([{ field: 'SUM(weight)', operator: '>=', value: 5, scope: 'group' }]);
+  });
+
   // A datetime range filter must carry a date_mode, or the backend skips datetime
   // handling entirely — including parsing a text-stored column into a timestamp.
   // The SELECT would then compare a parsed timestamp while the WHERE compares the

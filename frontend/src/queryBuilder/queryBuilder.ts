@@ -2,7 +2,7 @@
 import { Field, QueryDescription, Measure, OrderBy, Filter, FilterConfig, ColumnCasts, ColumnCastConfig, CdfField, BoxPlotField, VirtualTableDefinition, UserChartType, DistributionVariant } from '../types';
 import { getResultColumnName } from '../utils/fieldUtils';
 import { isCdfAllowed } from '../utils/cdfUtils';
-import { findWindowCalcOrderByDimension } from '../utils/windowCalcUtils';
+import { findWindowCalcOrderByDimension, isWindowCalcAlias } from '../utils/windowCalcUtils';
 import {
   dateTimeOutputName,
   resolveDateTime,
@@ -186,6 +186,9 @@ export const convertFilterConfigsToFilters = (
     } else if (config.type === 'measure') {
       // Measure filters → HAVING clause (scope='group').
       // columnName is the measure alias, e.g. "AVG(dlFdSchedData.tbSize)".
+      // HAVING runs before table calculations, so the backend would compare a range
+      // meant for DIFF(SUM(x)) with SUM(x). FilterControl says it is not applied.
+      if (isWindowCalcAlias(config.columnName)) return;
       if (config.min !== null) {
         filters.push({
           field: config.columnName,

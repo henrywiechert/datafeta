@@ -294,6 +294,7 @@ function generatePlotCore(context: ChartGenerationContext, overrides?: ChartType
     const sharedDomains = computeSharedDomainsFromContext(context, {
       xFields: xCandidates,
       yFields: yCandidates,
+      overrides,
     });
 
     const plots = generateCartesianPlots({

@@ -283,6 +283,10 @@ else
   → 'continuous' (slider/range)
 ```
 
+An aggregated measure gets min/max inputs, applied as HAVING. HAVING runs before table
+calculations, so a measure with a `windowCalc` gets a note instead, and
+`convertFilterConfigsToFilters` skips configs on a calculation's result column.
+
 ---
 
 ## External Connections

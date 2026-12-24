@@ -21,6 +21,7 @@ import FieldChip from '../FieldChip';
 import { T } from '../../../theme/tokens';
 import { useVisualizationContext } from '../../../contexts/VisualizationContext';
 import { useDataSource } from '../../../contexts/DataSourceContext';
+import { isWindowCalcAlias } from '../../../utils/windowCalcUtils';
 import type { FilterValueListFetchOptions } from '../../../hooks/useFilterMetadata';
 
 /**
@@ -172,7 +173,9 @@ const FilterFieldChip: React.FC<FilterFieldChipProps> = ({
     }
 
     if (filterConfig.type === 'measure') {
-      if (filterConfig.min !== null || filterConfig.max !== null) {
+      // Not applied on a table calculation, see FilterControl.
+      const isApplied = !isWindowCalcAlias(filterConfig.columnName);
+      if (isApplied && (filterConfig.min !== null || filterConfig.max !== null)) {
         const minStr = formatNumber(filterConfig.min);
         const maxStr = formatNumber(filterConfig.max);
         return `${field.columnName} [${minStr} - ${maxStr}]`;

@@ -13,6 +13,8 @@ import { buildCategoryTickFormatter } from './categoryTickFormatter';
 import { resolveContextColorChannel } from './colorSchemeUtils';
 import { buildLineStyleEncoding } from './lineStyleUtils';
 import { createValueAxisStartLookup } from './fieldOverrides';
+import { drawsBarCells } from '../grid/cellChartType';
+import type { ChartTypeOverrides } from '../helpers/chartTypeResolver';
 import type { EventLayerContext } from '../layers/types';
 
 /**
@@ -38,6 +40,8 @@ export function computeSharedDomainsFromContext(
     categoryField?: Field;
     /** Additional facet fields to exclude from domain computation */
     facetFields?: Field[];
+    /** Chart type overrides the cells are drawn with */
+    overrides?: ChartTypeOverrides;
   }
 ): SharedDomains {
   // If context already has fully computed sharedDomains, use them
@@ -69,7 +73,7 @@ export function computeSharedDomainsFromContext(
     color.reversed,
     context.measureValuesSourceFields,
     context.fieldOverrides,
-    undefined,
+    drawsBarCells({ ...context, overrides: options?.overrides }, xFields, yFields) || undefined,
     color.categories,
     (field) => valueAxisStartOf(field) === 'fit'
   );

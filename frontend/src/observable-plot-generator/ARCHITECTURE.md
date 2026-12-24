@@ -257,7 +257,11 @@ domain and its marks agree:
 - `zero`: line cells pass `includeZero` to `buildLineOptions`, scatter cells
   widen their measure domains to zero (`cellCharts`).
 
-- **`measureDomains.ts`**: Computes shared measure domains with padding
+- **`measureDomains.ts`**: Computes shared measure domains with padding.
+  Bar cells of the cartesian grid (bars over a continuous field) read them as
+  `sharedBarDomains`: totals per position on the other axis (`drawsBarCells`
+  turns this on). Lines and points use the extent of the single values from
+  `numericDomains.ts` instead.
 - **`numericDomains.ts`**: Numeric/date domain computation
 
 ### 8. Utilities (`utils/`)

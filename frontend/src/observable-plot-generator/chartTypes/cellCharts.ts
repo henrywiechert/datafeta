@@ -39,7 +39,7 @@ function createBar(
   const measureName = resolveMeasureAlias(measure);
   
   // Extract value domain from shared domains if available
-  const valueDomain = (ctx.sharedMeasureDomains && ctx.sharedMeasureDomains[measureName]) as [number, number] | undefined;
+  const valueDomain = (ctx.sharedBarDomains?.[measureName] ?? ctx.sharedMeasureDomains?.[measureName]) as [number, number] | undefined;
   
   // Get category column and domain
   const categoryColumn = categoryDimension ? getFieldColumnName(categoryDimension) : undefined;

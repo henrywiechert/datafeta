@@ -128,3 +128,78 @@ describe('value axis start per measure', () => {
     expect(only).toEqual({ axis: 0, bars: undefined });
   });
 });
+
+describe('bars over a continuous field', () => {
+  const kind: Field = { id: 'kind', columnName: 'kind', type: 'dimension', flavour: 'discrete', dataType: 'string' };
+  const other: Field = { ...ts, id: 'other', columnName: 'other' };
+  const discrete = (field: Field): Field => ({ ...field, flavour: 'discrete' });
+
+  /** One row per site, position and kind; the kinds of a position stack up. */
+  const barRows = (kinds: string[]) => ['s1', 's2'].flatMap((s, si) => [1, 2, 3].flatMap((t) => kinds.map((k, ki) => ({
+    site: s, ts: t, other: 1, kind: k, 'AVG(temp)': 60 + 10 * si + t + ki, 'AVG(load)': 600 + 100 * si + t + ki,
+  }))));
+
+  const bars = (xFields: Field[], yFields: Field[], kinds: string[], extra: Partial<ChartGenerationContext> = {}) => {
+    const data = barRows(kinds).filter((row) => [...xFields, ...yFields].includes(site) || row.site === 's1');
+    return plotsOf(context(xFields, yFields, {}, {
+      globalChartType: 'bar',
+      color: { field: kinds.length > 1 ? kind : null, scheme: '', bias: 0, reversed: false, manual: '' },
+      queryResult: { columns: [], rows: data, row_count: data.length },
+      ...extra,
+    }));
+  };
+
+  it.each([
+    ['plain', 'y', ['a'], (t: Field) => [[t], [temp]]],
+    ['stacked by color', 'y', ['a', 'b', 'c'], (t: Field) => [[t], [temp]]],
+    ['faceted, two measures', 'y', ['a'], (t: Field) => [[site, t], [temp, load]]],
+    ['faceted and stacked, two measures', 'y', ['a', 'b', 'c'], (t: Field) => [[site, t], [temp, load]]],
+    ['faceted by row and stacked', 'y', ['a', 'b', 'c'], (t: Field) => [[t], [site, temp]]],
+    ['horizontal and stacked', 'x', ['a', 'b', 'c'], (t: Field) => [[temp, load], [t]]],
+    ['horizontal, faceted and stacked', 'x', ['a', 'b', 'c'], (t: Field) => [[temp], [site, t]]],
+  ] as [string, 'x' | 'y', string[], (t: Field) => [Field[], Field[]]][])(
+    'have the value axis of bars over a discrete field: %s',
+    (_name, axis, kinds, fieldsFor) => {
+      const domains = (t: Field) => bars(...fieldsFor(t), kinds).map((options) => options[axis].domain);
+      const continuous = domains(ts);
+
+      continuous.forEach((domain) => expect(domain[0]).toBe(0));
+      const expected = domains(discrete(ts));
+      expect(continuous).toHaveLength(expected.length);
+      continuous.forEach((domain, i) => expect(domain[1]).toBeCloseTo(expected[i][1]));
+    },
+  );
+
+  it('fits every stack when a measure is shown over two continuous fields', () => {
+    // All positions share other = 1, so its single bar stacks every row: 61 + 62 + 63.
+    const [first, second] = bars([ts, other], [temp], ['a']).map((options) => options.y.domain);
+    expect(first[1]).toBeGreaterThan(186);
+    expect(second).toEqual(first);
+  });
+
+  it('can be fitted to the data unless they stack', () => {
+    const [plain] = bars([ts], [temp], ['a'], { valueAxisStart: 'fit' });
+    expect(plain.y.domain[0]).toBeGreaterThan(50);
+    expect(plain.marks.find((m: any) => m.type === 'barY').opts.y1()).toBe(plain.y.domain[0]);
+
+    const [facet] = bars([site, ts], [temp], ['a'], { valueAxisStart: 'fit' });
+    expect(facet.y.domain[0]).toBeGreaterThan(50);
+
+    const [stacked] = bars([ts], [temp], ['a', 'b'], { valueAxisStart: 'fit' });
+    expect(stacked.y.domain[0]).toBe(0);
+    expect(stacked.y.domain[1]).toBeGreaterThan(127);
+  });
+
+  it('fits each row of facets on its own when the axes are independent', () => {
+    const [s1, s2] = bars([ts], [site, temp], ['a', 'b'], { independentDomains: { x: false, y: true } })
+      .map((options) => options.y.domain);
+    expect(s1[0]).toBe(0);
+    expect(s2[0]).toBe(0);
+    expect(s2[1]).toBeGreaterThan(s1[1]);
+  });
+
+  it('leaves lines fitted to their data', () => {
+    const [line] = bars([ts], [temp], ['a'], { globalChartType: 'line' });
+    expect(line.y.domain[0]).toBeGreaterThan(50);
+  });
+});

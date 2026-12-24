@@ -22,7 +22,10 @@ export type Domains = Record<string, [number, number] | [Date, Date]> | undefine
  * Reduces parameter passing overhead across handler functions.
  */
 export interface ChartContext {
+  /** Extent of the single values, for charts that draw each row at its own value. */
   sharedMeasureDomains?: Domains;
+  /** Value axes of bars: from zero (unless fitted) to the tallest stack. */
+  sharedBarDomains?: Domains;
   sharedCategoricalDomains?: Record<string, any[]>;
   color: ColorChannel;
   /** Shared color scale across the grid so missing-in-cell categories keep their global color. */

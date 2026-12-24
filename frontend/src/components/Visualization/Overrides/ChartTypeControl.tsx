@@ -242,8 +242,8 @@ const ChartTypeControl: React.FC<ChartTypeControlProps> = ({
             </Tooltip>
           </ToggleButton>
           <ToggleButton value="area" aria-label="area chart" sx={getAutoHighlightSx('line')}>
-            <Tooltip title={<>Area Chart<br/>Line chart variant with filled baseline area</>} placement="top">
-              <AreaChartIcon sx={{ fontSize: 16 }} />
+            <Tooltip title={<>Area Chart<br/>Areas stacked by <b>Color</b>, the top edge shows the total</>} placement="top">
+              <span style={{ display: 'inline-flex' }}><AreaChartIcon sx={{ fontSize: 16 }} /></span>
             </Tooltip>
           </ToggleButton>
           <ToggleButton value="scatter" aria-label="scatter plot" sx={getAutoHighlightSx('scatter')}>

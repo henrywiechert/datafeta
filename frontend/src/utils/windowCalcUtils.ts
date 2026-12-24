@@ -44,6 +44,11 @@ export function getWindowCalcSpec(value: string | undefined): WindowCalcSpec | u
     : undefined;
 }
 
+/** Whether a result column holds a table calculation, e.g. `DIFF(SUM(weight))`. */
+export function isWindowCalcAlias(columnName: string): boolean {
+  return Object.values(WINDOW_CALCS).some((spec) => columnName.startsWith(`${spec.aliasPrefix}(`));
+}
+
 export const WINDOW_CALC_OPTIONS: { value: WindowCalcType; label: string }[] = (
   Object.keys(WINDOW_CALCS) as WindowCalcType[]
 ).map((value) => ({ value, label: WINDOW_CALCS[value].label }));

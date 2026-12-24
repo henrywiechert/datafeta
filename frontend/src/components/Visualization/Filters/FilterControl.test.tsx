@@ -9,6 +9,7 @@ import type {
   DiscreteFilterConfig,
   DiscreteFilterMetadata,
   Field,
+  MeasureFilterConfig,
 } from '../../../types';
 
 const field = {
@@ -102,6 +103,41 @@ describe('FilterControl discrete exclude mode', () => {
     const config = onConfigChange.mock.calls[0][0] as DiscreteFilterConfig;
     expect(config).toMatchObject({ selectedValues: [], excludedValues: [], selectionMode: 'exclude' });
     expect(convertFilterConfigsToFilters({ f1: config })).toEqual([]);
+  });
+});
+
+describe('FilterControl on a table calculation', () => {
+  const measure = {
+    id: 'm1',
+    columnName: 'weight',
+    type: 'measure',
+    flavour: 'continuous',
+    dataType: 'float',
+    aggregation: 'sum',
+  } as unknown as Field;
+
+  const renderMeasure = (measureField: Field, filterConfig?: MeasureFilterConfig) =>
+    render(
+      <FilterControl
+        field={measureField}
+        filterConfig={filterConfig}
+        filterMetadata={undefined}
+        onConfigChange={jest.fn()}
+        onRefetchValues={jest.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+  test('explains that it is not applied instead of offering a range', () => {
+    renderMeasure({ ...measure, windowCalc: 'difference' });
+
+    expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
+    expect(screen.getByText(/not applied/i)).toBeInTheDocument();
+  });
+
+  test('without the calculation, a range saved for it does not show as active', () => {
+    renderMeasure(measure, { fieldId: 'm1', columnName: 'DIFF(SUM(weight))', type: 'measure', min: 5, max: null });
+
+    expect(screen.getAllByRole('spinbutton')[0]).toHaveValue(null);
   });
 });
 

@@ -157,3 +157,15 @@ export function createCellChartTypeResolver(
     };
   };
 }
+
+/**
+ * Whether some X×Y cell draws bars. Their value axis fits stacks, not single
+ * rows, so the shared measure domains must be computed as stacked.
+ */
+export function drawsBarCells(inputs: CellChartTypeInputs, xCandidates: Field[], yCandidates: Field[]): boolean {
+  const resolveCell = createCellChartTypeResolver(inputs);
+  return xCandidates.some((xField) => yCandidates.some((yField) => {
+    const { cellChartType } = resolveCell(xField, yField);
+    return cellChartType === 'barX' || cellChartType === 'barY';
+  }));
+}

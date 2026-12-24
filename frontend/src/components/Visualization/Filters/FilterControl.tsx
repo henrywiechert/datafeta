@@ -16,6 +16,7 @@ import { DateTimeRangeFilter } from '../../DateTime';
 import styles from './FilterControl.module.css';
 import { T } from '../../../theme/tokens';
 import { getResultColumnName } from '../../../utils/fieldUtils';
+import { getWindowCalcSpec, isWindowCalcAlias } from '../../../utils/windowCalcUtils';
 import { resolveValueListMode } from '../../../utils/cascadingFilters';
 import type { FilterValueListFetchOptions } from '../../../hooks/useFilterMetadata';
 
@@ -296,8 +297,24 @@ const FilterControl: React.FC<FilterControlProps> = (props) => {
 
   // Measure filters don't need metadata (no API fetch)
   if (filterType === 'measure') {
-    const min = filterConfig && filterConfig.type === 'measure' ? filterConfig.min : null;
-    const max = filterConfig && filterConfig.type === 'measure' ? filterConfig.max : null;
+    const windowCalc = getWindowCalcSpec(field.windowCalc);
+    if (windowCalc) {
+      return (
+        <div className={styles.note}>
+          Not applied: filters run before the table calculation, so they can&apos;t use the result
+          of {windowCalc.label}. To filter the value before the calculation, set Table Calculation
+          to None in the menu of this chip in the Filters panel.
+        </div>
+      );
+    }
+
+    // A range set while the field had a table calculation is not applied (see
+    // convertFilterConfigsToFilters), so it must not show as if it were.
+    const range = filterConfig?.type === 'measure' && !isWindowCalcAlias(filterConfig.columnName)
+      ? filterConfig
+      : undefined;
+    const min = range?.min ?? null;
+    const max = range?.max ?? null;
 
     return (
       <Box className={styles.measureFilter} title="Filter aggregated values (HAVING)">

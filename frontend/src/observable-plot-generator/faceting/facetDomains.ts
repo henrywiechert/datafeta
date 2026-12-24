@@ -14,7 +14,8 @@ export type { SharedDomains };
  * 
  * @param measureValuesSourceFields - Optional source measures for MeasureValues (for per-measure color overrides)
  * @param fieldOverrides - Optional per-field overrides (for per-measure color overrides)
- * @param stacked - Whether rows sharing a cell/category stack (see computeSharedMeasureDomains)
+ * @param stacked - Whether rows sharing a cell/category stack (see computeSharedMeasureDomains).
+ *   Without a categoryField, bars stand at the values of the continuous dimensions on the other axis
  * @param fitsData - Which measure domains are fitted to the data instead of starting at zero
  */
 export function computeSharedDomainsForFaceting(
@@ -34,17 +35,16 @@ export function computeSharedDomainsForFaceting(
   fitsData?: (field: Field) => boolean
 ): SharedDomains {
   // Compute shared measure domains
-  const allMeasures = [...xFields, ...yFields].filter((f: any) => f.type === 'measure' && f.flavour === 'continuous');
-  const measureDomains = computeSharedMeasureDomains(
-    data, 
-    allMeasures as any[], 
-    allMeasures as any[],
-    colorField,
-    categoryField,
-    facetFields,
-    stacked,
-    fitsData
-  );
+  const continuousOf = (fields: Field[], type: Field['type']) =>
+    fields.filter((f) => f.type === type && f.flavour === 'continuous');
+  const measureDomainsOf = (measures: Field[], categories: Field | Field[] | undefined) =>
+    computeSharedMeasureDomains(data, measures, [], colorField, categories, facetFields, stacked, fitsData);
+  const measureDomains = stacked && !categoryField
+    ? {
+        ...measureDomainsOf(continuousOf(xFields, 'measure'), continuousOf(yFields, 'dimension')),
+        ...measureDomainsOf(continuousOf(yFields, 'measure'), continuousOf(xFields, 'dimension')),
+      }
+    : measureDomainsOf(continuousOf([...xFields, ...yFields], 'measure'), categoryField);
 
   // Compute shared numeric domains (for continuous dimensions and measures)
   const numericDomains = computeSharedNumericDomains(data, xFields as any[], yFields as any[]);
