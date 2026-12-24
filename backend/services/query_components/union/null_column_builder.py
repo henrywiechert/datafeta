@@ -7,6 +7,8 @@ import logging
 import re
 from typing import Dict, List, Optional, Set, Tuple, TYPE_CHECKING
 
+from backend.services.query_components.sql_text import split_at_top_level_from
+
 if TYPE_CHECKING:
     from backend.dialects import SqlDialect
     from backend.models.query import Dimension, Measure
@@ -256,10 +258,11 @@ def rebuild_select_with_nulls(
     # Use provided vc_source_map or empty dict
     vc_source_map = vc_source_map or {}
     
-    if "FROM" not in single_sql:
+    split_sql = split_at_top_level_from(single_sql)
+    if not split_sql:
         return single_sql
-    
-    select_clause, from_and_rest = single_sql.split("FROM", 1)
+
+    select_clause, from_and_rest = split_sql
     
     # Extract the SELECT expressions that were generated (with optimizations applied)
     select_clause = select_clause.strip()

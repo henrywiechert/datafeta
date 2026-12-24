@@ -114,6 +114,7 @@ Priorities:
 - **What:** the union builder cuts compiled SQL at the first `FROM`. `EXTRACT(HOUR FROM ...)` contains one, so stacked tables plus a datetime dimension in distinct mode give a parser error on DuckDB-backed sources. Timeline mode and ClickHouse are unaffected.
 - **Evidence:** `backend/services/query_components/union/union_query_builder.py:379,500,772`, `union/null_column_builder.py:262`, `result_budget_applier.py:28` (**re-read**: the split sites); failure **reproduced** by the reviewer against in-memory DuckDB.
 - **Direction:** split at the top-level `FROM`. The structural follow-up is R14.
+- **Status (Dec 24, 2026): fixed.** `split_at_top_level_from` in `backend/services/query_components/sql_text.py` finds the statement's own `FROM` and skips one inside parentheses, string literals and quoted identifiers; all five sites use it. That also covers a column whose name contains the keyword (`"FROM_CITY"`), which the old substring split cut as well. The failing query now runs against in-memory DuckDB in a test.
 
 ### D5. HuggingFace connector shares one DuckDB connection across threads
 

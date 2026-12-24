@@ -11,6 +11,7 @@ from backend.dialects.base import SqlDialect
 from backend.models.query import Dimension, Filter, Measure, QueryDescription
 
 from backend.services.query_components.result_budget_applier import apply_result_budget
+from backend.services.query_components.sql_text import split_at_top_level_from
 from backend.services.query_components.window_calc_builder import (
     apply_window_calcs,
     strip_window_calcs,
@@ -381,8 +382,9 @@ class UnionQueryBuilder:
                 connector=self._connector,
             )
 
-            if "FROM" in single_sql:
-                select_part, from_part = single_sql.split("FROM", 1)
+            split_sql = split_at_top_level_from(single_sql)
+            if split_sql:
+                select_part, from_part = split_sql
                 select_part = select_part.rstrip()
                 if select_part.endswith(","):
                     select_part = select_part[:-1]
@@ -503,8 +505,9 @@ class UnionQueryBuilder:
                 connector=self._connector,
             )
 
-            if "FROM" in single_sql:
-                select_part, from_part = single_sql.split("FROM", 1)
+            split_sql = split_at_top_level_from(single_sql)
+            if split_sql:
+                select_part, from_part = split_sql
                 select_part = select_part.rstrip()
                 if select_part.endswith(","):
                     select_part = select_part[:-1]
@@ -773,8 +776,9 @@ class UnionQueryBuilder:
                 )
 
             # Add source tracking columns to the query
-            if "FROM" in single_sql:
-                select_part, from_part = single_sql.split("FROM", 1)
+            split_sql = split_at_top_level_from(single_sql)
+            if split_sql:
+                select_part, from_part = split_sql
                 select_part = select_part.rstrip()
                 if select_part.endswith(','):
                     select_part = select_part[:-1]

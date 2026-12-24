@@ -4,8 +4,9 @@
 from __future__ import annotations
 
 import logging
-import re
 from typing import TYPE_CHECKING, List
+
+from backend.services.query_components.sql_text import split_at_top_level_from
 
 if TYPE_CHECKING:
     from backend.dialects import SqlDialect
@@ -25,8 +26,8 @@ def _dimension_output_name(dim: "Dimension") -> str:
 
 
 def _select_region(base_sql: str) -> str:
-    from_match = re.search(r"\bFROM\b", base_sql, re.IGNORECASE)
-    return base_sql[: from_match.start()] if from_match else base_sql
+    split_sql = split_at_top_level_from(base_sql)
+    return split_sql[0] if split_sql else base_sql
 
 
 def _resolve_preserve_quote_fields(
