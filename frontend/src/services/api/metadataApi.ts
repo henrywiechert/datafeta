@@ -26,7 +26,7 @@ import {
   ForeignKeyRelationship,
   Filter
 } from '../../types';
-import { fetchWithErrorHandling, API_BASE_URL, createAbortController, buildUrl } from './apiClient';
+import { fetchWithErrorHandling, API_BASE_URL, buildUrl } from './apiClient';
 import { deduplicateFilterValues } from '../../utils/filterValueKey';
 import { dateTimeOutputName, resolveDateTime, toWireDateTime } from '../../datetime/datetimeSemantics';
 
@@ -203,9 +203,6 @@ export const metadataApi = {
     /** Sibling filters constraining the value list (Relevant mode) */
     filters?: Filter[],
   ): Promise<any[]> {
-    const abortController = signal ? null : createAbortController();
-    const requestSignal = signal || abortController?.signal;
-
     // Build a query to get distinct values
     const dimension: any = { 
       field, 
@@ -271,7 +268,7 @@ export const metadataApi = {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(queryDesc),
-    }, requestSignal);
+    }, signal);
 
     const result: QueryResult = await response.json();
     
@@ -327,9 +324,6 @@ export const metadataApi = {
     /** Sibling filters constraining the count (Relevant mode). Same list as getDistinctValues. */
     filters?: Filter[],
   ): Promise<number> {
-    const abortController = signal ? null : createAbortController();
-    const requestSignal = signal || abortController?.signal;
-    
     // Build request body
     const requestBody: any = {
       field,
@@ -373,7 +367,7 @@ export const metadataApi = {
         },
         body: JSON.stringify(requestBody),
       },
-      requestSignal
+      signal
     );
     
     const result = await response.json();
@@ -392,9 +386,6 @@ export const metadataApi = {
     signal?: AbortSignal,
     virtualTable?: VirtualTableDefinition
   ): Promise<{ min: number | null; max: number | null }> {
-    const abortController = signal ? null : createAbortController();
-    const requestSignal = signal || abortController?.signal;
-
     // Build a query to get min and max values
     const queryDesc: any = {
       target_table: table,
@@ -430,7 +421,7 @@ export const metadataApi = {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(queryDesc),
-    }, requestSignal);
+    }, signal);
 
     const result: QueryResult = await response.json();
     
@@ -463,9 +454,6 @@ export const metadataApi = {
     dateTimeMode?: string,
     virtualTable?: VirtualTableDefinition
   ): Promise<{ min: string; max: string }> {
-    const abortController = signal ? null : createAbortController();
-    const requestSignal = signal || abortController?.signal;
-
     // The caller only asks for a range on a datetime column, so the measures carry
     // a date_mode. Without it MIN/MAX on a text-stored datetime column compare
     // lexicographically and the filter opens on the wrong bounds.
@@ -510,7 +498,7 @@ export const metadataApi = {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(queryDesc),
-    }, requestSignal);
+    }, signal);
 
     const result: QueryResult = await response.json();
     
@@ -540,9 +528,6 @@ export const metadataApi = {
     virtualTable?: VirtualTableDefinition,
     signal?: AbortSignal
   ): Promise<number> {
-    const abortController = signal ? null : createAbortController();
-    const requestSignal = signal || abortController?.signal;
-
     const requestBody: any = {
       table,
     };
@@ -569,7 +554,7 @@ export const metadataApi = {
         },
         body: JSON.stringify(requestBody),
       },
-      requestSignal
+      signal
     );
 
     const result = await response.json();
@@ -585,9 +570,6 @@ export const metadataApi = {
     database?: string,
     signal?: AbortSignal
   ): Promise<{ min: number; max: number; rowCount: number }> {
-    const abortController = signal ? null : createAbortController();
-    const requestSignal = signal || abortController?.signal;
-
     // Build a query to get min, max, and count values
     const queryDesc: any = {
       target_table: table,
@@ -606,7 +588,7 @@ export const metadataApi = {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(queryDesc),
-    }, requestSignal);
+    }, signal);
 
     const result: QueryResult = await response.json();
     

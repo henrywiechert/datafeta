@@ -107,6 +107,7 @@ Priorities:
   - In local mode an aborted row-count probe returns `sizeThreshold - 1` and routes a large table to a raw fetch (`frontend/src/services/queryDecisionEngine.ts:228,244`, **read**).
 - **Direction:** no signal means no shared controller; Cancel aborts the sheet's own query controller. Check that cancelling connect and upload still works.
 - **Risk:** low.
+- **Status (Dec 24, 2026): fixed.** The shared controller is removed: a request is cancelled by the signal its caller passes and by nothing else. No caller relied on the implicit cancellation (checked all 16 functions' call sites; connect, upload and the staged-file calls never passed through a cancel button). `startOperation` takes an optional cancel handler; the chart query registers one that aborts its request, and Cancel in the loading dialog runs it. Not checked in the running app. The retry after a failed local execution still runs once after a cancel; it fails at once on the aborted signal.
 
 ### D4. Stacked tables fail with a distinct date part
 

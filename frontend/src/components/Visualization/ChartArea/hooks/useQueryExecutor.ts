@@ -64,7 +64,7 @@ export interface UseQueryExecutorProps {
    */
   mapRegionActive?: boolean;
   dispatch: (action: any) => void;
-  startOperation: (operationType: 'query' | 'rendering' | 'metadata', canCancel?: boolean) => void;
+  startOperation: (operationType: 'query' | 'rendering' | 'metadata', canCancel?: boolean, onCancel?: () => void) => void;
   completeOperation: (operationType: 'query' | 'rendering' | 'metadata') => void;
   /**
    * Called whenever a query settles (success or error), after
@@ -137,10 +137,11 @@ export const useQueryExecutor = ({
         queryInProgressRef.current = true;
 
         // Create new abort controller
-        queryAbortControllerRef.current = new AbortController();
+        const abortController = new AbortController();
+        queryAbortControllerRef.current = abortController;
 
-        // Start query operation
-        startOperation('query', true);
+        // Start query operation; Cancel in the loading dialog aborts the request.
+        startOperation('query', true, () => abortController.abort());
         dispatch({ type: 'SET_QUERY_ERROR', payload: null });
 
         let result;

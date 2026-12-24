@@ -13,7 +13,7 @@ import { QueryDescription, QueryResult } from '../../types';
 import { arrowTableToRows } from '../arrowResultAdapter';
 import { logSqlQuery } from '../../devtools/queryLog';
 import { getTabId } from '../../utils/tabSession';
-import { API_BASE_URL, createAbortController } from './apiClient';
+import { API_BASE_URL } from './apiClient';
 import { devLog } from '../../utils/devLog';
 
 /** Arrow schema metadata key carrying the executed SQL on /query-arrow responses. */
@@ -27,9 +27,6 @@ export const queryApi = {
     queryDesc: QueryDescription, 
     signal?: AbortSignal
   ): Promise<QueryResult> {
-    const abortController = signal ? null : createAbortController();
-    const requestSignal = signal || abortController?.signal;
-
     const start = performance.now();
     
     const fetchOptions: RequestInit = {
@@ -39,7 +36,7 @@ export const queryApi = {
         'X-Tab-Id': getTabId(),
       },
       body: JSON.stringify(queryDesc),
-      signal: requestSignal,
+      signal: signal,
       credentials: 'include',
     };
 
@@ -105,9 +102,6 @@ export const queryApi = {
     columns: { name: string; type: string }[];
     querySql?: string;
   }> {
-    const abortController = signal ? null : createAbortController();
-    const requestSignal = signal || abortController?.signal;
-
     const start = performance.now();
     const fetchOptions: RequestInit = {
       method: 'POST',
@@ -116,7 +110,7 @@ export const queryApi = {
         'X-Tab-Id': getTabId(),
       },
       body: JSON.stringify(queryDesc),
-      signal: requestSignal,
+      signal: signal,
       credentials: 'include',
     };
 
@@ -201,9 +195,6 @@ export const queryApi = {
     queryDesc: QueryDescription, 
     signal?: AbortSignal
   ): Promise<QueryResult> {
-    const abortController = signal ? null : createAbortController();
-    const requestSignal = signal || abortController?.signal;
-
     const start = performance.now();
     const fetchOptions: RequestInit = {
       method: 'POST',
@@ -212,7 +203,7 @@ export const queryApi = {
         'X-Tab-Id': getTabId(),
       },
       body: JSON.stringify(queryDesc),
-      signal: requestSignal,
+      signal: signal,
       credentials: 'include',
     };
 

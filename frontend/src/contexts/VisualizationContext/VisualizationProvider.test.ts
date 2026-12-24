@@ -1,5 +1,8 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { resolveChartTypeParams, LegacyChartTypeParamFields } from './VisualizationProvider';
+import React from 'react';
+import { act, renderHook } from '@testing-library/react';
+import { resolveChartTypeParams, LegacyChartTypeParamFields, VisualizationProvider } from './VisualizationProvider';
+import { useVisualizationContext } from './useVisualizationContext';
 import { initialState } from './initialState';
 import { DEFAULT_MAP_PARAMS } from '../../types';
 
@@ -144,5 +147,34 @@ describe('resolveChartTypeParams: map', () => {
   it('keeps the 100% setting and defaults it for older sheets', () => {
     expect(resolveChartTypeParams(base, { chartTypeParams: { stack: { percent: true } } }).stack.percent).toBe(true);
     expect(resolveChartTypeParams(base, {}).stack.percent).toBe(false);
+  });
+});
+
+describe('cancelOperation', () => {
+  const renderContext = () =>
+    renderHook(() => useVisualizationContext(), {
+      wrapper: ({ children }: { children: React.ReactNode }) =>
+        React.createElement(VisualizationProvider, null, children),
+    });
+
+  it('stops the running work of a started operation', () => {
+    const stopQuery = jest.fn();
+    const { result } = renderContext();
+
+    act(() => result.current.startOperation('query', true, stopQuery));
+    act(() => result.current.cancelOperation());
+
+    expect(stopQuery).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves an operation alone once it has completed', () => {
+    const stopQuery = jest.fn();
+    const { result } = renderContext();
+
+    act(() => result.current.startOperation('query', true, stopQuery));
+    act(() => result.current.completeOperation('query'));
+    act(() => result.current.cancelOperation());
+
+    expect(stopQuery).not.toHaveBeenCalled();
   });
 });

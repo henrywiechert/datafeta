@@ -21,11 +21,6 @@ import { huggingFaceApi } from './huggingfaceApi';
 import { influxDbApi } from './influxdbApi';
 import { appConfigApi } from './appConfigApi';
 import { demoApi } from './demoApi';
-import { 
-  cancelAllRequests, 
-  getCurrentAbortController, 
-  createAbortController 
-} from './apiClient';
 
 /**
  * Unified API service - backward compatible with original apiService
@@ -93,11 +88,6 @@ export const apiService = {
   // InfluxDB operations
   listInfluxDbDatabases: influxDbApi.listInfluxDbDatabases,
   listInfluxDbMeasurements: influxDbApi.listInfluxDbMeasurements,
-
-  // Request management
-  cancelAllRequests,
-  getCurrentAbortController,
-  createNewAbortController: createAbortController,
 };
 
 // Export individual service modules for direct use
@@ -113,11 +103,6 @@ export { appConfigApi } from './appConfigApi';
 export { demoApi } from './demoApi';
 export type { AppConfig } from './appConfigApi';
 export type { DemoDataset, DemoDatasetConnectResponse } from './demoApi';
-export { 
-  cancelAllRequests, 
-  getCurrentAbortController, 
-  createAbortController 
-} from './apiClient';
 
 // Standalone utility exports
 export { fetchFieldStats } from './metadataApi';

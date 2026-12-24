@@ -11,7 +11,6 @@ import { ConnectionDetails, StagedSelection, StagedUpload } from '../../types';
 import {
   fetchWithErrorHandling,
   API_BASE_URL,
-  createAbortController,
   postFormWithUploadProgress,
   UploadProgressHandler,
 } from './apiClient';
@@ -62,9 +61,6 @@ export const connectionApi = {
     signal?: AbortSignal,
     onUploadProgress?: UploadProgressHandler,
   ): Promise<{ message: string, file_paths?: string[], skipped_parts?: string[] }> {
-    const abortController = signal ? null : createAbortController();
-    const requestSignal = signal || abortController?.signal;
-
     if (details.type === 'csv' || details.type === 'sqlite') {
       const formData = new FormData();
       formData.append('connection_details_json', JSON.stringify(details));
@@ -82,13 +78,13 @@ export const connectionApi = {
         formData.append('staged_uploads_json', JSON.stringify(staged));
       }
       
-      return postForm(`${API_BASE_URL}/connect`, formData, requestSignal, onUploadProgress);
+      return postForm(`${API_BASE_URL}/connect`, formData, signal, onUploadProgress);
     } else {
       const response = await fetchWithErrorHandling(`${API_BASE_URL}/connect/json`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(details),
-      }, requestSignal);
+      }, signal);
       return response.json();
     }
   },
@@ -97,12 +93,9 @@ export const connectionApi = {
    * Disconnect from current data source
    */
   async disconnect(signal?: AbortSignal): Promise<{ message: string }> {
-    const abortController = signal ? null : createAbortController();
-    const requestSignal = signal || abortController?.signal;
-
     const response = await fetchWithErrorHandling(`${API_BASE_URL}/disconnect`, {
       method: 'POST',
-    }, requestSignal);
+    }, signal);
 
     return response.json();
   },
@@ -125,9 +118,6 @@ export const connectionApi = {
     partition_column: string; 
     tables: string[];
   }> {
-    const abortController = signal ? null : createAbortController();
-    const requestSignal = signal || abortController?.signal;
-
     const response = await fetchWithErrorHandling(`${API_BASE_URL}/connect-hive`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -135,7 +125,7 @@ export const connectionApi = {
         type: 'hive_parquet',
         hive_file_structure: fileStructure,
       }),
-    }, requestSignal);
+    }, signal);
 
     return response.json();
   },
@@ -167,27 +157,21 @@ export const connectionApi = {
     signal?: AbortSignal,
     onUploadProgress?: UploadProgressHandler,
   ): Promise<{ uploads: StagedUpload[] }> {
-    const abortController = signal ? null : createAbortController();
-    const requestSignal = signal || abortController?.signal;
-
     const formData = new FormData();
     files.forEach((file) => {
       formData.append('uploaded_files', file, file.name);
     });
 
-    return postForm(`${API_BASE_URL}/stage-files`, formData, requestSignal, onUploadProgress);
+    return postForm(`${API_BASE_URL}/stage-files`, formData, signal, onUploadProgress);
   },
 
   /**
    * Delete staged uploads that will not be used (e.g. the part picker was cancelled).
    */
   async discardStaged(signal?: AbortSignal): Promise<{ message: string }> {
-    const abortController = signal ? null : createAbortController();
-    const requestSignal = signal || abortController?.signal;
-
     const response = await fetchWithErrorHandling(`${API_BASE_URL}/discard-staged`, {
       method: 'POST',
-    }, requestSignal);
+    }, signal);
 
     return response.json();
   },
@@ -210,9 +194,6 @@ export const connectionApi = {
     signal?: AbortSignal,
     onUploadProgress?: UploadProgressHandler,
   ): Promise<{ message: string; added_tables: string[]; skipped_parts?: string[] }> {
-    const abortController = signal ? null : createAbortController();
-    const requestSignal = signal || abortController?.signal;
-
     const formData = new FormData();
     files.forEach((file) => {
       formData.append('uploaded_files', file, file.name);
@@ -221,7 +202,7 @@ export const connectionApi = {
       formData.append('staged_uploads_json', JSON.stringify(staged));
     }
 
-    return postForm(`${API_BASE_URL}/add-files`, formData, requestSignal, onUploadProgress);
+    return postForm(`${API_BASE_URL}/add-files`, formData, signal, onUploadProgress);
   },
 
   /**
@@ -244,9 +225,6 @@ export const connectionApi = {
     partition_name: string;
     columns: Array<{ name: string; data_type: string; is_datetime: boolean }>;
   }> {
-    const abortController = signal ? null : createAbortController();
-    const requestSignal = signal || abortController?.signal;
-
     const formData = new FormData();
     formData.append('partition_name', partitionName);
     
@@ -257,7 +235,7 @@ export const connectionApi = {
     const response = await fetchWithErrorHandling(`${API_BASE_URL}/load-partition`, {
       method: 'POST',
       body: formData,
-    }, requestSignal);
+    }, signal);
 
     return response.json();
   },

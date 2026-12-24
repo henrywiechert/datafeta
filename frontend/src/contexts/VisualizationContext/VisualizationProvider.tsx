@@ -85,7 +85,8 @@ export interface VisualizationContextType {
   sheetId: string | undefined;
   state: VisualizationState;
   dispatch: React.Dispatch<VisualizationAction>;
-  startOperation: (operationType: LoadingOperationType, canCancel?: boolean) => void;
+  /** `onCancel` stops the work itself (e.g. aborts its request) when the user cancels. */
+  startOperation: (operationType: LoadingOperationType, canCancel?: boolean, onCancel?: () => void) => void;
   completeOperation: (operationType: LoadingOperationType) => void;
   showOperationModal: (operationType: LoadingOperationType, canCancel?: boolean) => void;
   cancelOperation: () => void;
@@ -198,9 +199,16 @@ export function VisualizationProvider({ children, sheetId, initialState: initial
   // every context consumer (see loadingStore).
   const [loadingStore] = useState(createLoadingStore);
   const timeoutRefs = useRef<{ [key: string]: NodeJS.Timeout | null }>({});
+  const cancelHandlersRef = useRef<Partial<Record<LoadingOperationType, () => void>>>({});
 
   // Start an operation with timeout handling
-  const startOperation = useCallback((operationType: LoadingOperationType, canCancel: boolean = true) => {
+  const startOperation = useCallback((
+    operationType: LoadingOperationType,
+    canCancel: boolean = true,
+    onCancel?: () => void,
+  ) => {
+    cancelHandlersRef.current[operationType] = onCancel;
+
     // Clear any existing timeout for this operation
     if (timeoutRefs.current[operationType]) {
       clearTimeout(timeoutRefs.current[operationType]!);
@@ -267,6 +275,8 @@ export function VisualizationProvider({ children, sheetId, initialState: initial
       console.log(`[VisualizationContext] completeOperation(${operationType})`);
     }
     
+    delete cancelHandlersRef.current[operationType];
+
     // Clear only the specific timeout
     if (timeoutRefs.current[operationType]) {
       clearTimeout(timeoutRefs.current[operationType]!);
@@ -286,7 +296,12 @@ export function VisualizationProvider({ children, sheetId, initialState: initial
   // Cancel an operation
   const cancelOperation = useCallback(() => {
     console.log('❌ Operation cancelled');
-    
+
+    // Stop the running work, not only its loading state.
+    const cancelHandlers = Object.values(cancelHandlersRef.current);
+    cancelHandlersRef.current = {};
+    cancelHandlers.forEach((cancel) => cancel?.());
+
     // Clear all timeouts
     Object.values(timeoutRefs.current).forEach(timeout => {
       if (timeout) clearTimeout(timeout);

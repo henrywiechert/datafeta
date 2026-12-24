@@ -18,40 +18,6 @@ const apiBasePrefix = (process.env.REACT_APP_API_BASE || '/api/v1').replace(/\/$
 export const API_BASE_URL = `${apiBasePrefix}/data`;
 export const API_BASE_PREFIX = apiBasePrefix;
 
-// Global abort controller for managing cancellable requests
-let currentAbortController: AbortController | null = null;
-
-/**
- * Create and manage abort controllers for request cancellation
- */
-export function createAbortController(): AbortController {
-  // Cancel any existing request
-  if (currentAbortController) {
-    currentAbortController.abort();
-  }
-  
-  // Create new controller
-  currentAbortController = new AbortController();
-  return currentAbortController;
-}
-
-/**
- * Get current abort controller
- */
-export function getCurrentAbortController(): AbortController | null {
-  return currentAbortController;
-}
-
-/**
- * Cancel all ongoing requests
- */
-export function cancelAllRequests(): void {
-  if (currentAbortController) {
-    currentAbortController.abort();
-    currentAbortController = null;
-  }
-}
-
 /**
  * Handle fetch with improved error handling
  * 

@@ -379,15 +379,6 @@ const VisualizationPageContent = ({ fileMenu }: VisualizationPageProps) => {
         handleAxisDrop('y', field, source, index);
     };
 
-    // Handle cancellation of long-running operations
-    const handleCancelOperation = React.useCallback(() => {
-        // Cancel API requests
-        apiService.cancelAllRequests();
-        
-        // Update context state
-        cancelOperation();
-    }, [cancelOperation]);
-
     const { connectionDetails } = useConnection();
     const dataSourceContext = useDataSource();
     const { 
@@ -926,7 +917,7 @@ const VisualizationPageContent = ({ fileMenu }: VisualizationPageProps) => {
             <SelectPartsDialog {...partDialogProps} />
 
             {/* Loading Modal for long-running operations */}
-            <SheetLoadingModal onCancel={handleCancelOperation} />
+            <SheetLoadingModal onCancel={cancelOperation} />
         </Box>
         </FilterControlsProvider>
         </FieldAssignProvider>
