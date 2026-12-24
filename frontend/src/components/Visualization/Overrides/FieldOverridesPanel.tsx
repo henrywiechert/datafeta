@@ -1,5 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Box } from '@mui/material';
 import TuneIcon from '@mui/icons-material/Tune';
 import { PropertySection } from '../Properties';
@@ -175,9 +175,6 @@ const FieldOverridesPanel: React.FC = () => {
     lineColorMode,
   );
 
-  // Track previous auto-selected type to detect changes
-  const prevAutoSelectedTypeRef = useRef<string | undefined>(autoSelectedType);
-
   const applyGlobalActions = React.useCallback((
     actions: any[],
     options?: { clearOverrides?: () => void },
@@ -194,23 +191,6 @@ const FieldOverridesPanel: React.FC = () => {
     applyGlobalActions([action], options);
   }, [applyGlobalActions]);
   
-  // Update manualSize when auto-detected chart type changes (only in auto-detect mode)
-  useEffect(() => {
-    // Only react when in auto-detect mode (globalChartType is null)
-    if (globalChartType !== null) {
-      prevAutoSelectedTypeRef.current = autoSelectedType;
-      return;
-    }
-    
-    // Check if auto-selected type actually changed
-    if (prevAutoSelectedTypeRef.current !== autoSelectedType && autoSelectedType !== undefined) {
-      const newDefaultSize = SIZE_DEFAULTS_BY_CHART_TYPE[autoSelectedType] ?? SIZE_DEFAULT_FALLBACK;
-      dispatch({ type: 'SET_MANUAL_SIZE', payload: newDefaultSize });
-    }
-    
-    prevAutoSelectedTypeRef.current = autoSelectedType;
-  }, [autoSelectedType, globalChartType, dispatch]);
-
   // Per-field override rendering
   const renderFieldControls = (targetField: Field) => {
     const override = fieldOverrides[targetField.id] || {};

@@ -12,12 +12,12 @@ The user decided three steps on Dec 24, 2026. State at the end of that day:
 | 1. Verification gap: D1 against ClickHouse | done, see the status lines in D1 |
 | 2. Arrow column lookup (quick win of R7) | done, committed (`ce8e4a01`) |
 | 2. R9, DuckDB WASM only in local mode | done, committed (`ce8e4a01`) |
-| 2. Why a field drop generates the chart three times | investigated, **decision open**, see the finding under R8 |
+| 2. Why a field drop generates the chart three times | investigated; option A done, option B open, see the finding under R8 |
 | 3. R1 | done, committed (`ce8e4a01`) |
 
 **Still to do**
 
-1. **Decide on the stale chart generations** (finding under R8): options A and B there.
+1. **Decide on option B for the stale chart generations** (finding under R8). Option A is done.
 2. **Decide on two things seen on the way**, both in `ChartArea/hooks/useQueryExecutor.ts`:
    - A remote query that fails is sent a second time. The default (remote) branch sits inside the `try` whose `catch` is the fallback for a failed local execution, so every backend error costs a second identical request (seen in the running app: two 400 responses for one refresh).
    - After Cancel the chart keeps the previous result while the shelves already show the new fields, for example a color legend with the single entry "NULL". It stays like that until the next query.
@@ -284,7 +284,8 @@ This is the largest item and the one most planned features run into.
   2. When the drop changes the automatically chosen chart type, `Overrides/FieldOverridesPanel.tsx:197-212` sets the default mark size for the new type from an effect, one render later. That is a second state change and a second generation, again with the old result.
   3. The result arrives and the chart is generated a third time, the only one that is needed.
   - A drop that keeps the chart type (a field on Color) gives two generations, the first of them wasted.
-  - **Option A:** set the default mark size in the reducer, in the same step as the field change. Removes generation 2. Effort S, risk low. It also makes the size independent of whether the panel is mounted.
+  - **Option A, done, not committed (Dec 24, 2026):** the default mark size is set in the root reducer (`contexts/VisualizationContext/reducers/index.ts`), in the same step as the action that changes the automatically chosen chart type; the effect in the panel is removed. Measured in the running app: table to bar and bar to scatter now take two generations instead of three, and the first of them already has the new size. Undo no longer resets the size to the type's default: it restores the size of the restored sheet (before, the effect overwrote it). The size is now also set when the Field Overrides panel is not mounted.
+  - **Seen while measuring, not changed:** the first time a field is used on Color, the chart is generated once more when the list of that field's values arrives (three generations instead of two). A field used before causes no extra generation.
   - **Option B:** skip generation while a query for the current shelves is pending. Removes generation 1 and the mismatched picture, also after Cancel. It needs a reliable "this result belongs to these shelves" signal, which does not exist; a wrong one leaves a chart that does not update. Effort M, risk medium; it belongs to R8.
 
 ### R9. Load DuckDB WASM only when local mode is used
