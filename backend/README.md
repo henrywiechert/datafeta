@@ -147,7 +147,7 @@ The backend supports multiple concurrent users through **session-based state iso
 
 ### Debug Endpoint
 
-**GET `/api/v1/data/debug/sessions`** - Lists all active sessions with metadata:
+**GET `/api/v1/data/debug/sessions`** - Off by default; set `DEBUG_API_ENABLED=true` to enable it. Lists all active sessions with metadata:
 - Session ID and Tab ID
 - Connection status and type
 - CSV temp file paths

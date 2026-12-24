@@ -68,7 +68,9 @@ def snapshot_storage_dir() -> str:
 
 
 def debug_api_enabled() -> bool:
-    return _env_bool("DEBUG_API_ENABLED", default=not is_demo_mode())
+    # Off unless asked for: the session listing it gates hands out the ids
+    # that identify other clients' sessions.
+    return _env_bool("DEBUG_API_ENABLED", default=False)
 
 
 def debug_ui_enabled() -> bool:

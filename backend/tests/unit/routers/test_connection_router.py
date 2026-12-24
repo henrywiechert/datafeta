@@ -368,6 +368,11 @@ class TestDebugSessionsEndpointLogic:
         with pytest.raises(InvalidInputError, match="disabled"):
             asyncio.run(debug_list_sessions())
 
+    def test_debug_endpoint_is_disabled_by_default(self, monkeypatch):
+        monkeypatch.delenv("DEBUG_API_ENABLED", raising=False)
+        with pytest.raises(InvalidInputError, match="disabled"):
+            asyncio.run(debug_list_sessions())
+
     def test_sessions_list_structure(self):
         """Test structure of sessions list response."""
         sessions = [

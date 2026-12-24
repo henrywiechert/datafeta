@@ -23,9 +23,24 @@ logger = logging.getLogger(__name__)
 
 # --- Dependency Functions --- #
 
+def valid_session_id(value: Optional[str]) -> Optional[str]:
+    """
+    The value if it is a session id as this server issues them (a UUID), else None.
+
+    The id names the session's upload directory, so a cookie the client made
+    up (``../..``, an absolute path) must not be accepted.
+    """
+    if not value:
+        return None
+    try:
+        return str(uuid.UUID(value))
+    except ValueError:
+        return None
+
+
 async def get_session_cookie(request: Request) -> Optional[str]:
     """Dependency to safely get the session_id from the request cookie."""
-    return request.cookies.get("session_id")
+    return valid_session_id(request.cookies.get("session_id"))
 
 
 async def get_tab_id_header(x_tab_id: Optional[str] = Header(None)) -> Optional[str]:

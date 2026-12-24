@@ -12,6 +12,7 @@ from backend.dependencies import (
     get_session_id,
     get_state_manager,
     get_composite_key,
+    valid_session_id,
 )
 from backend.session_state import (
     cleanup_session,
@@ -293,7 +294,7 @@ async def disconnect_beacon(
     accept that some sessions may not be cleaned up (backend timeout handles this).
     """
     tab_id = body.tab_id
-    session_id = request.cookies.get("session_id")
+    session_id = valid_session_id(request.cookies.get("session_id"))
     
     if not session_id:
         logger.warning(f"Disconnect beacon received without session cookie for tab {tab_id}")

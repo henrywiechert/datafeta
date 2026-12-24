@@ -95,6 +95,7 @@ Priorities:
 - **Evidence:** `backend/services/connection_service.py:91-95` and `backend/connectors/registry.py:94-103` (**re-read**: plain `os.path.join(upload_root_dir, session_id)`); the reviewer confirmed the escape with Starlette's cookie parser (**reproduced**). `backend/config.py:70-71` and `backend/routers/connection.py:311-330` (**re-read**).
 - **Direction:** validate the cookie as a UUID, or better use a server-generated directory (part of R3); default the debug endpoint to off.
 - **Risk:** low.
+- **Status (Dec 24, 2026): fixed.** The session cookie is accepted only if it is a UUID as the server issues them; anything else is treated as "no session yet" and gets a fresh id (`valid_session_id` in `backend/dependencies.py`, also used by the disconnect beacon). `DEBUG_API_ENABLED` now defaults to off everywhere, so `/debug/sessions` needs `DEBUG_API_ENABLED=true`. The server-generated directory stays part of R3.
 
 ### D3. Shared abort controller; Cancel does not stop the chart query
 
