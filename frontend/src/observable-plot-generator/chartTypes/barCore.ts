@@ -4,7 +4,7 @@ import { getResultColumnName } from '../../utils/fieldUtils';
 import { ColorScaleInfo } from '../utils/colorSchemeUtils';
 import { DEFAULT_AREA_FILL_OPACITY, DEFAULT_CHART_COLOR, BAND_PADDING, SIZE_DEFAULTS_BY_CHART_TYPE } from '../../config/chartLayoutConfig';
 import { Field } from '../../types';
-import { BarLayoutMarkStyle } from '../helpers/chartTypeResolver';
+import { BarLayoutMarkStyle, stacksRows } from '../helpers/chartTypeResolver';
 import { createTooltipFieldsGetter } from '../utils/tooltipUtils';
 import { createSizeScale } from '../utils/sizeUtils';
 import { fitValueDomain } from '../domains/measureDomains';
@@ -154,13 +154,15 @@ export function computeValueDomain(rows: any[], measureName: string, opts: Compu
   return fitValueDomain(minVal, maxVal, padRatio);
 }
 
+/** Dates compare by time, not by reference. */
+const categoryKey = (value: any) => (value instanceof Date ? value.getTime() : value);
+
 /** Whether two rows share a category (or, without one, the single bar): Plot stacks them. */
 function rowsShareCategory(rows: any[], categoryColumn?: string): boolean {
   if (!categoryColumn) return rows.length > 1;
   const seen = new Set<any>();
   for (const row of rows) {
-    const value = row?.[categoryColumn];
-    const key = value instanceof Date ? value.getTime() : value;
+    const key = categoryKey(row?.[categoryColumn]);
     if (seen.has(key)) return true;
     seen.add(key);
   }
@@ -300,15 +302,6 @@ export function createStackOrder(colorScale: ColorScaleInfo | null | undefined, 
   };
 }
 
-function applyStackIfNeeded(
-  orientation: Orientation,
-  config: any,
-  colorColumn?: string,
-): any {
-  if (!colorColumn) return config;
-  return orientation === 'vertical' ? Plot.stackY(config) : Plot.stackX(config);
-}
-
 function createBarLayoutMarks(params: {
   markStyle: BarLayoutMarkStyle;
   orientation: Orientation;
@@ -351,7 +344,7 @@ function createBarLayoutMarks(params: {
         ? (d: any) => sizeScale.getSizeForValue(d?.[sizeColumn!])
         : sizeScale.getDefaultSize(),
     };
-    return [Plot.dot(markData, applyStackIfNeeded(orientation, dotConfig, colorColumn))];
+    return [Plot.dot(markData, dotConfig)];
   }
 
   if (markStyle === 'line' || markStyle === 'area') {
@@ -383,10 +376,12 @@ function createBarLayoutMarks(params: {
           : Plot.areaX(markData, areaConfig),
       );
     }
+    // Areas stack by color, so their lines follow the stacked outer edge.
+    const stackLine = markStyle === 'area' && !!colorColumn;
     marks.push(
       orientation === 'vertical'
-        ? Plot.lineY(markData, lineConfig)
-        : Plot.lineX(markData, lineConfig),
+        ? Plot.lineY(markData, stackLine ? Plot.stackY2(lineConfig) : lineConfig)
+        : Plot.lineX(markData, stackLine ? Plot.stackX2(lineConfig) : lineConfig),
     );
     return marks;
   }
@@ -434,8 +429,8 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
   const categories = categoriesDomain || deriveCategories(data, categoryColumn);
 
   // Compute domain, accounting for stacking when there's no category but there is color.
-  // Line/area marks plot individual values, so they skip the stacked-total domain.
-  const useStackedTotalDomain = !categoryColumn && !!colorColumn && (markStyle === 'bar' || markStyle === 'dot');
+  // Only bars: the other marks have no segments to stack without a category.
+  const useStackedTotalDomain = !categoryColumn && !!colorColumn && markStyle === 'bar';
   let domain: [number, number];
   if (valueDomainOverride) {
     domain = valueDomainOverride;
@@ -458,7 +453,8 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
   }
 
   // A fitted axis: bars cannot start at zero, which is outside the frame.
-  const fitted = !zeroBaseline && markStyle !== 'area' && !rowsShareCategory(data, categoryColumn);
+  const rowsStack = stacksRows(markStyle) && rowsShareCategory(data, categoryColumn);
+  const fitted = !zeroBaseline && markStyle !== 'area' && !rowsStack;
   const barBaseline = fitted && markStyle === 'bar' ? cutBarBaseline(domain) : null;
   if (!zeroBaseline && !fitted && cutBarBaseline(domain) !== null) {
     // Stacked marks need zero even when the shared domain was fitted for other cells.
@@ -507,23 +503,25 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
 
   // Enforce deterministic stack ordering whenever a color field is used.
   if (colorColumn) {
-    baseConfig.z = colorColumn;
+    // A continuous color varies along one line instead of splitting it into series.
+    const colorsAlongLine = colorScale?.kind === 'continuous' && (markStyle === 'line' || markStyle === 'area');
+    baseConfig.z = colorsAlongLine ? null : colorColumn;
     baseConfig.order = createStackOrder(colorScale, colorColumn);
   }
 
-  // Keep mark input order stable across categories and color groups.
-  const markData = colorColumn
-    ? [...data].sort((a, b) => {
-        if (categoryColumn) {
-          const categoryDiff = compareCategoryValues(a?.[categoryColumn], b?.[categoryColumn]);
-          if (categoryDiff !== 0) return categoryDiff;
-        }
-        const aOrder = baseConfig.order(a);
-        const bOrder = baseConfig.order(b);
-        if (typeof aOrder === 'number' && typeof bOrder === 'number') return aOrder - bOrder;
-        return String(aOrder).localeCompare(String(bOrder), undefined, { numeric: true, sensitivity: 'base' });
-      })
-    : data;
+  // Lines connect rows in input order, so rows follow the category axis, then
+  // the stack order within a category.
+  const categoryRank = new Map<any, number>(categories.map((value, idx) => [categoryKey(value), idx]));
+  const rankOf = (row: any) =>
+    categoryColumn ? categoryRank.get(categoryKey(row?.[categoryColumn])) ?? categories.length : 0;
+  const markData = [...data].sort((a, b) => {
+    const rankDiff = rankOf(a) - rankOf(b);
+    if (rankDiff !== 0 || !colorColumn) return rankDiff;
+    const aOrder = baseConfig.order(a);
+    const bOrder = baseConfig.order(b);
+    if (typeof aOrder === 'number' && typeof bOrder === 'number') return aOrder - bOrder;
+    return String(aOrder).localeCompare(String(bOrder), undefined, { numeric: true, sensitivity: 'base' });
+  });
 
   const sizeColumn = sizeField ? getResultColumnName({
     ...sizeField,

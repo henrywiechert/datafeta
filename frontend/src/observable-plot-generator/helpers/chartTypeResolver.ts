@@ -26,6 +26,14 @@ export function resolveBarLayoutMarkStyle(
   return 'bar';
 }
 
+/**
+ * Whether marks stack the rows that share a category. Bars and areas do; dots
+ * and lines show every row at its own value.
+ */
+export function stacksRows(markStyle: BarLayoutMarkStyle): boolean {
+  return markStyle === 'bar' || markStyle === 'area';
+}
+
 export type ChartTypeOverrides = {
   // Global fallback for all pairs when not overridden by field
   global?: CellChartType;

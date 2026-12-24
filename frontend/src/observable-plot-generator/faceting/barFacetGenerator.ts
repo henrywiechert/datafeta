@@ -7,7 +7,7 @@ import { getFieldColumnName } from '../helpers/fields';
 import { SharedDomains } from './facetDomains';
 import { CellGenerator, CellResult, PositionedPlot } from './facetCoordinator';
 import { buildBarOptions, createStackOrder, resolveMeasureAlias } from '../chartTypes/barCore';
-import { BarLayoutMarkStyle } from '../helpers/chartTypeResolver';
+import { BarLayoutMarkStyle, stacksRows } from '../helpers/chartTypeResolver';
 import { getResultColumnName, getFieldDisplayName } from '../../utils/fieldUtils';
 import { createLegacyLabelMark, prepareLabelData, LabelRenderConfig } from '../utils/labelUtils';
 import { createTooltipFieldsGetter } from '../utils/tooltipUtils';
@@ -307,7 +307,7 @@ function buildMeasureBarOptions(
   
   // Add labels if configured
   if (labelCfg) {
-    addBarLabels(options, cellData, measureName, barOrientation, categoryColumnName, colorColumnName, labelCfg, sharedDomains.colorScale);
+    addBarLabels(options, cellData, measureName, barOrientation, categoryColumnName, colorColumnName, labelCfg, sharedDomains.colorScale, markStyle);
   }
   
   return options;
@@ -322,24 +322,24 @@ function addBarLabels(
   colorColumnName: string | undefined,
   labelCfg: LabelConfig,
   colorScale: SharedDomains['colorScale'],
+  markStyle: BarLayoutMarkStyle,
 ): void {
-  let labelData = cellData;
+  // Without a category the single bar sits on a blank band; give the labels that category.
+  const labelCategoryColumn = categoryColumnName ?? '__single_category';
+  const rows = categoryColumnName ? cellData : cellData.map((row) => ({ ...row, [labelCategoryColumn]: ' ' }));
+  let labelData = rows;
   const orientation = barOrientation === 'barX' ? 'horizontal' : 'vertical';
   
-  // When categories are present AND we have color (stacked bars), use RAW data for Plot.stackY()
-  // When categories are present WITHOUT color, aggregate by category only
-  if (categoryColumnName && colorColumnName) {
-    // For stacked bars with categories: use raw data, Plot.stackY will handle the stacking
-    labelData = cellData;
-  } else if (categoryColumnName) {
-    // For non-stacked categorical bars: aggregate by category only
+  // With color (stacked bars) the labels use the raw rows: Plot.stackY will handle the stacking.
+  if (!colorColumnName && stacksRows(markStyle)) {
+    // Without color, one label per category shows its total
     const aggregatedMap = new Map<string, any>();
-    for (const row of cellData) {
-      const key = String(row[categoryColumnName]);
+    for (const row of rows) {
+      const key = String(row[labelCategoryColumn]);
       if (!aggregatedMap.has(key)) {
         aggregatedMap.set(key, {
           [measureName]: 0,
-          [categoryColumnName]: row[categoryColumnName]
+          [labelCategoryColumn]: row[labelCategoryColumn]
         });
       }
       const existing = aggregatedMap.get(key);
@@ -351,13 +351,14 @@ function addBarLabels(
     labelData = Array.from(aggregatedMap.values());
   }
   
-  // Bars are stacked whenever we have a color field
-  const isStacked = !!colorColumnName;
+  // Bars and areas are stacked whenever we have a color field; labels of dots
+  // and lines sit at the row's own value.
+  const isStacked = !!colorColumnName && stacksRows(markStyle);
   
   const labelConfig: LabelRenderConfig = {
     data: labelData,
-    xColumn: orientation === 'vertical' ? (categoryColumnName || '__single_category') : measureName,
-    yColumn: orientation === 'vertical' ? measureName : (categoryColumnName || '__single_category'),
+    xColumn: orientation === 'vertical' ? labelCategoryColumn : measureName,
+    yColumn: orientation === 'vertical' ? measureName : labelCategoryColumn,
     labelFields: labelCfg.labelFields as any[],
     labelsEnabled: labelCfg.labelsEnabled,
     samplingStrategy: labelCfg.samplingStrategy,

@@ -2,7 +2,7 @@
 import { ChartGenerationContext, LabelConfig, PlotResult } from '../types';
 import { getFieldColumnName } from '../helpers/fields';
 import { resolveMeasureAlias, buildBarOptions, computeBandPaddingFromSizeField, sortCategoriesByValue, createStackOrder } from './barCore';
-import { BarLayoutMarkStyle, resolveBarLayoutMarkStyle } from '../helpers/chartTypeResolver';
+import { BarLayoutMarkStyle, resolveBarLayoutMarkStyle, stacksRows } from '../helpers/chartTypeResolver';
 import { deriveColorScaleInfo, resolveContextColorChannel } from '../utils/colorSchemeUtils';
 import { getResultColumnName, getFieldDisplayName } from '../../utils/fieldUtils';
 import { BAR_STEP_PX, MIN_BAR_STEP_PX, BAND_PADDING } from '../../config/chartLayoutConfig';
@@ -197,8 +197,8 @@ export function barUnified(
       if (categoryColumn && colorColumn) {
         // For stacked bars with categories: use raw data, Plot.stackY will handle the stacking
         labelData = aggregated; // Already has category, measure, and color columns
-      } else if (categoryColumn) {
-        // For non-stacked categorical bars: aggregate by category only
+      } else if (categoryColumn && stacksRows(markStyle)) {
+        // Without color, one label per category shows its total
         const aggregatedMap = new Map<string, any>();
         for (const row of aggregated) {
           const key = String(row[categoryColumn]);
@@ -217,10 +217,11 @@ export function barUnified(
         labelData = Array.from(aggregatedMap.values());
       }
       
-      // Bars are stacked whenever we have a color field (regardless of whether we have categories)
-      // - With categories + color: bars stacked within each category
+      // Bars and areas are stacked whenever we have a color field (regardless of whether we have categories)
+      // - With categories + color: stacked within each category
       // - Without categories + color: single stacked bar
-      const isStacked = !!colorColumn;
+      // Dots and lines are not, so their labels sit at the row's own value.
+      const isStacked = !!colorColumn && stacksRows(markStyle);
       if (isStacked && !categoryColumn) {
         // Only filter small segments for single stacked bars (not for categorical stacked bars)
         const total = labelData.reduce((sum: number, r: any) => sum + (typeof r[measureName] === 'number' ? r[measureName] : 0), 0) || 0;
@@ -236,8 +237,10 @@ export function barUnified(
       }
       // When we have categories and color segments (grouped by category & color) labelData now has one row per unique combination.
       // When we have categories only: one row per category -> fine.
-      // When we have neither categories nor color: single bar -> need synthetic category.
-      const needsSyntheticCategory = !categoryColumn && !colorColumn;
+      // Without categories the single bar sits on a blank band; give the labels that category.
+      if (!categoryColumn) {
+        labelData = labelData.map(r => ({ ...r, __single_category: ' ' }));
+      }
 
       const labelConfig: LabelRenderConfig = {
         data: labelData,
@@ -255,16 +258,6 @@ export function barUnified(
         isStacked: isStacked,
         stackOrder: colorColumn ? createStackOrder(colorScale, colorColumn) : undefined,
       };
-      // Inject synthetic category column BEFORE sampling when there is no category and no color (single total bar)
-      if (needsSyntheticCategory) {
-        if (orientation === 'vertical') {
-          labelConfig.data = labelConfig.data.map(r => ({ ...r, __single_category: ' ' }));
-          labelConfig.xColumn = '__single_category';
-        } else {
-          labelConfig.data = labelConfig.data.map(r => ({ ...r, __single_category: ' ' }));
-          labelConfig.yColumn = '__single_category';
-        }
-      }
       const prepared = prepareLabelData(labelConfig);
       
       const mark = createLegacyLabelMark(prepared, labelConfig, labelConfig.xColumn, labelConfig.yColumn);
@@ -378,7 +371,7 @@ function computeBarUnifiedMeasureDomains(
   categoryDims: Field[],
   categoryAccessor: ((row: any) => string) | undefined,
   facetFields?: Field[],
-  markStyle?: BarLayoutMarkStyle,
+  markStyle: BarLayoutMarkStyle = 'bar',
   fitsData?: (field: Field) => boolean,
 ): Record<string, [number, number]> {
   const domainData =
@@ -399,10 +392,8 @@ function computeBarUnifiedMeasureDomains(
             dataType: 'string',
           };
 
-  // Color stacks every mark style; bar marks (Plot's implicit stackY/X) also stack
-  // rows that share a category without color, e.g. one row per tooltip dimension value.
-  const stacked = !!colorField || markStyle === 'bar';
-
+  // Rows that share a category stack by color, or without one, e.g. with one row
+  // per tooltip dimension value (Plot's implicit stackY/X).
   return computeSharedMeasureDomains(
     domainData,
     measures as any[],
@@ -410,7 +401,7 @@ function computeBarUnifiedMeasureDomains(
     colorField,
     categoryField,
     facetFields,
-    stacked,
+    stacksRows(markStyle),
     fitsData,
   );
 }

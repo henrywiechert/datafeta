@@ -16,7 +16,7 @@ jest.mock('@observablehq/plot', () => ({
   areaX: (data: any[], opts: any) => ({ type: 'areaX', data, opts }),
   areaY: (data: any[], opts: any) => ({ type: 'areaY', data, opts }),
   stackX: (opts: any) => opts,
-  stackY: (opts: any) => opts,
+  stackY: (opts: any) => ({ ...opts, stack: 'stackY' }),
 }));
 
 // Minimal mock Field objects
@@ -404,7 +404,7 @@ describe('barChart refactored implementation', () => {
     expect((opts.x?.domain as [number, number])[0]).toBe(0);
   });
 
-  test('scatter override on stacked bars still uses stack transform for dots', () => {
+  test('scatter override on stacked bars draws each dot at its own value', () => {
     const data = [
       { 'SUM(value)': 10, category: 'A', segment: 'X' },
       { 'SUM(value)': 5, category: 'A', segment: 'Y' },
@@ -424,6 +424,7 @@ describe('barChart refactored implementation', () => {
     const valueMark = opts.marks?.[0] as any;
     expect(valueMark.type).toBe('dot');
     expect(valueMark.opts.y).toBe('SUM(value)');
+    expect(valueMark.opts.stack).toBeUndefined();
     expect(valueMark.opts.z).toBe('segment');
     expect(opts.x?.domain).toEqual(['A']);
     expect((opts.y?.domain as [number, number])[0]).toBe(0);

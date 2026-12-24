@@ -74,7 +74,7 @@ docker run -p 8000:8000 data-slicer          # API at /api/v1, frontend at /
 - **No new dependencies** unless clearly justified.
 - **Never expose secrets** or credentials in code or logs. Use `logging_utils.redact_sensitive()`.
 - **No commits or pushes** — the user handles git operations.
-- **Backend tests only** — generate or update tests to maintain coverage for changed behavior.
+- **Backend and frontend tests** — generate or update tests to maintain coverage for changed behavior.
 - **Refactor first** if a change would scatter across many files — ask the user before proceeding.
 
 ## Documentation

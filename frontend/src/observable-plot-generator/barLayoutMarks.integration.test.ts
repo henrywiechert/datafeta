@@ -1,0 +1,198 @@
+// Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
+import { generatePlot } from './observablePlotGenerator';
+import { ChartGenerationContext } from './types';
+import { Field } from '../types';
+import { DOMAIN_PAD_RATIO } from '../config/chartLayoutConfig';
+
+jest.mock('@observablehq/plot', () => {
+  const mark = (type: string) => (data: any, opts: any) => ({ type, data, opts });
+  const marks = ['areaX', 'areaY', 'barX', 'barY', 'dot', 'line', 'lineX', 'lineY', 'ruleX', 'ruleY', 'text', 'textX', 'textY', 'tickX', 'tickY'];
+  const stack = (name: string) => (opts: any) => ({ ...opts, stack: name });
+  return {
+    ...Object.fromEntries(marks.map((type) => [type, mark(type)])),
+    ...Object.fromEntries(['stackX', 'stackX2', 'stackY', 'stackY2'].map((name) => [name, stack(name)])),
+  };
+});
+
+const dim = (name: string): Field =>
+  ({ id: name, columnName: name, type: 'dimension', flavour: 'discrete', dataType: 'string' });
+const measure = (name: string, extra: Partial<Field> = {}): Field =>
+  ({ id: name, columnName: name, type: 'measure', flavour: 'continuous', dataType: 'float', aggregation: 'sum', ...extra });
+
+const item = dim('item');
+const site = dim('site');
+const segment = dim('segment');
+const value = measure('value');
+const valueDescending = measure('value', { barSortOrder: 'desc' });
+
+// Database order: "item10" sorts before "item2", unlike on the axis.
+const rows = [
+  { item: 'item1', 'SUM(value)': 10 },
+  { item: 'item10', 'SUM(value)': 5 },
+  { item: 'item2', 'SUM(value)': 20 },
+];
+const splitBy = (column: string, values: string[]) =>
+  values.flatMap((v) => rows.map((row) => ({ ...row, [column]: v })));
+
+/** The options of every plot cell, as a line chart unless told otherwise. */
+function plotOptions(
+  xFields: Field[],
+  yFields: Field[],
+  data: any[],
+  { colorField = null, ...extra }: Partial<ChartGenerationContext> & { colorField?: Field | null } = {},
+) {
+  const plot = generatePlot({
+    xFields,
+    yFields,
+    color: { field: colorField, scheme: '', bias: 0, reversed: false, manual: '' },
+    sizeRange: [4, 20],
+    manualSize: 2,
+    globalChartType: 'line',
+    queryResult: { columns: [], rows: data, row_count: data.length },
+    ...extra,
+  });
+  return plot.cells
+    .filter((cell) => cell.content.kind === 'plot')
+    .map((cell) => (cell.content as any).options);
+}
+
+/** Per plot cell: its marks, the line's categories in connection order, and the axis order. */
+const lineCells = (...args: Parameters<typeof plotOptions>) =>
+  plotOptions(...args).map((options) => {
+    const line = options.marks.find((mark: any) => mark.type === 'lineX' || mark.type === 'lineY');
+    const categoryAxis = line.type === 'lineX' ? 'y' : 'x';
+    const connected = Array.from(new Set(line.data.map((row: any) => row[line.opts[categoryAxis]])));
+    return { marks: options.marks, line, connected, axis: options[categoryAxis].domain };
+  });
+
+describe('line over a discrete category', () => {
+  const natural = ['item1', 'item2', 'item10'];
+  const byValue = ['item2', 'item1', 'item10'];
+
+  test.each([
+    ['vertical', [item], [value], rows, null, natural],
+    ['horizontal', [value], [item], rows, null, natural],
+    ['sorted by value', [item], [valueDescending], rows, null, byValue],
+    ['with color', [item], [value], splitBy('segment', ['p', 'q']), segment, natural],
+    ['with color, sorted by value', [item], [valueDescending], splitBy('segment', ['p', 'q']), segment, byValue],
+    ['faceted', [site, item], [value], splitBy('site', ['s1', 's2']), null, natural],
+  ] as Array<[string, Field[], Field[], any[], Field | null, string[]]>)(
+    '%s: connects the categories in axis order',
+    (_name, xFields, yFields, data, colorField, expected) => {
+      const cells = lineCells(xFields, yFields, data, { colorField });
+      expect(cells.length).toBeGreaterThan(0);
+      cells.forEach(({ connected, axis }) => {
+        expect(axis).toEqual(expected);
+        expect(connected).toEqual(expected);
+      });
+    },
+  );
+
+  test('a continuous color keeps one line, a discrete color splits it', () => {
+    const [continuous] = lineCells([item], [value], rows, { colorField: value });
+    expect(continuous.line.opts.z).toBeNull();
+    const [discrete] = lineCells([item], [value], splitBy('segment', ['p', 'q']), { colorField: segment });
+    expect(discrete.line.opts.z).toBe('segment');
+  });
+
+  test('lines of stacked areas follow the stacked edge, plain lines keep their values', () => {
+    const data = splitBy('segment', ['p', 'q']);
+    const [vertical] = lineCells([item], [value], data, { colorField: segment, lineVariant: 'area' });
+    expect(vertical.marks[0].type).toBe('areaY');
+    expect(vertical.line.opts.stack).toBe('stackY2');
+    const [horizontal] = lineCells([value], [item], data, { colorField: segment, lineVariant: 'area' });
+    expect(horizontal.line.opts.stack).toBe('stackX2');
+    const [plain] = lineCells([item], [value], data, { colorField: segment });
+    expect(plain.line.opts.stack).toBeUndefined();
+  });
+});
+
+describe('discrete color on the bar layout', () => {
+  // Two segments per item, so the stacked total is twice the largest value.
+  const colored = splitBy('segment', ['p', 'q']);
+  const from0 = (max: number) => [0, max * (1 + DOMAIN_PAD_RATIO)];
+  const layouts: Array<[string, Field[], any[]]> = [
+    ['plain', [item], colored],
+    ['faceted', [site, item], ['s1', 's2'].flatMap((s) => colored.map((row) => ({ ...row, site: s })))],
+  ];
+  const marksOf = (options: any, types: string[]) => options.marks.filter((mark: any) => types.includes(mark.type));
+
+  describe.each(layouts)('%s', (_name, xFields, data) => {
+    const build = (extra: Partial<ChartGenerationContext>) => {
+      const cells = plotOptions(xFields, [value], data, { colorField: segment, labelsEnabled: true, ...extra });
+      expect(cells.length).toBeGreaterThan(0);
+      return cells;
+    };
+
+    test.each([
+      ['dots', { globalChartType: 'scatter' }, ['dot']],
+      ['lines', { globalChartType: 'line' }, ['lineY']],
+    ] as Array<[string, Partial<ChartGenerationContext>, string[]]>)(
+      '%s and their labels sit at their own value, on an axis sized for it',
+      (_mark, chart, types) => {
+        build(chart).forEach((options) => {
+          const [mark] = marksOf(options, types);
+          expect(mark.opts.stack).toBeUndefined();
+          const [label] = marksOf(options, ['text', 'textX', 'textY']);
+          expect(label.opts).toMatchObject({ y: 'SUM(value)' });
+          expect(label.opts.stack).toBeUndefined();
+          expect(options.y.domain).toEqual(from0(20));
+        });
+      },
+    );
+
+    test.each([
+      ['bars', { globalChartType: 'bar' }],
+      ['areas', { globalChartType: 'line', lineVariant: 'area' }],
+    ] as Array<[string, Partial<ChartGenerationContext>]>)('%s and their labels stay stacked', (_mark, chart) => {
+      build(chart).forEach((options) => {
+        const [label] = marksOf(options, ['text', 'textX', 'textY']);
+        expect(label.opts.stack).toBe('stackY');
+        expect(options.y.domain).toEqual(from0(40));
+      });
+    });
+
+    test('dots can be fitted to the data, bars that stack keep zero', () => {
+      build({ globalChartType: 'scatter', valueAxisStart: 'fit' }).forEach((options) =>
+        expect(options.y.domain[0]).toBeGreaterThan(0));
+      build({ globalChartType: 'bar', valueAxisStart: 'fit' }).forEach((options) =>
+        expect(options.y.domain[0]).toBe(0));
+    });
+  });
+
+  test('dots that share a category without a color are labelled one by one', () => {
+    const [options] = plotOptions([item], [value], colored, {
+      globalChartType: 'scatter', labelsEnabled: true, tooltipFields: [segment],
+    });
+    expect(marksOf(options, ['text'])[0].data).toHaveLength(colored.length);
+  });
+});
+
+describe('labels without a category', () => {
+  const totals = [{ segment: 'p', 'SUM(value)': 10 }, { segment: 'q', 'SUM(value)': 6 }];
+  const perSite = (data: any[]) => ['s1', 's2'].flatMap((s) => data.map((row) => ({ ...row, site: s })));
+  const single = [{ 'SUM(value)': 16 }];
+
+  test.each([
+    ['vertical, color', [], [value], totals, segment, 2],
+    ['horizontal, color', [value], [], totals, segment, 2],
+    ['vertical, no color', [], [value], single, null, 1],
+    ['faceted, color', [], [site, value], perSite(totals), segment, 2],
+    ['faceted horizontal, color', [site, value], [], perSite(totals), segment, 2],
+    ['faceted, no color', [], [site, value], perSite(single), null, 1],
+  ] as Array<[string, Field[], Field[], any[], Field | null, number]>)(
+    '%s: every label is placed on the band of the bar',
+    (_name, xFields, yFields, data, colorField, count) => {
+      const cells = plotOptions(xFields, yFields, data, { colorField, globalChartType: 'bar', labelsEnabled: true });
+      expect(cells.length).toBeGreaterThan(0);
+      cells.forEach((options) => {
+        const label = options.marks.find((mark: any) => mark.type.startsWith('text'));
+        const bar = options.marks.find((mark: any) => mark.type.startsWith('bar'));
+        const categoryAxis = bar.type === 'barY' ? 'x' : 'y';
+        expect(label.data).toHaveLength(count);
+        label.data.forEach((row: any) =>
+          expect(options[categoryAxis].domain).toContain(row[label.opts[categoryAxis]]));
+      });
+    },
+  );
+});
