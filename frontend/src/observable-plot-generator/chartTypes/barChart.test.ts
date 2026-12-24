@@ -473,12 +473,12 @@ describe('barChart refactored implementation', () => {
       color: color(),
       sizeField: undefined,
       globalChartType: 'line',
-      lineVariant: 'area',
+      lineVariant: 'stackedArea',
     };
 
     const opts = barChart(ctx);
     expect((opts.marks?.[0] as any).type).toBe('areaX');
-    expect((opts.marks?.[1] as any).type).toBe('lineX');
+    expect((opts.marks?.[1] as any).type).toBe('line');
     expect(opts.y?.type).toBe('band');
     expect((opts.x?.domain as [number, number])[0]).toBe(0);
   });

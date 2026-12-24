@@ -64,7 +64,7 @@ const LineFillControl: React.FC<LineFillControlProps> = ({ variant, opacity, onV
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
         PaperProps={{ sx: { p: 1, width: 260 } }}
       >
-        {variant !== 'area' && (
+        {variant !== 'stackedArea' && (
           <>
             <ToggleButtonGroup
               exclusive
@@ -88,7 +88,7 @@ const LineFillControl: React.FC<LineFillControlProps> = ({ variant, opacity, onV
           </>
         )}
         {filled && (
-          <Box sx={{ px: 1.5, mt: variant === 'area' ? 0 : 1 }}>
+          <Box sx={{ px: 1.5, mt: variant === 'stackedArea' ? 0 : 1 }}>
             <Typography variant="body2" sx={{ mb: 0.25, mx: -1.5 }}>
               Fill opacity: {percent(currentOpacity)}
             </Typography>

@@ -26,6 +26,10 @@ import { resolveContextColorChannel } from './utils/colorSchemeUtils';
 import { T } from '../theme/tokens';
 import { listMarkEncodingFields } from '../utils/encodingFields';
 import { buildLineStyleEncoding } from './utils/lineStyleUtils';
+import { cellNoteMark } from './utils/cellNote';
+import { stacksLineSeries } from '../utils/lineColorEncoding';
+
+export const SAMPLED_STACK_NOTE = 'Sampled data: totals are too low';
 
 // Re-export buildLabelConfig as buildLabelCfg for backward compatibility
 export { buildLabelConfig as buildLabelCfg } from './utils/configBuilder';
@@ -516,6 +520,18 @@ function generatePlotAsResult(context: ChartGenerationContext, overrides?: Chart
     // Pan/zoom: charts declare their pannable axes; the viewport becomes the
     // domain of those axes once the whole grid (incl. line harmonization) exists.
     applyChartViewport(result.plots, effectiveContext.chartViewport);
+
+    // A sample leaves rows out, so stacked series add up to less than the real totals.
+    if (effectiveContext.queryResult.sampled && effectiveContext.globalChartType === 'line' && stacksLineSeries({
+      lineVariant: effectiveContext.lineVariant,
+      colorField: effectiveContext.color?.field,
+      lineColorMode: effectiveContext.lineColorMode,
+      lineStyleField: effectiveContext.lineStyleField,
+    })) {
+      for (const plot of result.plots) {
+        plot.options = { ...plot.options, marks: [...(plot.options.marks ?? []), cellNoteMark(SAMPLED_STACK_NOTE)] };
+      }
+    }
 
     // Inject the color category field name into each plot's options so
     // ObservablePlot can stamp per-element `data-cat` attributes after

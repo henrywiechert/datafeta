@@ -9,6 +9,8 @@ import { PERSISTED_STATE_KEYS } from './persistedKeys';
 import { createLoadingStore, dispatchLoading, LoadingStoreContext } from './loadingStore';
 import type { LoadingAction } from './reducers/loadingReducer';
 import { DistributionVariant, LineVariant } from '../../types';
+import type { LegacyLineVariant } from '../../types/field';
+import { migrateLineVariant, migrateOverrideLineVariants, SavedAreaChart } from '../../utils/migrateLineVariant';
 import { createMeasureGroup, migrateLegacyMeasureGroup } from '../../utils/syntheticFields';
 import { resetBus } from '../../services/resetBus';
 
@@ -18,9 +20,11 @@ import { resetBus } from '../../services/resetBus';
  *
  * Exported for direct testing of the migration helper.
  */
-export interface LegacyChartTypeParamFields {
-  chartTypeParams?: Partial<ChartTypeParams>;
-  lineVariant?: LineVariant;
+export interface LegacyChartTypeParamFields extends Omit<SavedAreaChart, 'lineColorMode'> {
+  chartTypeParams?: Partial<Omit<ChartTypeParams, 'line'>> & {
+    line?: Omit<ChartTypeParams['line'], 'variant'> & { variant: LineVariant | LegacyLineVariant };
+  };
+  lineVariant?: LineVariant | LegacyLineVariant;
   areaFillOpacity?: number;
   distributionVariant?: DistributionVariant;
   tablePage?: number;
@@ -42,7 +46,10 @@ export function resolveChartTypeParams(
   return {
     density: grouped?.density ?? base.density,
     line: {
-      variant: grouped?.line?.variant ?? source?.lineVariant ?? base.line.variant,
+      variant: migrateLineVariant(
+        grouped?.line?.variant ?? source?.lineVariant,
+        { ...source, lineColorMode: grouped?.line?.colorMode },
+      ) ?? base.line.variant,
       areaFillOpacity:
         grouped?.line?.areaFillOpacity ?? source?.areaFillOpacity ?? base.line.areaFillOpacity,
       colorMode: grouped?.line?.colorMode ?? base.line.colorMode ?? 'alongPath',
@@ -171,6 +178,10 @@ export function VisualizationProvider({ children, sheetId, initialState: initial
         initialState.chartTypeParams,
         initialStateProp as LegacyChartTypeParamFields | undefined,
       ),
+      fieldOverrides: migrateOverrideLineVariants(merged.fieldOverrides, {
+        ...merged,
+        lineColorMode: merged.chartTypeParams?.line?.colorMode,
+      }),
       filterConfigurations: normalizeFilterConfigKeys(merged.filterFields, merged.filterConfigurations),
       appliedFilterConfigurations: normalizeFilterConfigKeys(merged.filterFields, merged.appliedFilterConfigurations),
       // Older sheets had no showChartCaption flag and always showed the title.

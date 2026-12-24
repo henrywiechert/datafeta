@@ -13,9 +13,12 @@ import {
   CartesianCellPredictionInput,
   predictCartesianCells,
 } from '../grid/cartesianCellPrediction';
-import { OVERLAY_META, OverlayType, cellChartTypeToUserType } from './types';
+import { OVERLAY_META, OverlayType, WORKS_ON_STACKED_SERIES, cellChartTypeToUserType } from './types';
 
-export type OverlayAvailabilityInput = CartesianCellPredictionInput;
+export type OverlayAvailabilityInput = CartesianCellPredictionInput & {
+  /** The line chart stacks several series (see `stacksLineSeries`). */
+  stacksSeries?: boolean;
+};
 
 /** Overlay types that would draw marks on at least one rendered cell. */
 export function getAvailableOverlayTypes(input: OverlayAvailabilityInput): Set<OverlayType> {
@@ -23,7 +26,9 @@ export function getAvailableOverlayTypes(input: OverlayAvailabilityInput): Set<O
   for (const cell of predictCartesianCells(input)) {
     const cellType = cellChartTypeToUserType(cell.cellChartType);
     for (const meta of OVERLAY_META) {
-      if (meta.applicableTo.has(cellType)) available.add(meta.type);
+      if (!meta.applicableTo.has(cellType)) continue;
+      if (input.stacksSeries && cellType === 'line' && !cell.multiMark && !WORKS_ON_STACKED_SERIES.has(meta.type)) continue;
+      available.add(meta.type);
     }
   }
   return available;

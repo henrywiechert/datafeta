@@ -182,6 +182,9 @@ export const OVERLAY_META: readonly OverlayMeta[] = [
   },
 ] as const;
 
+/** Overlays that still make sense on stacked series: they mark positions, not the series' own values. */
+export const WORKS_ON_STACKED_SERIES: ReadonlySet<OverlayType> = new Set<OverlayType>(['crosshair', 'referenceLines']);
+
 // --- Helpers ----------------------------------------------------------------
 
 /** Map internal CellChartType to user-facing UserChartType for overlay applicability checks */

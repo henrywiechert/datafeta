@@ -211,7 +211,7 @@ function handleScatter(data: any[], xf: Field, yf: Field, ctx: ChartContext): Pl
 }
 
 function handleLine(data: any[], xf: Field, yf: Field, ctx: ChartContext): Plot.PlotOptions {
-  const lineMark = ctx.lineVariant === 'area' ? 'area' : 'line';
+  const lineMark = ctx.lineVariant === 'stackedArea' ? 'area' : 'line';
   const barLayout = tryBarLayoutForDiscreteCategory(data, xf, yf, ctx, lineMark);
   if (barLayout) return barLayout;
 

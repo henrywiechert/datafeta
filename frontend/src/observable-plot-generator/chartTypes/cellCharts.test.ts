@@ -135,12 +135,12 @@ describe('generatePairChartOptions – settings reach the chart builders', () =>
 
   test('line variant selects line vs area marks', () => {
     expect(markTypes(buildLine({ lineVariant: 'line' }))).toContain('line');
-    const area = markTypes(buildLine({ lineVariant: 'area' }));
+    const area = markTypes(buildLine({ lineVariant: 'stackedArea' }));
     expect(area.some((t) => t.startsWith('area'))).toBe(true);
   });
 
   test('areaFillOpacity reaches the area mark', () => {
-    const opts = buildLine({ lineVariant: 'area', areaFillOpacity: 0.71 });
+    const opts = buildLine({ lineVariant: 'stackedArea', areaFillOpacity: 0.71 });
     const areaMark = marksOf(opts).find((m) => m.type?.startsWith('area'));
     expect(areaMark.opts.fillOpacity).toBe(0.71);
   });

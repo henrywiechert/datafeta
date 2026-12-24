@@ -1,6 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import * as Plot from '@observablehq/plot';
-import { DEFAULT_CHART_COLOR } from '../../../config/chartLayoutConfig';
 import type { Field, LineSeriesLabelMode, LineVariant } from '../../../types';
 import { resolveColorForRow, type ColorScaleInfo } from '../../utils/colorSchemeUtils';
 import { formatValue } from '../../utils/labelUtils';
@@ -9,6 +8,7 @@ import {
   MAX_SERIES_LABELS,
 } from '../../utils/seriesEndLabels';
 import { lastRowPerSeries } from './dataPrep';
+import { STACK_INNER_COLUMN } from './stackedArea';
 import type { LineMarkConfigs, LineOrientation } from './types';
 
 export const DEFAULT_LINE_DOT_RADIUS = 2;
@@ -61,50 +61,19 @@ export function buildAreaMarks(params: {
   variant: LineVariant;
   orientation: LineOrientation;
   budgetedSorted: any[];
-  seriesGroups?: Map<string, any[]>;
   areaConfig: any;
-  colorField?: Field;
-  colorInfo: ColorScaleInfo | null;
-  manualColor?: string;
 }): any[] {
-  const { variant, orientation, budgetedSorted, seriesGroups, areaConfig, colorField, colorInfo, manualColor } = params;
+  const { variant, orientation, budgetedSorted, areaConfig } = params;
 
   if (variant === 'line') return [];
 
-  if (variant === 'filled') {
-    // Both ends are given explicitly: with only one, Plot stacks the series.
-    const { x, y, ...config } = areaConfig;
-    const zero = () => 0;
-    return [
-      orientation === 'horizontal'
-        ? Plot.areaY(budgetedSorted, { ...config, x, y1: zero, y2: y })
-        : Plot.areaX(budgetedSorted, { ...config, y, x1: zero, x2: x }),
-    ];
-  }
-
-  if (colorField && seriesGroups && (colorInfo?.kind === 'categorical' || colorInfo?.kind === 'seriesGradient')) {
-    return Array.from(seriesGroups.values()).map((seriesRows) => {
-      const seriesFill = resolveColorForRow(
-        seriesRows[0],
-        colorInfo,
-        colorField,
-        manualColor || DEFAULT_CHART_COLOR,
-      );
-      const seriesAreaConfig = {
-        ...areaConfig,
-        fill: seriesFill,
-        z: undefined,
-      };
-      return orientation === 'horizontal'
-        ? Plot.areaY(seriesRows, seriesAreaConfig)
-        : Plot.areaX(seriesRows, seriesAreaConfig);
-    });
-  }
-
+  // Both ends are given explicitly: with only one, Plot stacks the series itself.
+  const { x, y, ...config } = areaConfig;
+  const inner = variant === 'stackedArea' ? STACK_INNER_COLUMN : () => 0;
   return [
     orientation === 'horizontal'
-      ? Plot.areaY(budgetedSorted, areaConfig)
-      : Plot.areaX(budgetedSorted, areaConfig),
+      ? Plot.areaY(budgetedSorted, { ...config, x, y1: inner, y2: y })
+      : Plot.areaX(budgetedSorted, { ...config, y, x1: inner, x2: x }),
   ];
 }
 

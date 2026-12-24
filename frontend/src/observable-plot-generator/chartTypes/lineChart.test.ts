@@ -493,7 +493,7 @@ describe('buildLineOptions – continuous color by series', () => {
   });
 });
 
-describe('buildLineOptions – area variant grouping', () => {
+describe('buildLineOptions – stacked areas', () => {
   const discreteColorField = {
     id: 'series',
     columnName: 'series',
@@ -501,7 +501,7 @@ describe('buildLineOptions – area variant grouping', () => {
     flavour: 'discrete',
   } as any;
 
-  test('renders one area mark per categorical color series before the line mark', () => {
+  test('stacks the series in one area mark below the lines', () => {
     const opts = buildLineOptions({
       data: [
         { x: 1, 'AVG(y)': 10, series: 'Alpha' },
@@ -514,21 +514,19 @@ describe('buildLineOptions – area variant grouping', () => {
       orientation: 'horizontal',
       labels: { x: 'X', y: 'AVG(y)' },
       color: color(discreteColorField),
-      variant: 'area',
+      variant: 'stackedArea',
     });
 
     const marks = (opts.marks || []) as any[];
-    const areaMarks = marks.filter((mark) => mark.type === 'areaY');
-
-    expect(areaMarks).toHaveLength(2);
-    expect(marks[0].type).toBe('areaY');
-    expect(marks[1].type).toBe('areaY');
-    expect(marks[2].type).toBe('line');
-    expect(areaMarks.map((mark) => Array.from(new Set(mark.data.map((row: any) => row.series))))).toEqual([
-      ['Alpha'],
-      ['Beta'],
+    expect(marks.map((mark) => mark.type).slice(0, 2)).toEqual(['areaY', 'line']);
+    const [area] = marks;
+    expect(area.opts).toMatchObject({ z: 'series', fill: 'series' });
+    expect(area.data.map((row: any) => [row.x, row.series, row[area.opts.y1], row[area.opts.y2]])).toEqual([
+      [1, 'Alpha', 0, 10],
+      [1, 'Beta', 10, 30],
+      [2, 'Alpha', 0, 15],
+      [2, 'Beta', 15, 40],
     ]);
-    expect(areaMarks.every((mark) => mark.opts.z === undefined)).toBe(true);
   });
 
   test('area variant includes zero in the dependent axis domain', () => {
@@ -541,7 +539,7 @@ describe('buildLineOptions – area variant grouping', () => {
       yColumn: 'AVG(y)',
       orientation: 'horizontal',
       labels: { x: 'X', y: 'AVG(y)' },
-      variant: 'area',
+      variant: 'stackedArea',
     });
 
     const yDomain = (opts.y as any)?.domain as [number, number];

@@ -12,7 +12,7 @@
 
 import * as Plot from '@observablehq/plot';
 import { UserChartType } from '../../types';
-import { CrosshairSpec, OverlayConfig, OverlayType, OverlayParams, OVERLAY_META } from './types';
+import { CrosshairSpec, OverlayConfig, OverlayType, OverlayParams, OVERLAY_META, WORKS_ON_STACKED_SERIES } from './types';
 import { buildLinearRegression } from './linearRegression';
 import { buildMovingAverage } from './movingAverage';
 import { buildDensity } from './density';
@@ -80,6 +80,11 @@ export interface OverlayMeta {
   orientation: 'x' | 'y';
   /** Column name of the active discrete color field (enables per-group regression) */
   colorColumn?: string;
+  /**
+   * The value-axis column of the marks when several series are stacked. Overlays
+   * computed from the series' own values would be drawn in the wrong place.
+   */
+  stackedColumns?: { xColumn: string; yColumn: string };
 }
 
 /**
@@ -94,6 +99,7 @@ export function applyOverlays(
   const active = overlays.filter(o => o.enabled);
   if (active.length === 0) return options;
 
+  const { xColumn, yColumn } = meta.stackedColumns ?? meta;
   const extraMarks: Plot.Markish[] = [];
   let crosshair: CrosshairSpec | undefined;
 
@@ -117,6 +123,7 @@ export function applyOverlays(
   for (const overlay of active) {
     const applicable = APPLICABILITY[overlay.type];
     if (!applicable?.has(meta.chartType)) continue;
+    if (meta.stackedColumns && !WORKS_ON_STACKED_SERIES.has(overlay.type)) continue;
 
     const builder = BUILDERS[overlay.type];
     if (!builder) continue;
@@ -124,8 +131,8 @@ export function applyOverlays(
     if (overlay.hideSourceData) shouldHideSource = true;
     if (overlay.type === 'crosshair') {
       crosshair = {
-        xColumn: meta.xColumn,
-        yColumn: meta.yColumn,
+        xColumn,
+        yColumn,
         axes: overlay.params.crosshairAxes ?? 'both',
       };
     }
@@ -133,9 +140,11 @@ export function applyOverlays(
       if ((options as any)[key] == null) (scaleDefaults as any)[key] = value;
     }
 
-    const rows = USES_RENDERED_ROWS.has(overlay.type) ? (renderedRows(options) ?? meta.data) : sorted;
+    // Stacked areas also bind zeros for gaps; their dots are the rows with data.
+    const rendered = meta.stackedColumns ? (options as any).__customTooltip?.data : renderedRows(options);
+    const rows = USES_RENDERED_ROWS.has(overlay.type) ? (rendered ?? meta.data) : sorted;
     extraMarks.push(
-      builder(rows, meta.xColumn, meta.yColumn, overlay.params, meta.orientation, meta.colorColumn),
+      builder(rows, xColumn, yColumn, overlay.params, meta.orientation, meta.colorColumn),
     );
   }
 

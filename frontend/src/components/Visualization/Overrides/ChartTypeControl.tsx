@@ -139,7 +139,7 @@ const ChartTypeControl: React.FC<ChartTypeControlProps> = ({
     if (newValue === 'auto' || newValue === null) {
       onChange(undefined);
     } else if (newValue === 'area') {
-      onLineVariantChange?.('area');
+      onLineVariantChange?.('stackedArea');
       onChange('line');
     } else if (newValue === 'line') {
       // Keep the fill: it is a setting of the line, not a chart type.
@@ -151,7 +151,7 @@ const ChartTypeControl: React.FC<ChartTypeControlProps> = ({
   };
 
   // Current value: 'auto' when undefined, otherwise the chart type
-  const value = chartType === 'line' && lineVariant === 'area' ? 'area' : (chartType ?? 'auto');
+  const value = chartType === 'line' && lineVariant === 'stackedArea' ? 'area' : (chartType ?? 'auto');
   const isAuto = value === 'auto';
   const effectiveDistributionSelected = value === 'tick' || (isAuto && autoSelectedType === 'tick');
 

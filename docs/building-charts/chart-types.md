@@ -36,6 +36,24 @@ DataSlicer automatically selects the most appropriate chart type based on the fi
 
 ---
 
+## Area Chart
+
+**Best for:** how the parts of a total develop over time or across ordered categories.
+
+- Set up the fields like a line chart, choose **Area** as the chart type and add a Color or Line style Dimension.
+- The areas are always **stacked**: the top edge shows the total, and the height of an area its own value,
+  which is also what the tooltip shows. To compare the series themselves, use a line chart, with
+  a fill if you like.
+- A series without data at a position counts as zero there.
+- Works best with sums and counts. Averages are added up too, but their total has no meaning.
+- If the chart shows the note "Sampled data: totals are too low", the result was limited to a sample
+  of the rows. Filter the data or use a coarser date part to get exact totals.
+- Linear regression, moving average, marginal rug and the **100** toggle are not available for several stacked series.
+- Charts saved before areas were always stacked keep their look: overlapping areas over a date or number
+  axis open as a line chart with a fill.
+
+---
+
 ## Scatter Plot
 
 **Best for:** correlation between two numeric measures.

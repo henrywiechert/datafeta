@@ -2,13 +2,14 @@
 import * as Plot from '@observablehq/plot';
 import { generatePairChartOptions } from '../chartTypes/cellCharts';
 import { Field } from '../../types';
-import { lineColorSplitsSeries } from '../../utils/lineColorEncoding';
+import { lineColorSplitsSeries, stacksLineSeries } from '../../utils/lineColorEncoding';
 import { createCellChartTypeResolver } from './cellChartType';
 import { getFieldColumnName } from '../helpers/fields';
 import { CartesianPlotsConfig } from '../types';
 import { deriveColorScaleInfo, applyMeasureNameColorOverrides, resolveContextColorChannel } from '../utils/colorSchemeUtils';
 import { generateMeasureValuesMultiMarkPlot } from '../chartTypes/measureValuesMultiMark';
 import { applyOverlays } from '../overlays';
+import { STACK_OUTER_COLUMN } from '../chartTypes/lineChart/stackedArea';
 import { cellChartTypeToUserType } from '../overlays/types';
 import { rebaseLineCell } from '../chartTypes/lineChart/seriesRebase';
 import { applyEventLayer } from '../layers/eventLayerMarks';
@@ -184,10 +185,18 @@ export function generateCartesianPlots(config: CartesianPlotsConfig): CartesianP
         }
       }
 
+      const cellStacksSeries = resolvedCellType === 'line' && !needsMultiMark && stacksLineSeries({
+        lineVariant: cellLineVariant,
+        colorField: cellColorField,
+        lineColorMode: cellLineColorMode,
+        lineStyleField: lineStyle?.field,
+      });
+
       // Series rebase (index to first visible = 100): swap in rebased rows
       // and an "(index)" measure label for line cells. Mixed-mark Measure
-      // Values cells are left alone (bars would be indexed too).
-      const rebased = rebaseSeries && !needsMultiMark
+      // Values cells are left alone (bars would be indexed too), and so are
+      // stacked series: a sum of indexes says nothing.
+      const rebased = rebaseSeries && !needsMultiMark && !cellStacksSeries
         ? rebaseLineCell({
             data,
             xField,
@@ -304,10 +313,18 @@ export function generateCartesianPlots(config: CartesianPlotsConfig): CartesianP
         const userChartType = cellChartTypeToUserType(resolvedCellType);
         // Determine orientation: dependent (value) axis — Y for most charts, X for barX/tickX/ganttX
         const depAxis: 'x' | 'y' = (resolvedCellType === 'barX' || resolvedCellType === 'tickX' || resolvedCellType === 'boxX' || resolvedCellType === 'ganttX') ? 'x' : 'y';
+        const xColumn = getFieldColumnName(xField);
+        const yColumn = getFieldColumnName(yField);
         options = applyOverlays(options, overlayConfigs, {
           data: cellData,
-          xColumn: getFieldColumnName(xField),
-          yColumn: getFieldColumnName(yField),
+          xColumn,
+          yColumn,
+          stackedColumns: cellStacksSeries
+            ? {
+                xColumn: xField.type === 'measure' ? STACK_OUTER_COLUMN : xColumn,
+                yColumn: xField.type === 'measure' ? yColumn : STACK_OUTER_COLUMN,
+              }
+            : undefined,
           chartType: userChartType,
           orientation: depAxis,
           colorColumn: cellColorField && lineColorSplitsSeries(cellColorField, cellLineColorMode)

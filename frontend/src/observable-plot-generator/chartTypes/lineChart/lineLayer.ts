@@ -12,6 +12,7 @@ import type { LineStyleEncoding } from '../../utils/lineStyleUtils';
 import { seriesKeyOf } from './dataPrep';
 import { applyLineColorEncoding, applyLineSizeEncoding, attachLineColorScale, buildStyledLineMarks } from './encodings';
 import { buildAreaMarks, buildSeriesEndLabelMarks, createBaseMarkConfigs, createHoverDotConfig } from './marks';
+import { STACK_LINE_COLUMN, STACK_MIDDLE_COLUMN, STACK_OUTER_COLUMN } from './stackedArea';
 import { attachLineTooltipMetadata } from './tooltips';
 import type { LineOrientation, SeriesPart } from './types';
 
@@ -21,16 +22,21 @@ export function lineSeriesParts(
   lineColorMode: LineColorMode,
   lineStyleField: Field | undefined,
 ): SeriesPart[] {
-  return [
+  const parts = [
     ...(colorField && lineColorSplitsSeries(colorField, lineColorMode)
       ? [{ column: getResultColumnName(colorField), field: colorField }]
       : []),
     ...(lineStyleField ? [{ column: getResultColumnName(lineStyleField), field: lineStyleField }] : []),
   ];
+  // One field on both channels splits and names the lines once.
+  return parts.filter((part, i) => parts.findIndex(({ column }) => column === part.column) === i);
 }
 
 export interface LineLayerParams {
-  /** Rows of the lines, in the order in which they are connected. */
+  /**
+   * Rows of the lines, in the order in which they are connected. Stacked areas
+   * need the rows of `stackedArea.ts`, here and in `dotRows`.
+   */
   rows: any[];
   /** Rows of the dots, which also carry the tooltips. */
   dotRows: any[];
@@ -109,13 +115,21 @@ export function buildLineLayer(params: LineLayerParams): Plot.PlotOptions {
   const lineStyleColumn = lineStyleField ? getResultColumnName(lineStyleField) : undefined;
   const seriesColumns = seriesParts.map((part) => part.column);
 
+  // Stacked series sit at their segment; the tooltip still reads their own value.
+  const stacked = variant === 'stackedArea';
+  const alongX = orientation === 'horizontal';
+  const markColumns = (stackColumn: string) => ({
+    xColumn: stacked && !alongX ? stackColumn : xColumn,
+    yColumn: stacked && alongX ? stackColumn : yColumn,
+  });
+
   const { lineConfig, areaConfig, dotConfig } = createBaseMarkConfigs({
-    xColumn,
-    yColumn,
+    ...markColumns(STACK_OUTER_COLUMN),
     xLabel,
     yLabel,
     areaFillOpacity,
   });
+  if (stacked) lineConfig[alongX ? 'y' : 'x'] = STACK_LINE_COLUMN;
 
   const useSeriesGradient = colorField?.flavour === 'continuous' && lineColorMode === 'bySeries';
   const colorInfo = colorField
@@ -158,8 +172,7 @@ export function buildLineLayer(params: LineLayerParams): Plot.PlotOptions {
   // Plot's pointer selection stays within the correct series when multiple
   // series overlap at the same x position.
   const hoverDotConfig = createHoverDotConfig({
-    xColumn,
-    yColumn,
+    ...markColumns(STACK_OUTER_COLUMN),
     z: seriesZ ?? colorColumnName,
   });
 
@@ -169,11 +182,7 @@ export function buildLineLayer(params: LineLayerParams): Plot.PlotOptions {
         variant,
         orientation,
         budgetedSorted: rows,
-        seriesGroups,
         areaConfig,
-        colorField,
-        colorInfo,
-        manualColor,
       }),
       ...buildStyledLineMarks({ data: rows, lineConfig, lineStyle, lineStyleColumn }),
       Plot.dot(dotRows, dotConfig),
@@ -183,8 +192,7 @@ export function buildLineLayer(params: LineLayerParams): Plot.PlotOptions {
         orientation,
         seriesGroups,
         sourceRows: rows,
-        xColumn,
-        yColumn,
+        ...markColumns(STACK_MIDDLE_COLUMN),
         colorColumnName,
         seriesColumns,
         colorField,

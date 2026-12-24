@@ -13,7 +13,7 @@ import { axisBreakMark } from '../utils/axisBreak';
 import { categoryIdentity, sortedUniqueValues } from '../utils/categoryOrder';
 import { groupRowsBySeries } from './lineChart/dataPrep';
 import { buildLineLayer, LineLayerParams, lineSeriesParts } from './lineChart/lineLayer';
-import { createHoverDotConfig, DEFAULT_LINE_DOT_RADIUS } from './lineChart/marks';
+import { compareSeriesRows, stackCategoryRows } from './lineChart/stackedArea';
 
 export type Orientation = 'vertical' | 'horizontal';
 
@@ -85,7 +85,7 @@ export interface BarBuildParams {
   scaleRows?: any[];
   /** Fill opacity for `'area'` marks and filled lines. */
   areaFillOpacity?: number;
-  /** Settings of the `'line'` mark. Ignored for the other marks. */
+  /** Settings of the `'line'` and `'area'` marks. Ignored for the other marks. */
   line?: Partial<Pick<LineLayerParams, 'variant' | 'lineColorMode' | 'lineStyle' | 'seriesLabels' | 'seriesLabelFontSize'>>;
 }
 
@@ -286,7 +286,6 @@ function createBarLayoutMarks(params: {
   orientation: Orientation;
   markData: any[];
   baseConfig: any;
-  colorColumn?: string;
   sizeField?: Field;
   sizeColumn?: string;
   sizeRange?: [number, number];
@@ -294,7 +293,6 @@ function createBarLayoutMarks(params: {
   shapeField?: Field;
   manualShape?: string;
   scaleRows: any[];
-  areaFillOpacity: number;
   /** Bars start here instead of at zero (see cutBarBaseline); null for zero. */
   barBaseline?: number | null;
 }): Plot.Markish[] {
@@ -303,7 +301,6 @@ function createBarLayoutMarks(params: {
     orientation,
     markData,
     baseConfig,
-    colorColumn,
     sizeField,
     sizeColumn,
     sizeRange,
@@ -311,7 +308,6 @@ function createBarLayoutMarks(params: {
     shapeField,
     manualShape,
     scaleRows,
-    areaFillOpacity,
     barBaseline = null,
   } = params;
   const O = ORIENTATION[orientation];
@@ -333,34 +329,6 @@ function createBarLayoutMarks(params: {
     return [Plot.dot(markData, dotConfig)];
   }
 
-  if (markStyle === 'area') {
-    const sizeScale = createSizeScale(
-      scaleRows,
-      sizeField ?? null,
-      sizeRange ?? [1, 8],
-      manualSize ?? SIZE_DEFAULTS_BY_CHART_TYPE.line,
-    );
-    const strokeWidth = sizeField
-      ? (d: any) => sizeScale.getSizeForValue(d?.[sizeColumn!])
-      : sizeScale.getDefaultSize();
-    const { fill: _fill, ...lineBase } = baseConfig;
-    // Areas stack by color, so their lines and dots follow the stacked outer edge.
-    const onEdge = (config: any) => {
-      if (!colorColumn) return config;
-      return orientation === 'vertical' ? Plot.stackY2(config) : Plot.stackX2(config);
-    };
-    const areaConfig: any = { ...baseConfig, fillOpacity: areaFillOpacity };
-    const lineConfig: any = onEdge({ ...lineBase, stroke: baseConfig.fill, strokeWidth, curve: 'linear' });
-    // The paths stand for a whole series; the dots carry the tooltip of each row.
-    const hoverDotConfig = createHoverDotConfig({ xColumn: baseConfig.x, yColumn: baseConfig.y, z: baseConfig.z });
-    return [
-      orientation === 'vertical' ? Plot.areaY(markData, areaConfig) : Plot.areaX(markData, areaConfig),
-      orientation === 'vertical' ? Plot.lineY(markData, lineConfig) : Plot.lineX(markData, lineConfig),
-      Plot.dot(markData, onEdge({ ...baseConfig, r: DEFAULT_LINE_DOT_RADIUS })),
-      Plot.dot(markData, onEdge({ ...hoverDotConfig, order: baseConfig.order })),
-    ];
-  }
-
   if (barBaseline !== null) {
     // Explicit ends instead of the measure channel: no implicit stack from zero.
     const { [O.measure]: measure, ...rest } = baseConfig;
@@ -370,7 +338,7 @@ function createBarLayoutMarks(params: {
 }
 
 /**
- * The series of a line over a discrete axis, drawn like those of any other line
+ * The series of a line or area over a discrete axis, drawn like those of any other line
  * chart. `rows` are in axis order. The line code names an orientation by the
  * direction of the line, the bar code by the direction of the bars.
  */
@@ -378,24 +346,38 @@ function buildCategoryLineLayer(rows: any[], categories: any[], measureLabel: st
   const { measureName, measureField, categoryField, colorField, sizeField, manualSize, line } = params;
   const upright = params.orientation === 'vertical';
   const categoryColumn = params.categoryColumn ?? SINGLE_CATEGORY_COLUMN;
+  const variant = params.markStyle === 'area' ? 'stackedArea' : line?.variant ?? 'line';
   const lineRows = params.categoryColumn ? rows : rows.map((row) => ({ ...row, [categoryColumn]: categories[0] }));
-  // A missing value leaves a gap in the line and has no dot or end label.
-  const dotRows = lineRows.filter((row) => Number.isFinite(row[measureName]));
+  const rowsWithValue = lineRows.filter((row) => Number.isFinite(row[measureName]));
 
   const lineColorMode = line?.lineColorMode ?? 'alongPath';
   const seriesParts = lineSeriesParts(colorField, lineColorMode, line?.lineStyle?.field);
+  const seriesColumns = seriesParts.map((part) => part.column);
   const seriesLabels = line?.seriesLabels ?? 'off';
+
+  const { areaRows, dotRows, seriesGroups } = variant === 'stackedArea'
+    ? stackCategoryRows({
+        rows: rowsWithValue,
+        independentColumn: categoryColumn,
+        dependentColumn: measureName,
+        seriesColumns,
+        compareSeries: compareSeriesRows(seriesParts, params.colorColumn, params.colorScale),
+      })
+    // A missing value leaves a gap in the line and has no dot or end label.
+    : {
+        areaRows: lineRows,
+        dotRows: rowsWithValue,
+        seriesGroups: seriesColumns.length > 0 ? groupRowsBySeries(rowsWithValue, seriesColumns) : undefined,
+      };
 
   const category = { column: categoryColumn, label: params.labels?.category ?? categoryColumn, field: categoryField };
   const measure = { column: measureName, label: measureLabel, field: measureField };
   const [x, y] = upright ? [category, measure] : [measure, category];
 
   return buildLineLayer({
-    rows: lineRows,
+    rows: areaRows,
     dotRows,
-    seriesGroups: seriesParts.length > 0
-      ? groupRowsBySeries(dotRows, seriesParts.map((part) => part.column))
-      : undefined,
+    seriesGroups,
     seriesParts,
     xColumn: x.column,
     yColumn: y.column,
@@ -412,7 +394,7 @@ function buildCategoryLineLayer(rows: any[], categories: any[], measureLabel: st
     sizeRange: params.sizeRange ?? [1, 8],
     manualSize: manualSize ?? SIZE_DEFAULTS_BY_CHART_TYPE.line,
     sizeScaleData: params.scaleRows ?? rows,
-    variant: line?.variant ?? 'line',
+    variant,
     areaFillOpacity: params.areaFillOpacity ?? DEFAULT_AREA_FILL_OPACITY,
     // A discrete axis has no room to reserve past its last category.
     seriesLabels: seriesLabels === 'end' ? 'endInside' : seriesLabels,
@@ -450,7 +432,6 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
     shapeField,
     manualShape,
     scaleRows = data,
-    areaFillOpacity = DEFAULT_AREA_FILL_OPACITY,
   } = params;
 
   // Use provided labels or fall back to column names
@@ -461,8 +442,7 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
   const categories = categoriesDomain || deriveCategories(data, categoryColumn);
 
   // Compute domain, accounting for stacking when there's no category but there is color.
-  // Only bars: the other marks have no segments to stack without a category.
-  const useStackedTotalDomain = !categoryColumn && !!colorColumn && markStyle === 'bar';
+  const useStackedTotalDomain = !categoryColumn && !!colorColumn && stacksRows(markStyle);
   let domain: [number, number];
   if (valueDomainOverride) {
     domain = valueDomainOverride;
@@ -535,9 +515,7 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
 
   // Enforce deterministic stack ordering whenever a color field is used.
   if (colorColumn) {
-    // A continuous color varies along one line instead of splitting it into series.
-    const colorsAlongLine = colorScale?.kind === 'continuous' && markStyle === 'area';
-    baseConfig.z = colorsAlongLine ? null : colorColumn;
+    baseConfig.z = colorColumn;
     baseConfig.order = createStackOrder(colorScale, colorColumn);
   }
 
@@ -580,7 +558,7 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
     nice: false
   } as any;
 
-  if (markStyle === 'line') {
+  if (markStyle === 'line' || markStyle === 'area') {
     return {
       ...buildCategoryLineLayer(markData, categories, measureLabel, params),
       [O.category]: axisCategory,
@@ -593,7 +571,6 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
     orientation,
     markData,
     baseConfig,
-    colorColumn,
     sizeField,
     sizeColumn,
     sizeRange,
@@ -601,7 +578,6 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
     shapeField,
     manualShape,
     scaleRows,
-    areaFillOpacity,
     barBaseline,
   });
   if (barBaseline !== null) {
@@ -660,7 +636,6 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
   (plot as any).__customTooltip = {
     enabled: true,
     data: markData,
-    showVerticalGuideLine: orientation === 'vertical' && markStyle === 'area',
     getFields: createTooltipFieldsGetter(
       mainFields,
       colorField,

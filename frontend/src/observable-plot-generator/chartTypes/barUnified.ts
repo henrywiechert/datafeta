@@ -182,7 +182,7 @@ export function barUnified(
       // For bar charts we want one label per visible bar segment. Our aggregated dataset already
       // represents either categories (one row per category) or stacking segments (one row per color when stacked).
       // We approximate small segment filtering (<10px) only for stacked case by comparing relative value ratio.
-      let labelData = aggregated;
+      let labelData: any[] = markStyle === 'area' && colorColumn ? (options as any).__customTooltip.data : aggregated;
       
       // When categories are present AND we have color (stacked bars), we need RAW data for Plot.stackY()
       // Observable Plot's stackY transform computes cumulative positions from raw values

@@ -158,7 +158,7 @@ describe('resolveBarLayoutMarkStyle', () => {
     expect(resolveBarLayoutMarkStyle('scatter')).toBe('dot');
     expect(resolveBarLayoutMarkStyle('dot')).toBe('dot');
     expect(resolveBarLayoutMarkStyle('line')).toBe('line');
-    expect(resolveBarLayoutMarkStyle('line', 'area')).toBe('area');
+    expect(resolveBarLayoutMarkStyle('line', 'stackedArea')).toBe('area');
     expect(resolveBarLayoutMarkStyle('bar')).toBe('bar');
     expect(resolveBarLayoutMarkStyle(null)).toBe('bar');
   });

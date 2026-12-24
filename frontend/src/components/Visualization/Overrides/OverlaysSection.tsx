@@ -37,7 +37,7 @@ import {
   MA_SMOOTHING_MAX,
 } from '../../../observable-plot-generator/overlays/types';
 import { Field } from '../../../types';
-import { lineColorSplitsSeries } from '../../../utils/lineColorEncoding';
+import { lineColorSplitsSeries, stacksLineSeries } from '../../../utils/lineColorEncoding';
 import { getAvailableOverlayTypes } from '../../../observable-plot-generator/overlays/availability';
 import { activeAxisFields } from '../../../viewPlanner';
 import { T } from '../../../theme/tokens';
@@ -641,6 +641,7 @@ const OverlaysSection: React.FC = () => {
     xAxisFields,
     yAxisFields,
     colorField,
+    lineStyleField,
     chartTypeParams,
     fieldOverrides,
     measureValuesSourceFields,
@@ -658,7 +659,13 @@ const OverlaysSection: React.FC = () => {
     fieldOverrides,
     measureValuesSourceFields,
     distributionVariant: chartTypeParams.distribution.variant,
-  }), [xAxisFields, yAxisFields, globalChartType, colorField, fieldOverrides, measureValuesSourceFields, chartTypeParams.distribution.variant]);
+    stacksSeries: globalChartType === 'line' && stacksLineSeries({
+      lineVariant: chartTypeParams.line.variant,
+      colorField: colorField as Field | null,
+      lineColorMode: chartTypeParams.line.colorMode,
+      lineStyleField,
+    }),
+  }), [xAxisFields, yAxisFields, globalChartType, colorField, lineStyleField, fieldOverrides, measureValuesSourceFields, chartTypeParams.distribution.variant, chartTypeParams.line]);
 
   // The raw-rows table view replaces the chart, so no overlay has an effect there.
   const applicableMeta = showTableRows ? [] : OVERLAY_META.filter(m => availableTypes.has(m.type));

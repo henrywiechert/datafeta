@@ -556,8 +556,8 @@ const FieldOverridesPanel: React.FC = () => {
             }}
             trailing={(
               <LineFillControl
-                // Areas are never picked automatically, so an unused "area" means a plain line.
-                variant={!globalChartType && lineVariant === 'area' ? 'line' : lineVariant}
+                // Areas are never picked automatically, so an unused area variant means a plain line.
+                variant={!globalChartType && lineVariant === 'stackedArea' ? 'line' : lineVariant}
                 opacity={areaFillOpacity}
                 onVariantChange={(variant) => {
                   applyGlobalAction({ type: 'SET_LINE_VARIANT', payload: variant });

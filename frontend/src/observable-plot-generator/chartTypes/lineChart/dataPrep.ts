@@ -3,10 +3,10 @@ import { cullRange } from '../../viewport/chartViewport';
 import type { ViewportRange } from '../../viewport/chartViewport';
 import type { LineBudget, LineOrientation, PreparedLineData, XKind } from './types';
 
-const LINE_POINT_BUDGET = 1_000;
+export const LINE_POINT_BUDGET = 1_000;
 const DISCRETE_LINE_MIN_POINTS_PER_SERIES = 200;
 const LINE_DOT_BUDGET = 2_000;
-const DISCRETE_LINE_DOT_BUDGET = 5_000;
+export const DISCRETE_LINE_DOT_BUDGET = 5_000;
 
 function computeLineBudget(splitsSeries: boolean): LineBudget {
   // Lines (and dots) can stack overflow when we render hundreds of thousands of points.
@@ -84,7 +84,7 @@ function binPoint(acc: BinAcc, xColumn: string, yColumn: string, xKind: XKind): 
  * quarter-octave step. It depends on the viewport span only, so panning keeps
  * the grid, and small zoom steps mostly do too.
  */
-function stableGridWidth(span: number, cells: number): number {
+export function stableGridWidth(span: number, cells: number): number {
   return Math.pow(2, Math.ceil(Math.log2(span / cells) * 4) / 4);
 }
 
@@ -303,7 +303,7 @@ function compareComparable(av: number | string | null, bv: number | string | nul
  * converting inside the comparator ran toComparable (and a PreciseDate's
  * valueOf) O(n log n) times, which dominated line charts with many rows.
  */
-function sortByColumn(rows: any[], column: string): any[] {
+export function sortByColumn(rows: any[], column: string): any[] {
   const keys = rows.map((row) => toComparable(row[column]));
   const order = rows.map((_, i) => i);
   order.sort((i, j) => compareComparable(keys[i], keys[j]));

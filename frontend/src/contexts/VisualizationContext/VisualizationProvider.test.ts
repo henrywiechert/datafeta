@@ -26,7 +26,7 @@ describe('resolveChartTypeParams', () => {
 
     const result = resolveChartTypeParams(base, source);
 
-    expect(result.line).toEqual({ variant: 'area', areaFillOpacity: 0.3, colorMode: 'alongPath', seriesLabels: 'off' });
+    expect(result.line).toEqual({ variant: 'stackedArea', areaFillOpacity: 0.3, colorMode: 'alongPath', seriesLabels: 'off' });
     expect(result.distribution.variant).toBe('box-plot');
     expect(result.table).toEqual({ page: 4 });
     expect(result.density).toEqual(base.density);
@@ -42,7 +42,7 @@ describe('resolveChartTypeParams', () => {
 
     const result = resolveChartTypeParams(base, source);
 
-    expect(result.line).toEqual({ variant: 'area', areaFillOpacity: 0.7, colorMode: 'alongPath', seriesLabels: 'off' });
+    expect(result.line).toEqual({ variant: 'stackedArea', areaFillOpacity: 0.7, colorMode: 'alongPath', seriesLabels: 'off' });
     expect(result.distribution.variant).toBe('box-plot');
     expect(result.table).toEqual({ page: 5 });
   });
@@ -63,7 +63,7 @@ describe('resolveChartTypeParams', () => {
 
     const result = resolveChartTypeParams(base, source);
 
-    expect(result.line).toEqual({ variant: 'area', areaFillOpacity: 0.25, colorMode: 'alongPath', seriesLabels: 'off' });
+    expect(result.line).toEqual({ variant: 'stackedArea', areaFillOpacity: 0.25, colorMode: 'alongPath', seriesLabels: 'off' });
     expect(result.distribution.variant).toBe('tick-strip');
     expect(result.table).toEqual({ page: 0 });
   });
@@ -76,7 +76,7 @@ describe('resolveChartTypeParams', () => {
 
     const result = resolveChartTypeParams(base, source);
 
-    expect(result.line).toEqual({ variant: 'area', areaFillOpacity: 0.5, colorMode: 'alongPath', seriesLabels: 'off' });
+    expect(result.line).toEqual({ variant: 'stackedArea', areaFillOpacity: 0.5, colorMode: 'alongPath', seriesLabels: 'off' });
     expect(result.distribution).toEqual(base.distribution);
     expect(result.table).toEqual(base.table);
     expect(result.density).toEqual(base.density);
@@ -94,7 +94,7 @@ describe('resolveChartTypeParams', () => {
 
     const result = resolveChartTypeParams(base, source);
 
-    expect(result.line.variant).toBe('area');
+    expect(result.line.variant).toBe('stackedArea');
     expect(result.line.areaFillOpacity).toBe(0.88);
   });
 

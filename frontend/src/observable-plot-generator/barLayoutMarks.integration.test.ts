@@ -1,5 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { generatePlot } from './observablePlotGenerator';
+import { generatePlot, SAMPLED_STACK_NOTE } from './observablePlotGenerator';
 import { ChartGenerationContext } from './types';
 import { Field } from '../types';
 import { DOMAIN_PAD_RATIO } from '../config/chartLayoutConfig';
@@ -11,6 +11,8 @@ jest.mock('@observablehq/plot', () => {
   return {
     ...Object.fromEntries(marks.map((type) => [type, mark(type)])),
     ...Object.fromEntries(['stackX', 'stackX2', 'stackY', 'stackY2'].map((name) => [name, stack(name)])),
+    windowY: (_window: any, opts: any) => opts,
+    windowX: (_window: any, opts: any) => opts,
   };
 });
 
@@ -57,8 +59,7 @@ function plotOptions(
     .map((cell) => (cell.content as any).options);
 }
 
-/** Lines and areas over a discrete field; the lines of areas are lineX or lineY. */
-const isLine = (mark: any) => ['line', 'lineX', 'lineY'].includes(mark.type);
+const isLine = (mark: any) => mark.type === 'line';
 /** The column of a channel, given as `column` or as `{ value: column, label }`. */
 const columnOf = (channel: any) => channel?.value ?? channel;
 
@@ -101,15 +102,9 @@ describe('line over a discrete category', () => {
     expect(discrete.line.opts.z).toBe('segment');
   });
 
-  test('lines of stacked areas follow the stacked edge, plain lines keep their values', () => {
-    const data = splitBy('segment', ['p', 'q']);
-    const [vertical] = lineCells([item], [value], data, { colorField: segment, lineVariant: 'area' });
-    expect(vertical.marks[0].type).toBe('areaY');
-    expect(vertical.line.opts.stack).toBe('stackY2');
-    const [horizontal] = lineCells([value], [item], data, { colorField: segment, lineVariant: 'area' });
-    expect(horizontal.line.opts.stack).toBe('stackX2');
-    const [plain] = lineCells([item], [value], data, { colorField: segment });
-    expect(plain.line.opts.stack).toBeUndefined();
+  test('plain lines keep their values', () => {
+    const [plain] = lineCells([item], [value], splitBy('segment', ['p', 'q']), { colorField: segment });
+    expect(plain.line.opts.y).toBe('SUM(value)');
   });
 });
 
@@ -149,7 +144,7 @@ describe('discrete color on the bar layout', () => {
 
     test.each([
       ['bars', { globalChartType: 'bar' }],
-      ['areas', { globalChartType: 'line', lineVariant: 'area' }],
+      ['areas', { globalChartType: 'line', lineVariant: 'stackedArea' }],
     ] as Array<[string, Partial<ChartGenerationContext>]>)('%s and their labels stay stacked', (_mark, chart) => {
       build(chart).forEach((options) => {
         const [label] = marksOf(options, ['text', 'textX', 'textY']);
@@ -208,13 +203,13 @@ describe('hover targets of lines', () => {
   const colored = splitBy('segment', ['p', 'q']);
 
   test.each([
-    ['line', 'line', [item], [value], undefined],
-    ['horizontal line', 'line', [value], [item], undefined],
-    ['area', 'area', [item], [value], 'stackY2'],
-    ['horizontal area', 'area', [value], [item], 'stackX2'],
-  ] as Array<[string, 'line' | 'area', Field[], Field[], string | undefined]>)(
+    ['line', 'line', [item], [value], 'SUM(value)'],
+    ['horizontal line', 'line', [value], [item], 'SUM(value)'],
+    ['area', 'stackedArea', [item], [value], '__stackOuter'],
+    ['horizontal area', 'stackedArea', [value], [item], '__stackOuter'],
+  ] as Array<[string, 'line' | 'stackedArea', Field[], Field[], string]>)(
     '%s: a visible and a larger transparent dot sit on every point',
-    (_name, lineVariant, xFields, yFields, stack) => {
+    (_name, lineVariant, xFields, yFields, position) => {
       const [options] = plotOptions(xFields, yFields, colored, { colorField: segment, lineVariant });
       const line = options.marks.find(isLine);
       const [visible, hover] = options.marks.filter((mark: any) => mark.type === 'dot');
@@ -222,7 +217,9 @@ describe('hover targets of lines', () => {
         // Tooltips look rows up by index, so the dots must bind the same rows.
         expect(dot.data).toBe(options.__customTooltip.data);
         expect(dot.data).toHaveLength(colored.length);
-        expect([columnOf(dot.opts.x), columnOf(dot.opts.y), dot.opts.stack]).toEqual([line.opts.x, line.opts.y, stack]);
+        expect([columnOf(dot.opts.x), columnOf(dot.opts.y)]).toContain(position);
+        dot.data.forEach((row: any, i: number) =>
+          expect([line.data[i][line.opts.x], line.data[i][line.opts.y]]).toEqual([row[columnOf(dot.opts.x)], row[columnOf(dot.opts.y)]]));
       });
       expect(visible.opts.fill).toBe('segment');
       expect(hover.opts.fill).toBe('transparent');
@@ -406,6 +403,13 @@ describe('series of lines over a discrete field', () => {
     expect(colors[1]).not.toBe('#08306b');
   });
 
+  test('one field on color and line style names a series once', () => {
+    const [options] = plotOptions([item], [value], splitBy('segment', ['p', 'q']), { colorField: segment, lineStyleField: segment });
+    expect(linesOf(options).flatMap(seriesOf)).toHaveLength(2);
+    const { data, getPinnedComparison } = options.__customTooltip;
+    expect(getPinnedComparison(data[0]).items.map((entry: any) => entry.seriesLabel).sort()).toEqual(['p', 'q']);
+  });
+
   test('series names sit at the last category, inside the axis', () => {
     const data = splitBy('segment', ['p', 'q']);
     const [options] = plotOptions([item], [value], data, { colorField: segment, lineSeriesLabels: 'end' });
@@ -509,5 +513,118 @@ describe('filled lines', () => {
 
   test('plain lines have no fill', () => {
     expect(areaOf(plotOptions([item], [value], colored, { colorField: segment })[0])).toBeUndefined();
+  });
+});
+
+describe('stacked areas', () => {
+  const kind = dim('kind');
+  const time: Field = { ...dim('t'), flavour: 'continuous', dataType: 'integer' };
+  const over = (column: string, positions: any[]) =>
+    positions.flatMap((position, i) => ['p', 'q'].map((s, k) => ({ [column]: position, segment: s, kind: s, 'SUM(value)': 10 * (k + 1) + i })));
+  const areaOf = (options: any) => options.marks.find((mark: any) => mark.type === 'areaX' || mark.type === 'areaY');
+  /** [position, inner edge, outer edge] of a series' outline. */
+  const outline = (options: any, column: string, s: string) => {
+    const { data, opts, type } = areaOf(options);
+    const [inner, outer] = type === 'areaY' ? [opts.y1, opts.y2] : [opts.x1, opts.x2];
+    return data.filter((row: any) => row.segment === s).map((row: any) => [row[column], row[inner], row[outer]]);
+  };
+  const stacked = { colorField: segment, lineVariant: 'stackedArea' as const };
+
+  test.each([
+    ['discrete, upright', 'item', ['item1', 'item2'], [item], [value]],
+    ['discrete, horizontal', 'item', ['item1', 'item2'], [value], [item]],
+    ['continuous, upright', 't', [1, 2], [time], [value]],
+    ['continuous, horizontal', 't', [1, 2], [value], [time]],
+  ] as Array<[string, string, any[], Field[], Field[]]>)(
+    '%s: areas, lines and dots share the stacked positions, the axis fits the total',
+    (_name, column, positions, xFields, yFields) => {
+      const [options] = plotOptions(xFields, yFields, over(column, positions), stacked);
+      const [first, second] = positions;
+      expect(outline(options, column, 'p')).toEqual([[first, 0, 10], [second, 0, 11]]);
+      expect(outline(options, column, 'q')).toEqual([[first, 10, 30], [second, 11, 32]]);
+      const line = options.marks.find(isLine);
+      const dot = options.marks.find((mark: any) => mark.type === 'dot');
+      const valueAxis = areaOf(options).type === 'areaY' ? 'y' : 'x';
+      expect(line.opts[valueAxis]).toBe('__stackLine');
+      line.data.forEach((row: any) => expect(row.__stackLine).toBe(row.__stackOuter));
+      expect(columnOf(dot.opts[valueAxis])).toBe('__stackOuter');
+      expect(options[valueAxis].domain[0]).toBe(0);
+      expect(options[valueAxis].domain[1]).toBeGreaterThanOrEqual(32);
+      expect(options[valueAxis].domain[1]).toBeLessThan(40);
+      // The tooltip shows the value itself.
+      const { data, getFields, getPinnedComparison } = options.__customTooltip;
+      const q = data.find((row: any) => row.segment === 'q');
+      expect(getFields(q).find((entry: any) => entry.label === 'value(sum)').value).toBe(20);
+      expect(getPinnedComparison(q).items.map((entry: any) => entry.value)).toEqual([20, 10]);
+    },
+  );
+
+  test.each([
+    ['discrete', 'item', ['item1', 'item2', 'item10'], item],
+    ['continuous', 't', [1, 2, 3], time],
+  ] as Array<[string, string, any[], Field]>)('%s: a series without a row counts as zero', (_name, column, positions, field) => {
+    const data = over(column, positions).filter((row: any) => !(row[column] === positions[1] && row.segment === 'p'));
+    const [options] = plotOptions([field], [value], data, stacked);
+    expect(outline(options, column, 'p')[1]).toEqual([positions[1], 0, 0]);
+    expect(outline(options, column, 'q')[1]).toEqual([positions[1], 0, 21]);
+    expect(options.__customTooltip.data).toHaveLength(5);
+  });
+
+  test('a line style field alone also stacks, all styles on one stack', () => {
+    [[item, over('item', ['item1', 'item2'])], [time, over('t', [1, 2])]].forEach(([field, data]) => {
+      const [options] = plotOptions([field as Field], [value], data as any[], { lineStyleField: kind, lineVariant: 'stackedArea' });
+      const lines = options.marks.filter(isLine);
+      expect(lines.map((line: any) => line.opts.strokeDasharray)).toEqual([undefined, '6,5']);
+      lines.forEach((line: any) => expect(line.data).toBe(areaOf(options).data));
+      expect(Math.max(...areaOf(options).data.map((row: any) => row.__stackOuter))).toBe(32);
+    });
+  });
+
+  test('facets share the axis of the largest total', () => {
+    const data = [1, 3].flatMap((factor, i) => over('t', [1, 2]).map((row) => ({ ...row, site: `s${i}`, 'SUM(value)': row['SUM(value)'] * factor })));
+    const cells = plotOptions([site, time], [value], data, stacked);
+    expect(cells).toHaveLength(2);
+    cells.forEach((options) => expect(options.y.domain).toEqual(cells[0].y.domain));
+    expect(cells[0].y.domain[1]).toBeGreaterThanOrEqual(96);
+  });
+
+  test('data labels sit in their segment and gaps have none', () => {
+    const data = over('t', [1, 2]).filter((row) => !(row.t === 2 && row.segment === 'p'));
+    const [options] = plotOptions([time], [value], data, { ...stacked, labelFields: [value], labelsEnabled: true });
+    const label = options.marks.find((mark: any) => mark.type === 'text');
+    expect(label.opts.y).toBe('__stackMiddle');
+    expect(label.data).toHaveLength(3);
+  });
+
+  test('overlays computed from the own values of the series are left out, reference lines stay', () => {
+    const overlays: any[] = [
+      { type: 'movingAverage', enabled: true, params: { windowSize: 2 } },
+      { type: 'referenceLines', enabled: true, params: { lines: [{ id: 'a', axis: 'y', value: 5 }] } },
+    ];
+    const added = (lineVariant: any, active: any[]) => {
+      const marksWith = (extra: any) =>
+        plotOptions([time], [value], over('t', [1, 2, 3]), { colorField: segment, lineVariant, ...extra })[0].marks.length;
+      return marksWith({ overlays: active }) - marksWith({});
+    };
+    expect(added('filled', [overlays[0]])).toBeGreaterThan(0);
+    expect(added('stackedArea', [overlays[0]])).toBe(0);
+    expect(added('stackedArea', [overlays[1]])).toBeGreaterThan(0);
+  });
+
+  test('"index to 100" does not apply to stacked series', () => {
+    const heights = (extra: any) => areaOf(plotOptions([time], [value], over('t', [1, 2]), { rebaseSeries: true, ...extra })[0]);
+    expect(Math.max(...heights(stacked).data.map((row: any) => row.__stackOuter))).toBe(32);
+    expect(heights({ ...stacked, lineVariant: 'filled' }).data[0]['SUM(value)']).toBe(100);
+  });
+
+  test('sampled data gets a note, as the totals are too low', () => {
+    const data = over('t', [1, 2]);
+    const notes = (lineVariant: any) => {
+      const queryResult = { columns: [], rows: data, row_count: data.length, sampled: { limit: 4, type: 'line' as const } };
+      const [options] = plotOptions([time], [value], data, { colorField: segment, lineVariant, queryResult });
+      return options.marks.filter((mark: any) => mark.type === 'text').flatMap((mark: any) => mark.data);
+    };
+    expect(notes('stackedArea')).toEqual([SAMPLED_STACK_NOTE]);
+    expect(notes('filled')).toEqual([]);
   });
 });

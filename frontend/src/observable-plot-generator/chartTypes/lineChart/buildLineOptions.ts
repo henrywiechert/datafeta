@@ -10,6 +10,7 @@ import { attachLineDomainMetadata, attachLineDomainReceiver, buildLineAxes, padI
 import { buildLineLayer, lineSeriesParts } from './lineLayer';
 import { seriesEndLabelTexts } from './marks';
 import { LINE_ORIENTATION } from './orientation';
+import { compareSeriesRows, prepareStackedLineData, STACK_MIDDLE_COLUMN, STACK_OUTER_COLUMN } from './stackedArea';
 import { declareViewportAxis, domainExtent } from '../../viewport/chartViewport';
 import { getWindowCalcSpec } from '../../../utils/windowCalcUtils';
 import type { ViewportRange } from '../../viewport/chartViewport';
@@ -83,14 +84,20 @@ export function buildLineOptions(params: LineBuildParams): Plot.PlotOptions {
   const seriesParts = lineSeriesParts(colorField, lineColorMode, lineStyle?.field);
   const seriesColumns = seriesParts.map((part) => part.column);
   const viewportRange = chartViewport?.[independentColumn];
-  const { clean, budgetedSorted, dotData, axisKind, seriesGroups } = prepareLineData({
-    data,
-    independentColumn,
-    dependentColumn,
-    seriesColumns,
-    orientation,
-    viewport: viewportRange,
-  });
+  const stacked = variant === 'stackedArea';
+  const prepare = (viewport: ViewportRange | undefined) => (stacked
+    ? prepareStackedLineData({
+        data,
+        independentColumn,
+        dependentColumn,
+        seriesColumns,
+        compareSeries: compareSeriesRows(seriesParts, colorColumnName, colorScaleInfo),
+        viewport,
+      })
+    : prepareLineData({ data, independentColumn, dependentColumn, seriesColumns, orientation, viewport }));
+  const { clean, budgetedSorted, dotData, axisKind, seriesGroups } = prepare(viewportRange);
+  /** Where the marks sit on the value axis. */
+  const positionColumn = stacked ? STACK_OUTER_COLUMN : dependentColumn;
 
   if (clean.length === 0) {
     // An empty facet cell still owns an axis gutter when it leads its grid row
@@ -117,7 +124,7 @@ export function buildLineOptions(params: LineBuildParams): Plot.PlotOptions {
   const visibleData = viewportRange ? rowsInViewport(plotData, independentColumn, axisKind, viewportRange) : plotData;
   const recomputedDependent = recomputeDependentDomain(
     visibleData.length > 0 ? visibleData : plotData,
-    dependentColumn,
+    positionColumn,
     fillsToZero(variant) || includeZero
   );
   let effectiveDomain = domain;
@@ -199,8 +206,12 @@ export function buildLineOptions(params: LineBuildParams): Plot.PlotOptions {
   };
 
   if (labelCfg) {
+    // Stacked rows include zeros for gaps, which have no label; the groups don't.
+    const labelRows = stacked && seriesGroups ? Array.from(seriesGroups.values()).flat() : budgetedSorted;
+    // In the middle of its segment: above the edge a label would read as the next series' value.
+    const labelColumn = stacked && seriesGroups ? STACK_MIDDLE_COLUMN : positionColumn;
     const labelConfig: LabelRenderConfig = {
-      data: budgetedSorted,
+      data: labelRows,
       xColumn,
       yColumn,
       labelFields: labelCfg.labelFields,
@@ -212,7 +223,12 @@ export function buildLineOptions(params: LineBuildParams): Plot.PlotOptions {
       chartType: O.chartType
     };
     const prepared = prepareLabelData(labelConfig);
-    const labelMark = createLegacyLabelMark(prepared, labelConfig, xColumn, yColumn);
+    const labelMark = createLegacyLabelMark(
+      prepared,
+      labelConfig,
+      orientation === 'horizontal' ? xColumn : labelColumn,
+      orientation === 'horizontal' ? labelColumn : yColumn,
+    );
     if (labelMark) {
       (plotOptions.marks = plotOptions.marks || []).push(labelMark as any);
     }
@@ -256,7 +272,7 @@ export function buildLineOptions(params: LineBuildParams): Plot.PlotOptions {
   // The extent covers all rows, not only the visible ones, so zooming the
   // independent axis doesn't narrow how far the value view can go.
   const calcExtent = calcValueAxis
-    ? recomputeDependentDomain(clean, dependentColumn, fillsToZero(variant) || includeZero)
+    ? recomputeDependentDomain(stacked ? prepare(undefined).budgetedSorted : clean, positionColumn, fillsToZero(variant) || includeZero)
     : undefined;
   if (calcExtent) {
     declareViewportAxis(plotOptions, O.dependentAxis, { column: dependentColumn, extent: calcExtent });

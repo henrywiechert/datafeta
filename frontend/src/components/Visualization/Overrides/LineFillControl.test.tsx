@@ -3,7 +3,7 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import LineFillControl from './LineFillControl';
 
-const setup = (variant: 'line' | 'filled' | 'area') => {
+const setup = (variant: 'line' | 'filled' | 'stackedArea') => {
   const onVariantChange = jest.fn();
   const onOpacityChange = jest.fn();
   render(<LineFillControl variant={variant} opacity={0.3} onVariantChange={onVariantChange} onOpacityChange={onOpacityChange} />);
@@ -28,7 +28,7 @@ describe('LineFillControl', () => {
   });
 
   it('offers only the opacity for an area, which is always filled', () => {
-    setup('area');
+    setup('stackedArea');
     expect(screen.getByRole('slider')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Off' })).toBeNull();
   });

@@ -23,7 +23,7 @@ export function resolveBarLayoutMarkStyle(
   lineVariant: LineVariant = 'line',
 ): BarLayoutMarkStyle {
   if (chartType === 'scatter' || chartType === 'dot') return 'dot';
-  if (chartType === 'line') return lineVariant === 'area' ? 'area' : 'line';
+  if (chartType === 'line') return lineVariant === 'stackedArea' ? 'area' : 'line';
   return 'bar';
 }
 

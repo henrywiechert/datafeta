@@ -1,6 +1,6 @@
 # Lines over a discrete field, filled lines and stacked areas
 
-**Status (Dec 24, 2026):** approved by the user. Steps 1 and 2 are committed. Step 3 is done and checked in the running app, not committed. Step 4 is next.
+**Status (Dec 24, 2026):** approved by the user. Steps 1 to 3 are committed. Step 4 is done and checked in the running app, not committed. Step 5 is next.
 
 ## Problem
 
@@ -73,7 +73,7 @@ Move part 2 out of `buildLineOptions`. No visible change. The existing line char
 - One line per combination of color and line style, as in regular lines.
 - The comparison looks up the other series by the **category column**. Today it always uses the x column, so it is also wrong for regular lines with swapped axes (date on Y). This step fixes both.
 
-Result: every row in the table above works for lines. Areas over a discrete field keep their own code, and the wrong chart with a line style field, until step 4.
+Result: every row in the table above works for lines.
 
 Also fixed on the way: with facets, regular lines colored "by series" took their colors from each facet's own values, so they did not match the legend. All cells now use the shared scale.
 
@@ -90,14 +90,15 @@ This comes before step 4 because today's overlapping area chart *is* a line with
 
 ### 4. Stacked areas on every axis
 
-- The stacked positions are computed once, before drawing. Areas, lines, dots, end labels and the value domain all use them. Plot can't do it: each line style is a separate mark and would be stacked on its own.
-- The tooltip and the comparison keep showing each row's own value, not the stacked one.
-- Over a continuous axis all series need values at the same positions. Two things break that today:
-  - **Binning** averages the position per series (`binPoint` in `dataPrep.ts`), so series no longer line up. Stacked series need common bins.
-  - **Gaps:** a series without a row at a position needs a rule (count it as zero, or interpolate). To be decided in this step.
-- **Sampled results:** above `lineBudgetMaxRows` (50,000 by default) the query returns a sample, so the totals of a stack are too low. The chart needs at least a warning.
-- **Saved charts:** a colored area over a continuous axis is converted to a line with a fill when it is opened, so it keeps its look. Areas without a color look the same either way.
-- Averages are added up like any other value, as stacked bars do today.
+- `lineChart/stackedArea.ts` computes the stacked positions once, before drawing. Areas, lines, dots, labels and the value domain use them. Plot can't do it: each line style is a separate mark and would be stacked on its own.
+- The tooltip and the comparison show each row's own value, not the stacked one. Series names and value labels sit in the middle of the segment.
+- **Gaps** (user, Dec 24): a series without a row at a position counts as zero. Within a longer gap its line is left out, so it does not cover the line of the series below.
+- **Large data** is binned on one grid for all series. A bin shows the mean over all its positions, gaps counted as zero, so it is the mean of the totals. Dots are thinned out by whole positions, so the comparison stays complete.
+- **Sampled results:** the chart shows the note "Sampled data: totals are too low".
+- **Saved charts:** the variant is called `stackedArea`. The old value `area` only exists in saved charts and is converted on load (`utils/migrateLineVariant.ts`): to `filled` for several series over a continuous axis, to `stackedArea` otherwise. A new name was needed to tell old areas from new ones.
+- Not available for several stacked series: regression, moving average, marginal rug (`WORKS_ON_STACKED_SERIES`) and "index to 100". They use the series' own values and would be drawn in the wrong place.
+- Averages are added up like any other value, as stacked bars do.
+- A measure with its own chart type in a measure group (`measureValuesMultiMark.ts`) still gets its own area down to zero.
 
 ### 5. 100% areas and bars
 
@@ -141,8 +142,9 @@ User, Dec 24:
 1. Areas are always stacked (or 100%), lines never. Lines get an optional fill.
 2. Saved colored areas over a continuous axis become lines with a fill.
 3. 100% is available for bars too.
+4. In stacked areas a series without a row counts as zero.
 
-Open, decided when the step is reached: gaps in stacked series (step 4), negative values in 100% charts (step 5).
+Open, decided when the step is reached: negative values in 100% charts (step 5).
 
 ## Not included
 

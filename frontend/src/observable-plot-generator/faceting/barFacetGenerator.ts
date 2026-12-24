@@ -98,7 +98,7 @@ export function createBarCellGenerator(
       shapeField: cellContext.shapeField,
       manualShape: cellContext.manualShape,
       scaleRows,
-      line: markStyle === 'line' ? {
+      line: markStyle === 'line' || markStyle === 'area' ? {
         variant: cellContext.lineVariant,
         lineColorMode: cellContext.lineColorMode,
         lineStyle: buildLineStyleEncoding(cellContext.lineStyleField, cellContext.manualLineStyle, scaleRows),
@@ -334,7 +334,7 @@ function buildMeasureBarOptions(
   
   // Add labels if configured
   if (labelCfg) {
-    addBarLabels(options, cellData, measureName, barOrientation, categoryColumnName, colorColumnName, labelCfg, sharedDomains.colorScale, markStyle);
+    addBarLabels(options, cellData, measureName, barOrientation, categoryColumnName, colorColumnName, labelCfg, sharedDomains.colorScale, markStyle, markEncoding.line?.lineStyle?.field);
   }
   
   return options;
@@ -350,6 +350,7 @@ function addBarLabels(
   labelCfg: LabelConfig,
   colorScale: SharedDomains['colorScale'],
   markStyle: BarLayoutMarkStyle,
+  lineStyleField?: Field,
 ): void {
   // Without a category the single bar sits on a blank band; give the labels that category.
   const labelCategoryColumn = categoryColumnName ?? SINGLE_CATEGORY_COLUMN;
@@ -358,7 +359,12 @@ function addBarLabels(
   const orientation = barOrientation === 'barX' ? 'horizontal' : 'vertical';
   
   // With color (stacked bars) the labels use the raw rows: Plot.stackY will handle the stacking.
-  if (!colorColumnName && stacksRows(markStyle)) {
+  const seriesColumn = colorColumnName
+    ?? (markStyle === 'area' && lineStyleField ? getResultColumnName(lineStyleField) : undefined);
+  if (markStyle === 'area' && seriesColumn) {
+    // The dots of an area are already in stack order, which includes the line style.
+    labelData = (options as any).__customTooltip.data;
+  } else if (!seriesColumn && stacksRows(markStyle)) {
     // Without color, one label per category shows its total
     const aggregatedMap = new Map<string, any>();
     for (const row of rows) {
@@ -380,7 +386,7 @@ function addBarLabels(
   
   // Bars and areas are stacked whenever we have a color field; labels of dots
   // and lines sit at the row's own value.
-  const isStacked = !!colorColumnName && stacksRows(markStyle);
+  const isStacked = !!seriesColumn && stacksRows(markStyle);
   
   const labelConfig: LabelRenderConfig = {
     data: labelData,
@@ -394,7 +400,7 @@ function addBarLabels(
     fontSize: labelCfg.fontSize,
     chartType: 'bar',
     orientation,
-    colorColumn: colorColumnName,
+    colorColumn: seriesColumn,
     isStacked: isStacked,
     // Stack labels in the bars' segment order, or they land on the wrong segments.
     stackOrder: colorColumnName ? createStackOrder(colorScale, colorColumnName) : undefined,

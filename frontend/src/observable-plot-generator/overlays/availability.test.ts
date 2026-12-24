@@ -1,5 +1,6 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { Field, FieldOverrideState, UserChartType } from '../../types';
+import { Field, FieldOverrideState, LineVariant, UserChartType } from '../../types';
+import { stacksLineSeries } from '../../utils/lineColorEncoding';
 import { ChartGenerationContext } from '../types';
 import { generatePlot } from '../observablePlotGenerator';
 import { detectDefaultUserChartType } from '../helpers/chartTypeResolver';
@@ -67,6 +68,8 @@ interface Scenario {
   y: Field[];
   globalChartType?: UserChartType | null;
   fieldOverrides?: Record<string, FieldOverrideState>;
+  colorField?: Field;
+  lineVariant?: LineVariant;
   expected: OverlayType[];
 }
 
@@ -75,6 +78,9 @@ const SCENARIOS: Scenario[] = [
   { name: 'discrete dimension × measure (auto bar)', x: [region], y: [value], expected: [] },
   { name: 'continuous dimension × measure (auto line)', x: [ts], y: [value], expected: LINE_OVERLAYS },
   { name: 'measure × measure (auto scatter)', x: [value], y: [other], expected: SCATTER_OVERLAYS },
+  { name: 'stacked areas', x: [ts], y: [value], globalChartType: 'line', lineVariant: 'stackedArea', colorField: product, expected: ['crosshair', 'referenceLines'] },
+  { name: 'an area without series', x: [ts], y: [value], globalChartType: 'line', lineVariant: 'stackedArea', expected: LINE_OVERLAYS },
+  { name: 'filled lines overlap', x: [ts], y: [value], globalChartType: 'line', lineVariant: 'filled', colorField: product, expected: LINE_OVERLAYS },
   { name: 'faceted line', x: [region, ts], y: [value], expected: LINE_OVERLAYS },
   { name: 'continuous field on one axis only', x: [ts], y: [], expected: [] },
   { name: 'explicit bar on continuous axes', x: [ts], y: [value], globalChartType: 'bar', expected: ['referenceLines'] },
@@ -99,6 +105,7 @@ function availabilityInput(s: Scenario): OverlayAvailabilityInput {
     yFields: s.y,
     globalChartType: s.globalChartType ?? null,
     fieldOverrides: s.fieldOverrides,
+    stacksSeries: stacksLineSeries({ lineVariant: s.lineVariant, colorField: s.colorField }),
   };
 }
 
@@ -107,7 +114,8 @@ function renderedOverlayTypes(s: Scenario): Set<OverlayType> {
   const context: ChartGenerationContext = {
     xFields: s.x,
     yFields: s.y,
-    color: { field: null, scheme: '', bias: 0, reversed: false, manual: '' },
+    color: { field: s.colorField ?? null, scheme: '', bias: 0, reversed: false, manual: '' },
+    lineVariant: s.lineVariant,
     sizeRange: [4, 20],
     manualSize: 10,
     queryResult: { columns: [], rows, row_count: rows.length },

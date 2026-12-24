@@ -144,12 +144,19 @@ export const DEFAULT_MAP_PARAMS: MapChartParams = {
 };
 /**
  * How a line chart is drawn. `filled` is a line with a fill down to zero: the
- * series are compared, so they overlap. An `area` shows parts of a total.
+ * series are compared, so they overlap. A `stackedArea` shows how the series
+ * add up to a total.
  */
-export type LineVariant = 'line' | 'filled' | 'area';
+export type LineVariant = 'line' | 'filled' | 'stackedArea';
+
+/**
+ * Saved by older versions: stacked over a discrete axis, overlapping over a
+ * continuous one. Converted on load, see `migrateLineVariant`.
+ */
+export type LegacyLineVariant = 'area';
 
 /** Filled down to zero, so the value axis has to include it. */
-export const fillsToZero = (variant: LineVariant | undefined): boolean => variant === 'filled' || variant === 'area';
+export const fillsToZero = (variant: LineVariant | undefined): boolean => variant === 'filled' || variant === 'stackedArea';
 
 /** How a continuous color field is encoded on line charts. */
 export type LineColorMode = 'alongPath' | 'bySeries';

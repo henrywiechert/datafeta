@@ -34,6 +34,7 @@ import { filtersToHashKey } from '../../../utils/sheetConfigHash';
 import { buildEffectiveFilterConfigurations } from '../../../utils/effectiveFilters';
 import { isTablePresentation } from '../../../observable-plot-generator/chartTypes/chartTypePresentation';
 import { detectDefaultUserChartType } from '../../../observable-plot-generator/helpers/chartTypeResolver';
+import { stacksLineSeries } from '../../../utils/lineColorEncoding';
 import { canRebaseLineSeries } from '../../../observable-plot-generator/chartTypes/lineChart/seriesRebase';
 import { getSizeLegendGlyph } from '../../../observable-plot-generator/utils/sizeUtils';
 import { HeatmapSizeToolbarState } from '../ChartGrid/hooks/useHeatmapSizeToolbar';
@@ -262,7 +263,13 @@ export function useChartPipeline(
   // Line series rebase (index to first visible = 100): chart-only view state,
   // never queried or persisted. The toggle shows only when a line cell exists.
   const [rebaseSeries, setRebaseSeries] = useState(false);
-  const canRebaseSeries = useMemo(() => canRebaseLineSeries({
+  const stacksSeries = globalChartType === 'line' && stacksLineSeries({
+    lineVariant,
+    colorField: channels.color.field,
+    lineColorMode,
+    lineStyleField: channels.lineStyle.field,
+  });
+  const canRebaseSeries = useMemo(() => !stacksSeries && canRebaseLineSeries({
     xFields: plannedX,
     yFields: plannedY,
     globalChartType,
@@ -270,7 +277,7 @@ export function useChartPipeline(
     fieldOverrides,
     measureValuesSourceFields,
     distributionVariant,
-  }), [plannedX, plannedY, globalChartType, channels.color.field, fieldOverrides, measureValuesSourceFields, distributionVariant]);
+  }), [stacksSeries, plannedX, plannedY, globalChartType, channels.color.field, fieldOverrides, measureValuesSourceFields, distributionVariant]);
 
   // A filter change moves the view spec before the re-query returns; keep
   // drawing the old result with its own spec until the new result arrives.
