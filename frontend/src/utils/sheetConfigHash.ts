@@ -174,6 +174,7 @@ export function computeChartConfigHash(config: ChartAffectingConfig): string {
     overridesToHashKey(config.fieldOverrides),
     String(config.globalChartType || 'null'),
     String(config.lineVariant || 'line'),
+    String(config.stackPercent ?? false),
     String(config.areaFillOpacity ?? 0.28),
     String(config.lineColorMode || 'alongPath'),
     String(config.lineSeriesLabels || 'off'),

@@ -26,6 +26,7 @@ export interface ChartAffectingConfig extends QueryAffectingConfig {
   fieldOverrides?: Record<string, FieldOverrideState>;
   globalChartType?: UserChartType | null;
   lineVariant?: LineVariant;
+  stackPercent?: boolean;
   areaFillOpacity?: number;
   lineColorMode?: LineColorMode;
   /** Render-only: not part of the query-affecting subset. */
@@ -75,6 +76,7 @@ export function createChartAffectingConfig(config: ChartAffectingConfig): ChartA
     fieldOverrides: config.fieldOverrides,
     globalChartType: config.globalChartType,
     lineVariant: config.lineVariant,
+    stackPercent: config.stackPercent,
     areaFillOpacity: config.areaFillOpacity,
     lineColorMode: config.lineColorMode,
     distributionVariant: config.distributionVariant,

@@ -17,9 +17,10 @@ import { warnIfNonUtc } from '../../datetime/utcWarnings';
 import { boxPlot } from '../chartTypes/boxPlot';
 import { minMax } from '../utils/minMax';
 import { createValueAxisStartLookup } from '../utils/fieldOverrides';
+import { SHARE_COLUMN } from '../utils/shareAxis';
 import { buildLineStyleEncoding } from '../utils/lineStyleUtils';
 
-type MarkEncoding = Pick<BarBuildParams, 'shapeField' | 'manualShape' | 'scaleRows' | 'line'>;
+type MarkEncoding = Pick<BarBuildParams, 'shapeField' | 'manualShape' | 'scaleRows' | 'percent' | 'line'>;
 
 /**
  * Create a cell generator for multi-measure bar charts and tick strips.
@@ -98,6 +99,7 @@ export function createBarCellGenerator(
       shapeField: cellContext.shapeField,
       manualShape: cellContext.manualShape,
       scaleRows,
+      percent: cellContext.stackPercent,
       line: markStyle === 'line' || markStyle === 'area' ? {
         variant: cellContext.lineVariant,
         lineColorMode: cellContext.lineColorMode,
@@ -334,7 +336,7 @@ function buildMeasureBarOptions(
   
   // Add labels if configured
   if (labelCfg) {
-    addBarLabels(options, cellData, measureName, barOrientation, categoryColumnName, colorColumnName, labelCfg, sharedDomains.colorScale, markStyle, markEncoding.line?.lineStyle?.field);
+    addBarLabels(options, cellData, measureName, barOrientation, categoryColumnName, colorColumnName, labelCfg, sharedDomains.colorScale, markStyle, markEncoding.line?.lineStyle?.field, markEncoding.percent);
   }
   
   return options;
@@ -351,6 +353,7 @@ function addBarLabels(
   colorScale: SharedDomains['colorScale'],
   markStyle: BarLayoutMarkStyle,
   lineStyleField?: Field,
+  percent?: boolean,
 ): void {
   // Without a category the single bar sits on a blank band; give the labels that category.
   const labelCategoryColumn = categoryColumnName ?? SINGLE_CATEGORY_COLUMN;
@@ -361,9 +364,12 @@ function addBarLabels(
   // With color (stacked bars) the labels use the raw rows: Plot.stackY will handle the stacking.
   const seriesColumn = colorColumnName
     ?? (markStyle === 'area' && lineStyleField ? getResultColumnName(lineStyleField) : undefined);
-  if (markStyle === 'area' && seriesColumn) {
-    // The dots of an area are already in stack order, which includes the line style.
+  const sharesShown = Boolean(percent) && stacksRows(markStyle);
+  if (seriesColumn && (markStyle === 'area' || sharesShown)) {
+    // The dots of an area are already in stack order, which includes the line
+    // style; the rows of 100% charts have the shares.
     labelData = (options as any).__customTooltip.data;
+    if (!categoryColumnName) labelData = labelData.map((row) => ({ ...row, [labelCategoryColumn]: ' ' }));
   } else if (!seriesColumn && stacksRows(markStyle)) {
     // Without color, one label per category shows its total
     const aggregatedMap = new Map<string, any>();
@@ -407,7 +413,12 @@ function addBarLabels(
   };
   
   const prepared = prepareLabelData(labelConfig);
-  const mark = createLegacyLabelMark(prepared, labelConfig, labelConfig.xColumn, labelConfig.yColumn);
+  const mark = createLegacyLabelMark(
+    prepared,
+    labelConfig,
+    sharesShown && orientation === 'horizontal' ? SHARE_COLUMN : labelConfig.xColumn,
+    sharesShown && orientation === 'vertical' ? SHARE_COLUMN : labelConfig.yColumn,
+  );
   if (mark) {
     (options.marks = options.marks || []).push(mark as any);
   }

@@ -11,7 +11,9 @@ import { deriveShapeScaleInfo, getSymbolForValue, MANUAL_NO_SHAPE, resolveManual
 import { fitValueDomain } from '../domains/measureDomains';
 import { axisBreakMark } from '../utils/axisBreak';
 import { categoryIdentity, sortedUniqueValues } from '../utils/categoryOrder';
+import { describeShares, SHARE_COLUMN, shareDomain, withCategoryShares } from '../utils/shareAxis';
 import { groupRowsBySeries } from './lineChart/dataPrep';
+import { attachLineDomainMetadata, attachLineDomainReceiver } from './lineChart/domains';
 import { buildLineLayer, LineLayerParams, lineSeriesParts } from './lineChart/lineLayer';
 import { compareSeriesRows, stackCategoryRows } from './lineChart/stackedArea';
 
@@ -85,6 +87,8 @@ export interface BarBuildParams {
   scaleRows?: any[];
   /** Fill opacity for `'area'` marks and filled lines. */
   areaFillOpacity?: number;
+  /** Stacked bars and areas show shares of the total (100%). */
+  percent?: boolean;
   /** Settings of the `'line'` and `'area'` marks. Ignored for the other marks. */
   line?: Partial<Pick<LineLayerParams, 'variant' | 'lineColorMode' | 'lineStyle' | 'seriesLabels' | 'seriesLabelFontSize'>>;
 }
@@ -362,6 +366,7 @@ function buildCategoryLineLayer(rows: any[], categories: any[], measureLabel: st
         dependentColumn: measureName,
         seriesColumns,
         compareSeries: compareSeriesRows(seriesParts, params.colorColumn, params.colorScale),
+        percent: params.percent,
       })
     // A missing value leaves a gap in the line and has no dot or end label.
     : {
@@ -439,12 +444,16 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
   const categoryLabel = labels?.category ?? categoryColumn;
 
   const O = ORIENTATION[orientation];
+  const percent = Boolean(params.percent) && stacksRows(markStyle);
+  const rows = percent ? withCategoryShares(data, measureName, categoryColumn) : data;
   const categories = categoriesDomain || deriveCategories(data, categoryColumn);
 
   // Compute domain, accounting for stacking when there's no category but there is color.
   const useStackedTotalDomain = !categoryColumn && !!colorColumn && stacksRows(markStyle);
   let domain: [number, number];
-  if (valueDomainOverride) {
+  if (percent) {
+    domain = shareDomain(rows, categoryColumn);
+  } else if (valueDomainOverride) {
     domain = valueDomainOverride;
   } else if (useStackedTotalDomain) {
     const values = data
@@ -466,7 +475,7 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
 
   // A fitted axis: bars cannot start at zero, which is outside the frame.
   const rowsStack = stacksRows(markStyle) && rowsShareCategory(data, categoryColumn);
-  const fitted = !zeroBaseline && !keepsZero(markStyle, params.line?.variant) && !rowsStack;
+  const fitted = !percent && !zeroBaseline && !keepsZero(markStyle, params.line?.variant) && !rowsStack;
   const barBaseline = fitted && markStyle === 'bar' ? cutBarBaseline(domain) : null;
   if (!zeroBaseline && !fitted && cutBarBaseline(domain) !== null) {
     // Stacked marks need zero even when the shared domain was fitted for other cells.
@@ -507,7 +516,7 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
   // Don't set title and tip on baseConfig
 
   const baseConfig: any = {
-    [O.measure]: measureName,
+    [O.measure]: percent ? SHARE_COLUMN : measureName,
     fill: fillValue,
     [O.category]: categoryColumn ? categoryColumn : () => categories[0],
     channels: channels
@@ -524,7 +533,7 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
   const categoryRank = new Map<any, number>(categories.map((value, idx) => [categoryIdentity(value), idx]));
   const rankOf = (row: any) =>
     categoryColumn ? categoryRank.get(categoryIdentity(row?.[categoryColumn])) ?? categories.length : 0;
-  const markData = [...data].sort((a, b) => {
+  const markData = [...rows].sort((a, b) => {
     const rankDiff = rankOf(a) - rankOf(b);
     if (rankDiff !== 0 || !colorColumn) return rankDiff;
     const aOrder = baseConfig.order(a);
@@ -558,12 +567,22 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
     nice: false
   } as any;
 
+  /** Facets share the largest extent; an empty cell only adopts it. */
+  const finishShares = (options: Plot.PlotOptions) => {
+    if (!percent) return options;
+    describeShares(options, O.measure, measureLabel, measureField);
+    const info = { plotOptions: options, axis: O.measure, column: measureName };
+    if (rows.length > 0) attachLineDomainMetadata({ ...info, domain });
+    else attachLineDomainReceiver(info);
+    return options;
+  };
+
   if (markStyle === 'line' || markStyle === 'area') {
-    return {
+    return finishShares({
       ...buildCategoryLineLayer(markData, categories, measureLabel, params),
       [O.category]: axisCategory,
       [O.measure]: axisMeasure,
-    } as Plot.PlotOptions;
+    } as Plot.PlotOptions);
   }
 
   const valueMarks = createBarLayoutMarks({
@@ -647,7 +666,7 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
     )
   };
 
-  return plot;
+  return finishShares(plot);
 }
 
 // ---------- Convenience to prepare measure alias ---------------------------

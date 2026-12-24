@@ -628,3 +628,75 @@ describe('stacked areas', () => {
     expect(notes('filled')).toEqual([]);
   });
 });
+
+describe('100% bars and areas', () => {
+  const time: Field = { ...dim('t'), flavour: 'continuous', dataType: 'integer' };
+  const valuesAt = (column: string, values: Record<string, number[]>) => Object.entries(values).flatMap(([position, list]) =>
+    list.map((v, i) => ({ [column]: column === 't' ? Number(position) : position, segment: 'pqr'[i], 'SUM(value)': v })));
+  const bars = { colorField: segment, globalChartType: 'bar' as const, stackPercent: true };
+  const areas = { colorField: segment, lineVariant: 'stackedArea' as const, stackPercent: true };
+  const sharesOf = (options: any) => options.__customTooltip.data.map((row: any) => row.__share);
+  const all = { a: [60, 20, 20], b: [1, 3, 0] };
+
+  test.each([
+    ['bars, upright', [item], [value], 'item', bars, 'y'],
+    ['bars, horizontal', [value], [item], 'item', bars, 'x'],
+    ['areas over a discrete field', [item], [value], 'item', areas, 'y'],
+    ['areas over a continuous field', [time], [value], 't', areas, 'y'],
+  ] as Array<[string, Field[], Field[], string, any, 'x' | 'y']>)('%s: each part is its share of the total', (_name, xFields, yFields, column, extra, axis) => {
+    const data = valuesAt(column, column === 't' ? { 1: all.a, 2: all.b } : all);
+    const [options] = plotOptions(xFields, yFields, data, extra);
+    expect(sharesOf(options)).toEqual([0.6, 0.2, 0.2, 0.25, 0.75, 0]);
+    expect(options[axis].domain).toEqual([0, 1]);
+    expect(options[axis].tickFormat(0.25)).toBe('25%');
+    expect(options[axis].label).toBe('value (% of total)');
+    const mark = options.marks[0];
+    if (extra === bars) expect(mark.opts[axis]).toBe('__share');
+    else expect(Math.max(...mark.data.map((row: any) => row.__stackOuter))).toBeCloseTo(1);
+    // The tooltip shows the value and the share.
+    const fields = options.__customTooltip.getFields(options.__customTooltip.data[0]);
+    const at = fields.findIndex((f: any) => f.label === 'value(sum)');
+    expect([fields[at].value, fields[at + 1].label, fields[at + 1].formattedValue]).toEqual([60, 'Share', '60%']);
+    expect(fields[at + 1].sourceField).toBeUndefined();
+  });
+
+  test('negative values count by size and are drawn below zero, in every facet on one axis', () => {
+    const data = [
+      ...valuesAt('item', { a: [60, 20, -20] }).map((row) => ({ ...row, site: 's1' })),
+      ...valuesAt('item', { a: [1, 1, 2] }).map((row) => ({ ...row, site: 's2' })),
+    ];
+    [bars, areas].forEach((extra) => {
+      const cells = plotOptions([site, item], [value], data, extra);
+      expect(cells.map(sharesOf)).toEqual([[0.6, 0.2, -0.2], [0.25, 0.25, 0.5]]);
+      cells.forEach((options) => expect(options.y.domain).toEqual([-0.2, 1]));
+    });
+  });
+
+  test('value labels sit in their segment', () => {
+    const labels = { labelFields: [value], labelsEnabled: true };
+    const labelOf = (xFields: Field[], data: any[], extra: any) =>
+      plotOptions(xFields, [value], data, { ...extra, ...labels })[0].marks.find((mark: any) => mark.type.startsWith('text'));
+    const bar = labelOf([item], valuesAt('item', all), bars);
+    expect(bar.opts).toMatchObject({ y: '__share', stack: 'stackY' });
+    expect(bar.data[0].__share).toBe(0.6);
+    expect(labelOf([], valuesAt('item', { a: all.a }), bars).opts.y).toBe('__share');
+    expect(labelOf([time], valuesAt('t', { 1: all.a }), areas).opts.y).toBe('__stackMiddle');
+  });
+
+  test('applies only to charts that stack, also with "fit to data"', () => {
+    const data = valuesAt('item', all);
+    const domainOf = (extra: any) => plotOptions([item], [value], data, extra)[0].y.domain;
+    expect(domainOf({ ...bars, valueAxisStart: 'fit' })).toEqual([0, 1]);
+    // Lines and dots compare values, a bar without parts has nothing to share.
+    expect(domainOf({ ...areas, lineVariant: 'filled' })[1]).toBeGreaterThan(50);
+    expect(domainOf({ ...bars, globalChartType: 'scatter' })[1]).toBeGreaterThan(50);
+    expect(domainOf({ ...bars, colorField: null })[1]).toBeGreaterThan(50);
+    expect(domainOf({ ...bars, stackPercent: false })[1]).toBeGreaterThan(50);
+  });
+
+  test('a total of zero has no shares', () => {
+    const [options] = plotOptions([item], [value], valuesAt('item', { a: [0, 0] }), bars);
+    expect(sharesOf(options)).toEqual([0, 0]);
+    expect(options.y.domain).toEqual([0, 1]);
+  });
+});

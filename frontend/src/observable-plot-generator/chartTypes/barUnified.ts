@@ -16,6 +16,7 @@ import { Field } from '../../types';
 import { computeSharedMeasureDomains } from '../domains/measureDomains';
 import { createValueAxisStartLookup } from '../utils/fieldOverrides';
 import { compareCategoryValues } from '../utils/categoryOrder';
+import { SHARE_COLUMN } from '../utils/shareAxis';
 import { buildLineStyleEncoding } from '../utils/lineStyleUtils';
 
 /**
@@ -159,6 +160,7 @@ export function barUnified(
       shapeField: context.shapeField,
       manualShape: context.manualShape,
       areaFillOpacity: context.areaFillOpacity,
+      percent: context.stackPercent,
       line: {
         variant: context.lineVariant,
         lineColorMode: context.lineColorMode,
@@ -182,7 +184,8 @@ export function barUnified(
       // For bar charts we want one label per visible bar segment. Our aggregated dataset already
       // represents either categories (one row per category) or stacking segments (one row per color when stacked).
       // We approximate small segment filtering (<10px) only for stacked case by comparing relative value ratio.
-      let labelData: any[] = markStyle === 'area' && colorColumn ? (options as any).__customTooltip.data : aggregated;
+      const sharesShown = Boolean(context.stackPercent) && stacksRows(markStyle);
+      let labelData: any[] = colorColumn && (markStyle === 'area' || sharesShown) ? (options as any).__customTooltip.data : aggregated;
       
       // When categories are present AND we have color (stacked bars), we need RAW data for Plot.stackY()
       // Observable Plot's stackY transform computes cumulative positions from raw values
@@ -253,7 +256,12 @@ export function barUnified(
       };
       const prepared = prepareLabelData(labelConfig);
       
-      const mark = createLegacyLabelMark(prepared, labelConfig, labelConfig.xColumn, labelConfig.yColumn);
+      const mark = createLegacyLabelMark(
+        prepared,
+        labelConfig,
+        sharesShown && orientation === 'horizontal' ? SHARE_COLUMN : labelConfig.xColumn,
+        sharesShown && orientation === 'vertical' ? SHARE_COLUMN : labelConfig.yColumn,
+      );
       if (mark) {
         (options.marks = options.marks || []).push(mark as any);
       }

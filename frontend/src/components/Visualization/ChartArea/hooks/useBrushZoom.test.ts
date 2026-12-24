@@ -283,3 +283,18 @@ describe('useBrushZoom on a table calculation axis', () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 });
+
+it('a brush on a 100% value axis does nothing: a share is no filter on the measure', () => {
+  const dispatch = jest.fn();
+  const brush = (valueAxisShowsShares: boolean, field: Field) => {
+    const { result } = renderHook(() =>
+      useBrushZoom({ dispatch, filterFields: [], appliedFilterConfigurations: {}, filterMetadata: {}, valueAxisShowsShares }),
+    );
+    act(() => result.current.handleBrushEnd({ ...brushEvent(), xField: field }));
+  };
+  const measure: Field = { ...bill, type: 'measure', aggregation: 'sum' };
+  brush(true, measure);
+  expect(dispatch).not.toHaveBeenCalled();
+  brush(false, measure);
+  expect(dispatch).toHaveBeenCalled();
+});

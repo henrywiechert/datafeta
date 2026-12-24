@@ -9,7 +9,7 @@ import { Field } from '../types';
 import { computeSharedDomainsFromContext, buildLabelConfig } from './utils/configBuilder';
 import { applyChartViewport } from './viewport/chartViewport';
 import { analyzeFields } from './analysis/fieldAnalysis';
-import { ChartTypeOverrides } from './helpers/chartTypeResolver';
+import { ChartTypeOverrides, detectDefaultUserChartType } from './helpers/chartTypeResolver';
 import { getChartTypeDescriptor, GRID_PLOT_CHART_TYPE_ORDER } from './chartTypeRegistry';
 import { planFacets } from './faceting/facetPlanner';
 import { normalizeTimelineData, getResultColumnName, getFieldDisplayName } from '../utils/fieldUtils';
@@ -28,8 +28,10 @@ import { listMarkEncodingFields } from '../utils/encodingFields';
 import { buildLineStyleEncoding } from './utils/lineStyleUtils';
 import { cellNoteMark } from './utils/cellNote';
 import { stacksLineSeries } from '../utils/lineColorEncoding';
+import { canShowShares } from '../utils/stackShare';
 
 export const SAMPLED_STACK_NOTE = 'Sampled data: totals are too low';
+export const SAMPLED_SHARE_NOTE = 'Sampled data: shares are approximate';
 
 // Re-export buildLabelConfig as buildLabelCfg for backward compatibility
 export { buildLabelConfig as buildLabelCfg } from './utils/configBuilder';
@@ -321,6 +323,7 @@ function generatePlotCore(context: ChartGenerationContext, overrides?: ChartType
       allFields: [...xFields, ...yFields, ...listMarkEncodingFields(context, { colorField })],
       globalChartType: context.globalChartType,
       lineVariant: context.lineVariant,
+      stackPercent: context.stackPercent,
       areaFillOpacity: context.areaFillOpacity,
       lineColorMode: context.lineColorMode,
       lineSeriesLabels: context.lineSeriesLabels,
@@ -450,6 +453,14 @@ function generatePlotAsResult(context: ChartGenerationContext, overrides?: Chart
     tooltipFields: enrichedTooltipFields,
     labelFields: enrichedLabelFields,
     facetFields: enrichedFacetFields,
+    // The setting stays when the chart has nothing to stack; only then does it apply.
+    stackPercent: Boolean(context.stackPercent) && canShowShares({
+      chartType: context.globalChartType ?? detectDefaultUserChartType(enrichedXFields, enrichedYFields, enrichedColorField),
+      lineVariant: context.lineVariant,
+      colorField: enrichedColorField,
+      lineColorMode: context.lineColorMode,
+      lineStyleField: context.lineStyleField,
+    }),
     distributionVariant: context.distributionVariant,
     eventLayer: prepareEventLayer(context.eventLayer),
   };
@@ -529,7 +540,7 @@ function generatePlotAsResult(context: ChartGenerationContext, overrides?: Chart
       lineStyleField: effectiveContext.lineStyleField,
     })) {
       for (const plot of result.plots) {
-        plot.options = { ...plot.options, marks: [...(plot.options.marks ?? []), cellNoteMark(SAMPLED_STACK_NOTE)] };
+        plot.options = { ...plot.options, marks: [...(plot.options.marks ?? []), cellNoteMark(effectiveContext.stackPercent ? SAMPLED_SHARE_NOTE : SAMPLED_STACK_NOTE)] };
       }
     }
 

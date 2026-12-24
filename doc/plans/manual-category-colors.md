@@ -34,7 +34,7 @@ Added on Dec 21 after the user hit shifting colors on a field with more than 100
 - `assignCategoryColors(visible, palette, { manual, allValues })` returns one color per visible value (rule C).
 - Slots: position in `allValues` when it is a list; FNV-1a hash of the value key when `allValues` is `'too-many'`; position among the visible values when it is `null` (still loading, query failed, or a field that cannot be listed). The last case is the old behavior.
 - `categoryValueKey(value)`: the key manual colors are stored under. `null`/`undefined` → `__NULL__`, dates → ISO string, everything else → `String(value)`. A number and the same text (`3`, `"3"`) are one key.
-- `compareCategoryValues`: the domain sort order, moved here from `deriveColorScaleInfo` so the full value list sorts the same way.
+- `compareCategoryValues`: the domain sort order, shared by axes, facets and legends. It moved on to `utils/categoryOrder.ts` on Dec 24.
 
 `deriveColorScaleInfo` (`colorSchemeUtils.ts`) applies it for a categorical field when `ColorChannel.categories` belongs to that field (`fieldKey` = result column) and has a value list or manual colors. The range then has one entry per domain value. Without them the range is the plain palette, as before, so charts without per-value colors are unchanged.
 

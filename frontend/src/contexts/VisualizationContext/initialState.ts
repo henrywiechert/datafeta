@@ -174,6 +174,7 @@ export const initialState: VisualizationState = {
   chartTypeParams: {
     density: DEFAULT_DENSITY_PARAMS,
     line: { variant: 'line', areaFillOpacity: DEFAULT_AREA_FILL_OPACITY, colorMode: 'alongPath', seriesLabels: 'off' },
+    stack: { percent: false },
     distribution: { variant: 'tick-strip' },
     table: { page: 0 },
     map: DEFAULT_MAP_PARAMS,

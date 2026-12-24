@@ -202,6 +202,12 @@ export interface LineChartParams {
   seriesLabels: LineSeriesLabelMode;
 }
 
+/** Stacked bars and areas; one setting, so it stays when switching between them. */
+export interface StackParams {
+  /** Show each part's share of the total (100%) instead of its value. */
+  percent: boolean;
+}
+
 /** Parameters for the distribution chart type (top-level chart type remains 'tick'). */
 export interface DistributionChartParams {
   variant: DistributionVariant;
@@ -228,6 +234,7 @@ export interface TableChartParams {
 export interface ChartTypeParams {
   density: DensityParams;
   line: LineChartParams;
+  stack: StackParams;
   distribution: DistributionChartParams;
   table: TableChartParams;
   map: MapChartParams;
@@ -325,6 +332,7 @@ export type VisualizationAction =
   // Global chart type action
   | { type: 'SET_GLOBAL_CHART_TYPE'; payload: UserChartType | null }
   | { type: 'SET_LINE_VARIANT'; payload: LineVariant }
+  | { type: 'SET_STACK_PERCENT'; payload: boolean }
   | { type: 'SET_AREA_FILL_OPACITY'; payload: number }
   | { type: 'SET_LINE_COLOR_MODE'; payload: LineColorMode }
   | { type: 'SET_LINE_SERIES_LABELS'; payload: LineSeriesLabelMode }

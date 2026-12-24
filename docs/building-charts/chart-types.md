@@ -11,6 +11,8 @@ DataSlicer automatically selects the most appropriate chart type based on the fi
 - Place a Dimension on one axis and a Measure on the other.
 - Bars can be **grouped** (side-by-side) or **stacked** when a Color field is present.
 - Sort bars by the measure value (ascending or descending) using the sort controls in the Properties panel.
+- A bar split by a Color Dimension is stacked. **Stacking** in the Properties panel switches between the values and
+  **100%**, where each part shows its share of the bar's total.
 
 ---
 
@@ -21,7 +23,8 @@ DataSlicer automatically selects the most appropriate chart type based on the fi
 - Typically a Date/DateTime Dimension on X and a Measure on Y.
 - A date field starts out **discrete** (one bar per distinct value). Right-click it on the shelf
   and choose **Continuous** to put it on a timeline; the bars become a line.
-- Multiple lines appear when a Color Dimension is added.
+- Multiple lines appear when a Color or Line style Dimension is added. This also works over a discrete field, for example
+  when you switch a bar chart to a line.
 - **Fill:** the button in the **Line style** row of the Properties panel fills each line down to zero,
   with an adjustable opacity. The fills of several lines overlap. The value axis of a filled line
   always starts at zero.
@@ -44,6 +47,10 @@ DataSlicer automatically selects the most appropriate chart type based on the fi
 - The areas are always **stacked**: the top edge shows the total, and the height of an area its own value,
   which is also what the tooltip shows. To compare the series themselves, use a line chart, with
   a fill if you like.
+- **Stacking** in the Properties panel switches between the values and **100%**, where each area shows its
+  share of the total. The tooltip lists both the value and the share.
+- In a 100% chart, shares are measured against the sum of all sizes, and negative values are drawn below zero:
+  60, 20 and −20 become 60%, 20% and −20%. Dragging a zoom range on the percent axis has no effect.
 - A series without data at a position counts as zero there.
 - Works best with sums and counts. Averages are added up too, but their total has no meaning.
 - If the chart shows the note "Sampled data: totals are too low", the result was limited to a sample

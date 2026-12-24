@@ -55,6 +55,7 @@ export function resolveChartTypeParams(
       colorMode: grouped?.line?.colorMode ?? base.line.colorMode ?? 'alongPath',
       seriesLabels: grouped?.line?.seriesLabels ?? base.line.seriesLabels ?? 'off',
     },
+    stack: { percent: grouped?.stack?.percent ?? base.stack.percent },
     distribution: {
       variant: grouped?.distribution?.variant ?? source?.distributionVariant ?? base.distribution.variant,
     },

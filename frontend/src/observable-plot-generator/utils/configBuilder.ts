@@ -222,6 +222,7 @@ export function buildCartesianPlotsConfig(
     allFields,
     globalChartType: context.globalChartType,
     lineVariant: context.lineVariant,
+    stackPercent: context.stackPercent,
     areaFillOpacity: context.areaFillOpacity,
     lineColorMode: context.lineColorMode,
     lineSeriesLabels: context.lineSeriesLabels,

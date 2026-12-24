@@ -91,6 +91,7 @@ function createBar(
     manualShape: ctx.manualShape,
     scaleRows: ctx.sizeScaleData,
     areaFillOpacity: ctx.areaFillOpacity,
+    percent: ctx.stackPercent,
     line: {
       variant: ctx.lineVariant,
       lineColorMode: ctx.lineColorMode,
@@ -239,6 +240,7 @@ function handleLine(data: any[], xf: Field, yf: Field, ctx: ChartContext): Plot.
       xField: xf,
       yField: yf,
       variant: ctx.lineVariant,
+      percent: ctx.stackPercent,
       areaFillOpacity: ctx.areaFillOpacity,
       lineColorMode: ctx.lineColorMode,
       seriesLabels: ctx.lineSeriesLabels,

@@ -83,6 +83,12 @@ Natural order of discrete values, shared by axes, facets and legends: numbers as
 
 ---
 
+### shareAxis.ts
+
+Shares of the total for 100% bars and areas: `withShares()` adds them to the rows of a position, `describeShares()` sets the percent axis and the tooltip.
+
+---
+
 ### sizeUtils.ts
 
 Size scale creation for mapping field values to mark sizes.

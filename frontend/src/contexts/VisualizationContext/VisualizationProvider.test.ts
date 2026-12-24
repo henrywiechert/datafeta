@@ -140,4 +140,9 @@ describe('resolveChartTypeParams: map', () => {
     const unknown = { chartTypeParams: { map: { regionLevel: 'districts' } } } as any;
     expect(resolveChartTypeParams(base, unknown).map).toMatchObject({ regionLevel: 'auto' });
   });
+
+  it('keeps the 100% setting and defaults it for older sheets', () => {
+    expect(resolveChartTypeParams(base, { chartTypeParams: { stack: { percent: true } } }).stack.percent).toBe(true);
+    expect(resolveChartTypeParams(base, {}).stack.percent).toBe(false);
+  });
 });

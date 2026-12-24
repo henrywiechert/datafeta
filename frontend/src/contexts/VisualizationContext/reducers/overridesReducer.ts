@@ -78,6 +78,12 @@ export function overridesReducer(state: VisualizationState, action: Visualizatio
         },
       };
     }
+    case 'SET_STACK_PERCENT': {
+      return {
+        ...state,
+        chartTypeParams: { ...state.chartTypeParams, stack: { percent: action.payload } },
+      };
+    }
     case 'SET_AREA_FILL_OPACITY': {
       return {
         ...state,

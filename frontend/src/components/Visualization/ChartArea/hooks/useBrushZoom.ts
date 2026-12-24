@@ -174,6 +174,8 @@ interface UseBrushZoomParams {
   onClearViewport?: (columns: string[]) => void;
   /** Zoom the view of a column without filtering or re-querying. */
   onZoomViewport?: (column: string, range: { min: number; max: number }) => void;
+  /** The value axis shows shares (100%), which can't be turned into a filter on the measure. */
+  valueAxisShowsShares?: boolean;
 }
 
 /**
@@ -190,6 +192,7 @@ export function useBrushZoom({
   filterMetadata,
   onClearViewport,
   onZoomViewport,
+  valueAxisShowsShares = false,
 }: UseBrushZoomParams) {
   const recordUndoPoint = useRecordUndoPoint();
   const {
@@ -283,6 +286,7 @@ export function useBrushZoom({
       if (brush.gesture !== 'zoom') return;
       const field = brush.axis === 'x' ? xField : yField;
       if (!field) return;
+      if (valueAxisShowsShares && field.type === 'measure') return;
 
       const scaleFn = (plotElement as any).scale;
       if (!scaleFn) return;
@@ -318,7 +322,7 @@ export function useBrushZoom({
         writeSheetZoom(field, selection);
       }
     },
-    [recordUndoPoint, captureGlobalUndo, onClearViewport, onZoomViewport, sessionAppliedFilterConfigurations, writeGlobalZoom, writeSheetZoom],
+    [valueAxisShowsShares, recordUndoPoint, captureGlobalUndo, onClearViewport, onZoomViewport, sessionAppliedFilterConfigurations, writeGlobalZoom, writeSheetZoom],
   );
 
   const handleZoomOut = useCallback(() => {

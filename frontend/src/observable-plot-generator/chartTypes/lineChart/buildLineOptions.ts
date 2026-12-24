@@ -9,6 +9,7 @@ import { prepareLineData, toXNumber } from './dataPrep';
 import { attachLineDomainMetadata, attachLineDomainReceiver, buildLineAxes, padIndependentDomain, recomputeDependentDomain } from './domains';
 import { buildLineLayer, lineSeriesParts } from './lineLayer';
 import { seriesEndLabelTexts } from './marks';
+import { describeShares } from '../../utils/shareAxis';
 import { LINE_ORIENTATION } from './orientation';
 import { compareSeriesRows, prepareStackedLineData, STACK_MIDDLE_COLUMN, STACK_OUTER_COLUMN } from './stackedArea';
 import { declareViewportAxis, domainExtent } from '../../viewport/chartViewport';
@@ -43,6 +44,17 @@ function independentExtent(
   return [Math.min(padded[0], shared[0]), Math.max(padded[1], shared[1])];
 }
 
+/** Value axis of 100% areas: from the lowest to the highest edge, without headroom. */
+function stackedShareDomain(rows: any[], positionColumn: string): [number, number] {
+  let [min, max] = [0, 0];
+  for (const row of rows) {
+    min = Math.min(min, row[positionColumn]);
+    max = Math.max(max, row[positionColumn]);
+  }
+  const round = (value: number) => Math.round(value * 1e9) / 1e9;
+  return min === 0 && max === 0 ? [0, 1] : [round(min), round(max)];
+}
+
 /**
  * Unified line chart builder supporting both horizontal (x=independent) and vertical (y=independent) orientations.
  */
@@ -64,6 +76,7 @@ export function buildLineOptions(params: LineBuildParams): Plot.PlotOptions {
     xField,
     yField,
     variant = 'line',
+    percent = false,
     areaFillOpacity = DEFAULT_AREA_FILL_OPACITY,
     lineColorMode = 'alongPath',
     seriesLabels = 'off',
@@ -92,6 +105,7 @@ export function buildLineOptions(params: LineBuildParams): Plot.PlotOptions {
         dependentColumn,
         seriesColumns,
         compareSeries: compareSeriesRows(seriesParts, colorColumnName, colorScaleInfo),
+        percent,
         viewport,
       })
     : prepareLineData({ data, independentColumn, dependentColumn, seriesColumns, orientation, viewport }));
@@ -122,7 +136,8 @@ export function buildLineOptions(params: LineBuildParams): Plot.PlotOptions {
   // With a viewport, fit the dependent axis to what is visible.
   const plotData = budgetedSorted.length > 0 ? budgetedSorted : clean;
   const visibleData = viewportRange ? rowsInViewport(plotData, independentColumn, axisKind, viewportRange) : plotData;
-  const recomputedDependent = recomputeDependentDomain(
+  const dependentDomain = percent && stacked ? stackedShareDomain : recomputeDependentDomain;
+  const recomputedDependent = dependentDomain(
     visibleData.length > 0 ? visibleData : plotData,
     positionColumn,
     fillsToZero(variant) || includeZero
@@ -234,6 +249,11 @@ export function buildLineOptions(params: LineBuildParams): Plot.PlotOptions {
     }
   }
 
+  if (percent && stacked) {
+    const [label, field] = orientation === 'horizontal' ? [yLabel, yField] : [xLabel, xField];
+    describeShares(plotOptions, O.dependentAxis, label, field);
+  }
+
   // Metadata for facet-grid harmonization: the coordinator merges per-cell
   // domains so all facets share the same scale (see harmonizeLineChartDomains).
   attachLineDomainMetadata({
@@ -272,7 +292,7 @@ export function buildLineOptions(params: LineBuildParams): Plot.PlotOptions {
   // The extent covers all rows, not only the visible ones, so zooming the
   // independent axis doesn't narrow how far the value view can go.
   const calcExtent = calcValueAxis
-    ? recomputeDependentDomain(stacked ? prepare(undefined).budgetedSorted : clean, positionColumn, fillsToZero(variant) || includeZero)
+    ? dependentDomain(stacked ? prepare(undefined).budgetedSorted : clean, positionColumn, fillsToZero(variant) || includeZero)
     : undefined;
   if (calcExtent) {
     declareViewportAxis(plotOptions, O.dependentAxis, { column: dependentColumn, extent: calcExtent });

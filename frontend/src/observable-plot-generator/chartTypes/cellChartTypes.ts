@@ -49,6 +49,8 @@ export interface ChartContext {
   distributionVariant?: DistributionVariant;
   /** Variant for the line chart family when rendering line charts. */
   lineVariant?: LineVariant;
+  /** Stacked bars and areas show shares of the total (100%). */
+  stackPercent?: boolean;
   /** Fill opacity for area chart fills. */
   areaFillOpacity?: number;
   /** Continuous line color: along path vs one line per value. */

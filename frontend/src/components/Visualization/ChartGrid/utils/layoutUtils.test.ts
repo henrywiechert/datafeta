@@ -303,6 +303,14 @@ describe('layoutUtils', () => {
     expect(computeDynamicYAxisGutterPx(grid, 1, null)).toBe(130);
   });
 
+  it('sizes a numeric Y-axis with its own number format', () => {
+    const widthOf = (y: any) => computeDynamicYAxisGutterPx(buildGrid({
+      cells: [{ id: 'r0', position: { row: 0, col: 0 }, content: { kind: 'plot', options: { y } } } as any],
+      layout: { type: 'grid', columns: 1, rows: 1, columnSizes: ['fr'], rowSizes: ['fr'] },
+    }), 1, null);
+    expect(widthOf({ domain: [0, 1], tickFormat: (v: number) => `${v * 100}%` })).toBeGreaterThan(widthOf({ domain: [0, 1] }));
+  });
+
   it('caps the Y-axis gutter for long categorical ticks to the rendered band width', () => {
     const grid = buildGrid({
       cells: [

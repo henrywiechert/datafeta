@@ -69,6 +69,8 @@ export interface CartesianPlotsConfig {
   allFields?: Field[];
   globalChartType?: UserChartType | null;
   lineVariant?: LineVariant;
+  /** Stacked bars and areas show shares of the total (100%). */
+  stackPercent?: boolean;
   areaFillOpacity?: number;
   lineColorMode?: import('../types').LineColorMode;
   lineSeriesLabels?: import('../types').LineSeriesLabelMode;
@@ -149,6 +151,8 @@ export interface ChartGenerationContext {
   globalChartType?: UserChartType | null;
   /** Variant for the line chart family when globalChartType is 'line'. */
   lineVariant?: LineVariant;
+  /** Stacked bars and areas show shares of the total (100%). */
+  stackPercent?: boolean;
   /** Fill opacity for area chart fills. */
   areaFillOpacity?: number;
   /** Continuous line color: along path vs one line per value. */

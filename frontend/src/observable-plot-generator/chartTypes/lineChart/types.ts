@@ -46,6 +46,8 @@ export interface LineBuildParams {
   xField?: Field;
   yField?: Field;
   variant?: LineVariant;
+  /** Stacked areas show shares of the total (100%). */
+  percent?: boolean;
   areaFillOpacity?: number;
   /** Continuous color: gradient along path vs one line per distinct value. */
   lineColorMode?: LineColorMode;

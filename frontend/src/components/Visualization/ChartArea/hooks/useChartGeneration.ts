@@ -48,6 +48,7 @@ interface UseChartGenerationProps {
   fieldOverrides?: Record<string, FieldOverrideState>;
   globalChartType?: UserChartType | null;
   lineVariant?: LineVariant;
+  stackPercent?: boolean;
   areaFillOpacity?: number;
   lineColorMode?: import('../../../../types').LineColorMode;
   lineSeriesLabels?: import('../../../../types').LineSeriesLabelMode;
@@ -104,6 +105,7 @@ export const useChartGeneration = ({
   fieldOverrides = {},
   globalChartType,
   lineVariant = 'line',
+  stackPercent = false,
   areaFillOpacity,
   lineColorMode = 'alongPath',
   lineSeriesLabels = 'off',
@@ -332,6 +334,7 @@ export const useChartGeneration = ({
         fieldOverrideTargets: overrideTargets,
         globalChartType: effectiveGlobalChartType,
         lineVariant,
+        stackPercent,
         areaFillOpacity,
         lineColorMode,
         lineSeriesLabels,
@@ -433,6 +436,7 @@ export const useChartGeneration = ({
     fieldOverrides,
     globalChartType,
     lineVariant,
+    stackPercent,
     areaFillOpacity,
     lineColorMode,
     lineSeriesLabels,

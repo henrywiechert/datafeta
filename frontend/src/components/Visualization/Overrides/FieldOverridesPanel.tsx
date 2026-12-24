@@ -33,9 +33,11 @@ import FieldOverrideRow from './FieldOverrideRow';
 import LineColorModeControl from './LineColorModeControl';
 import LineFillControl from './LineFillControl';
 import SeriesLabelControl from './SeriesLabelControl';
+import StackModeControl from './StackModeControl';
 import { shouldShowLineColorModeControl, shouldShowSeriesLabelControl } from '../../../utils/lineColorEncoding';
 import { resolveColorChannel } from '../../../utils/colorChannel';
-import { isEffectiveEventLayerChart, isEffectiveLineChart, isEffectiveValueAxisChart } from '../../../utils/effectiveChartType';
+import { canShowShares } from '../../../utils/stackShare';
+import { isEffectiveEventLayerChart, isEffectiveLineChart, isEffectiveValueAxisChart, resolveEffectiveChartType } from '../../../utils/effectiveChartType';
 import { getMeasureMemberLabel } from '../../../utils/syntheticFields';
 import { T } from '../../../theme/tokens';
 
@@ -154,6 +156,13 @@ const FieldOverridesPanel: React.FC = () => {
     colorField: colorField as Field | null,
   };
   const isLineChart = isEffectiveLineChart(effectiveChartTypeInput);
+  const canStackShares = canShowShares({
+    chartType: resolveEffectiveChartType(effectiveChartTypeInput),
+    lineVariant,
+    colorField: colorField as Field | null,
+    lineColorMode,
+    lineStyleField,
+  });
   const isEventLayerChart = isEffectiveEventLayerChart(effectiveChartTypeInput);
   const isValueAxisChart = isEffectiveValueAxisChart(effectiveChartTypeInput);
   const showLineColorMode = shouldShowLineColorModeControl(
@@ -420,7 +429,16 @@ const FieldOverridesPanel: React.FC = () => {
           />
         </Box>
 
-        {isValueAxisChart && (
+        {canStackShares && (
+          <StackModeControl
+            percent={chartTypeParams.stack.percent}
+            onChange={(percent) => {
+              applyGlobalAction({ type: 'SET_STACK_PERCENT', payload: percent });
+            }}
+          />
+        )}
+
+        {isValueAxisChart && !(canStackShares && chartTypeParams.stack.percent) && (
           <ValueAxisStartControl
             value={valueAxisStart}
             onChange={(value) => {

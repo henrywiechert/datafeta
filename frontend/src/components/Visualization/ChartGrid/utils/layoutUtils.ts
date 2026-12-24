@@ -338,9 +338,9 @@ export function computeDynamicYAxisGutterPx(grid: GridResultModel | null, rows: 
       // Numeric/date axis: endpoints only (ticks are generated inside ObservablePlot).
       // Numeric endpoints are sized with the same compact formatter the axis
       // renders with, so the gutter matches the actual "2M"-style labels rather
-      // than the raw "2000000".
+      // than the raw "2000000". An axis with its own format (percent) uses that.
       const [a, b] = yDomain;
-      const formatTick = numericTickFormatFor(yDomain);
+      const formatTick = typeof yOpts.tickFormat === 'function' ? yOpts.tickFormat : numericTickFormatFor(yDomain);
       const sizeEndpoint = (v: any): string =>
         typeof v === 'number' && Number.isFinite(v) ? formatTick(v) : String(v);
       tickWidth = Math.max(estimateTextPx(sizeEndpoint(a)), estimateTextPx(sizeEndpoint(b))) + Y_AXIS_TICK_ALLOWANCE_PX;

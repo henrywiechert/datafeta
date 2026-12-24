@@ -83,7 +83,7 @@ Bars start at zero, because a bar's length shows its value. Lines and points are
 - **From zero** — lines and points start at zero too.
 - **Fit to data** — bars are fitted to the data too, which shows small differences between large values. The bars then start at the edge of the axis, and a small zigzag at the foot of the axis marks that it does not start at zero: compare the bars by the axis values, not by their lengths.
 
-Stacked bars, areas and filled lines always start at zero: cut off, their segments and fills could not be compared. Values on both sides of zero are not affected either, as zero is inside the axis anyway.
+Stacked bars, areas and filled lines always start at zero: cut off, their segments and fills could not be compared. Values on both sides of zero are not affected either, as zero is inside the axis anyway. For 100% bars and areas the setting is hidden: their axis always shows the shares.
 
 With several measures on an axis, each measure can have its own setting: open the measure in the Properties panel and choose under **Value axis**. **Sheet** follows the setting of the sheet. Changing the sheet setting resets the measures to it. The same measure placed twice shares one axis range, so its bars are fitted only when both are set to fit. Measures combined in Measure Values share one axis and always follow the sheet.
 

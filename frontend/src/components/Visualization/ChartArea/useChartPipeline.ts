@@ -35,6 +35,7 @@ import { buildEffectiveFilterConfigurations } from '../../../utils/effectiveFilt
 import { isTablePresentation } from '../../../observable-plot-generator/chartTypes/chartTypePresentation';
 import { detectDefaultUserChartType } from '../../../observable-plot-generator/helpers/chartTypeResolver';
 import { stacksLineSeries } from '../../../utils/lineColorEncoding';
+import { canShowShares } from '../../../utils/stackShare';
 import { canRebaseLineSeries } from '../../../observable-plot-generator/chartTypes/lineChart/seriesRebase';
 import { getSizeLegendGlyph } from '../../../observable-plot-generator/utils/sizeUtils';
 import { HeatmapSizeToolbarState } from '../ChartGrid/hooks/useHeatmapSizeToolbar';
@@ -109,6 +110,7 @@ export function useChartPipeline(
   // Chart-type-specific params (grouped in state.chartTypeParams) are unpacked
   // into flat locals here, which the rendering/cache boundaries below consume.
   const { variant: lineVariant, areaFillOpacity, colorMode: lineColorMode, seriesLabels: lineSeriesLabels } = chartTypeParams.line;
+  const { percent: stackPercent } = chartTypeParams.stack;
   const distributionVariant = chartTypeParams.distribution.variant;
   const { page: tablePage } = chartTypeParams.table;
 
@@ -303,6 +305,7 @@ export function useChartPipeline(
       fieldOverrides,
       globalChartType,
       lineVariant,
+      stackPercent,
       areaFillOpacity,
       lineColorMode,
       lineSeriesLabels,
@@ -352,6 +355,13 @@ export function useChartPipeline(
     dispatch,
     onClearViewport: viewportController.clear,
     onZoomViewport: handleViewportBrushZoom,
+    valueAxisShowsShares: stackPercent && canShowShares({
+      chartType: globalChartType ?? detectDefaultUserChartType(plannedX, plannedY, channels.color.field),
+      lineVariant,
+      colorField: channels.color.field,
+      lineColorMode,
+      lineStyleField: channels.lineStyle.field,
+    }),
     filterFields: state.filterFields,
     appliedFilterConfigurations,
     filterMetadata: state.filterMetadata,
@@ -509,6 +519,7 @@ export function useChartPipeline(
       fieldOverrides,
       globalChartType,
       lineVariant,
+      stackPercent,
       areaFillOpacity,
       lineColorMode,
       lineSeriesLabels,
@@ -526,7 +537,7 @@ export function useChartPipeline(
     }),
     [
       xAxisFields, yAxisFields, chartFilterConfigurations, channels,
-      measureGroup, fieldOverrides, globalChartType, lineVariant, areaFillOpacity, lineColorMode, lineSeriesLabels, distributionVariant,
+      measureGroup, fieldOverrides, globalChartType, lineVariant, stackPercent, areaFillOpacity, lineColorMode, lineSeriesLabels, distributionVariant,
       isTableMode, tablePage, tablePageSize,
       independentDomains, valueAxisStart,
     ],

@@ -12,6 +12,7 @@
  */
 import type { ColorScaleInfo } from '../../utils/colorSchemeUtils';
 import { categoryIdentity, compareCategoryValues } from '../../utils/categoryOrder';
+import { SHARE_COLUMN, withShares } from '../../utils/shareAxis';
 import { cullRange } from '../../viewport/chartViewport';
 import type { ViewportRange } from '../../viewport/chartViewport';
 import {
@@ -88,8 +89,14 @@ function stackPositions(params: {
   dependentColumn: string;
   seriesColumns: readonly string[];
   compareSeries: CompareRows;
+  percent?: boolean;
 }): StackedRows {
-  const { positions, independentColumn, dependentColumn, seriesColumns, compareSeries } = params;
+  const { independentColumn, dependentColumn, seriesColumns, compareSeries, percent = false } = params;
+  const positions = percent
+    ? params.positions.map(({ value, rows }) => ({ value, rows: withShares(rows, dependentColumn) }))
+    : params.positions;
+  /** What the segments' heights stand for: the values or their shares. */
+  const heightColumn = percent ? SHARE_COLUMN : dependentColumn;
 
   const series = new Map<string, { key: string; sample: any; total: number }>();
   for (const { rows } of positions) {
@@ -121,9 +128,10 @@ function stackPositions(params: {
     for (const { key, sample, total } of ordered) {
       const own = rowsBySeries.get(key) ?? [];
       const value = own.reduce((sum, row) => sum + row[dependentColumn], 0);
-      const upwards = value === 0 ? total >= 0 : value > 0;
+      const height = own.reduce((sum, row) => sum + row[heightColumn], 0);
+      const upwards = height === 0 ? total >= 0 : height > 0;
       const inner = upwards ? above : below;
-      const outer = inner + value;
+      const outer = inner + height;
       if (upwards) above = outer;
       else below = outer;
 
@@ -143,7 +151,7 @@ function stackPositions(params: {
       // Several rows of one series share its segment (e.g. one per tooltip value).
       let edge = inner;
       for (const row of own) {
-        const next = edge + row[dependentColumn];
+        const next = edge + row[heightColumn];
         dotRows.push({ ...row, [independentColumn]: position, ...segment(edge, next) });
         edge = next;
       }
@@ -171,6 +179,7 @@ export function stackCategoryRows(params: {
   dependentColumn: string;
   seriesColumns: readonly string[];
   compareSeries: CompareRows;
+  percent?: boolean;
 }): StackedRows {
   const { rows, independentColumn } = params;
   const positions = new Map<any, StackPosition>();
@@ -267,23 +276,25 @@ export function prepareStackedLineData(params: {
   dependentColumn: string;
   seriesColumns: readonly string[];
   compareSeries: CompareRows;
+  /** Stack shares of the total instead of the values. */
+  percent?: boolean;
   viewport?: ViewportRange;
 }): PreparedLineData {
-  const { data, independentColumn, dependentColumn, seriesColumns, compareSeries, viewport } = params;
+  const { data, independentColumn, dependentColumn, seriesColumns, compareSeries, percent, viewport } = params;
   const clean = Array.isArray(data) ? data.filter((row) => Number.isFinite(row[dependentColumn])) : [];
   const sorted = sortByColumn(clean, independentColumn);
   const axisKind = inferXKind(sorted.slice(0, 25).map((row) => row?.[independentColumn]));
 
   const stack = (positions: StackPosition[]) => {
     const { areaRows, dotRows, seriesGroups } = stackPositions({
-      positions, independentColumn, dependentColumn, seriesColumns, compareSeries,
+      positions, independentColumn, dependentColumn, seriesColumns, compareSeries, percent,
     });
     return { clean, budgetedSorted: areaRows, dotData: dotRows, axisKind, seriesGroups };
   };
 
   if (axisKind === 'other') {
     const { areaRows, dotRows, seriesGroups } = stackCategoryRows({
-      rows: sorted, independentColumn, dependentColumn, seriesColumns, compareSeries,
+      rows: sorted, independentColumn, dependentColumn, seriesColumns, compareSeries, percent,
     });
     return { clean, budgetedSorted: areaRows, dotData: dotRows, axisKind, seriesGroups };
   }

@@ -1,6 +1,6 @@
 # Lines over a discrete field, filled lines and stacked areas
 
-**Status (Dec 24, 2026):** approved by the user. Steps 1 to 3 are committed. Step 4 is done and checked in the running app, not committed. Step 5 is next.
+**Status (Dec 24, 2026):** approved by the user. Steps 1 to 4 are committed. Steps 5 and 6 are done and checked in the running app, not committed.
 
 ## Problem
 
@@ -102,15 +102,16 @@ This comes before step 4 because today's overlapping area chart *is* a line with
 
 ### 5. 100% areas and bars
 
-- Same calculation for both: each segment's share of the total at its position.
-- The tooltip shows the value and the share.
-- Negative values have no meaningful share. The rule is decided in this step.
+- One sheet setting for both, `chartTypeParams.stack.percent`, so it stays when switching between them. It applies only when the chart stacks parts (`canShowShares` in `utils/stackShare.ts`).
+- `utils/shareAxis.ts` adds the share of each row at its position; bars and areas stack that column instead of the value. In binned areas the shares are taken after binning.
+- Shares are measured against the sum of all sizes, negative ones are drawn below zero. The axis runs from the lowest to the highest share, over all facets.
+- The tooltip shows the value and the share. Value labels keep showing the value.
+- The brush does nothing on the percent axis: a share can't be turned into a filter on the measure. The "Value axis" setting is hidden.
+- Sampled areas get the note "Sampled data: shares are approximate".
 
 ### 6. Documentation
 
-- User manual: area versus filled line, 100%, and which line settings apply over a discrete field.
-- `CHART_TYPES.md`: when to use `buildLineLayer`.
-- `manual-category-colors.md` still says `compareCategoryValues` is in `categoryColors.ts`; it is now in `categoryOrder.ts`.
+- User manual (`chart-types.md`, `chart-customization.md`), `CHART_TYPES.md` and `UTILS.md` are updated.
 
 ## What must stay the same
 
@@ -143,10 +144,10 @@ User, Dec 24:
 2. Saved colored areas over a continuous axis become lines with a fill.
 3. 100% is available for bars too.
 4. In stacked areas a series without a row counts as zero.
-
-Open, decided when the step is reached: negative values in 100% charts (step 5).
+5. In 100% charts a value's share is measured against the sum of all sizes: 60, 20 and −20 become 60%, 20% and −20%. Negative shares are drawn below zero.
 
 ## Not included
 
 - "Index lines to 100", overlays such as linear regression, and the event layer stay limited to continuous axes.
 - Measure groups with a different chart type per measure keep their own code (`measureValuesMultiMark.ts`).
+- Possible later: a gradient fill for lines, shares as value labels, and removing the category code in `barUnified.ts`, which only tests reach.
