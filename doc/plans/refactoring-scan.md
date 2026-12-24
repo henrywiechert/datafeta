@@ -83,6 +83,11 @@ Priorities:
 - **Why it matters today:** `backend/routers/demo.py` connects visitors with server-held ClickHouse credentials. A legitimate value ending in `\` also breaks the query.
 - **Direction:** `dialect.string_literal()` and `dialect.quote_identifier()` as the only way to render both; pre-escape backslashes for PyPika values on dialects that need it. This is also the structural fix that every later dialect and the chat bot need.
 - **Risk:** low.
+- **Status (Dec 24, 2026): string literals fixed, identifiers open.**
+  - Every string literal now gets the dialect's escaping. SQL rendered by PyPika is covered in one place: `backend/dialects/pypika_literals.py` wraps PyPika's literal formatter and applies `SqlDialect.escape_string_value`. PyPika has no hook for this, so it is a patch of its `ValueWrapper` class; a test fails if a PyPika upgrade breaks it. Hand-assembled SQL uses the new `SqlDialect.string_literal`.
+  - Found while fixing, same class, fixed in the same commit: source-table filter values in stacked-table queries were inserted with no escaping at all (any dialect), and the cast type and the calculated-column output type were written into SQL as they came. Both type names are now validated in the request models.
+  - Tests: `backend/tests/unit/services/query/test_string_literal_escaping.py`. Not run against a ClickHouse server.
+  - **Open: identifiers.** Field, table and alias names from a request are still quoted without escaping at about 30 hand-built sites, and on ClickHouse a name ending in a backslash also escapes PyPika's quoting. This needs `dialect.quote_identifier()` at those sites plus a rule for PyPika-rendered names; it is a scattered change and awaits a decision.
 
 ### D2. Session cookie used as a file path; session list endpoint open by default
 

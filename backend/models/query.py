@@ -1,10 +1,14 @@
 # Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 """Pydantic models related to query descriptions and results."""
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import List, Dict, Any, Optional, Literal, TYPE_CHECKING
 
 # Always import for type annotation
-from backend.models.data_source import VirtualTableDefinition, VirtualColumnDefinition
+from backend.models.data_source import (
+    VirtualTableDefinition,
+    VirtualColumnDefinition,
+    validate_sql_type_name,
+)
 
 class WindowCalc(BaseModel):
     """Post-aggregation table calculation applied to a measure via window functions.
@@ -237,6 +241,17 @@ class QueryDescription(BaseModel):
     # view lists rows as they are: a NULL in one column (e.g. an all-NULL
     # measure) must not hide the row.
     keep_null_rows: Optional[bool] = None
+
+    @field_validator('column_casts')
+    @classmethod
+    def validate_cast_types(
+        cls, v: Optional[Dict[str, Dict[str, str]]]
+    ) -> Optional[Dict[str, Dict[str, str]]]:
+        for cast_config in (v or {}).values():
+            cast_type = cast_config.get('cast_type')
+            if cast_type:
+                validate_sql_type_name(cast_type)
+        return v
 
 class QueryResult(BaseModel):
     columns: List[Dict[str, str]] # e.g., [{"name": "col1", "type": "string"}, ...]

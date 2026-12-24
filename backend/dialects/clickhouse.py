@@ -161,6 +161,11 @@ class ClickHouseDialect(SqlDialect):
             return f"parseDateTime64BestEffort('{value}', {DATETIME64_PRECISION})"
         return value
 
+    def escape_string_value(self, value: str) -> str:
+        # ClickHouse reads a backslash inside a string literal as an escape, so
+        # a value ending in one would swallow the closing quote.
+        return value.replace('\\', '\\\\')
+
     def count_star_sql(self) -> str:
         return "count()"
 

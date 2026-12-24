@@ -290,7 +290,7 @@ class FieldProfileService:
         """
         count_sql = self._dialect.count_star_sql()
         selects = [
-            f"SELECT {self._alias(self._string_literal(label), _TOP_VALUE)}, "
+            f"SELECT {self._alias(self._dialect.string_literal(label), _TOP_VALUE)}, "
             f"{self._alias(count_sql, _TOP_COUNT)} "
             f"FROM {self._dialect.table_ref(table, database)}"
             for label, database, table in labelled
@@ -301,11 +301,6 @@ class FieldProfileService:
             label = str(self._get(row, _TOP_VALUE, 0) or '')
             totals[label] = totals.get(label, 0) + self._as_int(self._get(row, _TOP_COUNT, 1))
         return totals
-
-    @staticmethod
-    def _string_literal(value: str) -> str:
-        escaped = value.replace("'", "''")
-        return f"'{escaped}'"
 
     def _resolve_expression(self, request: FieldProfileRequest) -> Tuple[str, str]:
         """Return (aggregated column alias, FROM clause projecting it).

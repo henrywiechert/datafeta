@@ -7,6 +7,7 @@ import logging
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 from backend.dialects.aggregations import union_reaggregation
+from backend.dialects.base import SqlDialect
 from backend.models.query import Dimension, Filter, Measure, QueryDescription
 
 from backend.services.query_components.result_budget_applier import apply_result_budget
@@ -224,6 +225,7 @@ class UnionQueryBuilder:
         source_table_filters: List[Filter],
         query_desc: QueryDescription,
         quote_char: str,
+        dialect: SqlDialect,
     ) -> str:
         """
         Build the outer query wrapper around UNION SQL for aggregation, DISTINCT, WHERE, ORDER BY, LIMIT.
@@ -238,6 +240,7 @@ class UnionQueryBuilder:
             source_table_filters: Filters on _source_table
             query_desc: Query description with orderBy, limit, offset
             quote_char: Quote character to use
+            dialect: SQL dialect, for string literals
             
         Returns:
             Complete SQL with outer query wrapper
@@ -283,8 +286,8 @@ class UnionQueryBuilder:
 
         # Build WHERE clauses for source tracking filters
         where_clauses = []
-        where_clauses.extend(build_source_filter_where_clauses(source_db_filters, quote_char))
-        where_clauses.extend(build_source_filter_where_clauses(source_table_filters, quote_char))
+        where_clauses.extend(build_source_filter_where_clauses(source_db_filters, dialect))
+        where_clauses.extend(build_source_filter_where_clauses(source_table_filters, dialect))
 
         if where_clauses:
             outer_sql += f"\nWHERE {' AND '.join(where_clauses)}"
@@ -323,6 +326,9 @@ class UnionQueryBuilder:
         logic (rebuild_select_with_nulls) cannot be applied, so we translate
         each sub-table independently and stitch the results together.
         """
+        from backend.dialects import get_dialect
+        dialect = get_dialect(db_type)
+
         union_queries: List[str] = []
         vc_source_map = get_virtual_column_source_fields(query_desc.virtual_columns, self._logger)
 
@@ -382,8 +388,8 @@ class UnionQueryBuilder:
                     select_part = select_part[:-1]
                 modified_sql = (
                     f"{select_part}, "
-                    f"'{database}' AS {quote_char}_source_database{quote_char}, "
-                    f"'{table_name}' AS {quote_char}_source_table{quote_char} "
+                    f"{dialect.string_literal(database)} AS {quote_char}_source_database{quote_char}, "
+                    f"{dialect.string_literal(table_name)} AS {quote_char}_source_table{quote_char} "
                     f"FROM{from_part}"
                 )
                 union_queries.append(f"({modified_sql})")
@@ -410,8 +416,8 @@ class UnionQueryBuilder:
             final_sql = f"SELECT * FROM (\n{union_sql}\n) AS union_result"
 
             where_clauses: List[str] = []
-            where_clauses.extend(build_source_filter_where_clauses(source_db_filters, quote_char))
-            where_clauses.extend(build_source_filter_where_clauses(source_table_filters, quote_char))
+            where_clauses.extend(build_source_filter_where_clauses(source_db_filters, dialect))
+            where_clauses.extend(build_source_filter_where_clauses(source_table_filters, dialect))
             if where_clauses:
                 final_sql += f"\nWHERE {' AND '.join(where_clauses)}"
 
@@ -429,8 +435,6 @@ class UnionQueryBuilder:
         else:
             final_sql = union_sql
 
-        from backend.dialects import get_dialect
-        dialect = get_dialect(db_type)
         final_sql = apply_result_budget(final_sql, query_desc, dialect=dialect, logger=self._logger)
 
         self._logger.info("Generated CDF UNION ALL query: %s...", final_sql[:200])
@@ -448,6 +452,9 @@ class UnionQueryBuilder:
         optimizer: Optional[object],
     ) -> Tuple[str, List[Dict]]:
         """Handle box-plot summary queries across UNION ALL tables."""
+        from backend.dialects import get_dialect
+        dialect = get_dialect(db_type)
+
         union_queries: List[str] = []
         vc_source_map = get_virtual_column_source_fields(query_desc.virtual_columns, self._logger)
 
@@ -503,8 +510,8 @@ class UnionQueryBuilder:
                     select_part = select_part[:-1]
                 modified_sql = (
                     f"{select_part}, "
-                    f"'{database}' AS {quote_char}_source_database{quote_char}, "
-                    f"'{table_name}' AS {quote_char}_source_table{quote_char} "
+                    f"{dialect.string_literal(database)} AS {quote_char}_source_database{quote_char}, "
+                    f"{dialect.string_literal(table_name)} AS {quote_char}_source_table{quote_char} "
                     f"FROM{from_part}"
                 )
                 union_queries.append(f"({modified_sql})")
@@ -530,8 +537,8 @@ class UnionQueryBuilder:
             final_sql = f"SELECT * FROM (\n{union_sql}\n) AS union_result"
 
             where_clauses: List[str] = []
-            where_clauses.extend(build_source_filter_where_clauses(source_db_filters, quote_char))
-            where_clauses.extend(build_source_filter_where_clauses(source_table_filters, quote_char))
+            where_clauses.extend(build_source_filter_where_clauses(source_db_filters, dialect))
+            where_clauses.extend(build_source_filter_where_clauses(source_table_filters, dialect))
             if where_clauses:
                 final_sql += f"\nWHERE {' AND '.join(where_clauses)}"
 
@@ -549,8 +556,6 @@ class UnionQueryBuilder:
         else:
             final_sql = union_sql
 
-        from backend.dialects import get_dialect
-        dialect = get_dialect(db_type)
         final_sql = apply_result_budget(final_sql, query_desc, dialect=dialect, logger=self._logger)
 
         self._logger.info("Generated box-plot UNION ALL query: %s...", final_sql[:200])
@@ -675,7 +680,7 @@ class UnionQueryBuilder:
             # Special case: only source tracking columns requested
             if (has_source_db_dim or has_source_table_dim) and not all_dimension_fields and not all_measure_fields:
                 simple_sql = build_source_only_query(
-                    database, table_name, has_source_db_dim, has_source_table_dim, quote_char
+                    database, table_name, has_source_db_dim, has_source_table_dim, dialect
                 )
                 union_queries.append(f"({simple_sql})")
                 continue
@@ -777,8 +782,8 @@ class UnionQueryBuilder:
                 # Add both _source_database and _source_table
                 modified_sql = (
                     f"{select_part}, "
-                    f"'{database}' AS {quote_char}_source_database{quote_char}, "
-                    f"'{table_name}' AS {quote_char}_source_table{quote_char} "
+                    f"{dialect.string_literal(database)} AS {quote_char}_source_database{quote_char}, "
+                    f"{dialect.string_literal(table_name)} AS {quote_char}_source_table{quote_char} "
                     f"FROM{from_part}"
                 )
                 union_queries.append(f"({modified_sql})")
@@ -853,7 +858,7 @@ class UnionQueryBuilder:
             final_sql = self._build_outer_query(
                 union_sql, all_measure_fields, do_outer_aggregation,
                 needs_distinct, distinct_columns, source_db_filters, source_table_filters,
-                query_desc, quote_char
+                query_desc, quote_char, dialect
             )
         else:
             final_sql = union_sql

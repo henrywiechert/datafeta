@@ -1,7 +1,25 @@
 # Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 """Pydantic models related to data sources and connections."""
+import re
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from typing import List, Dict, Any, Optional, Literal
+
+# A SQL type name a request may supply: DOUBLE, DateTime64(6), DECIMAL(18, 2).
+_SQL_TYPE_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]*(\(\s*\d+(\s*,\s*\d+)*\s*\))?")
+
+
+def validate_sql_type_name(value: str) -> str:
+    """
+    Reject anything but a plain SQL type name.
+
+    Type names are written into SQL as they are (``CAST(x AS <type>)``), so
+    one that comes from a request must not be able to carry SQL.
+    """
+    if not _SQL_TYPE_NAME.fullmatch(value.strip()):
+        raise ValueError(f"Invalid SQL type name: {value!r}")
+    return value
+
 
 # --- Data Source Primitives --- #
 
@@ -169,6 +187,11 @@ class VirtualColumnDefinition(BaseModel):
             raise ValueError("Virtual column name must contain only letters, numbers, and underscores")
         return v
     
+    @field_validator('output_type')
+    @classmethod
+    def validate_output_type(cls, v: Optional[str]) -> Optional[str]:
+        return validate_sql_type_name(v) if v else v
+
     @field_validator('expression')
     @classmethod
     def validate_expression_not_empty(cls, v: str) -> str:

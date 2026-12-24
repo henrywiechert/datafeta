@@ -221,6 +221,26 @@ class SqlDialect(ABC):
             return f"{self.quote_char}{database}{self.quote_char}.{self.quote_char}{table_name}{self.quote_char}"
         return f"{self.quote_char}{table_name}{self.quote_char}"
 
+    def escape_string_value(self, value: str) -> str:
+        """
+        Escape what this engine's string literals treat as an escape, other
+        than the quote itself (which every literal renderer doubles).
+
+        Standard SQL has nothing else to escape. Engines that read a backslash
+        as an escape character override this.
+        """
+        return value
+
+    def string_literal(self, value: str) -> str:
+        """
+        Quoted string literal, for SQL that is assembled as text.
+
+        SQL rendered by PyPika gets the same escaping through
+        ``backend.dialects.pypika_literals``.
+        """
+        escaped = self.escape_string_value(value).replace("'", "''")
+        return f"'{escaped}'"
+
     # --- Raw-SQL statistics (field profiling) --- #
     #
     # Field profiling assembles SQL strings rather than PyPika terms (like the

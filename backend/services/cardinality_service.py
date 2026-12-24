@@ -249,8 +249,8 @@ class CardinalityService:
                 
                 # Re-apply regex filter against the projected expression
                 if regex_pattern:
-                    like_pattern = regex_pattern.replace("'", "''")
-                    sql = f"{sql} WHERE toString({expr_alias}) LIKE '%{like_pattern}%'"
+                    like_pattern = self._dialect.string_literal(f"%{regex_pattern}%")
+                    sql = f"{sql} WHERE toString({expr_alias}) LIKE {like_pattern}"
         
         logger.info(f"Executing distinct count query: {sql}")
         

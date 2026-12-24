@@ -22,9 +22,12 @@ Usage:
 from backend.dialects.base import SqlDialect
 from backend.dialects.clickhouse import ClickHouseDialect
 from backend.dialects.duckdb import DuckDbDialect
+from backend.dialects.pypika_literals import install_literal_escaping
 
 _clickhouse_dialect = ClickHouseDialect()
 _duckdb_dialect = DuckDbDialect()
+
+install_literal_escaping([_clickhouse_dialect, _duckdb_dialect])
 
 # Engine names (and the legacy 'file' alias). Connector ids such as 'csv' or
 # 'kaggle' resolve through the connector registry, which declares each

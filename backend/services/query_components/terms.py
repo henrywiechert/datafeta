@@ -3,7 +3,7 @@
 
 from typing import Any, List, Optional
 
-from pypika.terms import Field, Term
+from pypika.terms import Field, Term, ValueWrapper
 
 
 class ExtractTerm(Term):
@@ -80,8 +80,8 @@ class CastField(Term):
         field_sql = self.field.get_sql(**kwargs)
 
         if self.replacement_pattern:
-            pattern_escaped = self.replacement_pattern.replace("'", "''")
-            sql = f"CAST(REPLACE({field_sql}, '{pattern_escaped}', '') AS {self.cast_type})"
+            pattern_sql = ValueWrapper(self.replacement_pattern).get_sql(**kwargs)
+            sql = f"CAST(REPLACE({field_sql}, {pattern_sql}, '') AS {self.cast_type})"
         else:
             sql = f"CAST({field_sql} AS {self.cast_type})"
 
@@ -141,9 +141,7 @@ class CustomFunction(Term):
             if isinstance(arg, Term):
                 arg_sql_parts.append(arg.get_sql(**kwargs))
             elif isinstance(arg, str):
-                # Escape single quotes and wrap in quotes
-                escaped = arg.replace("'", "''")
-                arg_sql_parts.append(f"'{escaped}'")
+                arg_sql_parts.append(ValueWrapper(arg).get_sql(**kwargs))
             else:
                 arg_sql_parts.append(str(arg))
         
