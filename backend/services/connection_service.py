@@ -34,6 +34,7 @@ from backend.exceptions import (
     FileProcessingError,
     ResourceNotFoundError,
 )
+from backend.services.optimization.count_cache import clear_count_cache
 from backend.session_state import ConnectionStateManager, StagedUpload
 from backend.utils.compression import (
     ALLOWED_COMPRESSED_MIME_TYPES,
@@ -781,6 +782,7 @@ class ConnectionService:
 
             # Register files with the connector
             await run_in_threadpool(connector.load_partition, partition_name, temp_file_paths)
+            clear_count_cache(connector)  # the partition's row count changed
 
             # Update temp paths in state manager
             existing_paths = self.state_manager.current_temp_paths or []
@@ -883,6 +885,7 @@ class ConnectionService:
                     logger.info(f"Added file to session: {info['original_filename']} -> tables {table_names}")
 
                 self.state_manager.append_temp_paths(temp_file_paths)
+                clear_count_cache(connector)  # a file can be stacked onto an existing table
 
                 return {
                     "message": f"Added {len(added_tables)} table(s) to the current connection.",

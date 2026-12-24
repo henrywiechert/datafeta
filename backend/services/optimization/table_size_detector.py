@@ -100,9 +100,10 @@ class SmallTableDetector:
         row_count: Optional[int] = None
 
         if self._config.enable_count_cache:
-            from .count_cache import get_global_count_cache
+            from .count_cache import get_count_cache
 
-            cache = get_global_count_cache(
+            cache = get_count_cache(
+                self._connector,
                 ttl_seconds=self._config.count_cache_ttl_seconds,
                 max_size=self._config.count_cache_max_size,
             )

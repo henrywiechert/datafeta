@@ -126,6 +126,7 @@ Priorities:
 
 - **Evidence:** `backend/services/optimization/table_size_detector.py:109` (key `table_size::<table>`), `optimization/count_cache.py:86-94` (module singleton, 300 s, never invalidated) (**re-read**). With stub connectors a 10M-row table in one session received another session's count of 10, which switches all optimizations off (**reproduced**). The count is also stale after adding files.
 - **Direction:** scope the cache to the connector instance. The cache itself stays, so no query gets slower.
+- **Status (Dec 24, 2026): fixed.** One cache per connector, held by weak reference so it goes away with the connector (`get_count_cache` in `backend/services/optimization/count_cache.py`). It is cleared when files are added or a partition is loaded, because a file can be stacked onto an existing table. The class-name check for `FileConnector` in the table reference is unchanged and stays with R6.
 
 ### D7. Kaggle and HuggingFace search block the event loop
 

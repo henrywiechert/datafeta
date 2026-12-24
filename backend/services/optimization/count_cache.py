@@ -1,5 +1,5 @@
 # Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-"""Lightweight in-memory cache for table row counts.
+"""Lightweight in-memory cache for table row counts, one per connector.
 
 Used to avoid repeated expensive COUNT(*) queries for small table detection.
 Cache entries expire after a configurable TTL; size capped to avoid unbounded growth.
@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import time
 import threading
+import weakref
 from typing import Optional, Dict, Tuple
 
 
@@ -78,17 +79,27 @@ class CountCache:
             return (len(self._store), self._max_size)
 
 
-# Module-level singleton (lazy init) so multiple optimizer instances share cache
-_global_count_cache: Optional[CountCache] = None
-_global_cache_lock = threading.Lock()
+# One cache per connector, shared by the optimizer instances that query it. A
+# row count belongs to the data source it was counted on: two sessions can both
+# have a table "data" (the same file name is the common case). Weak keys drop a
+# cache together with its connector.
+_count_caches: "weakref.WeakKeyDictionary[object, CountCache]" = weakref.WeakKeyDictionary()
+_count_caches_lock = threading.Lock()
 
 
-def get_global_count_cache(ttl_seconds: int, max_size: int) -> CountCache:
-    global _global_count_cache
-    # Recreate if config changed (TTL or size mismatch)
-    with _global_cache_lock:
-        if (_global_count_cache is None or
-                _global_count_cache._ttl != max(1, ttl_seconds) or
-                _global_count_cache._max_size != max(1, max_size)):
-            _global_count_cache = CountCache(ttl_seconds=ttl_seconds, max_size=max_size)
-        return _global_count_cache
+def get_count_cache(connector: object, ttl_seconds: int, max_size: int) -> CountCache:
+    with _count_caches_lock:
+        cache = _count_caches.get(connector)
+        # Recreate if config changed (TTL or size mismatch)
+        if (cache is None or
+                cache._ttl != max(1, ttl_seconds) or
+                cache._max_size != max(1, max_size)):
+            cache = CountCache(ttl_seconds=ttl_seconds, max_size=max_size)
+            _count_caches[connector] = cache
+        return cache
+
+
+def clear_count_cache(connector: object) -> None:
+    """Forget the row counts of a connector whose data changed (e.g. files added)."""
+    with _count_caches_lock:
+        _count_caches.pop(connector, None)
