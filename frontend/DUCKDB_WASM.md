@@ -272,7 +272,7 @@ The Debug Panel displays comprehensive caching information:
 
 ## Configuration
 
-Currently, DuckDB WASM is automatically initialized on first query. Future versions may include:
+DuckDB WASM is initialized when a sheet runs in local mode ("Force remote query" off in the query optimization settings). In the default remote mode, and for dashboard tiles, it is never downloaded or started. Future versions may include:
 
 - Cache size limits
 - TTL (time-to-live) for cached data

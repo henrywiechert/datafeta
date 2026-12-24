@@ -1,4 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
+import { isCancelled } from './apiClient';
 import { connectionApi } from './connectionApi';
 
 /** Minimal XMLHttpRequest stand-in: the test drives upload events and the response. */
@@ -82,9 +83,11 @@ describe('connectionApi upload progress', () => {
   it('rejects with the detail of a JSON error', async () => {
     const result = connectionApi.addFiles([new File(['x'], 'a.csv')], undefined, undefined, jest.fn());
 
-    FakeXhr.last.respond(400, { detail: 'Uploaded CSV file is empty or unreadable.' });
+    FakeXhr.last.respond(400, { detail: 'Uploaded CSV file is empty or unreadable.', code: 'invalid_input' });
 
     await expect(result).rejects.toThrow('Uploaded CSV file is empty or unreadable.');
+    // The upload path fails with the same typed error as fetch.
+    await expect(result).rejects.toMatchObject({ name: 'ApiError', status: 400, code: 'invalid_input' });
   });
 
   it('aborts the upload when the signal fires', async () => {
@@ -94,6 +97,7 @@ describe('connectionApi upload progress', () => {
     controller.abort();
 
     await expect(result).rejects.toThrow('Request was cancelled');
+    expect(isCancelled(await result.catch((error) => error))).toBe(true);
   });
 
   it('reads the server load progress', async () => {

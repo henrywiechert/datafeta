@@ -11,7 +11,7 @@ from backend.dependencies import (
     get_active_connector,
     get_connection_details,
 )
-from backend.exceptions import DataSourceConnectionError
+from backend.exceptions import AppException, DataSourceConnectionError
 from backend.models.data_source import (
     ConnectionDetails,
     ForeignKeyRelationship,
@@ -40,6 +40,9 @@ def get_table_relationships(
         relationships = connector.detect_foreign_keys(database)
         logger.info(f"Detected {len(relationships)} relationships in database '{database}'")
         return TableRelationshipsResponse(relationships=relationships)
+    except AppException:
+        # Keeps its own status and code (bad input stays a 400, not a 503).
+        raise
     except Exception as e:
         logger.error(f"Error detecting relationships: {e}")
         raise DataSourceConnectionError(f"Failed to detect table relationships: {e}")
@@ -82,6 +85,8 @@ def get_suggested_joins(
             "primary_table": primary_table,
             "suggested_tables": suggested_tables
         }
+    except AppException:
+        raise
     except Exception as e:
         logger.error(f"Error getting suggested joins: {e}")
         raise DataSourceConnectionError(f"Failed to get suggested joins: {e}")
@@ -121,6 +126,8 @@ def post_suggested_joins(
             "primary_table": primary_table,
             "suggested_tables": suggested_tables
         }
+    except AppException:
+        raise
     except Exception as e:
         logger.error(f"Error getting suggested joins: {e}")
         raise DataSourceConnectionError(f"Failed to get suggested joins: {e}")
@@ -188,6 +195,8 @@ def get_merged_columns(
             auto_detect=auto_detect,
             custom_relationships=custom_relationships
         )
+    except AppException:
+        raise
     except Exception as e:
         logger.error(f"Error creating merged columns: {e}")
         raise DataSourceConnectionError(f"Failed to create merged columns: {e}")
@@ -213,6 +222,8 @@ def check_key_uniqueness(
             columns=columns,
             database=database
         )
+    except AppException:
+        raise
     except Exception as e:
         logger.error(f"Error checking key uniqueness: {e}")
         raise DataSourceConnectionError(f"Failed to check key uniqueness: {e}")

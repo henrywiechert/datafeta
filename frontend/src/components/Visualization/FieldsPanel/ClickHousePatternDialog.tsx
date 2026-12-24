@@ -24,6 +24,7 @@ import type {
   TableReference,
 } from '../../../types';
 import { metadataApi } from '../../../services/api/metadataApi';
+import { isCancelled } from '../../../services/api/apiClient';
 
 interface ClickHousePatternDialogProps {
   open: boolean;
@@ -103,7 +104,7 @@ function ClickHousePatternDialog({
         );
         setPreview(response);
       } catch (previewError: any) {
-        if (previewError?.message === 'Request was cancelled') {
+        if (isCancelled(previewError)) {
           return;
         }
         setPreview(null);

@@ -17,7 +17,8 @@ from .config import snapshot_storage_dir
 # Import custom exceptions
 from .exceptions import (
     AppException, InvalidInputError, DataSourceConnectionError,
-    QueryGenerationError, QueryExecutionError, FileProcessingError
+    QueryGenerationError, QueryExecutionError, FileProcessingError,
+    error_payload,
 )
 
 # --- Logging Configuration --- #
@@ -207,7 +208,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     logger.error(f"Request validation error: {exc.errors()}")
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-        content={"detail": exc.errors()},
+        content={"detail": exc.errors(), "code": "validation_error"},
     )
 
 @app.exception_handler(AppException)
@@ -215,7 +216,7 @@ async def app_exception_handler(request: Request, exc: AppException):
     # Catch-all for our custom base exception
     return JSONResponse(
         status_code=exc.status_code,
-        content={"detail": exc.detail},
+        content=error_payload(exc),
     )
 
 @app.exception_handler(DataSourceConnectionError)
@@ -224,7 +225,7 @@ async def data_source_exception_handler(request: Request, exc: DataSourceConnect
     logger.error(f"Data Source Connection Error: {exc.detail}", exc_info=False) # Don't need stack trace here
     return JSONResponse(
         status_code=exc.status_code,
-        content={"detail": exc.detail},
+        content=error_payload(exc),
     )
 
 @app.exception_handler(QueryExecutionError)
@@ -233,7 +234,7 @@ async def query_execution_exception_handler(request: Request, exc: QueryExecutio
     logger.error(f"Query Execution Error: {exc.detail}", exc_info=False)
     return JSONResponse(
         status_code=exc.status_code,
-        content={"detail": exc.detail},
+        content=error_payload(exc),
     )
 
 @app.exception_handler(Exception)
@@ -242,7 +243,7 @@ async def generic_exception_handler(request: Request, exc: Exception):
     logger.error(f"Unhandled exception: {exc}", exc_info=True)
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        content={"detail": "An unexpected error occurred."},
+        content={"detail": "An unexpected error occurred.", "code": AppException.code},
     )
 
 # Add more specific handlers if needed (e.g., for InvalidInputError)

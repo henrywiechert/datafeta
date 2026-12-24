@@ -18,7 +18,10 @@ jest.mock('../../../../contexts/VisualizationContext', () => ({ useVisualization
 jest.mock('../../../../contexts/ConnectionContext', () => ({ useConnection: () => ({ connectionDetails: null }) }));
 jest.mock('../../../../contexts/DataSourceContext', () => ({ useDataSource: () => ({ dataSource: mockDataSource }) }));
 jest.mock('../../../../hooks/useBoundSheet', () => ({ useBoundSheet: () => ({ sheetId: null }) }));
-jest.mock('../../../../services/duckdbService', () => ({ duckdbService: { isReady: true } }));
+const mockDuckdbService = { isReady: true, isInitializing: false, initialize: jest.fn(() => Promise.resolve()) };
+jest.mock('../../../../services/duckdbService', () => ({
+  get duckdbService() { return mockDuckdbService; },
+}));
 jest.mock('./useQueryBuilder', () => ({
   useQueryBuilder: () => ({
     queryDescription: null, optimizationHints: null, viewSpec: null, queryPending: false, mapRegionKey: '',
@@ -117,5 +120,54 @@ describe('useQueryExecution: filling the measure group', () => {
     expect(result.current.members).toEqual([]);
     act(() => result.current.dispatch({ type: 'SET_X_AXIS_FIELDS', payload: [measureValues] }));
     expect(result.current.members).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('useQueryExecution: starting DuckDB WASM', () => {
+  const settings = (forceRemote: boolean) => ({ ...initialState.optimizationSettings, forceRemote });
+
+  function mount(forceRemote: boolean) {
+    return renderHook(
+      (props: { forceRemote: boolean }) => {
+        const [state, dispatch] = useReducer(visualizationReducer, initialState);
+        (useVisualizationContext as jest.Mock).mockReturnValue({
+          state, dispatch, startOperation: jest.fn(), completeOperation: jest.fn(),
+        });
+        useQueryExecution({
+          selectedTable: 't',
+          selectedDatabase: null,
+          xAxisFields: state.xAxisFields,
+          yAxisFields: state.yAxisFields,
+          channels,
+          filterConfigurations: state.filterConfigurations,
+          optimizationSettings: settings(props.forceRemote),
+        });
+      },
+      { initialProps: { forceRemote } },
+    );
+  }
+
+  beforeEach(() => {
+    mockDuckdbService.isReady = false;
+    mockDuckdbService.initialize.mockClear();
+  });
+  afterEach(() => {
+    mockDuckdbService.isReady = true;
+  });
+
+  it('does not start it while every query goes to the backend', () => {
+    mount(true);
+    expect(mockDuckdbService.initialize).not.toHaveBeenCalled();
+  });
+
+  it('starts it when the sheet is in local mode', () => {
+    mount(false);
+    expect(mockDuckdbService.initialize).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts it when the sheet is switched to local mode', () => {
+    const { rerender } = mount(true);
+    rerender({ forceRemote: false });
+    expect(mockDuckdbService.initialize).toHaveBeenCalledTimes(1);
   });
 });

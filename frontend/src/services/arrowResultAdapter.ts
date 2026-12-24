@@ -293,13 +293,18 @@ export function arrowTableToRows(table: ArrowTable): Record<string, any>[] {
     });
   }
 
+  // Looked up once: getChild searches the schema by name, which per cell cost
+  // more than reading the value.
+  const vectors = fields.map((field) => table.getChild(field.name));
+
   const rows: Record<string, any>[] = [];
   for (let i = 0; i < table.numRows; i++) {
     const row: Record<string, any> = {};
-    for (const field of fields) {
+    for (let c = 0; c < fields.length; c++) {
+      const field = fields[c];
+      const vec = vectors[c];
       const col = field.name;
       if (timestampFields.has(col)) {
-        const vec = table.getChild(col);
         const raw = vec ? tryGetRawTimestamp(vec, i) : undefined;
         const unit = ARROW_UNIT_TO_EPOCH_UNIT[(field.type as any).unit];
         if (raw !== undefined && unit && typeof raw === 'number') {
@@ -310,10 +315,10 @@ export function arrowTableToRows(table: ArrowTable): Record<string, any>[] {
           row[col] = normalizeArrowValue(vec?.get(i), field.type, col);
         }
       } else if (dateFields.has(col)) {
-        const v = normalizeArrowValue(table.getChild(col)?.get(i), field.type, col);
+        const v = normalizeArrowValue(vec?.get(i), field.type, col);
         row[col] = typeof v === 'number' ? (epochUnitToPreciseDate(v, 'ms') ?? null) : v;
       } else {
-        row[col] = normalizeArrowValue(table.getChild(col)?.get(i), field.type, col);
+        row[col] = normalizeArrowValue(vec?.get(i), field.type, col);
       }
     }
     rows.push(row);

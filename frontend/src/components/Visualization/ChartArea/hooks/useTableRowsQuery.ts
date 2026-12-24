@@ -12,6 +12,7 @@ import { Field, QueryDescription, OrderBy, FilterConfig, QueryResultColumn } fro
 import { VirtualTableDefinition, VirtualColumnDefinition } from '../../../../types';
 import { queryApi } from '../../../../services/api/queryApi';
 import { metadataApi } from '../../../../services/api/metadataApi';
+import { isCancelled } from '../../../../services/api/apiClient';
 import { convertFilterConfigsToFilters, extractColumnCasts } from '../../../../queryBuilder/queryBuilder';
 import { expandSyntheticTableColumns } from '../../../../utils/tableColumns';
 
@@ -125,7 +126,7 @@ export function useTableRowsQuery({
     )
       .then((count) => setTotalRows(count))
       .catch((err) => {
-        if (err instanceof Error && err.name !== 'AbortError') {
+        if (!isCancelled(err)) {
           console.warn('TableRows: row count failed', err);
         }
       });
@@ -208,7 +209,7 @@ export function useTableRowsQuery({
         }
       })
       .catch((err) => {
-        if (err instanceof Error && err.name === 'AbortError') return;
+        if (isCancelled(err)) return;
         if (!controller.signal.aborted) {
           setError(err instanceof Error ? err.message : String(err));
           setLoading(false);

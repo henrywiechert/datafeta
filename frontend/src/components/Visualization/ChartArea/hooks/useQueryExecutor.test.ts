@@ -1,6 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { act, renderHook } from '@testing-library/react';
 import { apiService } from '../../../../apiService';
+import { cancelledError } from '../../../../services/api/apiClient';
 import { initialState } from '../../../../contexts/VisualizationContext/initialState';
 import type { QueryDescription } from '../../../../types';
 import { useQueryExecutor } from './useQueryExecutor';
@@ -22,10 +23,9 @@ describe('useQueryExecutor: cancelling', () => {
     let requestSignal: AbortSignal | undefined;
     (apiService.executeQueryArrow as jest.Mock).mockImplementation((_desc, signal: AbortSignal) => {
       requestSignal = signal;
-      // What the API layer does with an aborted request, also when the signal
-      // is already aborted (the executor retries once after a failure).
+      // What the API layer does with an aborted request.
       return new Promise((_resolve, reject) => {
-        const fail = () => reject(new Error('Request was cancelled'));
+        const fail = () => reject(cancelledError());
         if (signal.aborted) fail();
         else signal.addEventListener('abort', fail);
       });
@@ -64,6 +64,8 @@ describe('useQueryExecutor: cancelling', () => {
     });
 
     expect(requestSignal?.aborted).toBe(true);
+    // The fallback to the backend is for failures, not for a cancel.
+    expect(apiService.executeQueryArrow).toHaveBeenCalledTimes(1);
     // A cancelled query is not an error and draws no result.
     expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'SET_QUERY_RESULT' }));
     expect(dispatch).toHaveBeenLastCalledWith({ type: 'SET_QUERY_ERROR', payload: null });

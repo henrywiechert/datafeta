@@ -1,6 +1,31 @@
 # Refactoring scan: where the code should change before the next features
 
-**Status (Dec 24, 2026):** findings recorded at commit `15a399d9`; line numbers refer to that state. The defects D1 to D8 are fixed on branch `refactor`, one commit each, with a status line in each section. The refactorings R1 to R15 are undecided.
+**Status (Dec 24, 2026):** findings recorded at commit `15a399d9`; line numbers refer to that state. The defects D1 to D8 are fixed on branch `refactor`, one commit each, with a status line in each section. R1, R9 and the quick win of R7 are implemented and not yet committed. The other refactorings are undecided.
+
+## Resume here
+
+The user decided three steps on Dec 24, 2026. State at the end of that day:
+
+| Step | State |
+|---|---|
+| 1. Verification gaps: D3, D8 | done, see the status lines in D3 and D8 |
+| 1. Verification gap: D1 against ClickHouse | **open**, waits for a browser tab connected to a ClickHouse dataset |
+| 2. Arrow column lookup (quick win of R7) | done, not committed |
+| 2. R9, DuckDB WASM only in local mode | done, not committed |
+| 2. Why a field drop generates the chart three times | investigated, **decision open**, see the finding under R8 |
+| 3. R1 | done, not committed |
+
+**Still to do**
+
+1. **Commit**, one commit per item; the user commits unless they say otherwise. The three items share no file:
+   - Arrow quick win: `frontend/src/services/arrowResultAdapter.ts`.
+   - R9: `frontend/src/components/Visualization/ChartArea/hooks/useQueryExecution.ts` and its test, `frontend/DUCKDB_WASM.md`.
+   - R1: everything else that is changed under `frontend/src` and `backend`.
+2. **D1 against ClickHouse**: check a few charts in the tab the user provides, including a filter value and a field name with unusual characters if the data has any.
+3. **Decide on the stale chart generations** (finding under R8): options A and B there.
+4. **Decide on two things seen on the way**, both in `ChartArea/hooks/useQueryExecutor.ts`:
+   - A remote query that fails is sent a second time. The default (remote) branch sits inside the `try` whose `catch` is the fallback for a failed local execution, so every backend error costs a second identical request (seen in the running app: two 400 responses for one refresh).
+   - After Cancel the chart keeps the previous result while the shelves already show the new fields, for example a color legend with the single entry "NULL". It stays like that until the next query.
 
 ## Purpose and method
 
@@ -110,7 +135,10 @@ Priorities:
   - In local mode an aborted row-count probe returns `sizeThreshold - 1` and routes a large table to a raw fetch (`frontend/src/services/queryDecisionEngine.ts:228,244`, **read**).
 - **Direction:** no signal means no shared controller; Cancel aborts the sheet's own query controller. Check that cancelling connect and upload still works.
 - **Risk:** low.
-- **Status (Dec 24, 2026): fixed.** The shared controller is removed: a request is cancelled by the signal its caller passes and by nothing else. No caller relied on the implicit cancellation (checked all 16 functions' call sites; connect, upload and the staged-file calls never passed through a cancel button). `startOperation` takes an optional cancel handler; the chart query registers one that aborts its request, and Cancel in the loading dialog runs it. Not checked in the running app. The retry after a failed local execution still runs once after a cancel; it fails at once on the aborted signal.
+- **Status (Dec 24, 2026): fixed.** The shared controller is removed: a request is cancelled by the signal its caller passes and by nothing else. No caller relied on the implicit cancellation (checked all 16 functions' call sites; connect, upload and the staged-file calls never passed through a cancel button). `startOperation` takes an optional cancel handler; the chart query registers one that aborts its request, and Cancel in the loading dialog runs it.
+  - **Checked in the running app (Dec 24, 2026)** with the chart request slowed down in the browser: Cancel before the request left the browser, and Cancel while the answer was held back. Both times the request was aborted, the dialog closed, no error appeared and no result was drawn; the next query ran normally.
+  - Since R1 a cancelled query is not retried (one request instead of two).
+  - Not covered: the backend does not stop a query that is already running there; the browser only drops the answer (see R8). Cancel in local mode was not tried.
 
 ### D4. Stacked tables fail with a distinct date part
 
@@ -147,8 +175,9 @@ Priorities:
 - **Risk:** low to medium; heatmap and tick strips wrap the same formatter.
 - **Status (Dec 24, 2026): fixed.** The axis strips cut the category ticks to their gutter themselves (`XAxes.tsx`, `YAxes.tsx`); the callback and state that fed the gutter size back into generation are removed. The labels are the same as before: a test shows that cutting the generated label to the gutter equals cutting the raw label to it, for every gutter size the layout can produce and for a gutter the user dragged. A gutter size set by the user still goes into generation, as before.
   - **Checked in the running app** with a bar chart with long category names, horizontal and vertical: same tick labels as with the old code. Dropping the measure on the shelf took 4 chart generations and 11 plot insertions with the old code, 3 and 8 with the fix. In that test the extra pass hit the intermediate picture, not the final one, so "drawn twice" was not seen as such; one generation and three redraws less were.
-  - Not checked: opening a saved sheet, dashboards, facets, heatmaps.
-  - **Seen on the way, not part of this fix:** a single field drop still generates the chart three times. Worth a look together with R8.
+  - **Compared with the old code (Dec 24, 2026):** a saved configuration, reopened in the old code (commit `5faf6e74`) and in the new code, gives the same tick labels in every view: a dashboard with two tiles, a bar chart faceted into columns with categories on the Y axis, the same chart with swapped axes (facet rows, categories on the X axis), and a plain bar chart.
+  - Not checked: heatmaps, a gutter dragged by the user (covered by the unit test only).
+  - **Seen on the way, not part of this fix:** a single field drop still generates the chart three times. Investigated, see the finding under R8.
 
 ## Refactorings to do before the feature they block (P1)
 
@@ -159,6 +188,14 @@ Priorities:
 - **Direction:** one `request()` that throws `ApiError {status, code, detail}`, used by `queryApi` and the upload too, with one 401 hook. Add a `code` to the backend `AppException` payload and let it pass through the relationships router. D3 is part of this.
 - **Effort / risk:** S–M / low to medium; callers and tests match on message strings.
 - **Performance:** none. The Arrow path's buffer handling stays untouched.
+- **Status (Dec 24, 2026): done, not committed.**
+  - Frontend: `fetchWithErrorHandling` in `services/api/apiClient.ts` is the single fetch path and keeps its name (42 call sites). It throws `ApiError` with `status`, `code` and `detail`; the message is the text to show and is unchanged. The three query functions use it, and the upload (which needs `XMLHttpRequest` for its progress) fails with the same error. `setUnauthorizedHandler` is the one hook for 401 responses; nothing registers it yet.
+  - Cancellation is asked with `isCancelled(error)`. The nine message comparisons are gone, and so are two checks for `AbortError` that never matched.
+  - `ConnectionContext` no longer parses JSON out of the message. A request validation error used to show as "[object Object]"; it now reads "body -> port: Input should be a valid integer".
+  - Backend: every `AppException` class has a stable `code` (`invalid_input`, `not_found`, `data_source_error`, `query_execution_error`, ...), sent next to `detail`; validation errors carry `validation_error`. The relationships router passes an application error through with its own status and code and wraps only unexpected errors as 503.
+  - Codes the client assigns itself: `cancelled`, `network_error`, `http_error` (a failed response without a backend code).
+  - Tests: `frontend/src/services/api/apiClient.test.ts`, `backend/tests/unit/routers/test_error_responses.py`. Checked in the running app: a cancel, a failing query (message in the query status) and a failing connect (empty CSV).
+  - Not done: no frontend code branches on a backend code yet, and errors inside a 200 query result (`QueryResult.error`) are as before.
 
 ### R2. Workbook capture, restore and metadata loading (frontend)
 
@@ -222,6 +259,7 @@ This is the largest item and the one most planned features run into.
 
 - **Problem:** column types are dropped on the way, so three layers guess from values. The backend JSON path turns any numeric-looking string into a number regardless of column type (`backend/utils/type_conversion.py:29-70`, **re-read**; the reviewer ran `'01234' → 1234`). Local results are labelled `type: 'unknown'` (`frontend/src/services/queryExecutionOrchestrator.ts:313,410`, **re-read**). `ChartArea/utils/dataValidation.ts:110-226` scans all rows, regex-tests every string cell and copies every row on the main chart path (**re-read**). The leading-zero fix in `78c2c5de` and four earlier fixes belong to this class.
 - **Quick win, do now (S):** `frontend/src/services/arrowResultAdapter.ts:297-320` calls `table.getChild(col)` per cell (**re-read**). In a node benchmark of 200k rows × 6 columns, hoisting the vectors out of the row loop cut 244 ms to 108 ms for one record batch and 865 ms to 131 ms for 20 batches (**reproduced**, loop shape only).
+  - **Status (Dec 24, 2026): done, not committed.** Measured with the real function under Jest, 200k rows × 6 columns: 695 ms to 253 ms for one record batch, 4300 ms to 558 ms for 20 batches. Same rows out.
 - **Direction for the rest (M):** the one Arrow adapter emits a small logical type per column and downstream trusts it; the backend JSON coercion becomes type-aware.
 - **Risk:** medium; it touches every chart's input and needs golden tests.
 - **Performance:** positive, it removes per-cell regex tests and row copies.
@@ -233,12 +271,20 @@ This is the largest item and the one most planned features run into.
 - **Direction:** abort the superseded fetch and skip the dispatch when a newer version is pending; share one small plain helper with the other hooks as they are touched. The full gain needs the backend to cancel on client disconnect.
 - **Before starting:** find the earlier problem behind the "Don't abort queries" comment in `useQueryExecution.ts:327`.
 - **Effort / risk:** M / medium. **Performance:** positive.
+- **Finding (Dec 24, 2026): a field drop generates the chart up to three times.** Logged in the running app, per generation the inputs that changed:
+  1. Right after the drop the chart is generated from the new shelves and the **old** result. That happens on every change that needs a query, and it is what stays on screen while the query runs.
+  2. When the drop changes the automatically chosen chart type, `Overrides/FieldOverridesPanel.tsx:197-212` sets the default mark size for the new type from an effect, one render later. That is a second state change and a second generation, again with the old result.
+  3. The result arrives and the chart is generated a third time, the only one that is needed.
+  - A drop that keeps the chart type (a field on Color) gives two generations, the first of them wasted.
+  - **Option A:** set the default mark size in the reducer, in the same step as the field change. Removes generation 2. Effort S, risk low. It also makes the size independent of whether the panel is mounted.
+  - **Option B:** skip generation while a query for the current shelves is pending. Removes generation 1 and the mismatched picture, also after Cancel. It needs a reliable "this result belongs to these shelves" signal, which does not exist; a wrong one leaves a chart that does not update. Effort M, risk medium; it belongs to R8.
 
 ### R9. Load DuckDB WASM only when local mode is used
 
 - **Problem:** `forceRemote: true` is the default (`contexts/VisualizationContext/initialState.ts:70`) and dashboard tiles force it, but DuckDB WASM is initialized on every sheet mount (`useQueryExecution.ts:66-81`, **re-read**), with worker and wasm fetched from jsDelivr. That is a download and instantiation without use in the default mode, and a CDN dependency for the desktop build.
 - **Direction:** initialize on the first query that is not `forceRemote`.
 - **Effort / risk:** S / low. **Performance:** positive at session start.
+- **Status (Dec 24, 2026): done, not committed.** DuckDB WASM starts when a sheet is in local mode ("Force remote query" off), at mount or when the setting is switched, so the first local query does not wait longer than before. Checked in the running app: in the default mode nothing is loaded from jsDelivr; after switching the setting the worker loads and the next query runs locally. Side effect: the "Run locally" buttons of the SQL viewer (a dev tool) stay disabled until a sheet has used local mode.
 
 ### R10. Migrations at the load boundary, newer-version guard
 

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { ConnectionDetails, Field, VirtualColumnDefinition, ForeignKeyRelationship, Sheet } from '../types';
 import { apiService } from '../apiService';
+import { isCancelled } from '../services/api/apiClient';
 import { connectorTraits } from '../utils/connectorTraits';
 import { buildValidColumnNames } from '../utils/fieldValidation';
 import { processColumnsResponse } from '../utils/fieldUtils';
@@ -103,7 +104,7 @@ export function useMetadataOperations({
             dataSourceSetters.setDatabases(databases);
             return databases;
         } catch (err: any) { 
-            if (err.message === 'Request was cancelled') {
+            if (isCancelled(err)) {
                 // Request was cancelled, don't set error
                 dataSourceSetters.setMetadataError(null);
             } else {
@@ -133,7 +134,7 @@ export function useMetadataOperations({
             }
             return tables;
         } catch (err: any) { 
-            if (err.message === 'Request was cancelled') {
+            if (isCancelled(err)) {
                 // Request was cancelled, don't set error
                 dataSourceSetters.setMetadataError(null);
             } else {
@@ -185,7 +186,7 @@ export function useMetadataOperations({
             // which waits for BOTH availableFields AND selectedTable to be set.
             // Dispatching here would fire too early (before selectedTable is restored).
         } catch (err: any) { 
-            if (err.message === 'Request was cancelled') {
+            if (isCancelled(err)) {
                 // Request was cancelled, don't set error
                 dataSourceSetters.setMetadataError(null);
             } else {
@@ -322,7 +323,7 @@ export function useMetadataOperations({
             
             // Don't dispatch here - let the useEffect below handle it after virtualTable is set
         } catch (err: any) {
-            if (err.message === 'Request was cancelled') {
+            if (isCancelled(err)) {
                 dataSourceSetters.setMetadataError(null);
             } else {
                 dataSourceSetters.setMetadataError(err.message);

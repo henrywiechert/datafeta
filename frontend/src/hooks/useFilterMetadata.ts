@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { ConnectionType, Field, FilterConfig, FilterMetadata, VirtualColumnDefinition, VirtualTableDefinition } from '../types';
 import { getResultColumnName } from '../utils/fieldUtils';
 import { apiService } from '../apiService';
+import { isCancelled } from '../services/api/apiClient';
 import { isMeasureNamesField } from '../utils/syntheticFields';
 import { buildCascadingFiltersForField } from '../utils/cascadingFilters';
 import { convertFilterConfigsToFilters } from '../queryBuilder/queryBuilder';
@@ -620,7 +621,7 @@ export function useFilterMetadata({
             releaseAbortController(filterMetadataAbortControllers.current, field.id, abortController);
             
             // Don't set error state if the request was aborted (this is intentional cancellation)
-            if (err.message === 'Request was cancelled') {
+            if (isCancelled(err)) {
                 return;
             }
 
@@ -775,7 +776,7 @@ export function useFilterMetadata({
             releaseAbortController(filterMetadataAbortControllers.current, fieldId, abortController);
             
             // Don't set error state if the request was aborted (this is intentional cancellation)
-            if (err.message === 'Request was cancelled') {
+            if (isCancelled(err)) {
                 return;
             }
 

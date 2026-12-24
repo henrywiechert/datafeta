@@ -1,6 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React, { createContext, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import { apiService } from '../apiService';
+import { isCancelled } from '../services/api/apiClient';
 import { AppConfig, defaultAppConfig, FileFormatInfo } from '../services/api/appConfigApi';
 import { setMapTileConfig } from '../utils/mapTiles';
 
@@ -27,7 +28,7 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
         setMapTileConfig(config.mapTiles ?? null);
         setAppConfig(config);
       } catch (err) {
-        if (err instanceof Error && err.message === 'Request was cancelled') return;
+        if (isCancelled(err)) return;
         setError(err instanceof Error ? err.message : 'Failed to load app configuration');
       } finally {
         setIsLoading(false);

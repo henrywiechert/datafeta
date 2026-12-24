@@ -12,12 +12,24 @@ import { tableFromIPC, Table as ArrowTable } from 'apache-arrow';
 import { QueryDescription, QueryResult } from '../../types';
 import { arrowTableToRows } from '../arrowResultAdapter';
 import { logSqlQuery } from '../../devtools/queryLog';
-import { getTabId } from '../../utils/tabSession';
-import { API_BASE_URL } from './apiClient';
+import { API_BASE_URL, cancelledError, fetchWithErrorHandling, isCancelled } from './apiClient';
 import { devLog } from '../../utils/devLog';
 
 /** Arrow schema metadata key carrying the executed SQL on /query-arrow responses. */
 const QUERY_SQL_METADATA_KEY = 'query_sql';
+
+/** POST a query description; failures are ApiErrors (see apiClient). */
+function postQuery(path: string, queryDesc: QueryDescription, signal?: AbortSignal): Promise<Response> {
+  return fetchWithErrorHandling(
+    `${API_BASE_URL}${path}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(queryDesc),
+    },
+    signal,
+  );
+}
 
 export const queryApi = {
   /**
@@ -29,35 +41,7 @@ export const queryApi = {
   ): Promise<QueryResult> {
     const start = performance.now();
     
-    const fetchOptions: RequestInit = {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Tab-Id': getTabId(),
-      },
-      body: JSON.stringify(queryDesc),
-      signal: signal,
-      credentials: 'include',
-    };
-
-    const response = await fetch(`${API_BASE_URL}/query`, fetchOptions);
-    
-    if (!response.ok) {
-      let errorMessage = `Request failed with status ${response.status}`;
-      try {
-        const contentType = response.headers.get('content-type');
-        if (contentType && contentType.includes('application/json')) {
-          const errorData = await response.json();
-          errorMessage = errorData.detail || JSON.stringify(errorData);
-        } else {
-          const errorText = await response.text();
-          errorMessage = errorText || errorMessage;
-        }
-      } catch (parseError) {
-        errorMessage = `Request failed with status ${response.status} (${response.statusText})`;
-      }
-      throw new Error(errorMessage);
-    }
+    const response = await postQuery('/query', queryDesc, signal);
 
     const result: QueryResult = await response.json();
     const durationMs = Math.round(performance.now() - start);
@@ -103,36 +87,8 @@ export const queryApi = {
     querySql?: string;
   }> {
     const start = performance.now();
-    const fetchOptions: RequestInit = {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Tab-Id': getTabId(),
-      },
-      body: JSON.stringify(queryDesc),
-      signal: signal,
-      credentials: 'include',
-    };
-
     try {
-      const response = await fetch(`${API_BASE_URL}/query-arrow`, fetchOptions);
-      
-      if (!response.ok) {
-        let errorMessage = `Request failed with status ${response.status}`;
-        try {
-          const contentType = response.headers.get('content-type');
-          if (contentType && contentType.includes('application/json')) {
-            const errorData = await response.json();
-            errorMessage = errorData.detail || JSON.stringify(errorData);
-          } else {
-            const errorText = await response.text();
-            errorMessage = errorText || errorMessage;
-          }
-        } catch (parseError) {
-          errorMessage = `Request failed with status ${response.status} (${response.statusText})`;
-        }
-        throw new Error(errorMessage);
-      }
+      const response = await postQuery('/query-arrow', queryDesc, signal);
 
       const rowCount = parseInt(response.headers.get('X-Arrow-Row-Count') || '0', 10);
       const columnCount = parseInt(response.headers.get('X-Arrow-Column-Count') || '0', 10);
@@ -176,10 +132,8 @@ export const queryApi = {
         querySql,
       };
     } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') {
-        throw new Error('Request was cancelled');
-      }
-      throw error;
+      // An abort while the body is read arrives as a raw AbortError.
+      throw isCancelled(error) ? cancelledError() : error;
     }
   },
 
@@ -196,37 +150,8 @@ export const queryApi = {
     signal?: AbortSignal
   ): Promise<QueryResult> {
     const start = performance.now();
-    const fetchOptions: RequestInit = {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Tab-Id': getTabId(),
-      },
-      body: JSON.stringify(queryDesc),
-      signal: signal,
-      credentials: 'include',
-    };
-
     try {
-      const response = await fetch(`${API_BASE_URL}/query-arrow`, fetchOptions);
-      
-      if (!response.ok) {
-        // Handle error responses (still JSON)
-        let errorMessage = `Request failed with status ${response.status}`;
-        try {
-          const contentType = response.headers.get('content-type');
-          if (contentType && contentType.includes('application/json')) {
-            const errorData = await response.json();
-            errorMessage = errorData.detail || JSON.stringify(errorData);
-          } else {
-            const errorText = await response.text();
-            errorMessage = errorText || errorMessage;
-          }
-        } catch (parseError) {
-          errorMessage = `Request failed with status ${response.status} (${response.statusText})`;
-        }
-        throw new Error(errorMessage);
-      }
+      const response = await postQuery('/query-arrow', queryDesc, signal);
 
       // Get metadata from response headers
       const rowCount = parseInt(response.headers.get('X-Arrow-Row-Count') || '0', 10);
@@ -281,10 +206,8 @@ export const queryApi = {
         },
       };
     } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') {
-        throw new Error('Request was cancelled');
-      }
-      throw error;
+      // An abort while the body is read arrives as a raw AbortError.
+      throw isCancelled(error) ? cancelledError() : error;
     }
   },
 };

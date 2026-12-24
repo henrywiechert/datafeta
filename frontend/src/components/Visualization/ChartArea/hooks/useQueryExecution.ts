@@ -4,7 +4,7 @@
  * 
  * Thin coordinator that composes query building and execution hooks.
  * Responsibilities:
- * - Initialize DuckDB WASM on mount
+ * - Initialize DuckDB WASM when the sheet runs in local mode
  * - Coordinate version tracking and execution triggers
  * - Handle unpivot detection
  * - Check sheet render cache before executing queries
@@ -60,11 +60,14 @@ export interface UseQueryExecutionReturn {
 }
 
 /**
- * Initialize DuckDB WASM service.
+ * Initialize DuckDB WASM service once a sheet runs in local mode. Sheets that
+ * send every query to the backend (the default, and all dashboard tiles) never
+ * download or start it.
  * Extracted as a simple effect to keep the main hook clean.
  */
-function useDuckDBInit(): void {
+function useDuckDBInit(localMode: boolean): void {
   useEffect(() => {
+    if (!localMode) return;
     const initDuckDB = async () => {
       if (!duckdbService.isReady && !duckdbService.isInitializing) {
         try {
@@ -77,7 +80,7 @@ function useDuckDBInit(): void {
       }
     };
     initDuckDB();
-  }, []);
+  }, [localMode]);
 }
 
 /** 2 with MeasureValues on an axis, 1 with only MeasureNames, else 0. */
@@ -138,8 +141,8 @@ export const useQueryExecution = ({
   const cacheRestoredRef = useRef(false);
   const mountCheckedRef = useRef(false);
 
-  // Initialize DuckDB WASM
-  useDuckDBInit();
+  // Initialize DuckDB WASM (same condition as the executor's local path)
+  useDuckDBInit(!optimizationSettings?.forceRemote);
 
   // Check for cached data on mount (before first query)
   useEffect(() => {

@@ -15,6 +15,7 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 import { apiService } from '../../../../apiService';
+import { isCancelled } from '../../../../services/api/apiClient';
 import { buildRawQuery } from '../../../../queryBuilder/queryBuilder';
 import { buildUnpivotedQuery } from '../../../../queryBuilder/syntheticQueryBuilder';
 import { QueryDescription, Field, OptimizationHints, VirtualTableDefinition, VirtualColumnDefinition, QueryOptimizationSettings, DistributionVariant, UserChartType, LineColorMode } from '../../../../types';
@@ -322,6 +323,8 @@ export const useQueryExecutor = ({
             }
             }
           } catch (orchestratorError: any) {
+            // A cancelled query is not retried.
+            if (isCancelled(orchestratorError)) throw orchestratorError;
             // Fallback to backend Arrow endpoint if orchestrator/local execution fails
             console.warn('⚠️ Local execution failed, falling back to backend:', orchestratorError.message);
             result = await apiService.executeQueryArrow(queryDescExec, queryAbortControllerRef.current.signal);
@@ -377,7 +380,7 @@ export const useQueryExecutor = ({
         completeOperation('query');
         onQuerySettled?.();
       } catch (error: any) {
-        if (error.message === 'Request was cancelled') {
+        if (isCancelled(error)) {
           dispatch({ type: 'SET_QUERY_ERROR', payload: null });
         } else {
           dispatch({
