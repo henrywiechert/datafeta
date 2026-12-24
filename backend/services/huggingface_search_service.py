@@ -68,7 +68,7 @@ class HuggingFaceSearchService:
         self.cache = _huggingface_search_cache
         self.max_split_bytes = DEFAULT_MAX_SPLIT_BYTES
 
-    async def search_datasets(
+    def search_datasets(
         self,
         token: Optional[str],
         search_query: str = "",
@@ -127,7 +127,7 @@ class HuggingFaceSearchService:
             logger.exception("Failed to search HuggingFace datasets")
             raise DataSourceConnectionError(f"HuggingFace search failed: {e}")
 
-    async def list_dataset_splits(
+    def list_dataset_splits(
         self,
         token: Optional[str],
         dataset: str,

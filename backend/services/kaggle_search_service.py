@@ -80,7 +80,7 @@ class KaggleSearchService:
     def __init__(self):
         self.cache = _kaggle_search_cache
     
-    async def search_datasets(
+    def search_datasets(
         self,
         username: str,
         api_key: str,
@@ -105,8 +105,6 @@ class KaggleSearchService:
         - Small delays added between file listing calls (500ms per 10 calls)
         - Stops fetching file counts if rate limit is hit
         """
-        import asyncio
-        
         if not username or not api_key:
             raise InvalidInputError("Kaggle username and API key are required")
         
@@ -197,7 +195,7 @@ class KaggleSearchService:
                 if not rate_limit_hit and file_list_call_count < MAX_FILE_LIST_CALLS:
                     try:
                         if file_list_call_count > 0 and file_list_call_count % 10 == 0:
-                            await asyncio.sleep(0.5)
+                            time.sleep(0.5)
                         
                         files = api.dataset_list_files(dataset.ref).files
                         csv_file_count = sum(1 for f in files if f.name.lower().endswith('.csv'))
@@ -252,7 +250,7 @@ class KaggleSearchService:
             logger.exception("Failed to search Kaggle datasets")
             raise DataSourceConnectionError(f"Kaggle search failed: {e}")
     
-    async def list_dataset_files(
+    def list_dataset_files(
         self,
         username: str,
         api_key: str,

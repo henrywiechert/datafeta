@@ -133,6 +133,7 @@ Priorities:
 - **Evidence:** `backend/services/kaggle_search_service.py:83` and `huggingface_search_service.py:71` are `async def` and call synchronous clients (**re-read**); the reviewer counted up to 50 sequential Kaggle calls and up to 200 `requests.get` per search (**read**). The InfluxDB router does it correctly with `run_in_threadpool`.
 - **Why it matters:** during such a search every other request of every user waits. A streaming chat endpoint would stall too.
 - **Direction:** plain `def` endpoints or `run_in_threadpool`.
+- **Status (Dec 24, 2026): fixed.** The four discovery endpoints and the service methods behind them are plain `def`, so FastAPI runs them in its thread pool. The services had no real asynchronous work; the one `asyncio.sleep` became `time.sleep`. A test checks that the endpoint runs off the event loop.
 
 ### D8. Band-axis charts are generated and drawn twice
 

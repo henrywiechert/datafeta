@@ -14,7 +14,7 @@ router = APIRouter()
 
 
 @router.post("/search")
-async def search_huggingface_datasets(
+def search_huggingface_datasets(
     search_request: Dict[str, Any] = Body(...)
 ):
     """
@@ -30,7 +30,7 @@ async def search_huggingface_datasets(
     max_results = search_request.get("max_results", 100)
 
     service = HuggingFaceSearchService()
-    return await service.search_datasets(
+    return service.search_datasets(
         token=token,
         search_query=search_query,
         max_results=max_results,
@@ -38,7 +38,7 @@ async def search_huggingface_datasets(
 
 
 @router.post("/splits")
-async def list_huggingface_dataset_splits(
+def list_huggingface_dataset_splits(
     split_request: Dict[str, Any] = Body(...)
 ):
     """
@@ -52,4 +52,4 @@ async def list_huggingface_dataset_splits(
     dataset = split_request.get("dataset")
 
     service = HuggingFaceSearchService()
-    return await service.list_dataset_splits(token=token, dataset=dataset)
+    return service.list_dataset_splits(token=token, dataset=dataset)

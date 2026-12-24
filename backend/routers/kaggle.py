@@ -15,7 +15,7 @@ router = APIRouter()
 
 
 @router.post("/search")
-async def search_kaggle_datasets(
+def search_kaggle_datasets(
     search_request: Dict[str, Any] = Body(...)
 ):
     """
@@ -44,7 +44,7 @@ async def search_kaggle_datasets(
     max_results = search_request.get('max_results', 100)
     
     service = KaggleSearchService()
-    return await service.search_datasets(
+    return service.search_datasets(
         username=username,
         api_key=api_key,
         search_query=search_query,
@@ -53,7 +53,7 @@ async def search_kaggle_datasets(
 
 
 @router.post("/files")
-async def list_kaggle_dataset_files(
+def list_kaggle_dataset_files(
     file_request: Dict[str, Any] = Body(...)
 ):
     """
@@ -71,7 +71,7 @@ async def list_kaggle_dataset_files(
     dataset = file_request.get('dataset')
     
     service = KaggleSearchService()
-    return await service.list_dataset_files(
+    return service.list_dataset_files(
         username=username,
         api_key=api_key,
         dataset=dataset
