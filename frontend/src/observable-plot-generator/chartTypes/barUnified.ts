@@ -11,7 +11,6 @@ import { createLegacyLabelMark, prepareLabelData, LabelRenderConfig, HIDDEN_LABE
 // Tick strip for continuous dimensions
 import { tickStrip } from './tickStrip';
 import { boxPlot } from './boxPlot';
-import { isMeasureValuesField, combineMeasureValuesOverrides } from '../../utils/syntheticFields';
 import { Field } from '../../types';
 import { computeSharedMeasureDomains } from '../domains/measureDomains';
 import { createValueAxisStartLookup } from '../utils/fieldOverrides';
@@ -36,22 +35,12 @@ export function barUnified(
   context: ChartGenerationContext,
   labelCfg?: LabelConfig
 ): PlotResult {
-  const { queryResult, xFields, yFields, sizeField, manualSize, tooltipFields, fieldOverrides, measureValuesSourceFields } = context;
+  const { queryResult, xFields, yFields, sizeField, manualSize, tooltipFields } = context;
   const color = resolveContextColorChannel(context);
   const colorField = color.field ?? undefined;
   const manualColor = color.manual || undefined;
   const data = queryResult.rows;
   
-  // Check if MeasureValues is being used and get combined overrides from source measures
-  const hasMeasureValuesOnAxis = [...xFields, ...yFields].some(f => isMeasureValuesField(f));
-  const combinedMeasureOverride = hasMeasureValuesOnAxis
-    ? combineMeasureValuesOverrides(measureValuesSourceFields, fieldOverrides)
-    : undefined;
-  
-  // Use combined override values if available (for MeasureValues charts)
-  const effectiveManualSize = combinedMeasureOverride?.manualSize ?? manualSize;
-  const effectiveManualColor = combinedMeasureOverride?.manualColor ?? manualColor;
-
   // Determine orientation and collect both measures and continuous dimensions
   const yMeasures = yFields.filter(f => f.type === 'measure');
   const xMeasures = xFields.filter(f => f.type === 'measure');
@@ -95,8 +84,7 @@ export function barUnified(
     : null;
 
   // Dynamic band padding with consistent fallback for all cases
-  // Use effective manual size which may come from combined MeasureValues overrides
-  const bandPadding = computeBandPaddingFromSizeField(data, sizeField, { manualSize: effectiveManualSize }) ?? BAND_PADDING;
+  const bandPadding = computeBandPaddingFromSizeField(data, sizeField, { manualSize }) ?? BAND_PADDING;
 
   const markStyle = resolveBarLayoutMarkStyle(context.globalChartType, context.lineVariant);
   const valueAxisStartOf = createValueAxisStartLookup(context);
@@ -150,13 +138,13 @@ export function barUnified(
       zeroBaseline: !fitsData(measure),
       valueDomainOverride: useStackedDomain ? undefined : sharedDomains[measureName],
       tooltipFields: tooltipFields,
-      // When there's no color field, use the global/effective manualColor as the bar fill
-      manualColor: colorField ? undefined : effectiveManualColor,
+      // When there's no color field, use the global manualColor as the bar fill
+      manualColor: colorField ? undefined : manualColor,
       measureField: measure,
       markStyle,
       sizeField,
       sizeRange: context.sizeRange,
-      manualSize: effectiveManualSize,
+      manualSize,
       shapeField: context.shapeField,
       manualShape: context.manualShape,
       areaFillOpacity: context.areaFillOpacity,

@@ -9,6 +9,8 @@ interface FieldOverrideRowProps {
   label: string;
   axis?: 'x' | 'y';
   isGlobal: boolean;
+  /** Below the row it belongs to (a member of the measure group) */
+  indented?: boolean;
   hasOverride: boolean;
   isExpanded: boolean;
   onToggle: () => void;
@@ -21,6 +23,7 @@ const FieldOverrideRow: React.FC<FieldOverrideRowProps> = ({
   label,
   axis,
   isGlobal,
+  indented = false,
   hasOverride,
   isExpanded,
   onToggle,
@@ -34,6 +37,7 @@ const FieldOverrideRow: React.FC<FieldOverrideRowProps> = ({
         border: isExpanded ? `1px solid ${T.borderAlpha}` : undefined,
         borderBottom: isExpanded ? undefined : `1px solid ${T.borderHairline}`,
         borderRadius: isExpanded ? 2 : 0,
+        ml: indented ? 1.5 : 0,
         overflow: isExpanded ? 'hidden' : 'visible',
         mb: isExpanded ? 0.75 : 0.5,
         backgroundColor: isExpanded ? T.surfacePanel : 'transparent',

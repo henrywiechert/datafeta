@@ -1,5 +1,6 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { Field, FieldOverrideState, ValueAxisStart } from '../../types';
+import { isMeasureValuesField } from '../../utils/syntheticFields';
 
 /**
  * Target describing a field that can receive per-field chart overrides.
@@ -8,16 +9,21 @@ export interface FieldOverrideTarget {
   fieldId: string;
   axis: 'x' | 'y';
   field: Field;
-  /** True when this target represents a source measure behind MeasureValues */
-  isMeasureValuesMember?: boolean;
+  /**
+   * The Measure Values field (settings for the whole group), one of the
+   * measures behind it, or the same field placed again on the axis
+   */
+  role?: 'measureGroup' | 'member' | 'repeatedGroup';
 }
 
 /**
  * Compute the list of fields that are eligible for per-field overrides,
  * following the rules:
  *
- * 0. (NEW) When MeasureValues is on an axis and source measures are provided,
- *    return the source measures as override targets.
+ * 0. When MeasureValues is on an axis: that field, for the settings of the
+ *    whole measure group, then its members, whose settings take precedence.
+ *    Placed again, it has settings for the group only. Any other continuous
+ *    field on that axis is a target as well.
  *
  * 1. When only one axis has 2 or more continuous fields: every continuous field
  *    on that axis gets an override.
@@ -35,19 +41,18 @@ export function computeOverrideTargets(
   yFields: Field[],
   measureValuesSourceFields?: Field[]
 ): FieldOverrideTarget[] {
-  // Check if MeasureValues is on either axis
-  const measureValuesOnX = xFields.some(f => f.syntheticType === 'MeasureValues');
-  const measureValuesOnY = yFields.some(f => f.syntheticType === 'MeasureValues');
-  
-  // If MeasureValues is present and we have source measures, return them as targets
-  if ((measureValuesOnX || measureValuesOnY) && measureValuesSourceFields && measureValuesSourceFields.length > 0) {
-    const axis = measureValuesOnY ? 'y' : 'x';
-    return measureValuesSourceFields.map(f => ({
-      fieldId: f.id,
-      axis,
-      field: f,
-      isMeasureValuesMember: true,
-    }));
+  const axis = yFields.some(isMeasureValuesField) ? 'y' : xFields.some(isMeasureValuesField) ? 'x' : null;
+  if (axis && measureValuesSourceFields && measureValuesSourceFields.length > 0) {
+    const axisFields = axis === 'y' ? yFields : xFields;
+    const firstGroup = axisFields.find(isMeasureValuesField);
+    return axisFields
+      .filter((f) => f.flavour === 'continuous')
+      .flatMap((f): FieldOverrideTarget[] => (isMeasureValuesField(f)
+        ? f !== firstGroup ? [{ fieldId: f.id, axis, field: f, role: 'repeatedGroup' }] : [
+            { fieldId: f.id, axis, field: f, role: 'measureGroup' },
+            ...measureValuesSourceFields.map((member): FieldOverrideTarget => ({ fieldId: member.id, axis, field: member, role: 'member' })),
+          ]
+        : [{ fieldId: f.id, axis, field: f }]));
   }
   
   const isContinuous = (f: Field) =>

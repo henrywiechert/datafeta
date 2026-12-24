@@ -4,6 +4,7 @@ import { Box, IconButton, Popover, Tooltip, Typography } from '@mui/material';
 import { PropertyDropZone } from '../Properties/PropertyDropZone';
 import { DragSource, Field } from '../../../types';
 import FieldChip from '../FieldChip';
+import FixedSettingLabel from './FixedSettingLabel';
 import { parseDragData } from './overrideUtils';
 import { resolveSingleEncodingDropField } from '../../../utils/singleEncodingZone';
 import { T } from '../../../theme/tokens';
@@ -20,9 +21,10 @@ export interface DiscreteEncodingControlProps<V extends string> {
   optionTitle: (value: V) => string;
   /** Tooltip of the manual picker button while no field is assigned. */
   manualTooltip: string;
-  onDrop: (field: Field) => void;
+  /** Without it the control only offers the picker. */
+  onDrop?: (field: Field) => void;
   onManualChange: (value: V) => void;
-  onRemove: (fieldIds: string[]) => void;
+  onRemove?: (fieldIds: string[]) => void;
   /** Extra control at the end of the row. */
   trailing?: React.ReactNode;
 }
@@ -63,7 +65,7 @@ function DiscreteEncodingControl<V extends string>({
       console.warn(`${label} field must be discrete (categorical). Continuous fields are not supported.`);
       return;
     }
-    onDrop(fieldToSet);
+    onDrop?.(fieldToSet);
   };
 
   const handleOpenPicker = (event: React.MouseEvent<HTMLElement>) => {
@@ -169,7 +171,7 @@ function DiscreteEncodingControl<V extends string>({
         </Popover>
 
         <Box sx={{ minWidth: 0 }}>
-          <PropertyDropZone
+          {!onDrop ? <FixedSettingLabel>{label}</FixedSettingLabel> : <PropertyDropZone
             hasContent={field !== null}
             emptyMessage={`${label} (discrete only)`}
             variant="plain"
@@ -188,7 +190,7 @@ function DiscreteEncodingControl<V extends string>({
                 <FieldChip
                   field={field}
                   source={zoneSource}
-                  onRemoveFromZone={(fieldIds) => onRemove(fieldIds)}
+                  onRemoveFromZone={(fieldIds) => onRemove?.(fieldIds)}
                   onUpdate={(updatedField: Field | Field[]) => {
                     const nextField = Array.isArray(updatedField) ? updatedField[0] : updatedField;
                     onDrop(nextField);
@@ -196,7 +198,7 @@ function DiscreteEncodingControl<V extends string>({
                 />
               </Box>
             )}
-          </PropertyDropZone>
+          </PropertyDropZone>}
         </Box>
 
         {trailing}

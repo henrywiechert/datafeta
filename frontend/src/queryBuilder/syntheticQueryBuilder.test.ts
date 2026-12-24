@@ -1,8 +1,9 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { transformMeasuresToRows } from './syntheticQueryBuilder';
+import { buildUnpivotedQuery, transformMeasuresToRows } from './syntheticQueryBuilder';
+import { apiService } from '../apiService';
 import { Field, QueryResult } from '../types';
 
-jest.mock('../apiService', () => ({ apiService: {} }));
+jest.mock('../apiService', () => ({ apiService: { executeQueryArrow: jest.fn() } }));
 
 const field = (overrides: Partial<Field>): Field => ({
   id: 'id',
@@ -88,5 +89,55 @@ describe('transformMeasuresToRows', () => {
       { region: 'EU', store: 'S1', MeasureNames: 'profit', 'SUM(MeasureValues)': 25 },
     ]);
     expect(result.columns.map((c) => c.name)).toEqual(['region', 'store', 'MeasureNames', 'SUM(MeasureValues)']);
+  });
+});
+
+describe('label fields of a Measure Values query', () => {
+  const dimension = (columnName: string, extra: Partial<Field> = {}) =>
+    field({ id: columnName, columnName, type: 'dimension', flavour: 'discrete', dataType: 'string', ...extra });
+  const country = dimension('country');
+  const iso = dimension('iso');
+  const names = dimension('MeasureNames', { isSynthetic: true, syntheticType: 'MeasureNames' });
+  const measureValues = field({
+    id: 'mv', columnName: 'MeasureValues', aggregation: 'sum', isSynthetic: true, syntheticType: 'MeasureValues',
+  });
+  const sales = field({ id: 'a', columnName: 'sales', aggregation: 'sum' });
+  const profit = field({ id: 'b', columnName: 'profit', aggregation: 'sum' });
+  const execute = apiService.executeQueryArrow as jest.Mock;
+
+  const run = async (labelFields: Field[], row: Record<string, any>) => {
+    execute.mockReset().mockResolvedValue({
+      columns: Object.keys(row).map((name) => ({ name, type: 'string' })), rows: [row], row_count: 1,
+    });
+    const result = await buildUnpivotedQuery({
+      xFields: [country],
+      yFields: [measureValues],
+      colorField: names,
+      selectedTable: 't',
+      filterConfigurations: {},
+      appliedFilterConfigurations: {},
+      labelFields,
+      measureGroupMembers: [sales],
+    } as Parameters<typeof buildUnpivotedQuery>[0]);
+    return { query: execute.mock.calls[0][0], rows: result.rows };
+  };
+
+  it('groups by a label dimension that is not on a shelf, and returns it', async () => {
+    const { query, rows } = await run([iso], { country: 'France', iso: 'FR', 'SUM(sales)': 5 });
+    expect(query.dimensions.map((d: any) => d.field)).toEqual(['country', 'iso']);
+    expect(rows).toEqual([{ country: 'France', iso: 'FR', MeasureNames: 'sales', 'SUM(MeasureValues)': 5 }]);
+  });
+
+  it('aggregates a label measure', async () => {
+    const { query, rows } = await run([profit], { country: 'France', 'SUM(sales)': 5, 'SUM(profit)': 2 });
+    expect(query.measures.map((m: any) => m.alias)).toEqual(['SUM(sales)', 'SUM(profit)']);
+    expect(rows[0]).toMatchObject({ 'SUM(profit)': 2, 'SUM(MeasureValues)': 5 });
+  });
+
+  it('adds nothing for labels the chart already has', async () => {
+    const { query } = await run([country, names, measureValues], { country: 'France', 'SUM(sales)': 5 });
+    expect(query.dimensions.map((d: any) => d.field)).toEqual(['country']);
+    expect(query.orderBy).toEqual([{ field: 'country' }]);
+    expect(query.label_fields).toEqual(['country']);
   });
 });

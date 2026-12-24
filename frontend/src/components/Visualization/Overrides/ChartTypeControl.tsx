@@ -122,6 +122,8 @@ interface ChartTypeControlProps {
   onLineVariantChange?: (variant: LineVariant) => void;
   distributionVariant?: DistributionVariant;
   onDistributionVariantChange?: (variant: DistributionVariant) => void;
+  /** Offer only marks that can share a pane with others: line, points, ticks, bars. */
+  marksOnly?: boolean;
 }
 
 const ChartTypeControl: React.FC<ChartTypeControlProps> = ({
@@ -132,6 +134,7 @@ const ChartTypeControl: React.FC<ChartTypeControlProps> = ({
   onLineVariantChange,
   distributionVariant = 'tick-strip',
   onDistributionVariantChange,
+  marksOnly = false,
 }) => {
   const [distributionMenuAnchor, setDistributionMenuAnchor] = React.useState<HTMLElement | null>(null);
 
@@ -282,12 +285,12 @@ const ChartTypeControl: React.FC<ChartTypeControlProps> = ({
               <BarChartIcon sx={{ fontSize: 16 }} />
             </Tooltip>
           </ToggleButton>
-          <ToggleButton value="gantt" aria-label="gantt chart" sx={getAutoHighlightSx('gantt')}>
+          {!marksOnly && <ToggleButton value="gantt" aria-label="gantt chart" sx={getAutoHighlightSx('gantt')}>
             <Tooltip title={<>Gantt chart<br/>Start on <b>X</b>, length on <b>Size</b></>} placement="top">
               <span style={{ display: 'inline-flex' }}><GanttIcon sx={{ fontSize: 16 }} /></span>
             </Tooltip>
-          </ToggleButton>
-          <ToggleButton value="pie" aria-label="pie chart" sx={getAutoHighlightSx('pie')}>
+          </ToggleButton>}
+          {!marksOnly && <ToggleButton value="pie" aria-label="pie chart" sx={getAutoHighlightSx('pie')}>
             <Tooltip
               title={(
                 <>
@@ -300,18 +303,18 @@ const ChartTypeControl: React.FC<ChartTypeControlProps> = ({
             >
               <PieChartIcon sx={{ fontSize: 16 }} />
             </Tooltip>
-          </ToggleButton>
-          <ToggleButton value="cdf" aria-label="CDF chart" sx={getAutoHighlightSx('cdf')}>
+          </ToggleButton>}
+          {!marksOnly && <ToggleButton value="cdf" aria-label="CDF chart" sx={getAutoHighlightSx('cdf')}>
             <Tooltip title={<>CDF (cumulative distribution function)<br/>Needs a Measure on <b>X</b></>} placement="top">
               <span style={{ display: 'inline-flex' }}><CdfIcon sx={{ fontSize: 16 }} /></span>
             </Tooltip>
-          </ToggleButton>
-          <ToggleButton value="density" aria-label="density chart" sx={getAutoHighlightSx('density')}>
+          </ToggleButton>}
+          {!marksOnly && <ToggleButton value="density" aria-label="density chart" sx={getAutoHighlightSx('density')}>
             <Tooltip title={<>Density (KDE)<br/>Continuous field on <b>X</b>, raw rows</>} placement="top">
               <span style={{ display: 'inline-flex' }}><DensityIcon sx={{ fontSize: 16 }} /></span>
             </Tooltip>
-          </ToggleButton>
-          <ToggleButton value="heatmap" aria-label="heatmap chart" sx={getAutoHighlightSx('heatmap')}>
+          </ToggleButton>}
+          {!marksOnly && <ToggleButton value="heatmap" aria-label="heatmap chart" sx={getAutoHighlightSx('heatmap')}>
             <Tooltip
               title={(
                 <>
@@ -324,8 +327,8 @@ const ChartTypeControl: React.FC<ChartTypeControlProps> = ({
             >
               <GridOnIcon sx={{ fontSize: 16 }} />
             </Tooltip>
-          </ToggleButton>
-          <ToggleButton value="map" aria-label="map chart" sx={getAutoHighlightSx('map')}>
+          </ToggleButton>}
+          {!marksOnly && <ToggleButton value="map" aria-label="map chart" sx={getAutoHighlightSx('map')}>
             <Tooltip
               title={(
                 <>
@@ -338,7 +341,7 @@ const ChartTypeControl: React.FC<ChartTypeControlProps> = ({
             >
               <PublicIcon sx={{ fontSize: 16 }} />
             </Tooltip>
-          </ToggleButton>
+          </ToggleButton>}
           {/* The table is auto-only (Tableau-style): there is no manual table
               button. The all-discrete shape auto-resolves to the table; adding a
               continuous field switches auto-selection to the right chart. */}

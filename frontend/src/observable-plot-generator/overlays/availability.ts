@@ -27,7 +27,7 @@ export function getAvailableOverlayTypes(input: OverlayAvailabilityInput): Set<O
     const cellType = cellChartTypeToUserType(cell.cellChartType);
     for (const meta of OVERLAY_META) {
       if (!meta.applicableTo.has(cellType)) continue;
-      if (input.stacksSeries && cellType === 'line' && !cell.multiMark && !WORKS_ON_STACKED_SERIES.has(meta.type)) continue;
+      if (input.stacksSeries && cellType === 'line' && !cell.sharesPane && !WORKS_ON_STACKED_SERIES.has(meta.type)) continue;
       available.add(meta.type);
     }
   }

@@ -5,6 +5,7 @@ import { PropertyDropZone } from '../Properties/PropertyDropZone';
 import SizeRangeControl from './SizeRangeControl';
 import { Field } from '../../../types';
 import FieldChip from '../FieldChip';
+import FixedSettingLabel from './FixedSettingLabel';
 import { parseDragData } from './overrideUtils';
 import { resolveSingleEncodingDropField } from '../../../utils/singleEncodingZone';
 
@@ -19,8 +20,9 @@ interface SizeFieldControlProps {
   field: Field | null;
   sizeRange: [number, number];
   manualSize: number;
-  onDrop: (field: Field) => void;
-  onRemove: (fieldIds: string[]) => void;
+  /** Without it the control only offers the slider. */
+  onDrop?: (field: Field) => void;
+  onRemove?: (fieldIds: string[]) => void;
   onSizeRangeChange: (range: [number, number]) => void;
   onManualSizeChange: (size: number) => void;
   /** 
@@ -61,7 +63,7 @@ const SizeFieldControl: React.FC<SizeFieldControlProps> = ({
         zoneSource: 'SIZE_ZONE',
       });
       if (!fieldToSet) return;
-      onDrop(fieldToSet);
+      onDrop?.(fieldToSet);
     }
   };
 
@@ -82,7 +84,7 @@ const SizeFieldControl: React.FC<SizeFieldControlProps> = ({
           </IconButton>
         </Tooltip>
         <Box sx={{ minWidth: 0 }}>
-          <PropertyDropZone
+          {!onDrop ? <FixedSettingLabel>Size</FixedSettingLabel> : <PropertyDropZone
             hasContent={field !== null}
             emptyMessage="Size"
             variant="plain"
@@ -105,11 +107,11 @@ const SizeFieldControl: React.FC<SizeFieldControlProps> = ({
                     const f = Array.isArray(updated) ? updated[0] : updated;
                     onDrop(f);
                   }}
-                  onRemoveFromZone={(fieldIds) => onRemove(fieldIds)}
+                  onRemoveFromZone={(fieldIds) => onRemove?.(fieldIds)}
                 />
               </Box>
             )}
-          </PropertyDropZone>
+          </PropertyDropZone>}
         </Box>
       </Box>
 

@@ -656,6 +656,7 @@ const OverlaysSection: React.FC = () => {
     yFields: activeAxisFields(yAxisFields as Field[]),
     globalChartType,
     colorField: colorField as Field | null,
+    lineStyleField,
     fieldOverrides,
     measureValuesSourceFields,
     distributionVariant: chartTypeParams.distribution.variant,

@@ -14,9 +14,10 @@ import DiscreteEncodingControl from './DiscreteEncodingControl';
 interface LineStyleFieldControlProps {
   field: Field | null;
   manualLineStyle?: string;
-  onDrop: (field: Field) => void;
+  /** Without it only a fixed style can be picked. */
+  onDrop?: (field: Field) => void;
   onManualLineStyleChange: (style: LineStyleOption) => void;
-  onRemove: (fieldIds: string[]) => void;
+  onRemove?: (fieldIds: string[]) => void;
   trailing?: React.ReactNode;
 }
 

@@ -265,10 +265,11 @@ export function useChartPipeline(
     yFields: plannedY,
     globalChartType,
     colorField: channels.color.field,
+    lineStyleField: channels.lineStyle.field,
     fieldOverrides,
     measureValuesSourceFields,
     distributionVariant,
-  }), [stacksSeries, plannedX, plannedY, globalChartType, channels.color.field, fieldOverrides, measureValuesSourceFields, distributionVariant]);
+  }), [stacksSeries, plannedX, plannedY, globalChartType, channels.color.field, channels.lineStyle.field, fieldOverrides, measureValuesSourceFields, distributionVariant]);
 
   // A filter change moves the view spec before the re-query returns; keep
   // drawing the old result with its own spec until the new result arrives.

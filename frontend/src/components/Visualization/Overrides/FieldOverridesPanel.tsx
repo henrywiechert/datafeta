@@ -8,7 +8,8 @@ import { useDataSource } from '../../../contexts/DataSourceContext';
 import { useRecordUndoPoint } from '../../../hooks/useRecordUndoPoint';
 import { useShelfActions } from '../../../hooks/useShelfActions';
 import { Field } from '../../../types';
-import { computeOverrideTargets } from '../../../observable-plot-generator/utils/fieldOverrides';
+import { computeOverrideTargets, FieldOverrideTarget } from '../../../observable-plot-generator/utils/fieldOverrides';
+import { sheetLineVariant } from '../../../observable-plot-generator/grid/cellChartType';
 import { detectDefaultUserChartType } from '../../../observable-plot-generator/helpers/chartTypeResolver';
 import {
   SIZE_DEFAULTS_BY_CHART_TYPE,
@@ -30,6 +31,7 @@ import ChartTypeControl from './ChartTypeControl';
 import DensityParametersSection from './DensityParametersSection';
 import MapParametersSection from './MapParametersSection';
 import FieldOverrideRow from './FieldOverrideRow';
+import MeasureLayerControls, { LayerLook, layerLookWith } from './MeasureLayerControls';
 import LineColorModeControl from './LineColorModeControl';
 import LineFillControl from './LineFillControl';
 import SeriesLabelControl from './SeriesLabelControl';
@@ -38,7 +40,7 @@ import { shouldShowLineColorModeControl, shouldShowSeriesLabelControl } from '..
 import { resolveColorChannel } from '../../../utils/colorChannel';
 import { canShowShares } from '../../../utils/stackShare';
 import { isEffectiveEventLayerChart, isEffectiveLineChart, isEffectiveValueAxisChart, resolveEffectiveChartType } from '../../../utils/effectiveChartType';
-import { getMeasureMemberLabel } from '../../../utils/syntheticFields';
+import { getMeasureMemberLabel, isMeasureNamesField } from '../../../utils/syntheticFields';
 import { T } from '../../../theme/tokens';
 
 const FieldOverridesPanel: React.FC = () => {
@@ -83,6 +85,7 @@ const FieldOverridesPanel: React.FC = () => {
     eventField,
     eventLayerParams,
     valueAxisStart,
+    measureGroup,
   } = state;
 
   const { variant: lineVariant, areaFillOpacity, colorMode: lineColorMode, seriesLabels: lineSeriesLabels } = chartTypeParams.line;
@@ -124,20 +127,26 @@ const FieldOverridesPanel: React.FC = () => {
 
   const rows = useMemo(
     () => {
+      const labelOf = ({ role, field }: FieldOverrideTarget) => {
+        if (role === 'measureGroup') return measureGroup.name;
+        if (role === 'repeatedGroup') {
+          return `${measureGroup.name} (${targets.filter((t) => t.role === 'repeatedGroup').findIndex((t) => t.field === field) + 2})`;
+        }
+        return role === 'member' ? getMeasureMemberLabel(field, measureValuesSourceFields as Field[]) : field.columnName;
+      };
       const fieldRows = targets.map((t) => ({
         id: t.field.id,
-        label: t.isMeasureValuesMember
-          ? getMeasureMemberLabel(t.field, measureValuesSourceFields as Field[])
-          : t.field.columnName,
-        axis: t.axis as 'x' | 'y',
+        label: labelOf(t),
+        axis: t.axis as 'x' | 'y' | undefined,
         field: t.field as Field,
+        role: t.role,
       }));
       return [
-        { id: '__all__', label: '', axis: undefined as 'x' | 'y' | undefined, field: undefined as unknown as Field },
+        { id: '__all__', label: '', axis: undefined as 'x' | 'y' | undefined, field: undefined as unknown as Field, role: undefined as FieldOverrideTarget['role'] },
         ...fieldRows,
       ];
     },
-    [targets, measureValuesSourceFields]
+    [targets, measureValuesSourceFields, measureGroup.name]
   );
 
   const autoSelectedType = useMemo(() => {
@@ -208,9 +217,7 @@ const FieldOverridesPanel: React.FC = () => {
     const effectiveColorReversed = effectiveColor.reversed;
     const effectiveSizeRange: [number, number] = override.sizeRange || sizeRange || [4, 20];
     const effectiveManualSize = override.manualSize ?? manualSize ?? 10;
-    // Measure Values members share one axis, so they follow the sheet setting.
     const hasOwnValueAxis = targetField.type === 'measure'
-      && !targets.some((t) => t.isMeasureValuesMember && t.fieldId === targetField.id)
       && isEffectiveValueAxisChart({
         ...effectiveChartTypeInput,
         globalChartType: override.chartType ?? globalChartType,
@@ -345,6 +352,33 @@ const FieldOverridesPanel: React.FC = () => {
           })}
         />
       </Box>
+    );
+  };
+
+  // Settings of a measure group on an axis, or of one of its members
+  const renderMeasureGroupControls = (targetField: Field, role: NonNullable<FieldOverrideTarget['role']>) => {
+    const sheetLook: LayerLook = {
+      chartType: resolveEffectiveChartType(effectiveChartTypeInput) ?? 'line',
+      lineVariant: sheetLineVariant(globalChartType, lineVariant),
+      areaFillOpacity,
+      manualLineStyle,
+      manualSize: manualSize ?? 10,
+      sizeRange: sizeRange || [4, 20],
+      labelFontSize,
+    };
+    const group = targets.find((t) => t.role === 'measureGroup');
+    const override = fieldOverrides[targetField.id] || {};
+    const colorsMeasures = !colorField || isMeasureNamesField(colorField as Field);
+    return (
+      <MeasureLayerControls
+        override={override}
+        base={role === 'member' && group ? layerLookWith(sheetLook, fieldOverrides[group.fieldId]) : sheetLook}
+        sizeField={sizeField as Field | null}
+        lineStyleField={lineStyleField}
+        color={role === 'member' && colorsMeasures ? override.manualColor ?? manualColor : undefined}
+        sheetValueAxisStart={role === 'measureGroup' ? valueAxisStart : undefined}
+        onUpdate={(patch) => handleUpdateOverride(targetField.id, patch)}
+      />
     );
   };
 
@@ -649,12 +683,14 @@ const FieldOverridesPanel: React.FC = () => {
               label={row.label}
               axis={row.axis}
               isGlobal={isGlobal}
+              indented={row.role === 'member'}
               hasOverride={hasOverride}
               isExpanded={isExpanded}
               onToggle={() => setExpandedId(isExpanded ? null : row.id)}
               onClear={() => handleClearOverride(row.id)}
             >
-              {isGlobal ? renderGlobalControls() : (row.field && renderFieldControls(row.field))}
+              {isGlobal && renderGlobalControls()}
+              {!isGlobal && (row.role ? renderMeasureGroupControls(row.field, row.role) : renderFieldControls(row.field))}
             </FieldOverrideRow>
           );
         })}

@@ -21,10 +21,13 @@ observable-plot-generator/
 │   ├── cellCharts.ts
 │   ├── lineChart.ts
 │   ├── scatterChart.ts
-│   ├── tickStrip.ts
-│   └── measureValuesMultiMark.ts
+│   └── tickStrip.ts
 ├── grid/                        # Cartesian grid generation
-│   └── coreGridGenerator.ts
+│   ├── coreGridGenerator.ts
+│   ├── cellChartType.ts         # Chart type (and layers) of each cell
+│   ├── markSettings.ts          # Sheet settings with a field's overrides applied
+│   ├── measureLayers.ts         # Layers of a Measure Values cell
+│   └── mergeLayers.ts           # Several charts drawn as one plot
 ├── faceting/                    # Faceted chart generation
 │   ├── facetPlanner.ts
 │   ├── facetGenerator.ts

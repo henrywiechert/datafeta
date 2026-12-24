@@ -98,7 +98,7 @@ This comes before step 4 because today's overlapping area chart *is* a line with
 - **Saved charts:** the variant is called `stackedArea`. The old value `area` only exists in saved charts and is converted on load (`utils/migrateLineVariant.ts`): to `filled` for several series over a continuous axis, to `stackedArea` otherwise. A new name was needed to tell old areas from new ones.
 - Not available for several stacked series: regression, moving average, marginal rug (`WORKS_ON_STACKED_SERIES`) and "index to 100". They use the series' own values and would be drawn in the wrong place.
 - Averages are added up like any other value, as stacked bars do.
-- A measure with its own chart type in a measure group (`measureValuesMultiMark.ts`) still gets its own area down to zero.
+- A measure with its own chart type in a measure group (a layer, see `measure-groups.md`) still gets its own area down to zero.
 
 ### 5. 100% areas and bars
 
@@ -149,5 +149,5 @@ User, Dec 24:
 ## Not included
 
 - "Index lines to 100", overlays such as linear regression, and the event layer stay limited to continuous axes.
-- Measure groups with a different chart type per measure keep their own code (`measureValuesMultiMark.ts`).
+- Measure groups with a different chart type per measure had their own code; since Dec 25, 2026 they use the normal builders (`measure-groups.md`).
 - Possible later: a gradient fill for lines, shares as value labels, and removing the category code in `barUnified.ts`, which only tests reach.

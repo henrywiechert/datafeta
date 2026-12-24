@@ -63,11 +63,11 @@ export function resolveRebasableLineCell(
 /**
  * Whether the rebase would change at least one rendered cell (drives the
  * toolbar toggle). Same cell prediction and per-cell rule as the generator,
- * which leaves multi-mark Measure Values cells alone.
+ * which leaves Measure Values cells with several layers alone.
  */
 export function canRebaseLineSeries(input: CartesianCellPredictionInput): boolean {
-  return predictCartesianCells(input).some(({ xField, yField, cellChartType, multiMark }) =>
-    !multiMark && resolveRebasableLineCell(xField, yField, cellChartType) !== null,
+  return predictCartesianCells(input).some(({ xField, yField, cellChartType, sharesPane }) =>
+    !sharesPane && resolveRebasableLineCell(xField, yField, cellChartType) !== null,
   );
 }
 

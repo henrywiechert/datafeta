@@ -200,6 +200,8 @@ export interface FieldOverrideState {
   chartType?: UserChartType;
   lineVariant?: LineVariant;
   areaFillOpacity?: number;
+  /** Fixed line style; read for Measure Values and its members only */
+  manualLineStyle?: string;
 
   /** Where this measure's value axis starts; the sheet setting when unset */
   valueAxisStart?: ValueAxisStart;

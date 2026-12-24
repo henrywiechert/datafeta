@@ -30,6 +30,8 @@ export interface ChartContext {
   color: ColorChannel;
   /** Shared color scale across the grid so missing-in-cell categories keep their global color. */
   colorScaleInfo?: ColorScaleInfo | null;
+  /** The chart is one of several layers in its pane (see grid/measureLayers). */
+  sharesPane?: boolean;
   sizeField?: Field;
   sizeRange?: [number, number];
   manualSize?: number;
@@ -83,6 +85,11 @@ export interface PairChartRequest extends Partial<Omit<ChartContext, 'markStyle'
   xField: Field | null;
   yField: Field | null;
   overrides?: ChartTypeOverrides;
+  /**
+   * Draw this mark on the bar layout, with the field opposite the measure as
+   * its band axis even when it is continuous. For layers that share a pane with bars.
+   */
+  bandMark?: BarLayoutMarkStyle;
 }
 
 /**

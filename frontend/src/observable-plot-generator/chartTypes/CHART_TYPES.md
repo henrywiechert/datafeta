@@ -18,12 +18,12 @@ This directory contains chart generators for Observable Plot. Each chart type is
 │  Types: cellChartTypes.ts  Helpers: cellChartHelpers.ts             │
 └───────────────────────────────┬─────────────────────────────────────┘
                                 │
-    ┌─────────┬─────────┬───────┼────────┬─────────┬────────┐
-    ▼         ▼         ▼       ▼        ▼         ▼        ▼
-┌────────┐ ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐ ┌──────────────────┐
-│scatter │ │ line │ │barCo-│ │ tick │ │ box  │ │ cdf  │ │measureValues     │
-│Chart   │ │Chart │ │re    │ │Strip │ │Plot  │ │Chart │ │MultiMark         │
-└────────┘ └──────┘ └──┬───┘ └──────┘ └──────┘ └──────┘ └──────────────────┘
+    ┌─────────┬─────────┬───────┼────────┬─────────┐
+    ▼         ▼         ▼       ▼        ▼         ▼
+┌────────┐ ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐
+│scatter │ │ line │ │barCo-│ │ tick │ │ box  │ │ cdf  │
+│Chart   │ │Chart │ │re    │ │Strip │ │Plot  │ │Chart │
+└────────┘ └──────┘ └──┬───┘ └──────┘ └──────┘ └──────┘
                         │
                         ▼
                  ┌───────────┐
@@ -54,7 +54,6 @@ This directory contains chart generators for Observable Plot. Each chart type is
 | `cdfChart.ts` | 198 | CDF curve generator (pre-computed CDF columns) |
 | `ganttChart.ts` | 604 | Gantt/interval chart generator with intrinsic sizing |
 | `mapChart.ts` | 450 | Grid-level point map (Mercator projection, country linework, per-cell pan/zoom) |
-| `measureValuesMultiMark.ts` | 453 | Multi-mark generator for MeasureValues with per-measure overrides |
 | `barChart.test.ts` | 234 | Test suite for bar chart functionality |
 | `lineChart.test.ts` | 226 | Test suite for line chart functionality |
 
@@ -295,19 +294,9 @@ Utility functions used by `cellCharts.ts` handlers, extracted to keep handler co
 
 ---
 
-### measureValuesMultiMark.ts
+### Measure Values with several layers
 
-Special generator for MeasureValues synthetic field with per-measure chart types.
-
-**Key Exports:**
-- `generateMeasureValuesMultiMarkPlot()` — Multi-mark plot generator
-- `hasAnyMeasureOverrides()` — Check if per-measure overrides exist
-
-**Features:**
-- Renders each source measure as separate mark layer
-- Per-measure chart type (line, scatter, bar, tick)
-- Per-measure size and color overrides
-- M4-ish reduction for line marks (10,000 point budget)
+Members of a measure group with settings of their own have no generator of their own: each layer goes through `cellCharts.ts` (or `barFacetGenerator.ts` over a discrete field), and `grid/mergeLayers.ts` combines the results. See `grid/measureLayers.ts`.
 
 ---
 

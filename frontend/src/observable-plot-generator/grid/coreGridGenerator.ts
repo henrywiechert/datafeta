@@ -1,19 +1,27 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import * as Plot from '@observablehq/plot';
 import { generatePairChartOptions } from '../chartTypes/cellCharts';
-import { Field } from '../../types';
+import { Field, UserChartType } from '../../types';
 import { lineColorSplitsSeries, stacksLineSeries } from '../../utils/lineColorEncoding';
-import { createCellChartTypeResolver } from './cellChartType';
+import { createCellChartTypeResolver, ResolvedCell, sheetLineVariant } from './cellChartType';
+import { applyMarkOverride, MarkSettings } from './markSettings';
+import { layersToDraw, measureLayersDomain, needsBandAxis, StyledMeasureLayer } from './measureLayers';
+import { dotLabelMark } from './dotLabels';
+import { mergeLayers } from './mergeLayers';
+import { deriveCategories, sortCategoriesByMeasure } from '../chartTypes/barCore';
+import type { PairChartRequest } from '../chartTypes/cellChartTypes';
 import { getFieldColumnName } from '../helpers/fields';
 import { CartesianPlotsConfig } from '../types';
 import { deriveColorScaleInfo, applyMeasureNameColorOverrides, resolveContextColorChannel } from '../utils/colorSchemeUtils';
-import { generateMeasureValuesMultiMarkPlot } from '../chartTypes/measureValuesMultiMark';
 import { applyOverlays } from '../overlays';
 import { STACK_OUTER_COLUMN } from '../chartTypes/lineChart/stackedArea';
-import { cellChartTypeToUserType } from '../overlays/types';
+import { cellChartTypeToUserType, OVERLAY_META } from '../overlays/types';
 import { rebaseLineCell } from '../chartTypes/lineChart/seriesRebase';
 import { applyEventLayer } from '../layers/eventLayerMarks';
 import { createValueAxisStartLookup } from '../utils/fieldOverrides';
+import { MANUAL_NO_SHAPE, resolveManualShapeOption } from '../utils/shapeUtils';
+import { toViewportNumber } from '../viewport/chartViewport';
+import { isMeasureValuesField } from '../../utils/syntheticFields';
 
 export type CartesianPlot = {
   id: string;
@@ -49,6 +57,7 @@ export function generateCartesianPlots(config: CartesianPlotsConfig): CartesianP
     lineSeriesLabels = 'off',
     distributionVariant = 'tick-strip',
     measureValuesSourceFields,
+    repeatedMeasureValues,
     bandThicknessScale,
     chartViewport,
     rebaseSeries = false,
@@ -112,234 +121,252 @@ export function generateCartesianPlots(config: CartesianPlotsConfig): CartesianP
     fieldOverrides,
     fieldOverrideTargets,
     globalChartType,
+    lineVariant,
     distributionVariant,
     measureValuesSourceFields,
+    repeatedMeasureValues,
+    colorField,
+    splitFields: [lineStyle?.field, ...(facetFields ?? [])],
   });
 
   const valueAxisStartOf = createValueAxisStartLookup({ valueAxisStart, fieldOverrides, fieldOverrideTargets });
+
+  const sheetSettings: MarkSettings = {
+    colorField, colorScheme, colorBias, colorReversed, manualColor,
+    sizeField, sizeRange, manualSize,
+    lineVariant: sheetLineVariant(globalChartType, lineVariant),
+    areaFillOpacity,
+    lineStyle,
+    labels: labelCfg,
+  };
+
+  /** The chart of a pair of fields, or of one layer of it. */
+  const buildChart = (
+    settings: MarkSettings,
+    request: Pick<PairChartRequest, 'data' | 'xField' | 'yField'> & Partial<PairChartRequest>,
+  ): Plot.PlotOptions => {
+    const options = generatePairChartOptions({
+      sharedMeasureDomains: { ...sharedMeasureDomains, ...sharedNumeric },
+      sharedBarDomains: sharedMeasureDomains,
+      color: {
+        field: settings.colorField ?? null,
+        scheme: settings.colorScheme ?? '',
+        bias: settings.colorBias ?? 0,
+        reversed: settings.colorReversed ?? false,
+        manual: settings.manualColor ?? '',
+        categories: encoding?.color?.categories,
+      },
+      sizeField: settings.sizeField || undefined,
+      sizeRange: settings.sizeRange,
+      manualSize: settings.manualSize,
+      sizeScaleData,
+      bandThicknessScale: thicknessScale,
+      labelCfg: settings.labels,
+      tooltipFields,
+      facetFields,
+      sharedCategoricalDomains: sharedDomains.categorical,
+      chartViewport,
+      shapeField,
+      manualShape,
+      lineStyle: settings.lineStyle,
+      distributionVariant,
+      lineVariant: settings.lineVariant,
+      stackPercent,
+      areaFillOpacity: settings.areaFillOpacity,
+      lineColorMode,
+      lineSeriesLabels,
+      valueAxisStartOf,
+      colorScaleInfo: sharedColorScale,
+      xTickFormat: config.xTickFormat,
+      yTickFormat: config.yTickFormat,
+      ...request,
+    });
+
+    const customTooltip = (options as any).__customTooltip;
+    if (sharedColorScale && customTooltip?.getPinnedComparison && customTooltip.comparisonColorContext) {
+      customTooltip.comparisonColorContext.scale = sharedColorScale;
+      customTooltip.comparisonColorContext.field = colorField;
+    }
+    return options;
+  };
+
+  /** Measure Values drawn as dots, labelled in the dots where the labels fit. */
+  const buildDots = (
+    settings: MarkSettings,
+    request: { data: any[]; xField: Field; yField: Field } & Partial<PairChartRequest>,
+  ): Plot.PlotOptions => {
+    const options = buildChart({ ...settings, labels: undefined }, request);
+    const valueAxis = isMeasureValuesField(request.yField) ? 'y' : 'x';
+    const [valueField, otherField] = valueAxis === 'y' ? [request.yField, request.xField] : [request.xField, request.yField];
+    const labels = dotLabelMark({
+      rows: request.data,
+      labels: settings.labels,
+      valueColumn: getFieldColumnName(valueField),
+      valueAxis,
+      other: getFieldColumnName(otherField),
+      radius: settings.sizeField ? undefined : settings.manualSize,
+      hollow: !!shapeField || resolveManualShapeOption(manualShape) !== MANUAL_NO_SHAPE,
+      colorScale: sharedColorScale,
+      colorField: settings.colorField,
+      manualColor: settings.manualColor,
+    });
+    return labels ? { ...options, marks: [...(options.marks ?? []), labels] } : options;
+  };
+
+  /** Measure Values drawn in several ways: a chart per layer, on common axes. */
+  const buildLayeredChart = (xField: Field, yField: Field, layers: StyledMeasureLayer[]): Plot.PlotOptions => {
+    const members = measureValuesSourceFields!;
+    const valueAxis = isMeasureValuesField(yField) ? 'y' : 'x';
+    const [valueField, otherField] = valueAxis === 'y' ? [yField, xField] : [xField, yField];
+    const otherColumn = getFieldColumnName(otherField);
+    const bandAxis = needsBandAxis(layers);
+
+    const drawn = layersToDraw(layers, data, members);
+
+    // Sorted by the values of all layers, so every layer has the same order.
+    const categories = bandAxis
+      ? sortCategoriesByMeasure(deriveCategories(data, otherColumn), data, otherColumn, [valueField])
+      : undefined;
+    const layerValueField = { ...valueField, barSortOrder: undefined };
+
+    const charts = drawn.map(({ layer, rows }) => {
+      const settings = applyMarkOverride({ ...sheetSettings, lineVariant: layer.lineVariant }, layer.override, fieldById);
+      return (layer.markStyle === 'dot' ? buildDots : buildChart)(settings, {
+        data: rows,
+        xField: valueAxis === 'x' ? layerValueField : xField,
+        yField: valueAxis === 'y' ? layerValueField : yField,
+        sharesPane: true,
+        stackPercent: false,
+        ...(bandAxis
+          ? { bandMark: layer.markStyle, sharedCategoricalDomains: { ...sharedDomains.categorical, [otherColumn]: categories! } }
+          : { overrides: { global: layer.chartType === 'line' ? 'line' : 'scatter' } }),
+      });
+    });
+
+    // Like a line chart, fit the value axis to what is visible while zoomed.
+    const domainOf = (rows: any[]) => measureLayersDomain({
+      rows, layers, members, valueField,
+      categoryFields: [otherField],
+      bandAxis,
+      valueAxisStart: valueAxisStartOf(valueField),
+    });
+    const window = bandAxis ? undefined : chartViewport?.[otherColumn];
+    const visibleRows = window && data.filter((row) => {
+      const position = toViewportNumber(row[otherColumn]);
+      return position !== null && position >= window.min && position <= window.max;
+    });
+    const valueColumn = getFieldColumnName(valueField);
+    const sharedDomain = sharedMeasureDomains[valueColumn] ?? domainOf(data) ?? [0, 1];
+    let options = mergeLayers({
+      layers: charts,
+      valueAxis,
+      valueColumn,
+      valueDomain: (visibleRows && domainOf(visibleRows)) ?? sharedDomain,
+      valueExtent: sharedDomain,
+    });
+
+    // An overlay summarises the layers it works with, but each measure once. One that hides the marks goes first, or it hides other overlays.
+    const chartTypeOf = (layer: StyledMeasureLayer): UserChartType => (bandAxis ? 'bar' : layer.chartType);
+    const overlays = (overlayConfigs ?? []).filter((overlay) => overlay.enabled);
+    for (const overlay of [...overlays].sort((a, b) => Number(!!b.hideSourceData) - Number(!!a.hideSourceData))) {
+      const applicableTo = OVERLAY_META.find((meta) => meta.type === overlay.type)?.applicableTo;
+      const summarised = drawn.filter(({ layer }) => layer.markStyle !== 'area' && applicableTo?.has(chartTypeOf(layer)));
+      if (summarised.length === 0) continue;
+      const seen = new Set<string>();
+      const rows = summarised.flatMap((entry) => {
+        const isNew = entry.layer.members.some(({ id }) => !seen.has(id));
+        entry.layer.members.forEach(({ id }) => seen.add(id));
+        return isNew ? entry.rows : [];
+      });
+      options = applyOverlays(options, [overlay], {
+        data: rows,
+        xColumn: getFieldColumnName(xField),
+        yColumn: getFieldColumnName(yField),
+        chartType: chartTypeOf(summarised[0].layer),
+        orientation: valueAxis,
+        colorColumn: colorField && lineColorSplitsSeries(colorField, lineColorMode) ? getFieldColumnName(colorField) : undefined,
+      });
+    }
+    return options;
+  };
+
+  const buildSingleChart = (
+    xField: Field,
+    yField: Field,
+    { cellOverride, chartTypeOverrides, cellChartType }: ResolvedCell,
+  ): Plot.PlotOptions => {
+    const settings = applyMarkOverride(sheetSettings, cellOverride, fieldById);
+    const cellColorField = settings.colorField;
+    const stacksSeries = cellChartType === 'line' && stacksLineSeries({
+      lineVariant: settings.lineVariant,
+      colorField: cellColorField,
+      lineColorMode,
+      lineStyleField: lineStyle?.field,
+    });
+
+    // Series rebase (index to first visible = 100): swap in rebased rows
+    // and an "(index)" measure label for line cells. Stacked series are left
+    // alone: a sum of indexes says nothing. Nor does an index of percent
+    // changes, which can start at zero or below.
+    const showsPercent = xField.valueFormat === 'percent' || yField.valueFormat === 'percent';
+    const rebased = rebaseSeries && !stacksSeries && !showsPercent
+      ? rebaseLineCell({
+          data,
+          xField,
+          yField,
+          cellChartType,
+          colorField: cellColorField,
+          lineColorMode,
+          lineStyleField: lineStyle?.field,
+          chartViewport,
+        })
+      : null;
+    const cellData = rebased?.data ?? data;
+
+    const drawsValueDots = cellChartType === 'scatter'
+      && ((isMeasureValuesField(yField) && xField.type === 'dimension') || (isMeasureValuesField(xField) && yField.type === 'dimension'));
+    const options = (drawsValueDots ? buildDots : buildChart)(settings, {
+      data: cellData,
+      xField: rebased?.xField ?? xField,
+      yField: rebased?.yField ?? yField,
+      overrides: chartTypeOverrides,
+    });
+    if (!overlayConfigs?.length) return options;
+
+    // Apply statistical overlays (regression, moving average, Bollinger bands)
+    // Determine orientation: dependent (value) axis — Y for most charts, X for barX/tickX/ganttX
+    const depAxis: 'x' | 'y' = (cellChartType === 'barX' || cellChartType === 'tickX' || cellChartType === 'boxX' || cellChartType === 'ganttX') ? 'x' : 'y';
+    const xColumn = getFieldColumnName(xField);
+    const yColumn = getFieldColumnName(yField);
+    return applyOverlays(options, overlayConfigs, {
+      data: cellData,
+      xColumn,
+      yColumn,
+      stackedColumns: stacksSeries
+        ? {
+            xColumn: xField.type === 'measure' ? STACK_OUTER_COLUMN : xColumn,
+            yColumn: xField.type === 'measure' ? yColumn : STACK_OUTER_COLUMN,
+          }
+        : undefined,
+      chartType: cellChartTypeToUserType(cellChartType),
+      orientation: depAxis,
+      colorColumn: cellColorField && lineColorSplitsSeries(cellColorField, lineColorMode)
+        ? getFieldColumnName(cellColorField)
+        : undefined,
+    });
+  };
 
   for (let r = 0; r < yCandidates.length; r++) {
     for (let c = 0; c < xCandidates.length; c++) {
       const xField = xCandidates[c];
       const yField = yCandidates[r];
-
-      const {
-        cellOverride,
-        chartTypeOverrides: cellChartTypeOverrides,
-        cellChartType: resolvedCellType,
-        multiMark: needsMultiMark,
-      } = resolveCell(xField, yField);
-
-      // Start from global encodings
-      let cellColorField: Field | undefined | null = colorField;
-      let cellColorScheme: string | undefined = colorScheme;
-      let cellColorBias: number | undefined = colorBias;
-      let cellColorReversed: boolean | undefined = colorReversed;
-      let cellManualColor: string | undefined = manualColor;
-      let cellSizeField: Field | undefined | null = sizeField;
-      let cellSizeRange: [number, number] | undefined = sizeRange;
-      let cellManualSize: number | undefined = manualSize;
-      // A fill is styling, so it also applies to lines that were picked automatically.
-      const variantApplies = globalChartType === 'line' || (!globalChartType && lineVariant === 'filled');
-      let cellLineVariant = cellOverride?.lineVariant ?? (variantApplies ? lineVariant : 'line');
-      let cellAreaFillOpacity = cellOverride?.areaFillOpacity ?? areaFillOpacity;
-      const cellLineColorMode = lineColorMode;
-
-
-      if (cellOverride) {
-        // Color field: prefer stored field object, fallback to lookup by ID
-        if (cellOverride.colorField) {
-          cellColorField = cellOverride.colorField;
-        } else if (cellOverride.colorFieldId) {
-          const cf = fieldById[cellOverride.colorFieldId];
-          if (cf) {
-            cellColorField = cf;
-          }
-        }
-        if (cellOverride.colorScheme !== undefined) {
-          cellColorScheme = cellOverride.colorScheme;
-        }
-        if (cellOverride.colorBias !== undefined) {
-          cellColorBias = cellOverride.colorBias;
-        }
-        if (cellOverride.colorReversed !== undefined) {
-          cellColorReversed = cellOverride.colorReversed;
-        }
-        if (cellOverride.manualColor) {
-          cellManualColor = cellOverride.manualColor;
-        }
-
-        // Size field: prefer stored field object, fallback to lookup by ID
-        if (cellOverride.sizeField) {
-          cellSizeField = cellOverride.sizeField;
-        } else if (cellOverride.sizeFieldId) {
-          const sf = fieldById[cellOverride.sizeFieldId];
-          if (sf) {
-            cellSizeField = sf;
-          }
-        }
-        if (cellOverride.sizeRange) {
-          cellSizeRange = cellOverride.sizeRange;
-        }
-        if (cellOverride.manualSize !== undefined) {
-          cellManualSize = cellOverride.manualSize;
-        }
-      }
-
-      const cellStacksSeries = resolvedCellType === 'line' && !needsMultiMark && stacksLineSeries({
-        lineVariant: cellLineVariant,
-        colorField: cellColorField,
-        lineColorMode: cellLineColorMode,
-        lineStyleField: lineStyle?.field,
-      });
-
-      // Series rebase (index to first visible = 100): swap in rebased rows
-      // and an "(index)" measure label for line cells. Mixed-mark Measure
-      // Values cells are left alone (bars would be indexed too), and so are
-      // stacked series: a sum of indexes says nothing. Nor does an index of
-      // percent changes, which can start at zero or below.
-      const showsPercent = xField.valueFormat === 'percent' || yField.valueFormat === 'percent';
-      const rebased = rebaseSeries && !needsMultiMark && !cellStacksSeries && !showsPercent
-        ? rebaseLineCell({
-            data,
-            xField,
-            yField,
-            cellChartType: resolvedCellType,
-            colorField: cellColorField,
-            lineColorMode: cellLineColorMode,
-            lineStyleField: lineStyle?.field,
-            chartViewport,
-          })
-        : null;
-      const cellData = rebased?.data ?? data;
-      const cellXField = rebased?.xField ?? xField;
-      const cellYField = rebased?.yField ?? yField;
-
-      let options: Plot.PlotOptions;
-
-      if (needsMultiMark) {
-        // Use multi-mark rendering for per-measure chart types
-        // Pass the GLOBAL manualSize (not cellManualSize from combined overrides)
-        // so each measure falls back to the global default, not to another measure's override
-        options = generateMeasureValuesMultiMarkPlot({
-          data,
-          xField,
-          yField,
-          measureValuesSourceFields: measureValuesSourceFields!,
-          fieldOverrides: fieldOverrides || {},
-          colorField: cellColorField || undefined,
-          sharedColorScale: sharedColorScale,
-          manualSize: manualSize,  // Use global, not cellManualSize
-          manualColor: manualColor,  // Pass global manual color as fallback
-          lineVariant: cellLineVariant,
-          areaFillOpacity: cellAreaFillOpacity,
-          seriesLabels: lineSeriesLabels,
-          sharedDomains: { ...sharedMeasureDomains, ...sharedNumeric },
-          tooltipFields,
-        });
-      } else {
-        const cellColor = {
-          field: cellColorField ?? null,
-          scheme: cellColorScheme ?? '',
-          bias: cellColorBias ?? 0,
-          reversed: cellColorReversed ?? false,
-          manual: cellManualColor ?? '',
-          categories: encoding?.color?.categories,
-        };
-
-        // Standard single-mark rendering
-        options = generatePairChartOptions({
-          data: cellData,
-          xField: cellXField,
-          yField: cellYField,
-          sharedMeasureDomains: { ...sharedMeasureDomains, ...sharedNumeric },
-          sharedBarDomains: sharedMeasureDomains,
-          overrides: cellChartTypeOverrides,
-          color: cellColor,
-          sizeField: cellSizeField || undefined,
-          sizeRange: cellSizeRange,
-          manualSize: cellManualSize,
-          sizeScaleData,
-          bandThicknessScale: thicknessScale,
-          labelCfg: (() => {
-            // Per-cell label configuration based on dataLabelMode and labelFields
-            if (!labelCfg) return undefined;
-            if (cellOverride?.dataLabelMode === 'off') {
-              return undefined;
-            }
-            
-            // Build effective labelCfg for this cell
-            let effectiveLabelCfg = { ...labelCfg };
-            
-            // If cell override has labelFields, use those instead of global
-            if (cellOverride?.labelFields && cellOverride.labelFields.length > 0) {
-              effectiveLabelCfg = {
-                ...effectiveLabelCfg,
-                labelFields: cellOverride.labelFields,
-              };
-            }
-
-            if (typeof cellOverride?.dataLabelFontSize === 'number') {
-              effectiveLabelCfg = {
-                ...effectiveLabelCfg,
-                fontSize: cellOverride.dataLabelFontSize,
-              };
-            }
-            
-            // If dataLabelMode is 'on', force enable labels
-            if (cellOverride?.dataLabelMode === 'on') {
-              effectiveLabelCfg.labelsEnabled = true;
-            }
-            
-            return effectiveLabelCfg;
-          })(),
-          tooltipFields,
-          facetFields,
-          sharedCategoricalDomains: sharedDomains.categorical,
-          chartViewport,
-          shapeField,
-          manualShape,
-          lineStyle,
-          distributionVariant,
-          lineVariant: cellLineVariant,
-          stackPercent,
-          areaFillOpacity: cellAreaFillOpacity,
-          lineColorMode: cellLineColorMode,
-          lineSeriesLabels,
-          valueAxisStartOf,
-          colorScaleInfo: sharedColorScale,
-          xTickFormat: config.xTickFormat,
-          yTickFormat: config.yTickFormat,
-        });
-      }
-
-      // Apply statistical overlays (regression, moving average, Bollinger bands)
-      if (overlayConfigs?.length) {
-        const userChartType = cellChartTypeToUserType(resolvedCellType);
-        // Determine orientation: dependent (value) axis — Y for most charts, X for barX/tickX/ganttX
-        const depAxis: 'x' | 'y' = (resolvedCellType === 'barX' || resolvedCellType === 'tickX' || resolvedCellType === 'boxX' || resolvedCellType === 'ganttX') ? 'x' : 'y';
-        const xColumn = getFieldColumnName(xField);
-        const yColumn = getFieldColumnName(yField);
-        options = applyOverlays(options, overlayConfigs, {
-          data: cellData,
-          xColumn,
-          yColumn,
-          stackedColumns: cellStacksSeries
-            ? {
-                xColumn: xField.type === 'measure' ? STACK_OUTER_COLUMN : xColumn,
-                yColumn: xField.type === 'measure' ? yColumn : STACK_OUTER_COLUMN,
-              }
-            : undefined,
-          chartType: userChartType,
-          orientation: depAxis,
-          colorColumn: cellColorField && lineColorSplitsSeries(cellColorField, cellLineColorMode)
-            ? getFieldColumnName(cellColorField)
-            : undefined,
-        });
-      }
+      const cell = resolveCell(xField, yField);
+      let options = cell.layers
+        ? buildLayeredChart(xField, yField, cell.layers)
+        : buildSingleChart(xField, yField, cell);
 
       if (eventLayer) {
-        options = applyEventLayer(options, eventLayer, { xField, yField, data: cellData });
+        options = applyEventLayer(options, eventLayer, { xField, yField, data });
       }
 
       // Apply shared color domain to keep color mapping consistent across the grid
@@ -367,12 +394,6 @@ export function generateCartesianPlots(config: CartesianPlotsConfig): CartesianP
             ...sharedConfig,
           } as any,
         };
-
-        const customTooltip = (options as any).__customTooltip;
-        if (customTooltip?.getPinnedComparison && customTooltip.comparisonColorContext) {
-          customTooltip.comparisonColorContext.scale = sharedColorScale;
-          customTooltip.comparisonColorContext.field = colorField;
-        }
       }
       const title = buildCellTitle(xField, yField);
       plots.push({ id: `cell-${r}-${c}`, title, options, position: { row: r, col: c }, xField, yField });

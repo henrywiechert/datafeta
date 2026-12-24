@@ -1,39 +1,73 @@
 # Measure Groups (Multiple Metrics)
 
-Measure Groups let you plot **multiple numeric metrics side by side** in the same chart, each with its own colour, mark type, and axis.
+A Measure Group draws **several measures in the same chart, on one value axis**. Each measure can have its own mark, size and colour.
 
 ---
 
-## When to use Measure Groups
+## When to use a Measure Group
 
-Use Measure Groups when you want to compare several metrics that share the same X axis — for example, plotting `revenue` and `cost` as bars over time, or overlaying a `target` line on top of an `actual` bar.
+Use it to compare measures that share a unit and an X axis, for example `revenue` and `cost` over time, or a `target` line on top of `revenue` bars.
 
----
-
-## Adding multiple measures
-
-1. Drag a second (or third, fourth…) Measure onto the same axis drop zone where the first measure already lives.  
-   DataSlicer automatically activates the **MeasureValues** mode.
-
-2. A **Measure Groups panel** appears in the Properties area, listing all active measures.
+Measures with very different value ranges are better placed on the axis one by one: each then gets its own pane with its own axis.
 
 ---
 
-## Customizing per measure
+## Building one
 
-In the Measure Groups panel, each measure has its own row where you can set:
+1. Drag **MeasureValues** from the Measures list to the Y (or X) axis.
+2. Drag **MeasureNames** to **Color**, so the measures can be told apart and get a legend.
 
-| Option | Description |
+The **Measure Group** section in the Properties panel lists the measures of the group. An empty group is filled with all measures; drag measures in or remove them to change it. The same measure can be in the group several times with different aggregations.
+
+---
+
+## Settings for the group and for single measures
+
+With MeasureValues on an axis, **Field Overrides** has these rows:
+
+| Row | Applies to |
 |---|---|
-| **Chart type** | Override the mark type for just this measure (bar, line, scatter, tick) |
-| **Color** | Assign a specific colour to this measure's marks |
-| **Axis** | Assign to the primary or secondary Y axis |
+| **ALL** | The whole sheet |
+| **Measure Group** | All measures of the group |
+| One indented row per measure | Only this measure |
+
+A measure's own setting wins over the group's, and the group's wins over the sheet's. The reset button of a row removes its settings.
+
+The group and its measures offer these settings:
+
+| Setting | Notes |
+|---|---|
+| **Chart type** | Line, area, points, ticks or bars |
+| **Line style and fill** | For lines |
+| **Value axis** | Group only: all measures share one axis |
+| **Color** | Single measures only, while Color is empty or holds MeasureNames |
+| **Size** | Line width, point radius or bar width, depending on the chart type |
+| **Labels** | On, off, and font size. **On** also works while labels are off for the sheet |
+
+Fields for Color, Size or Label can only be set for the whole sheet, in the **ALL** row.
+
+Measures with the same settings are drawn together, so bars still stack. Lines, ticks and points are drawn in front of bars.
 
 ---
 
-## Combined bar + line example
+## Example: bars with a target line
 
-1. Drag `revenue` (Measure) to the Y axis → bar chart appears.
-2. Drag `target` (Measure) to the same Y axis → Measure Groups activates.
-3. In the Measure Groups panel, set `target` chart type to **Line**.
-4. Result: bars for revenue with a line overlay for the target.
+1. Drag `month` to X, **MeasureValues** to Y and **MeasureNames** to Color. The chart shows stacked bars.
+2. In the Measure Group section, keep `revenue`, `cost` and `target`.
+3. In Field Overrides, open the `target` row and choose **Line**.
+
+Result: `revenue` and `cost` as stacked bars with `target` as a line on the same axis.
+
+---
+
+## Example: lines with circles (Tableau's dual axis)
+
+Placing **MeasureValues** twice on the same axis draws the measures twice in one pane, on the same scale. In Tableau this is a dual axis with synchronized axes.
+
+1. Drag a continuous date to X, **MeasureValues** to Y and **MeasureNames** to Color. The chart shows lines.
+2. Drag **MeasureValues** to Y a second time. Nothing changes yet, because both are drawn as lines. Field Overrides now has a second row, **Measure Group (2)**.
+3. Open that row and choose **Scatter**. Set the size of the circles there as well.
+
+To write the values into the circles, choose **Labels → On** in the same row and make the circles larger. The labels move into the circles as soon as all of them fit; until then they stand above. Values of 100 and more lose their decimals if that makes them fit; the tooltip shows the exact value.
+
+The rows of the single measures belong to the first MeasureValues. Only their colours also apply to the second.

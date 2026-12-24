@@ -23,6 +23,9 @@ export type Orientation = 'vertical' | 'horizontal';
 /** Category column of rows drawn without a category: they sit on one blank band. */
 export const SINGLE_CATEGORY_COLUMN = '__single_category';
 
+/** Stroke of tick marks on the bar layout: 3px at the default size of 40. */
+const TICK_WIDTH_PER_SIZE = 0.075;
+
 interface ComputeDomainOpts {
   zeroBaseline?: boolean; // force start at 0; false fits the domain to the data
   padRatio?: number;      // headroom ratio, default 0.05
@@ -73,7 +76,8 @@ export interface BarBuildParams {
   /**
    * Mark drawn on the bar layout (band category axis, zero-based measure axis).
    * `'dot'` / `'line'` / `'area'` keep that layout when the user overrides the
-   * auto-detected bar chart. Defaults to `'bar'`.
+   * auto-detected bar chart. `'tick'` is a short line across the band. Defaults
+   * to `'bar'`.
    */
   markStyle?: BarLayoutMarkStyle;
   /** Size encoding for `'dot'` (radius) and `'line'`/`'area'` (stroke). Ignored for bars. */
@@ -101,6 +105,7 @@ export const ORIENTATION = {
     measure: 'y' as const,
     category: 'x' as const,
     bar: Plot.barY,
+    tick: Plot.tickY,
     rule: Plot.ruleY,
     pointer: 'xy' as const,
     sizeProp: 'width' as const
@@ -109,6 +114,7 @@ export const ORIENTATION = {
     measure: 'x' as const,
     category: 'y' as const,
     bar: Plot.barX,
+    tick: Plot.tickX,
     rule: Plot.ruleX,
     pointer: 'xy' as const,
     sizeProp: 'height' as const
@@ -334,6 +340,12 @@ function createBarLayoutMarks(params: {
       ...dotShapeConfig(scaleRows, baseConfig.fill, shapeField, manualShape),
     };
     return [Plot.dot(markData, dotConfig)];
+  }
+
+  if (markStyle === 'tick') {
+    const { fill, ...rest } = baseConfig;
+    const tickConfig = { ...rest, stroke: fill, strokeWidth: (manualSize ?? SIZE_DEFAULTS_BY_CHART_TYPE.tick) * TICK_WIDTH_PER_SIZE };
+    return [O.tick(markData, tickConfig)];
   }
 
   if (barBaseline !== null) {

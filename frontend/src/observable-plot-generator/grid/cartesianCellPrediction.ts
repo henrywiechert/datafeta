@@ -21,6 +21,7 @@ import { isTablePresentation } from '../chartTypes/chartTypePresentation';
 import { getChartTypeDescriptor } from '../chartTypeRegistry';
 import { computeOverrideTargets } from '../utils/fieldOverrides';
 import { createCellChartTypeResolver } from './cellChartType';
+import { joinMeasureValues, needsBandAxis } from './measureLayers';
 
 export interface CartesianCellPredictionInput {
   /** Active X-axis fields (disabled fields removed), as the planner sees them */
@@ -32,6 +33,7 @@ export interface CartesianCellPredictionInput {
   colorField?: Field | null;
   fieldOverrides?: Record<string, FieldOverrideState>;
   measureValuesSourceFields?: Field[];
+  lineStyleField?: Field | null;
   distributionVariant?: DistributionVariant;
 }
 
@@ -39,13 +41,15 @@ export interface PredictedCartesianCell {
   xField: Field;
   yField: Field;
   cellChartType: CellChartType;
-  /** Measure Values cell rendered as one mark layer per measure (see ResolvedCell). */
-  multiMark: boolean;
+  /** One of several layers in its cell; every layer is listed (see ResolvedCell). */
+  sharesPane: boolean;
 }
 
 /** The cartesian cells the generator would render; empty when it takes another path. */
 export function predictCartesianCells(input: CartesianCellPredictionInput): PredictedCartesianCell[] {
-  const { xFields, yFields, colorField, fieldOverrides, measureValuesSourceFields, distributionVariant } = input;
+  const { fields: xFields, repeated: repeatedX } = joinMeasureValues(input.xFields);
+  const { fields: yFields, repeated: repeatedY } = joinMeasureValues(input.yFields);
+  const { colorField, fieldOverrides, measureValuesSourceFields, distributionVariant } = input;
 
   let chartType = input.globalChartType ?? detectDefaultUserChartType(xFields, yFields, colorField);
   if (!chartType || isTablePresentation(chartType)) return [];
@@ -71,13 +75,25 @@ export function predictCartesianCells(input: CartesianCellPredictionInput): Pred
     globalChartType: chartType,
     distributionVariant,
     measureValuesSourceFields,
+    repeatedMeasureValues: [...repeatedX, ...repeatedY],
+    colorField,
+    splitFields: [input.lineStyleField, ...xFields, ...yFields],
   });
 
   const cells: PredictedCartesianCell[] = [];
   for (const xField of xCandidates) {
     for (const yField of yCandidates) {
-      const { cellChartType, multiMark } = resolveCell(xField, yField);
-      cells.push({ xField, yField, cellChartType, multiMark });
+      const { cellChartType, layers } = resolveCell(xField, yField);
+      if (!layers) {
+        cells.push({ xField, yField, cellChartType, sharesPane: false });
+        continue;
+      }
+      const bandAxis = needsBandAxis(layers);
+      for (const layer of layers) {
+        // On a band axis all layers count as bars: overlays need a continuous one.
+        const layerType = bandAxis ? 'barY' : layer.chartType === 'line' ? 'line' : 'scatter';
+        cells.push({ xField, yField, cellChartType: layerType, sharesPane: true });
+      }
     }
   }
   return cells;

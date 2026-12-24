@@ -14,6 +14,8 @@ import { getChartTypeDescriptor, GRID_PLOT_CHART_TYPE_ORDER } from './chartTypeR
 import { planFacets } from './faceting/facetPlanner';
 import { normalizeTimelineData, getResultColumnName, getFieldDisplayName } from '../utils/fieldUtils';
 import { generateCartesianPlots } from './grid/coreGridGenerator';
+import { hasBarLayoutLayers } from './grid/cellChartType';
+import { joinMeasureValues } from './grid/measureLayers';
 import { prepareEventLayer } from './layers/eventLayerMarks';
 import { generateFacetedGrid, generateCdfGrid, generateDensityGrid } from './faceting/facetGenerator';
 import { ganttChart } from './chartTypes/ganttChart';
@@ -350,6 +352,7 @@ function generatePlotCore(context: ChartGenerationContext, overrides?: ChartType
       lineSeriesLabels: context.lineSeriesLabels,
       distributionVariant: context.distributionVariant,
       measureValuesSourceFields: context.measureValuesSourceFields,
+      repeatedMeasureValues: context.repeatedMeasureValues,
       bandThicknessScale: context.bandThicknessScale,
       chartViewport: context.chartViewport,
       rebaseSeries: context.rebaseSeries,
@@ -436,8 +439,10 @@ function generatePlotAsResult(context: ChartGenerationContext, overrides?: Chart
 
   // Enrich all fields with their display aliases from the lookup map
   // This ensures aliases are available throughout the chart generation pipeline
-  const enrichedXFields = enrichFieldsWithAliases(xFields, fieldAliasLookup);
-  const enrichedYFields = enrichFieldsWithAliases(yFields, fieldAliasLookup);
+  const joinedX = joinMeasureValues(xFields);
+  const joinedY = joinMeasureValues(yFields);
+  const enrichedXFields = enrichFieldsWithAliases(joinedX.fields, fieldAliasLookup);
+  const enrichedYFields = enrichFieldsWithAliases(joinedY.fields, fieldAliasLookup);
   const enrichedColorField = enrichFieldWithAlias(colorField, fieldAliasLookup);
   const enrichedSizeField = enrichFieldWithAlias(sizeField, fieldAliasLookup);
   const enrichedTooltipFields = context.tooltipFields 
@@ -468,6 +473,7 @@ function generatePlotAsResult(context: ChartGenerationContext, overrides?: Chart
     ...context,
     xFields: enrichedXFields,
     yFields: enrichedYFields,
+    repeatedMeasureValues: [...joinedX.repeated, ...joinedY.repeated],
     queryResult: normalizedQueryResult,
     color: { ...color, field: enrichedColorField ?? null },
     sizeField: enrichedSizeField,
@@ -544,6 +550,8 @@ function generatePlotAsResult(context: ChartGenerationContext, overrides?: Chart
     // Only engage faceting when there are discrete fields that should become facets
     if (adjustedFacetPlan && ((adjustedFacetPlan.rowFacetFields?.length || 0) > 0 || (adjustedFacetPlan.colFacetFields?.length || 0) > 0)) {
       result = generateFacetedGrid(effectiveContext, adjustedFacetPlan);
+    } else if (hasBarLayoutLayers(effectiveContext)) {
+      result = generateFacetedGrid(effectiveContext, { rowFacetFields: [], colFacetFields: [] });
     } else {
       // Delegate to core chart generation logic
       result = generatePlotCore(effectiveContext, overrides);

@@ -8,6 +8,7 @@ import type { FacetDataIndex } from './facetDataIndex';
 import type { FacetSpace } from './facetSpace';
 import type { FacetCoordinatorConfig } from './facetTypes';
 import { resolveContextColorChannel } from '../utils/colorSchemeUtils';
+import { withMeasureLayersDomain } from '../grid/cellChartType';
 
 export interface FacetDomainContext {
   sharedDomains: SharedDomains;
@@ -31,7 +32,10 @@ export function buildFacetDomainContext(
   const { rowFacetFields, colFacetFields } = plan;
   const allFacetFields = [...rowFacetFields, ...colFacetFields];
 
-  const sharedDomains = computeSharedDomainsForFaceting(
+  const fitToLayers = (domains: SharedDomains, rows: any[]) =>
+    withMeasureLayersDomain(domains, rows, context, { categoryField: categoryField || undefined, facetFields: allFacetFields });
+
+  const sharedDomains = fitToLayers(computeSharedDomainsForFaceting(
     queryResult.rows,
     xFields,
     yFields,
@@ -46,13 +50,13 @@ export function buildFacetDomainContext(
     stacked,
     color.categories,
     fitsData
-  );
+  ), queryResult.rows);
 
   const perColumnSharedDomains = independentDomains?.x
     ? facetSpace.safeColCombos.map((colCombo) => {
         const colRows = dataIndex.getColumnRows(colCombo);
         const columnDomains = colRows.length > 0
-          ? computeSharedDomainsForFaceting(
+          ? fitToLayers(computeSharedDomainsForFaceting(
               colRows,
               xFields,
               yFields,
@@ -67,7 +71,7 @@ export function buildFacetDomainContext(
               stacked,
               undefined,
               fitsData
-            )
+            ), colRows)
           : sharedDomains;
 
         return withGlobalColorScale(
@@ -81,7 +85,7 @@ export function buildFacetDomainContext(
     ? facetSpace.safeRowCombos.map((rowCombo) => {
         const rowRows = dataIndex.getRowRows(rowCombo);
         const rowDomains = rowRows.length > 0
-          ? computeSharedDomainsForFaceting(
+          ? fitToLayers(computeSharedDomainsForFaceting(
               rowRows,
               xFields,
               yFields,
@@ -96,7 +100,7 @@ export function buildFacetDomainContext(
               stacked,
               undefined,
               fitsData
-            )
+            ), rowRows)
           : sharedDomains;
 
         return withGlobalColorScale(

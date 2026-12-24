@@ -6,7 +6,7 @@ import { LabelConfig } from '../types';
 import { getFieldColumnName } from '../helpers/fields';
 import { SharedDomains } from './facetDomains';
 import { CellGenerator, CellResult, PositionedPlot } from './facetCoordinator';
-import { BarBuildParams, buildBarOptions, createStackOrder, resolveMeasureAlias, SINGLE_CATEGORY_COLUMN } from '../chartTypes/barCore';
+import { BarBuildParams, buildBarOptions, computeBandPaddingFromSizeField, createStackOrder, resolveMeasureAlias, SINGLE_CATEGORY_COLUMN } from '../chartTypes/barCore';
 import { BarLayoutMarkStyle, stacksRows } from '../helpers/chartTypeResolver';
 import { getResultColumnName, getFieldDisplayName } from '../../utils/fieldUtils';
 import { createLegacyLabelMark, prepareLabelData, LabelRenderConfig } from '../utils/labelUtils';
@@ -19,6 +19,13 @@ import { minMax } from '../utils/minMax';
 import { createValueAxisStartLookup } from '../utils/fieldOverrides';
 import { SHARE_COLUMN } from '../utils/shareAxis';
 import { buildLineStyleEncoding } from '../utils/lineStyleUtils';
+import { isMeasureValuesField } from '../../utils/syntheticFields';
+import { barLayoutLayers } from '../grid/cellChartType';
+import { applyMarkOverride, MarkSettings } from '../grid/markSettings';
+import { layersToDraw, StyledMeasureLayer } from '../grid/measureLayers';
+import { dotLabelMark } from '../grid/dotLabels';
+import { mergeLayers } from '../grid/mergeLayers';
+import { MANUAL_NO_SHAPE, resolveManualShapeOption } from '../utils/shapeUtils';
 
 type MarkEncoding = Pick<BarBuildParams, 'shapeField' | 'manualShape' | 'scaleRows' | 'percent' | 'line'>;
 
@@ -95,19 +102,23 @@ export function createBarCellGenerator(
     const scaleRows = encodesCategory
       ? normalizeCategoryForChart({ rows: allRows, categoryColumn: categoryColumnName }).rows
       : allRows;
-    const markEncoding: MarkEncoding = {
+    const sheetLineStyle = buildLineStyleEncoding(cellContext.lineStyleField, cellContext.manualLineStyle, scaleRows);
+    const markEncodingOf = (
+      style: BarLayoutMarkStyle,
+      { lineVariant = cellContext.lineVariant, lineStyle = sheetLineStyle, percent = cellContext.stackPercent } = {},
+    ): MarkEncoding => ({
       shapeField: cellContext.shapeField,
       manualShape: cellContext.manualShape,
       scaleRows,
-      percent: cellContext.stackPercent,
-      line: markStyle === 'line' || markStyle === 'area' ? {
-        variant: cellContext.lineVariant,
+      percent,
+      line: style === 'line' || style === 'area' ? {
+        variant: lineVariant,
         lineColorMode: cellContext.lineColorMode,
-        lineStyle: buildLineStyleEncoding(cellContext.lineStyleField, cellContext.manualLineStyle, scaleRows),
+        lineStyle,
         seriesLabels: cellContext.lineSeriesLabels,
         seriesLabelFontSize: labelCfg?.fontSize,
       } : undefined,
-    };
+    });
 
     // Calculate base dimensions based on category count (scaled for band thickness)
     const thicknessScale = cellContext.bandThicknessScale ?? 1;
@@ -128,6 +139,71 @@ export function createBarCellGenerator(
     
     const valueAxisStartOf = createValueAxisStartLookup(cellContext);
 
+    /** Measure Values whose members have settings of their own: a chart per layer, on common axes. */
+    const buildLayeredBarOptions = (valueField: Field, layers: StyledMeasureLayer[], zeroBaseline: boolean): Plot.PlotOptions => {
+      const sheet: MarkSettings = {
+        manualColor, sizeRange, manualSize,
+        lineVariant: cellContext.lineVariant ?? 'line',
+        areaFillOpacity,
+        lineStyle: sheetLineStyle,
+        labels: labelCfg,
+      };
+      const charts = layersToDraw(layers, normalizedCellData, cellContext.measureValuesSourceFields!).map(({ layer, rows }) => {
+        const settings = applyMarkOverride(sheet, layer.override);
+        const drawsDots = layer.markStyle === 'dot';
+        const chart = buildMeasureBarOptions(
+          rows,
+          valueField,
+          barOrientation,
+          categoryColumnName,
+          categories,
+          colorField,
+          colorColumnName,
+          sharedDomains,
+          computeBandPaddingFromSizeField(allRows, sizeField, { manualSize: settings.manualSize }),
+          drawsDots ? undefined : settings.labels,
+          settings.manualColor,
+          tooltipFields,
+          allFacetFields,
+          categoryField,
+          categoryTickFormat,
+          layer.markStyle,
+          sizeField,
+          settings.sizeRange,
+          settings.manualSize,
+          settings.areaFillOpacity,
+          zeroBaseline,
+          markEncodingOf(layer.markStyle, {
+            lineVariant: layer.lineVariant,
+            lineStyle: settings.lineStyle,
+            percent: layers.length === 1 && cellContext.stackPercent,
+          }),
+        );
+        const dotLabels = drawsDots && dotLabelMark({
+          rows,
+          labels: settings.labels,
+          valueColumn: resolveMeasureAlias(valueField),
+          valueAxis: barOrientation === 'barX' ? 'x' : 'y',
+          other: categoryColumnName ?? (() => categories[0]),
+          radius: sizeField ? undefined : settings.manualSize,
+          hollow: !!cellContext.shapeField || resolveManualShapeOption(cellContext.manualShape) !== MANUAL_NO_SHAPE,
+          colorScale: sharedDomains.colorScale,
+          colorField,
+          manualColor: settings.manualColor,
+        });
+        return dotLabels ? { ...chart, marks: [...(chart.marks ?? []), dotLabels] } : chart;
+      });
+      if (layers.length === 1) return charts[0];
+
+      const valueColumn = resolveMeasureAlias(valueField);
+      return mergeLayers({
+        layers: charts,
+        valueAxis: barOrientation === 'barX' ? 'x' : 'y',
+        valueColumn,
+        valueDomain: sharedDomains.measure[valueColumn] ?? [0, 1],
+      });
+    };
+
     // Create a subplot per series
     for (let s = 0; s < Math.max(1, seriesFields.length); s++) {
       const f = seriesFields[s] || orientedFields.find((ff) => ff.type === 'measure')!;
@@ -136,30 +212,34 @@ export function createBarCellGenerator(
       let title: string;
       
       if (isMeasure) {
-        options = buildMeasureBarOptions(
-          normalizedCellData,
-          f,
-          barOrientation,
-          categoryColumnName,
-          categories,
-          colorField,
-          colorColumnName,
-          sharedDomains,
-          bandPadding,
-          labelCfg,
-          manualColor,
-          tooltipFields,
-          allFacetFields,
-          categoryField,
-          categoryTickFormat,
-          markStyle,
-          sizeField,
-          sizeRange,
-          manualSize,
-          areaFillOpacity,
-          valueAxisStartOf(f) !== 'fit',
-          markEncoding,
-        );
+        const zeroBaseline = valueAxisStartOf(f) !== 'fit';
+        const layers = isMeasureValuesField(f) ? barLayoutLayers(cellContext, f) : [];
+        options = layers.length > 1 || layers[0]?.override || (labelCfg && layers[0]?.markStyle === 'dot')
+          ? buildLayeredBarOptions(f, layers, zeroBaseline)
+          : buildMeasureBarOptions(
+              normalizedCellData,
+              f,
+              barOrientation,
+              categoryColumnName,
+              categories,
+              colorField,
+              colorColumnName,
+              sharedDomains,
+              bandPadding,
+              labelCfg,
+              manualColor,
+              tooltipFields,
+              allFacetFields,
+              categoryField,
+              categoryTickFormat,
+              markStyle,
+              sizeField,
+              sizeRange,
+              manualSize,
+              areaFillOpacity,
+              zeroBaseline,
+              markEncodingOf(markStyle),
+            );
         title = resolveMeasureAlias(f);
       } else {
         const useBoxPlot = cellContext.distributionVariant === 'box-plot';

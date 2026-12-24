@@ -78,6 +78,8 @@ export interface CartesianPlotsConfig {
   lineSeriesLabels?: import('../types').LineSeriesLabelMode;
   distributionVariant?: DistributionVariant;
   measureValuesSourceFields?: Field[];
+  /** See ChartGenerationContext */
+  repeatedMeasureValues?: Field[];
   bandThicknessScale?: number;
   chartViewport?: ChartViewport | null;
   /** Index line series to their first visible value (see ChartGenerationContext). */
@@ -198,6 +200,11 @@ export interface ChartGenerationContext {
    * Used for applying per-measure overrides when rendering unpivoted data.
    */
   measureValuesSourceFields?: Field[];
+  /**
+   * Further Measure Values fields of the axis that already has one: they are
+   * drawn in its pane (grid/measureLayers). Set by `generatePlot`.
+   */
+  repeatedMeasureValues?: Field[];
   /**
    * Facet fields to display in tooltips for context.
    * These are the discrete dimensions used for faceting, shown at the top of tooltips.

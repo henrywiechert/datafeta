@@ -60,8 +60,9 @@ function createBar(
   }) ?? 0.1;
   const colorField = ctx.color.field ?? undefined;
   const colorColumn = colorField ? getResultColumnName(colorField) : undefined;
+  // A layer's rows are not all rows of the cell; the shared scale keeps its colors.
   const colorScale = colorField
-    ? deriveColorScaleInfo(data, ctx.color)
+    ? (ctx.sharesPane && ctx.colorScaleInfo) || deriveColorScaleInfo(data, ctx.color)
     : null;
   
   // Don't use valueDomainOverride for stacked bars (no category but has color)
@@ -705,7 +706,7 @@ const CHART_HANDLERS: Record<CellChartType, ChartHandler> = {
  * Supports overrides for chart type selection.
  */
 export function generatePairChartOptions(request: PairChartRequest): Plot.PlotOptions {
-  const { data, xField, yField, overrides, ...settings } = request;
+  const { data, xField, yField, overrides, bandMark, ...settings } = request;
 
   // Bundle context for cleaner parameter passing
   const ctx: ChartContext = {
@@ -736,6 +737,10 @@ export function generatePairChartOptions(request: PairChartRequest): Plot.PlotOp
   // Both fields present - use registry dispatch
   const xf = xField!;
   const yf = yField!;
+  if (bandMark) {
+    const bandCtx = { ...ctx, markStyle: bandMark };
+    return xf.type === 'measure' ? handleBarX(data, xf, yf, bandCtx) : handleBarY(data, xf, yf, bandCtx);
+  }
   const resolved: CellChartType = resolveChartTypeForPair(xf, yf, overrides);
   const selected: CellChartType = settings.distributionVariant === 'box-plot'
     ? (resolved === 'tickX' ? 'boxX' : resolved === 'tickY' ? 'boxY' : resolved)

@@ -80,6 +80,13 @@ export async function buildUnpivotedQuery({
       allFields.push(field);
     }
   }
+  // Label fields too: selected without being grouped (or aggregated) they fail the query.
+  const queriedLabelFields = labelFields.filter((field) => !isSyntheticField(field));
+  for (const field of queriedLabelFields) {
+    if (!allFields.some((other) => getResultColumnName(other) === getResultColumnName(field))) {
+      allFields.push(field);
+    }
+  }
   const { hasMeasureNames, hasMeasureValues } = detectSyntheticFieldUsage(allFields);
 
   if (!hasMeasureValues && !hasMeasureNames) {
@@ -173,7 +180,7 @@ export async function buildUnpivotedQuery({
       selectedTable,
       selectedDatabase,
       filterConfigurations: filteredFilterConfigurations,
-      labelFields,
+      labelFields: queriedLabelFields,
       tooltipFields,
       virtualTable,
       virtualColumns,
@@ -184,7 +191,7 @@ export async function buildUnpivotedQuery({
       selectedTable,
       selectedDatabase,
       filterConfigurations: filteredFilterConfigurations,
-      labelFields,
+      labelFields: queriedLabelFields,
       tooltipFields,
       virtualTable,
       virtualColumns,

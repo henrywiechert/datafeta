@@ -147,6 +147,10 @@ export interface LabelMarkConfig {
   dx?: number;
   /** Text anchor: 'start', 'middle', 'end' */
   textAnchor?: string;
+  /** What the y position is of the text (default 'middle') */
+  lineAnchor?: 'top' | 'middle' | 'bottom';
+  /** Text color (default: the theme's label ink) */
+  fill?: (d: any) => string;
   /** Whether to add white stroke halo for readability */
   withHalo?: boolean;
   /** Font size (default 10) */
@@ -178,11 +182,12 @@ export function createLabelMark(cfg: LabelMarkConfig): ReturnType<typeof Plot.te
     text: cfg.getText,
     fontSize: cfg.fontSize ?? 10,
     lineHeight: 1.1,
-    fill: T.chartLabelInk,
+    fill: cfg.fill ?? T.chartLabelInk,
     textAnchor: cfg.textAnchor ?? 'middle',
     pointerEvents: 'none',
   };
   
+  if (cfg.lineAnchor) base.lineAnchor = cfg.lineAnchor;
   if (cfg.dy !== undefined) base.dy = cfg.dy;
   if (cfg.dx !== undefined) base.dx = cfg.dx;
   

@@ -10,7 +10,7 @@ export type CellChartType = 'scatter' | 'line' | 'barX' | 'barY' | 'tickX' | 'ti
  * Marks that can be drawn on the auto-detected bar layout (band category axis,
  * zero-based measure axis) without switching to a cartesian line/scatter path.
  */
-export type BarLayoutMarkStyle = 'bar' | 'dot' | 'line' | 'area';
+export type BarLayoutMarkStyle = 'bar' | 'dot' | 'line' | 'area' | 'tick';
 
 /**
  * Map a user/cell chart-type override onto a bar-layout mark.
@@ -28,8 +28,8 @@ export function resolveBarLayoutMarkStyle(
 }
 
 /**
- * Whether marks stack the rows that share a category. Bars and areas do; dots
- * and lines show every row at its own value.
+ * Whether marks stack the rows that share a category. Bars and areas do; dots,
+ * lines and ticks show every row at its own value.
  */
 export function stacksRows(markStyle: BarLayoutMarkStyle): boolean {
   return markStyle === 'bar' || markStyle === 'area';

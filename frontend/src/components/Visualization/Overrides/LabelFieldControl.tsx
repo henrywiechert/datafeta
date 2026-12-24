@@ -5,6 +5,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { PropertyDropZone } from '../Properties/PropertyDropZone';
 import { Field, DataLabelMode } from '../../../types';
 import FieldChip from '../FieldChip';
+import FixedSettingLabel from './FixedSettingLabel';
 import { parseDragData } from './overrideUtils';
 import { T } from '../../../theme/tokens';
 
@@ -57,10 +58,11 @@ interface LabelFieldControlProps {
   labelFontSize?: number;
   labelSamplingStrategy?: LabelSamplingStrategy;
   labelSamplingThreshold?: number;
-  onLabelDrop: (field: Field) => void;
+  /** Without it the control only offers the label settings. */
+  onLabelDrop?: (field: Field) => void;
   /** Replace an existing label field in place (e.g. after a context-menu edit). */
-  onLabelUpdate: (field: Field) => void;
-  onLabelRemove: (fieldId: string) => void;
+  onLabelUpdate?: (field: Field) => void;
+  onLabelRemove?: (fieldId: string) => void;
   onDisplayLabelChange?: (label: string | undefined) => void;
   onDataLabelModeChange?: (mode: DataLabelMode) => void;
   onLabelsEnabledChange?: (enabled: boolean) => void;
@@ -100,7 +102,7 @@ const LabelFieldControl: React.FC<LabelFieldControlProps> = ({
       // Create an independent copy with a new ID when dropping from AVAILABLE_FIELDS or axes
       const isFromZone = source === 'LABEL_ZONE';
       const fieldToSet = isFromZone ? droppedField : { ...droppedField, id: uuidv4() };
-      onLabelDrop(fieldToSet);
+      onLabelDrop?.(fieldToSet);
     }
   };
 
@@ -145,7 +147,7 @@ const LabelFieldControl: React.FC<LabelFieldControlProps> = ({
         </Tooltip>
 
         <Box sx={{ minWidth: 0 }}>
-          <PropertyDropZone
+          {!onLabelDrop ? <FixedSettingLabel>Labels</FixedSettingLabel> : <PropertyDropZone
             hasContent={labelFields.length > 0}
             emptyMessage="Label"
             variant="plain"
@@ -170,17 +172,17 @@ const LabelFieldControl: React.FC<LabelFieldControlProps> = ({
                       source="LABEL_ZONE"
                       onUpdate={(updated) => {
                         const f = Array.isArray(updated) ? updated[0] : updated;
-                        onLabelUpdate(f);
+                        onLabelUpdate?.(f);
                       }}
                       onRemoveFromZone={(ids) => {
-                        ids.forEach((id) => onLabelRemove(id));
+                        ids.forEach((id) => onLabelRemove?.(id));
                       }}
                     />
                   );
                 })}
               </Box>
             )}
-          </PropertyDropZone>
+          </PropertyDropZone>}
         </Box>
       </Box>
 

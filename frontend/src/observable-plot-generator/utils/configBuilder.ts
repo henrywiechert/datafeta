@@ -13,7 +13,7 @@ import { buildCategoryTickFormatter } from './categoryTickFormatter';
 import { resolveContextColorChannel } from './colorSchemeUtils';
 import { buildLineStyleEncoding } from './lineStyleUtils';
 import { createValueAxisStartLookup } from './fieldOverrides';
-import { drawsBarCells } from '../grid/cellChartType';
+import { cellChartTypeInputsOf, drawsBarCells, withMeasureLayersDomain } from '../grid/cellChartType';
 import type { ChartTypeOverrides } from '../helpers/chartTypeResolver';
 import type { EventLayerContext } from '../layers/types';
 
@@ -61,7 +61,7 @@ export function computeSharedDomainsFromContext(
   const valueAxisStartOf = createValueAxisStartLookup(context);
 
   // Use the comprehensive domain computation function
-  const computed = computeSharedDomainsForFaceting(
+  const computed = withMeasureLayersDomain(computeSharedDomainsForFaceting(
     context.queryResult.rows,
     xFields,
     yFields,
@@ -73,10 +73,10 @@ export function computeSharedDomainsFromContext(
     color.reversed,
     context.measureValuesSourceFields,
     context.fieldOverrides,
-    drawsBarCells({ ...context, overrides: options?.overrides }, xFields, yFields) || undefined,
+    drawsBarCells(cellChartTypeInputsOf(context, options?.overrides), xFields, yFields) || undefined,
     color.categories,
     (field) => valueAxisStartOf(field) === 'fit'
-  );
+  ), context.queryResult.rows, context, { categoryField, facetFields, overrides: options?.overrides });
 
   // Merge with any overrides from context
   if (hasOverrides) {
@@ -106,7 +106,9 @@ export function buildLabelConfig(context: ChartGenerationContext): LabelConfig |
     queryResult,
   } = context as any;
 
-  if (!labelsEnabled && (labelFields?.length || 0) === 0) {
+  // A field can show labels while they are off for the sheet.
+  const shownForField = Object.values(context.fieldOverrides ?? {}).some((override) => override.dataLabelMode === 'on');
+  if (!labelsEnabled && !shownForField && (labelFields?.length || 0) === 0) {
     return undefined;
   }
 
@@ -155,10 +157,6 @@ export interface CartesianConfigOptions {
   yCandidates?: Field[];
   /** Facet fields for this cell (for tooltip display) */
   facetFields?: Field[];
-  /** Override manual color (e.g., from effectiveManualColor computation) */
-  manualColorOverride?: string;
-  /** Override manual size */
-  manualSizeOverride?: number;
   /** Optional dataset used to compute size scale domains (defaults to full query result rows) */
   sizeScaleDataOverride?: any[];
   /** This cell's events (see layers/eventLayerMarks) */
@@ -179,8 +177,6 @@ export function buildCartesianPlotsConfig(
     xCandidates = context.xFields,
     yCandidates = context.yFields,
     facetFields = [],
-    manualColorOverride,
-    manualSizeOverride,
     sizeScaleDataOverride,
     eventLayer = null,
   } = options;
@@ -206,13 +202,13 @@ export function buildCartesianPlotsConfig(
         scheme: color.scheme,
         bias: color.bias,
         reversed: color.reversed,
-        manual: manualColorOverride ?? color.manual,
+        manual: color.manual,
         categories: color.categories,
       },
       size: {
         field: context.sizeField,
         range: context.sizeRange,
-        manual: manualSizeOverride ?? context.manualSize,
+        manual: context.manualSize,
         scaleData: sizeScaleDataOverride ?? context.queryResult.rows,
       },
       shape: {
@@ -235,6 +231,7 @@ export function buildCartesianPlotsConfig(
     lineSeriesLabels: context.lineSeriesLabels,
     distributionVariant: context.distributionVariant,
     measureValuesSourceFields: context.measureValuesSourceFields,
+    repeatedMeasureValues: context.repeatedMeasureValues,
     bandThicknessScale: context.bandThicknessScale,
     chartViewport: context.chartViewport,
     rebaseSeries: context.rebaseSeries,
