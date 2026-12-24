@@ -9,6 +9,7 @@ import { createTooltipFieldsGetter } from '../utils/tooltipUtils';
 import { createSizeScale } from '../utils/sizeUtils';
 import { fitValueDomain } from '../domains/measureDomains';
 import { axisBreakMark } from '../utils/axisBreak';
+import { createHoverDotConfig, DEFAULT_LINE_DOT_RADIUS } from './lineChart/marks';
 
 export type Orientation = 'vertical' | 'horizontal';
 
@@ -377,11 +378,20 @@ function createBarLayoutMarks(params: {
       );
     }
     // Areas stack by color, so their lines follow the stacked outer edge.
-    const stackLine = markStyle === 'area' && !!colorColumn;
+    const onLine = (config: any) => {
+      if (markStyle !== 'area' || !colorColumn) return config;
+      return orientation === 'vertical' ? Plot.stackY2(config) : Plot.stackX2(config);
+    };
     marks.push(
       orientation === 'vertical'
-        ? Plot.lineY(markData, stackLine ? Plot.stackY2(lineConfig) : lineConfig)
-        : Plot.lineX(markData, stackLine ? Plot.stackX2(lineConfig) : lineConfig),
+        ? Plot.lineY(markData, onLine(lineConfig))
+        : Plot.lineX(markData, onLine(lineConfig)),
+    );
+    // The paths stand for a whole series; the dots carry the tooltip of each row.
+    const hoverDotConfig = createHoverDotConfig({ xColumn: baseConfig.x, yColumn: baseConfig.y, z: baseConfig.z });
+    marks.push(
+      Plot.dot(markData, onLine({ ...baseConfig, r: DEFAULT_LINE_DOT_RADIUS })),
+      Plot.dot(markData, onLine({ ...hoverDotConfig, order: baseConfig.order })),
     );
     return marks;
   }
@@ -615,6 +625,7 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
   (plot as any).__customTooltip = {
     enabled: true,
     data: markData,
+    showVerticalGuideLine: orientation === 'vertical' && (markStyle === 'line' || markStyle === 'area'),
     getFields: createTooltipFieldsGetter(
       mainFields,
       colorField,

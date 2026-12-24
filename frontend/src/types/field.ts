@@ -151,7 +151,7 @@ export type LineColorMode = 'alongPath' | 'bySeries';
 export type LineSeriesLabelMode = 'off' | 'end' | 'endInside';
 /**
  * Where a chart's value axis starts. `auto`: as the chart type does by itself
- * (bars and areas at zero, lines and scatter fitted to the data); `zero`:
+ * (bars, areas and marks over a discrete field at zero, other lines and scatter fitted to the data); `zero`:
  * lines and scatter include zero too; `fit`: bars are fitted to the data too
  * (stacked bars and areas keep zero).
  */

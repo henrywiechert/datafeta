@@ -11,7 +11,7 @@ import {
 import { lastRowPerSeries } from './dataPrep';
 import type { LineMarkConfigs, LineOrientation } from './types';
 
-const DEFAULT_LINE_DOT_RADIUS = 2;
+export const DEFAULT_LINE_DOT_RADIUS = 2;
 const LINE_HOVER_DOT_RADIUS = 6;
 
 export function createBaseMarkConfigs(params: {

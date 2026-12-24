@@ -196,3 +196,40 @@ describe('labels without a category', () => {
     },
   );
 });
+
+describe('hover targets of lines', () => {
+  // Line and area paths stand for a whole series, so tooltips need a dot per row.
+  const colored = splitBy('segment', ['p', 'q']);
+
+  test.each([
+    ['line', 'line', [item], [value], undefined],
+    ['horizontal line', 'line', [value], [item], undefined],
+    ['area', 'area', [item], [value], 'stackY2'],
+    ['horizontal area', 'area', [value], [item], 'stackX2'],
+  ] as Array<[string, 'line' | 'area', Field[], Field[], string | undefined]>)(
+    '%s: a visible and a larger transparent dot sit on every point',
+    (_name, lineVariant, xFields, yFields, stack) => {
+      const [options] = plotOptions(xFields, yFields, colored, { colorField: segment, lineVariant });
+      const line = options.marks.find((mark: any) => mark.type === 'lineX' || mark.type === 'lineY');
+      const [visible, hover] = options.marks.filter((mark: any) => mark.type === 'dot');
+      [visible, hover].forEach((dot) => {
+        // Tooltips look rows up by index, so the dots must bind the same rows.
+        expect(dot.data).toBe(options.__customTooltip.data);
+        expect(dot.data).toHaveLength(colored.length);
+        expect([dot.opts.x, dot.opts.y, dot.opts.stack]).toEqual([line.opts.x, line.opts.y, stack]);
+      });
+      expect(visible.opts.fill).toBe('segment');
+      expect(hover.opts.fill).toBe('transparent');
+      expect(hover.opts.r).toBeGreaterThan(visible.opts.r);
+    },
+  );
+
+  test('only upright lines get the vertical guide line', () => {
+    const [vertical] = plotOptions([item], [value], rows);
+    const [horizontal] = plotOptions([value], [item], rows);
+    const [bars] = plotOptions([item], [value], rows, { globalChartType: 'bar' });
+    expect(vertical.__customTooltip.showVerticalGuideLine).toBe(true);
+    expect(horizontal.__customTooltip.showVerticalGuideLine).toBeFalsy();
+    expect(bars.__customTooltip.showVerticalGuideLine).toBeFalsy();
+  });
+});

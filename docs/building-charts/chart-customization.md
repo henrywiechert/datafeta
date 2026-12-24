@@ -77,9 +77,9 @@ In the Properties panel under **Sort**:
 
 ## Value Axis Start (Bar, Line and Scatter Charts)
 
-Bars start at zero, because a bar's length shows its value. Lines and points are fitted to the data. **Value axis** in the Properties panel, below the chart type, changes this for the sheet:
+Bars start at zero, because a bar's length shows its value. Lines and points are fitted to the data, unless they are drawn over a discrete field: these start at zero like the bars, so the axis stays put when you switch a bar chart to a line or scatter chart. **Value axis** in the Properties panel, below the chart type, changes this for the sheet:
 
-- **Auto** — bars and areas start at zero; lines and points are fitted to the data.
+- **Auto** — bars, areas and charts over a discrete field start at zero; other lines and points are fitted to the data.
 - **From zero** — lines and points start at zero too.
 - **Fit to data** — bars are fitted to the data too, which shows small differences between large values. The bars then start at the edge of the axis, and a small zigzag at the foot of the axis marks that it does not start at zero: compare the bars by the axis values, not by their lengths.
 
