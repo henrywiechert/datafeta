@@ -7,8 +7,9 @@ import { GRID_DIVIDER_COLOR } from '../../../config/chartLayoutConfig';
 import AxisLabel from './AxisLabel';
 import AxisLabelStylePopover from './AxisLabelStylePopover';
 import { XAxisLabelStyle } from '../../../contexts/VisualizationContext/types';
-import { TEXT_PX_PER_CHAR } from './utils/layoutUtils';
-import { buildCategoryTickFormatter } from '../../../observable-plot-generator/utils/categoryTickFormatter';
+import { categoryTicksFor, gridHasCategories } from './utils/categoryTicks';
+import { xCategoryLabelRoomPx } from './utils/layoutUtils';
+import type { PopoverAnchor } from './labelPopoverControls';
 import { isContinuousNumericDomain, numericTickFormatFor } from '../../../observable-plot-generator/utils/numericTickFormat';
 import type { ViewportController } from './viewport/viewportController';
 import { AXIS_LIVE_UPDATE_INTERVAL_MS, liveAxisDomain, useLiveViewportVersion } from './viewport/useViewportPreview';
@@ -118,7 +119,7 @@ const XAxes: React.FC<XAxesProps> = ({
 }) => {
   useLiveViewportVersion(viewportController, AXIS_LIVE_UPDATE_INTERVAL_MS);
   const [rangePreview, setRangePreview] = useAxisRangePreview(grid.cells);
-  const [xLabelPopoverAnchor, setXLabelPopoverAnchor] = useState<HTMLElement | null>(null);
+  const [xLabelPopoverAnchor, setXLabelPopoverAnchor] = useState<PopoverAnchor | null>(null);
 
   const handleXLabelClick = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
     setXLabelPopoverAnchor(event.currentTarget);
@@ -132,11 +133,9 @@ const XAxes: React.FC<XAxesProps> = ({
   const colSizes = grid.layout?.columnSizes;
   const hasFlexible = !colSizes || colSizes.some((c) => typeof c !== 'number');
   const containerWidthStyle = hasFlexible ? '100%' : `${totalContentWidthPx}px`;
-  const tickLineWidth = Math.max(2, Math.floor((dynamicXAxisPx - 8) / TEXT_PX_PER_CHAR));
-  // Category ticks are cut to what the gutter holds. Done here, where the
-  // gutter size is known: feeding it back into chart generation regenerated
-  // and redrew every band-axis chart a second time.
-  const fitCategoryTick = buildCategoryTickFormatter('x', undefined, dynamicXAxisPx);
+
+  const categoryOrientation = xAxisLabelStyle.categoryOrientation ?? 'vertical';
+  const categoryLabelRoomPx = xCategoryLabelRoomPx(dynamicXAxisPx, xAxisLabelStyle.categoryFontSize, categoryOrientation);
 
   return (
     <>
@@ -156,8 +155,9 @@ const XAxes: React.FC<XAxesProps> = ({
             // Default continuous numeric axes to a compact SI formatter so large
             // values render as "2M" rather than overlapping full numbers.
             const xIsNumeric = isContinuousNumericDomain(xDomain, xType);
-            const effectiveXTickFormat = xType === 'band' && xTickFormat
-              ? (value: unknown) => fitCategoryTick(xTickFormat(value))
+            const categoryTicks = categoryTicksFor(sample?.content.options, 'x', categoryLabelRoomPx, xAxisLabelStyle.categoryFontSize);
+            const effectiveXTickFormat = categoryTicks
+              ? categoryTicks.tickFormat
               : xTickFormat ?? (xIsNumeric ? numericTickFormatFor(xDomain) : undefined);
             const xTickSpacing = xIsNumeric && xTicks === undefined ? NUMERIC_X_TICK_SPACING_PX : undefined;
             // Category tick rotation is controlled independently of the field-name
@@ -166,10 +166,7 @@ const XAxes: React.FC<XAxesProps> = ({
             // categories vertical. Continuous numeric/date axes keep their numbers
             // horizontal; band axes and size-encoded heatmap axes (flagged via
             // __discreteAxes) are treated as categorical.
-            const xIsDiscreteAxis = (sample?.content.options as any)?.__discreteAxes?.x === true;
-            const xIsCategorical = xType === 'band' || xIsDiscreteAxis;
-            const categoryOrientation = xAxisLabelStyle.categoryOrientation ?? 'vertical';
-            const xRotate = xIsCategorical
+            const xRotate = categoryTicks
               ? (categoryOrientation === 'vertical' ? -90 : categoryOrientation === 'angled' ? -45 : 0)
               : 0;
             return (
@@ -186,7 +183,7 @@ const XAxes: React.FC<XAxesProps> = ({
                   borderTop: `1px solid ${GRID_DIVIDER_COLOR}`,
                 }}
               >
-                <ObservablePlot options={{ ...buildXAxisOptions(xLabel, xDomain, dynamicXAxisPx, xType, xPadding, xTicks, effectiveXTickFormat, xTickSpacing), marks: [Plot.axisX({ tickRotate: xRotate as any, ...(xTicks !== undefined ? { ticks: xTicks } : {}), ...(xTickSpacing !== undefined ? { tickSpacing: xTickSpacing } : {}), ...(effectiveXTickFormat !== undefined ? { tickFormat: effectiveXTickFormat } : {}), ...(xType === 'band' ? { textOverflow: 'ellipsis', lineWidth: tickLineWidth } : {}) })] as any }} />
+                <ObservablePlot options={{ ...buildXAxisOptions(xLabel, xDomain, dynamicXAxisPx, xType, xPadding, xTicks, effectiveXTickFormat, xTickSpacing), marks: [Plot.axisX({ tickRotate: xRotate as any, ...(xTicks !== undefined ? { ticks: xTicks } : {}), ...(xTickSpacing !== undefined ? { tickSpacing: xTickSpacing } : {}), ...(effectiveXTickFormat !== undefined ? { tickFormat: effectiveXTickFormat } : {}), ...categoryTicks?.mark })] as any }} />
                 <AxisRangeControl
                   options={sample?.content.options}
                   axis="x"
@@ -194,7 +191,12 @@ const XAxes: React.FC<XAxesProps> = ({
                   onPreview={setRangePreview}
                   zoomed={viewportColumn !== undefined && viewportController?.get(viewportColumn) !== undefined}
                 />
-                <CategoryAxisControl options={sample?.content.options} axis="x" actions={categoryAxisActions} />
+                <CategoryAxisControl
+                  options={sample?.content.options}
+                  axis="x"
+                  actions={categoryAxisActions}
+                  onEditLabels={setXLabelPopoverAnchor}
+                />
                 <AxisViewportBar options={sample?.content.options} axis="x" controller={viewportController} />
               </AxisZoomGutter>
             );
@@ -237,6 +239,7 @@ const XAxes: React.FC<XAxesProps> = ({
         anchorEl={xLabelPopoverAnchor}
         onClose={handleXLabelPopoverClose}
         axis="x"
+        hasCategories={gridHasCategories(grid, 'x')}
         style={xAxisLabelStyle}
         onChange={onXAxisLabelStyleChange}
       />

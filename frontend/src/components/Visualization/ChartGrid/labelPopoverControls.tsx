@@ -9,13 +9,16 @@ import { Box, Button, Slider, ToggleButton, ToggleButtonGroup, Typography } from
 
 export const LABEL_POPOVER_PAPER_PROPS = { sx: { p: 1, width: 220 } };
 
+/** What a popover opens at: a label, or a place on a scale. */
+export type PopoverAnchor = Pick<HTMLElement, 'getBoundingClientRect'>;
+
 /**
  * Popover placement pinned to where the anchor was when the popover opened.
  * Changing a label's font size or orientation resizes the label row/column,
  * which moves (or remounts) the anchor element; anchoring to the live element
  * would make the dialog jump away from the cursor mid-edit.
  */
-export function useFrozenAnchorPosition(anchorEl: HTMLElement | null) {
+export function useFrozenAnchorPosition(anchorEl: PopoverAnchor | null) {
   return useMemo(() => {
     if (!anchorEl) return undefined;
     const rect = anchorEl.getBoundingClientRect();
@@ -57,6 +60,20 @@ export const LabelPopoverTitle: React.FC<LabelPopoverTitleProps> = ({ title, sco
         {scopeLabel}
       </Typography>
     )}
+  </Box>
+);
+
+/** The rows below apply to another kind of label than those above. */
+export const LabelPopoverSection: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
+  <Box
+    role="group"
+    aria-label={title}
+    sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, pt: 0.75, borderTop: 1, borderColor: 'divider' }}
+  >
+    <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: '0.8rem', lineHeight: 1.3 }}>
+      {title}
+    </Typography>
+    {children}
   </Box>
 );
 

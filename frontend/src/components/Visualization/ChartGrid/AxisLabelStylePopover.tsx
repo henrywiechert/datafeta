@@ -3,19 +3,24 @@ import React from 'react';
 import { Popover } from '@mui/material';
 import { XAxisLabelStyle, YAxisLabelStyle } from '../../../contexts/VisualizationContext/types';
 import { useFullscreenPortalTarget } from '../../../hooks/useFullscreenPortalTarget';
+import { DEFAULT_CATEGORY_FONT_PX } from './utils/layoutUtils';
 import {
   FontSizeRow,
   LABEL_POPOVER_PAPER_PROPS,
   LabelPopoverBody,
+  LabelPopoverSection,
   LabelPopoverTitle,
   ToggleRow,
+  type PopoverAnchor,
   useFrozenAnchorPosition,
 } from './labelPopoverControls';
 
 // Base props shared by both axis types
 interface BaseAxisLabelStylePopoverProps {
   /** Anchor element for the popover */
-  anchorEl: HTMLElement | null;
+  anchorEl: PopoverAnchor | null;
+  /** The axis has category labels to style. */
+  hasCategories?: boolean;
   /** Close handler */
   onClose: () => void;
 }
@@ -56,12 +61,13 @@ const Y_ORIENTATIONS: { value: YAxisLabelStyle['orientation']; label: string }[]
  * Provides controls for:
  * - Font size (8-26px slider)
  * - Orientation (horizontal/vertical/angled)
+ * - Font size and, on X, orientation of the category labels
  *
  * Label row/column sizes are set by dragging the handle in the chart (the Reset size button
  * returns to auto-fit); changing the orientation also resets to auto-fit.
  */
 const AxisLabelStylePopover: React.FC<AxisLabelStylePopoverProps> = (props) => {
-  const { anchorEl, onClose, axis, style, onChange } = props;
+  const { anchorEl, onClose, axis, style, onChange, hasCategories } = props;
   const open = Boolean(anchorEl);
   // Portal into the fullscreen element so the popover is painted above the
   // fullscreen layer instead of behind it (defaults to document.body otherwise).
@@ -78,6 +84,10 @@ const AxisLabelStylePopover: React.FC<AxisLabelStylePopoverProps> = (props) => {
 
   const handleOrientationChange = (orientation: string) => {
     (onChange as (updates: Record<string, unknown>) => void)({ orientation, ...sizeResetUpdate });
+  };
+
+  const handleCategoryFontSizeChange = (categoryFontSize: number) => {
+    (onChange as (updates: { categoryFontSize: number }) => void)({ categoryFontSize });
   };
 
   const handleCategoryOrientationChange = (categoryOrientation: string) => {
@@ -115,20 +125,29 @@ const AxisLabelStylePopover: React.FC<AxisLabelStylePopoverProps> = (props) => {
         />
 
         <ToggleRow
-          label={axis === 'x' ? 'Label orientation' : 'Orientation'}
+          label="Orientation"
           value={style.orientation}
           options={orientations}
           onChange={handleOrientationChange}
         />
 
-        {/* Category (tick label) orientation: X-axis only */}
-        {axis === 'x' && (
-          <ToggleRow
-            label="Category orientation"
-            value={(style as XAxisLabelStyle).categoryOrientation ?? 'vertical'}
-            options={X_ORIENTATIONS}
-            onChange={handleCategoryOrientationChange}
-          />
+        {hasCategories && (
+          <LabelPopoverSection title="Category labels">
+            <FontSizeRow
+              value={style.categoryFontSize ?? DEFAULT_CATEGORY_FONT_PX}
+              min={FONT_SIZE_MIN}
+              max={FONT_SIZE_MAX}
+              onChange={handleCategoryFontSizeChange}
+            />
+            {axis === 'x' && (
+              <ToggleRow
+                label="Orientation"
+                value={(style as XAxisLabelStyle).categoryOrientation ?? 'vertical'}
+                options={X_ORIENTATIONS}
+                onChange={handleCategoryOrientationChange}
+              />
+            )}
+          </LabelPopoverSection>
         )}
       </LabelPopoverBody>
     </Popover>

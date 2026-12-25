@@ -4,8 +4,8 @@ import * as Plot from '@observablehq/plot';
 import ObservablePlot from '../ObservablePlot';
 import { GridResultModel, getPlotGridCellAtRow } from '../../../observable-plot-generator/gridModel';
 import { MIN_GRID_ROW_PX, GRID_DIVIDER_COLOR } from '../../../config/chartLayoutConfig';
-import { TEXT_PX_PER_CHAR } from './utils/layoutUtils';
-import { buildCategoryTickFormatter } from '../../../observable-plot-generator/utils/categoryTickFormatter';
+import { categoryTicksFor } from './utils/categoryTicks';
+import type { PopoverAnchor } from './labelPopoverControls';
 import { isContinuousNumericDomain, numericTickFormatFor } from '../../../observable-plot-generator/utils/numericTickFormat';
 import type { ViewportController } from './viewport/viewportController';
 import { AXIS_LIVE_UPDATE_INTERVAL_MS, liveAxisDomain, useLiveViewportVersion } from './viewport/useViewportPreview';
@@ -32,6 +32,10 @@ interface YAxesProps {
   onAxisRangeChange?: AxisRangeChangeHandler;
   /** Filters by categories selected on an axis; without it (dashboards) nothing can be selected. */
   categoryAxisActions?: CategoryAxisActions;
+  /** Font size of category labels; missing: the default size. */
+  categoryFontSize?: number;
+  /** Opens the style popover of the axis labels. */
+  onEditLabels?: (anchor: PopoverAnchor) => void;
 }
 
 /**
@@ -76,12 +80,9 @@ function buildYAxisOptions(
   } as any;
 }
 
-const YAxes: React.FC<YAxesProps> = ({ grid, rows, dynamicYAxisPx, rowHeights, hasRowFacets, viewportController, yIndependent, onAxisRangeChange, categoryAxisActions }) => {
+const YAxes: React.FC<YAxesProps> = ({ grid, rows, dynamicYAxisPx, rowHeights, hasRowFacets, viewportController, yIndependent, onAxisRangeChange, categoryAxisActions, categoryFontSize, onEditLabels }) => {
   useLiveViewportVersion(viewportController, AXIS_LIVE_UPDATE_INTERVAL_MS);
   const [rangePreview, setRangePreview] = useAxisRangePreview(grid.cells);
-  const tickLineWidth = Math.max(3, Math.floor((dynamicYAxisPx - 8) / TEXT_PX_PER_CHAR));
-  // Category ticks are cut to what the gutter holds (see XAxes).
-  const fitCategoryTick = buildCategoryTickFormatter('y', undefined, dynamicYAxisPx);
 
   return (
     <>
@@ -98,8 +99,9 @@ const YAxes: React.FC<YAxesProps> = ({ grid, rows, dynamicYAxisPx, rowHeights, h
         // Default continuous numeric axes to a compact SI formatter so large
         // values render as "2M" rather than long, gutter-widening numbers.
         const yIsNumeric = isContinuousNumericDomain(yDomain, yType);
-        const effectiveYTickFormat = yType === 'band' && yTickFormat
-          ? (value: unknown) => fitCategoryTick(yTickFormat(value))
+        const categoryTicks = categoryTicksFor(sample?.content.options, 'y', dynamicYAxisPx, categoryFontSize);
+        const effectiveYTickFormat = categoryTicks
+          ? categoryTicks.tickFormat
           : yTickFormat ?? (yIsNumeric ? numericTickFormatFor(yDomain) : undefined);
         const trackHeightPx = Math.max(1, rowHeights[r] ?? MIN_GRID_ROW_PX);
         return (
@@ -117,7 +119,7 @@ const YAxes: React.FC<YAxesProps> = ({ grid, rows, dynamicYAxisPx, rowHeights, h
               borderBottom: r < rows - 1 ? `1px solid ${GRID_DIVIDER_COLOR}` : undefined,
             }}
           >
-            <ObservablePlot options={{ ...buildYAxisOptions(yDomain, dynamicYAxisPx, yType, yPadding, yTicks, effectiveYTickFormat, yReverse), height: trackHeightPx, marks: [Plot.axisY({ ...(yTicks !== undefined ? { ticks: yTicks } : {}), ...(effectiveYTickFormat !== undefined ? { tickFormat: effectiveYTickFormat } : {}), ...(yType === 'band' ? { textOverflow: 'ellipsis', lineWidth: tickLineWidth } : {}) })] as any }} />
+            <ObservablePlot options={{ ...buildYAxisOptions(yDomain, dynamicYAxisPx, yType, yPadding, yTicks, effectiveYTickFormat, yReverse), height: trackHeightPx, marks: [Plot.axisY({ ...(yTicks !== undefined ? { ticks: yTicks } : {}), ...(effectiveYTickFormat !== undefined ? { tickFormat: effectiveYTickFormat } : {}), ...categoryTicks?.mark })] as any }} />
             <AxisRangeControl
               options={sample?.content.options}
               axis="y"
@@ -125,7 +127,12 @@ const YAxes: React.FC<YAxesProps> = ({ grid, rows, dynamicYAxisPx, rowHeights, h
               onPreview={setRangePreview}
               zoomed={viewportColumn !== undefined && viewportController?.get(viewportColumn) !== undefined}
             />
-            <CategoryAxisControl options={sample?.content.options} axis="y" actions={categoryAxisActions} />
+            <CategoryAxisControl
+              options={sample?.content.options}
+              axis="y"
+              actions={categoryAxisActions}
+              onEditLabels={onEditLabels}
+            />
             <AxisViewportBar options={sample?.content.options} axis="y" controller={viewportController} />
           </AxisZoomGutter>
         );
@@ -143,7 +150,9 @@ export default React.memo(YAxes, (prevProps, nextProps) => {
     prevProps.viewportController !== nextProps.viewportController ||
     prevProps.yIndependent !== nextProps.yIndependent ||
     prevProps.onAxisRangeChange !== nextProps.onAxisRangeChange ||
-    prevProps.categoryAxisActions !== nextProps.categoryAxisActions
+    prevProps.categoryAxisActions !== nextProps.categoryAxisActions ||
+    prevProps.categoryFontSize !== nextProps.categoryFontSize ||
+    prevProps.onEditLabels !== nextProps.onEditLabels
   ) {
     return false;
   }

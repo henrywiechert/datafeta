@@ -78,6 +78,7 @@ In the Properties panel under **Sort**:
 - Axis tick labels are formatted automatically based on the field type (numbers use compact notation for large values, dates use locale-appropriate formats).
 - To rename a field's axis label, right-click the field in the axis drop zone and choose **Rename**.
 - Click an axis label (or a facet header) to change its font size and orientation.
+- If the axis shows categories, the same dialog has a **Category labels** section with their font size and, on the X axis, their orientation. It also opens with a right-click on a category and **Label style…**. The space for the labels follows the font size, unless you have set it by dragging.
 - Drag the line between an axis label or facet header and the chart to resize the label column or row. Use **Reset size** in the label's format dialog to return to the automatic size.
 
 ---

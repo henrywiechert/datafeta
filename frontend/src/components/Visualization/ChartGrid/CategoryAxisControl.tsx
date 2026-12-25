@@ -9,7 +9,7 @@
  */
 import React, { useContext, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type * as Plot from '@observablehq/plot';
-import { Box, ButtonBase, Menu, MenuItem, Popper } from '@mui/material';
+import { Box, ButtonBase, Divider, Menu, MenuItem, Popper } from '@mui/material';
 import { getCategoryAxes, type CategoryAxisInfo } from '../../../observable-plot-generator/domains/categoryAxis';
 import { categoryValueKey } from '../../../observable-plot-generator/utils/categoryColors';
 import type { CategoryAxisActions, CategoryFilterAction } from '../../../utils/filterActions';
@@ -24,6 +24,7 @@ import {
   type CategorySelectMode,
   type CategorySelectionStore,
 } from './categorySelection';
+import type { PopoverAnchor } from './labelPopoverControls';
 import { categoryBandsOf, categoryIndexAt, categorySlots, consecutiveRuns, type CategoryBands } from './utils/categoryBands';
 
 const SELECTION_PROPS = { [CATEGORY_SELECTION_ATTRIBUTE]: '' };
@@ -43,9 +44,11 @@ interface CategoryAxisControlProps {
   options: Plot.PlotOptions | undefined;
   axis: 'x' | 'y';
   actions?: CategoryAxisActions;
+  /** Opens the style popover of the axis labels. */
+  onEditLabels?: (anchor: PopoverAnchor) => void;
 }
 
-const CategoryAxisControl: React.FC<CategoryAxisControlProps> = ({ options, axis, actions }) => {
+const CategoryAxisControl: React.FC<CategoryAxisControlProps> = ({ options, axis, actions, onEditLabels }) => {
   const store = useContext(CategorySelectionContext);
   const info = getCategoryAxes(options)?.[axis];
   if (!store || !actions || !info || info.values.length === 0) return null;
@@ -58,6 +61,7 @@ const CategoryAxisControl: React.FC<CategoryAxisControlProps> = ({ options, axis
       axis={axis}
       actions={actions}
       store={store}
+      onEditLabels={onEditLabels}
     />
   );
 };
@@ -68,9 +72,10 @@ interface CategoryAxisLayerProps {
   axis: 'x' | 'y';
   actions: CategoryAxisActions;
   store: CategorySelectionStore;
+  onEditLabels?: (anchor: PopoverAnchor) => void;
 }
 
-const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues, axis, actions, store }) => {
+const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues, axis, actions, store, onEditLabels }) => {
   const { field, values } = info;
   const fieldKey = getResultColumnName(field);
   const layerRef = useRef<HTMLDivElement>(null);
@@ -123,6 +128,13 @@ const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues
     setMenuPosition(null);
     if (selection) actions.onFilter(action, field, selection.values);
     store.set(null);
+  };
+
+  const editLabels = () => {
+    if (!menuPosition) return;
+    const { left, top } = menuPosition;
+    setMenuPosition(null);
+    onEditLabels?.({ getBoundingClientRect: () => new DOMRect(left, top, 0, 0) });
   };
 
   const handleClick = (event: React.MouseEvent) => {
@@ -236,6 +248,8 @@ const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues
       >
         <MenuItem dense onClick={() => applyFilter('keep')}>Keep only</MenuItem>
         <MenuItem dense disabled={!canExclude} onClick={() => applyFilter('exclude')}>Exclude</MenuItem>
+        {onEditLabels && <Divider />}
+        {onEditLabels && <MenuItem dense onClick={editLabels}>Label style…</MenuItem>}
       </Menu>
 
       {showsBar && (

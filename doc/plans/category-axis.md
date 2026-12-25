@@ -1,6 +1,6 @@
 # Category axis: select, format and order categories at the axis
 
-**Status (Dec 25, 2026):** plan approved by the user. Step 1 is committed (f4044121). Step 2 is implemented and checked in the running app, not committed yet; taps on a real tablet are still to be checked by the user.
+**Status (Dec 25, 2026):** plan approved by the user. Steps 1 to 3 are done and committed. Taps on a real tablet (step 2) are still to be checked by the user.
 
 ## Problem
 
@@ -107,7 +107,7 @@ Now `buildCategoryFilterConfig` in `utils/filterActions.ts` implements the table
 
 **Kept as it is (user, Dec 25, 2026):** a tooltip filter for all sheets removes the sheet's own filter on the field. With Exclude, values the sheet had excluded come back.
 
-**Open: months and other parts on a timeline.** The tooltip, and with it the axis, filters by the date part alone: "Keep only" on January 2025 also keeps January 2026. In addition, DuckDB truncates timelines in the server's time zone instead of UTC, so on a machine in Berlin the bar for January is labeled December 31 and the filter finds nothing. That is an older bug outside this plan, offered to the user as a separate session.
+**Months and other parts on a timeline.** The tooltip, and with it the axis, filters by the date part alone: "Keep only" on January 2025 also keeps January 2026. Decided by the user (Dec 25, 2026): on a timeline, both should filter for exactly the selected month. This has to wait for the following bug: DuckDB truncates timelines in the server's time zone instead of UTC, so on a machine in Berlin the bar for January is labeled December 31 and the filter finds nothing. That is an older bug outside this plan, offered to the user as a separate session.
 
 ### Which axes are category axes
 
@@ -133,11 +133,12 @@ As with `declareValueAxis`, the chart builders declare it. New module `observabl
 
 - `categoryFontSize?: number` in `XAxisLabelStyle` and `YAxisLabelStyle`, next to `categoryOrientation`. Missing means 10, so saved sheets do not change. Range 8 to 26, like the axis name.
 - It is set in the existing `AxisLabelStylePopover`, in a "Category labels" section that also holds the orientation on X. The popover opens from the axis name, as today, and from **Label style…** in the menu.
-- The size has to be used in all places that assume 10 px or 6 px per character today:
-  - `estimateLongestTickPx` and the maximum sizes of the scale (`MAX_Y_BAND_TICK_WIDTH_PX`, `MAX_X_BAND_TICK_HEIGHT_PX`) in `layoutUtils.ts`
-  - cutting of labels: `buildCategoryTickFormatter`, and `lineWidth` in both axes
+- The section is shown only if the axis has categories.
+- The size of the scale (`layoutUtils.ts`) and the cutting of labels (`utils/categoryTicks.ts`, used by both axes) follow the font size, so a label keeps about the same number of characters.
+- Horizontal labels on X now reserve one line. Before, they reserved the height of rotated ones, which larger fonts would have made worse.
+- Heatmaps with sized cells measure the category names. Before, they measured the positions, and long names were cut at the front.
 - A size the user set by dragging the edge of the scale stays as it is.
-- `MEASURE_FONT_FAMILY` lacks the app's font (Montserrat), so some labels are cut by 1–2 px. This is an open follow-up of the axis range and is fixed here, as larger fonts make it worse.
+- Numbers on value axes were cut by 1–2 px, an open follow-up of the axis range. Fixed here: `MEASURE_FONT_FAMILY` lacked the app's font (Montserrat), and Plot draws all digits equally wide, which a canvas does not measure.
 - The facet zoom dialog keeps its own font size.
 
 ### Order
@@ -176,8 +177,8 @@ The order is applied where the categories are collected:
 Each step is usable on its own and is committed by the user before the next one starts.
 
 1. **Exclude (done):** one implementation for legend, tooltip and table, and NULL in local filters. The effect: excluded categories stay excluded, and new ones appear.
-2. **Selection at the axis (done, not committed):** `declareCategoryAxis`, the control, and the menu with Keep only and Exclude. Includes tablets and the keyboard.
-3. **Font size:** setting, popover, width of the scale, cutting, measuring font.
+2. **Selection at the axis (done):** `declareCategoryAxis`, the control, and the menu with Keep only and Exclude. Includes tablets and the keyboard.
+3. **Font size (done):** setting, popover, width of the scale, cutting, measuring font.
 4. **Order:** setting, rules, all places in the table above, and the Sort and Move entries in the menu.
 5. **Dragging** on the axis.
 6. **Facet headers:** the same menu on right-click (filter and order). A click still opens the style popover. On tablets, the popover gets a button that opens the menu.
@@ -197,7 +198,7 @@ Each step is usable on its own and is committed by the user before the next one 
 
 - **Step 1 changes existing behavior.** Sheets that are already saved keep their filters. New exclusions let later values through, which is the purpose, but charts can then show categories that the old variant would have hidden.
 - **Order missing in one place** would shift marks against their labels. The integration tests therefore compare the domain of the cells with that of the scale for each chart type.
-- **Large fonts on narrow bands** overlap. The chart does not make the bands larger for it. To be judged in the running app in step 3.
+- **Large fonts on narrow bands** overlap if the labels are horizontal, and angled labels of the first bands are cut at the left edge. Both happen at 10 px too, but earlier with larger fonts. The chart does not make the bands larger for it; vertical labels always fit.
 
 ## Later
 
@@ -207,3 +208,5 @@ Each step is usable on its own and is committed by the user before the next one 
 - Keep only and Exclude for all sheets from the axis, as in the tooltip.
 - Order of Measure Names; an order for the legend; copying an order to other sheets.
 - Font size for numbers and dates on continuous axes.
+- Keep only and Exclude for exactly the selected month on a timeline, on the axis and in the tooltip (decided; waits for the time zone fix).
+- Cut horizontal labels to the width of their band.

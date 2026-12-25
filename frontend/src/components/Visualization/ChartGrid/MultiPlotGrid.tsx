@@ -30,6 +30,8 @@ import GridResizeHandle from './GridResizeHandle';
 import VirtualResizeLine from './VirtualResizeLine';
 import AxisLabel from './AxisLabel';
 import AxisLabelStylePopover from './AxisLabelStylePopover';
+import type { PopoverAnchor } from './labelPopoverControls';
+import { gridHasCategories } from './utils/categoryTicks';
 import { useVisualizationContext } from '../../../contexts/VisualizationContext';
 import { useTabletUi } from '../../../hooks/useTabletUi';
 import { YAxisLabelStyle } from '../../../contexts/VisualizationContext/types';
@@ -231,7 +233,7 @@ export const MultiPlotGrid: React.FC<MultiPlotGridProps> = ({
   const facetColumnConstraints = getFacetColumnSizeConstraints();
   const facetRowConstraints = getFacetRowSizeConstraints();
 
-  const [yLabelPopoverAnchor, setYLabelPopoverAnchor] = useState<HTMLElement | null>(null);
+  const [yLabelPopoverAnchor, setYLabelPopoverAnchor] = useState<PopoverAnchor | null>(null);
   const [axisGutterDrag, setAxisGutterDrag] = useState<AxisGutterDrag | null>(null);
   const axisGutterPreview = axisGutterDrag ? previewAxisGutterDrag(axisGutterDrag) : null;
 
@@ -657,6 +659,8 @@ export const MultiPlotGrid: React.FC<MultiPlotGridProps> = ({
               yIndependent={viewport?.independentDomains?.y}
               onAxisRangeChange={onAxisRangeChange}
               categoryAxisActions={categoryAxisActions}
+              categoryFontSize={axisLabelStyles.yAxis.categoryFontSize}
+              onEditLabels={setYLabelPopoverAnchor}
             />
           )}
             </div>
@@ -953,6 +957,7 @@ export const MultiPlotGrid: React.FC<MultiPlotGridProps> = ({
         anchorEl={yLabelPopoverAnchor}
         onClose={handleYLabelPopoverClose}
         axis="y"
+        hasCategories={gridHasCategories(grid, 'y')}
         style={axisLabelStyles.yAxis}
         onChange={handleYLabelStyleChange}
       />

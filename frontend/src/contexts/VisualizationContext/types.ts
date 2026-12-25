@@ -15,12 +15,16 @@ export interface XAxisLabelStyle {
   orientation: 'horizontal' | 'vertical' | 'angled';  // axis (field-name) label, default 'horizontal'
   categoryOrientation: 'horizontal' | 'vertical' | 'angled';  // category tick labels, default 'vertical'
   heightPx: number | null;  // null = auto-calculate, or manual override
+  /** Font size of the category tick labels; missing: DEFAULT_CATEGORY_FONT_PX. */
+  categoryFontSize?: number;
 }
 
 export interface YAxisLabelStyle {
   fontSize: number;  // 8-16, default 10
   orientation: 'horizontal' | 'vertical';  // default 'vertical'
   widthPx: number | null;  // null = auto-calculate, or manual override
+  /** Font size of the category tick labels; missing: DEFAULT_CATEGORY_FONT_PX. */
+  categoryFontSize?: number;
 }
 
 export interface CategoryTickStyles {

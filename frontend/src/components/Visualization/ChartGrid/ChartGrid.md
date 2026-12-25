@@ -39,6 +39,7 @@ ChartGrid/
 └── utils/
     ├── axisRangeDrag.ts     # Pure math of dragging a scale: stretch, snap
     ├── categoryBands.ts     # Which category is at a place on the scale
+    ├── categoryTicks.ts     # Font size and cutting of category labels in the gutters
     └── layoutUtils.ts       # Pure layout calculation functions
 ```
 

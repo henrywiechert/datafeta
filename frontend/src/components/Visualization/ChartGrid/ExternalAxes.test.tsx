@@ -155,3 +155,39 @@ describe('external axes: category ticks are cut to the gutter', () => {
     expect(tickFormat).toBe(percent);
   });
 });
+
+describe('external axes: font size of category labels', () => {
+  const markOf = (type: string) => {
+    const { marks } = mockReceivedOptions[mockReceivedOptions.length - 1];
+    return marks.find((mark: any) => mark.type === type).opts;
+  };
+  const yAxes = (axisOptions: any, categoryFontSize?: number) => (
+    <YAxes grid={gridWith('y', axisOptions)} rows={1} dynamicYAxisPx={70} rowHeights={[100]} hasRowFacets={false} categoryFontSize={categoryFontSize} />
+  );
+
+  it('follows the setting on y, for categories only', () => {
+    const band = { type: 'band', domain: ['a'] };
+    const { rerender } = render(yAxes(band));
+    expect(markOf('axisY').fontSize).toBe(10);
+    rerender(yAxes(band, 16));
+    expect(markOf('axisY').fontSize).toBe(16);
+    rerender(yAxes({ domain: [0, 5] }, 16));
+    expect(markOf('axisY').fontSize).toBeUndefined();
+  });
+
+  it('follows the setting on x', () => {
+    render(
+      <XAxes
+        grid={gridWith('x', { type: 'band', domain: ['a'] })}
+        columns={1}
+        dynamicXAxisPx={40}
+        plotTemplateColumns="1fr"
+        totalContentWidthPx={300}
+        xLabelRowPx={20}
+        xAxisLabelStyle={{ fontSize: 12, orientation: 'horizontal', categoryFontSize: 16 } as any}
+        onXAxisLabelStyleChange={() => {}}
+      />,
+    );
+    expect(markOf('axisX').fontSize).toBe(16);
+  });
+});

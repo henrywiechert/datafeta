@@ -8,6 +8,7 @@ import {
   computeAutoFacetTopHeaderHeight,
   computeAutoFacetTopValueHeights,
   computeDynamicXAxisGutterPx,
+  xCategoryLabelRoomPx,
   computeDynamicXLabelRowPx,
   computeDynamicYAxisGutterPx,
   computeZoomBandXAxis,
@@ -311,6 +312,15 @@ describe('layoutUtils', () => {
     expect(widthOf({ domain: [0, 1], tickFormat: (v: number) => `${v * 100}%` })).toBeGreaterThan(widthOf({ domain: [0, 1] }));
   });
 
+  it('counts all digits of a numeric Y-axis as equally wide', () => {
+    const widthOf = (max: number) => computeDynamicYAxisGutterPx(buildGrid({
+      cells: [{ id: 'r0', position: { row: 0, col: 0 }, content: { kind: 'plot', options: { y: { domain: [0, max] } } } } as any],
+      layout: { type: 'grid', columns: 1, rows: 1, columnSizes: ['fr'], rowSizes: ['fr'] },
+    }), 1, null);
+    expect(widthOf(111)).toBe(32); // 3 digits of 7 px, 11 px for the tick
+    expect(widthOf(888)).toBe(32);
+  });
+
   it('leaves room for the numbers between the round ends of a fixed range', () => {
     const widthOf = (domain: number[], range?: object) => computeDynamicYAxisGutterPx(buildGrid({
       cells: [{
@@ -383,6 +393,59 @@ describe('layoutUtils', () => {
     // Endpoints size as "0" / "2M" (compact) rather than the raw "2000000",
     // so the gutter collapses to the minimum width.
     expect(computeDynamicYAxisGutterPx(grid, 1, null)).toBe(28);
+  });
+});
+
+describe('gutters of category axes with another font size', () => {
+  const gridOf = (options: any) => buildGrid({
+    cells: [{ id: 'c0', position: { row: 0, col: 0 }, content: { kind: 'plot', options } } as any],
+    layout: { type: 'grid', columns: 1, rows: 1, columnSizes: ['fr'], rowSizes: ['fr'] },
+  });
+  const long = 'Extremely verbose category label that should not reserve its full raw size';
+  const axis = (...domain: any[]) => ({ type: 'band', domain });
+
+  it('grow and shrink with the labels, up to the same number of characters', () => {
+    const widths = (domain: any[]) => [8, undefined, 20].map((size) => computeDynamicYAxisGutterPx(gridOf({ y: axis(...domain) }), 1, null, size));
+    expect(widths(['Germany'])).toEqual([44, 52, 94]);
+    expect(widths([long])).toEqual([106, 130, 250]);
+    const heights = [8, undefined, 20].map((size) => computeDynamicXAxisGutterPx(gridOf({ x: axis(long) }), 1, null, size));
+    expect(heights).toEqual([66, 79, 144]);
+  });
+
+  it('leave room for one line of short labels', () => {
+    expect(computeDynamicXAxisGutterPx(gridOf({ x: axis('A') }), 1, null, 26)).toBe(46);
+    expect(computeDynamicXAxisGutterPx(gridOf({ x: axis('A') }), 1, null)).toBe(30);
+  });
+
+  it('reserve one line for horizontal labels, however long they are', () => {
+    const heightOf = (size?: number) => computeDynamicXAxisGutterPx(gridOf({ x: axis(long) }), 1, null, size, 'horizontal');
+    expect([heightOf(), heightOf(20)]).toEqual([30, 38]);
+    // They are cut to the same length as rotated ones, unless the gutter has room for more.
+    expect(xCategoryLabelRoomPx(30, undefined, 'horizontal')).toBe(79);
+    expect(xCategoryLabelRoomPx(120, undefined, 'horizontal')).toBe(120);
+    expect(xCategoryLabelRoomPx(30, undefined, 'angled')).toBe(30);
+  });
+
+  it('keep a size set by the user', () => {
+    expect(computeDynamicYAxisGutterPx(gridOf({ y: axis(long) }), 1, 60, 20)).toBe(60);
+    expect(computeDynamicXAxisGutterPx(gridOf({ x: axis(long) }), 1, 60, 20)).toBe(60);
+  });
+
+  it('do not change for value axes', () => {
+    const grid = gridOf({ y: { domain: [0, 123] }, x: { domain: [0, 123] } });
+    expect(computeDynamicYAxisGutterPx(grid, 1, null, 26)).toBe(computeDynamicYAxisGutterPx(grid, 1, null));
+    expect(computeDynamicXAxisGutterPx(grid, 1, null, 26)).toBe(computeDynamicXAxisGutterPx(grid, 1, null));
+  });
+
+  it('fit the category names of sized heatmap cells instead of their positions', () => {
+    const scale = { type: 'linear', domain: [-0.5, 0.5] };
+    const country = { id: 'c', columnName: 'country', type: 'dimension', flavour: 'discrete' };
+    const grid = gridOf({
+      x: scale, y: scale, __discreteAxes: { x: true, y: true },
+      __categoryAxes: { x: { field: country, values: ['Germany'] }, y: { field: country, values: ['Germany'] } },
+    });
+    expect(computeDynamicYAxisGutterPx(grid, 1, null)).toBe(52);
+    expect(computeDynamicXAxisGutterPx(grid, 1, null)).toBe(56);
   });
 });
 

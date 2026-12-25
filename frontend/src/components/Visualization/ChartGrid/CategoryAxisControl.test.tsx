@@ -21,11 +21,16 @@ function optionsOf(values: any[] = VALUES, axis: 'x' | 'y' = 'x', field: Field =
 
 const makeActions = (canExclude = true) => ({ onFilter: jest.fn(), canExclude: jest.fn(() => canExclude) });
 
-function renderAxis({ options = optionsOf(), actions = makeActions() as CategoryAxisActions | undefined, scales = 1 } = {}) {
+function renderAxis({
+  options = optionsOf(),
+  actions = makeActions() as CategoryAxisActions | undefined,
+  scales = 1,
+  onEditLabels = undefined as jest.Mock | undefined,
+} = {}) {
   const tree = (chartKey: number) => (
     <CategorySelectionProvider chart={chartKey}>
       {Array.from({ length: scales }, (_, index) => (
-        <div key={index}><CategoryAxisControl options={options} axis="x" actions={actions} /></div>
+        <div key={index}><CategoryAxisControl options={options} axis="x" actions={actions} onEditLabels={onEditLabels} /></div>
       ))}
       <button>elsewhere</button>
     </CategorySelectionProvider>
@@ -93,6 +98,15 @@ describe('CategoryAxisControl', () => {
     rightClickOn(0);
     expect(item('Exclude')).toHaveAttribute('aria-disabled', 'true');
     expect(actions.canExclude).toHaveBeenCalledWith(country, ['DE']);
+  });
+
+  it('opens the label style where the menu was', () => {
+    const onEditLabels = jest.fn();
+    renderAxis({ onEditLabels });
+    rightClickOn(2);
+    fireEvent.click(item('Label style…'));
+    const { x, y } = onEditLabels.mock.calls[0][0].getBoundingClientRect();
+    expect([x, y]).toEqual([250, 10]);
   });
 
   it('clears the selection on Escape, on a click elsewhere, and with a new chart', () => {

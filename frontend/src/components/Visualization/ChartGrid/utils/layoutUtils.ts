@@ -28,13 +28,14 @@ import { formatFacetValue } from './facetLabelUtils';
 import { roundStep } from './axisRangeDrag';
 import { getUniformCellSizeConstraints } from './uniformCellSizing';
 import { getValueAxes } from '../../../../observable-plot-generator/domains/axisRange';
+import { getCategoryAxes } from '../../../../observable-plot-generator/domains/categoryAxis';
 import { isContinuousNumericDomain, numericTickFormatFor } from '../../../../observable-plot-generator/utils/numericTickFormat';
 import type { CSSProperties } from 'react';
 
 // Fallback only: used when real text measurement (canvas) is unavailable, e.g.
 // in jsdom/SSR or before a 2D context can be created. The primary path measures
 // glyphs with `measureTextPx` (real font metrics); see `estimateTextPx`.
-export const TEXT_PX_PER_CHAR = 6; // conservative fallback for 12-14px font
+const TEXT_PX_PER_CHAR = 6; // conservative fallback for 12-14px font
 const MIN_Y_AXIS_GUTTER_PX = 28;
 // Beside a numeric tick label: the tick mark (6), its gap to the label (3) and
 // the 2 px the axis plot keeps free at the gutter's edge (see YAxes).
@@ -42,13 +43,13 @@ const Y_AXIS_TICK_ALLOWANCE_PX = 11;
 const Y_AXIS_BAND_LINE_WIDTH_EM = 12;
 const X_AXIS_BAND_LINE_WIDTH_EM = 6.5;
 const APPROX_AXIS_FONT_PX = 10;
-const MAX_Y_BAND_TICK_WIDTH_PX = Y_AXIS_BAND_LINE_WIDTH_EM * APPROX_AXIS_FONT_PX;
-const MAX_X_BAND_TICK_HEIGHT_PX = X_AXIS_BAND_LINE_WIDTH_EM * APPROX_AXIS_FONT_PX;
+/** Font size of category labels unless the sheet sets one; Plot's own size for axes. */
+export const DEFAULT_CATEGORY_FONT_PX = APPROX_AXIS_FONT_PX;
 
-// Font stack used for measurement. Axis/label text inherits the app's sans-serif
-// font; measuring with the same family + size yields real glyph widths instead of
-// a flat per-character estimate.
-const MEASURE_FONT_FAMILY = 'system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+// Font stack used for measurement: the one of the app (index.css), which axis and
+// label text inherits. Measuring with the same family + size yields real glyph
+// widths instead of a flat per-character estimate.
+const MEASURE_FONT_FAMILY = 'Montserrat, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
 
 // A single shared 2D canvas context is reused for all text measurement. Resolved
 // lazily and cached: `null` means measurement is unavailable (jsdom/SSR) and
@@ -86,10 +87,25 @@ function measureTextPx(text: string, fontSizePx: number): number | null {
   return Math.ceil(width);
 }
 
-function estimateLongestTickPx(domain: any[]): number {
+function estimateLongestTickPx(domain: any[], fontSize: number): number {
   return domain.reduce((max: number, value: any) => {
-    return Math.max(max, estimateTextPx(String(value ?? '')));
+    return Math.max(max, estimateTextPxForFont(String(value ?? ''), fontSize));
   }, 0);
+}
+
+/**
+ * The raw values behind the category labels of an axis, or undefined for other
+ * axes. Sized heatmap cells have a numeric scale; their categories are declared.
+ */
+function categoryLabelsOf(options: any, axis: 'x' | 'y'): any[] | undefined {
+  if (!isCategoricalAxis(options, axis)) return undefined;
+  const { type, domain } = options[axis];
+  return type === 'band' && Array.isArray(domain) ? domain : getCategoryAxes(options)?.[axis]?.values;
+}
+
+/** Whether the ticks of an axis are categories, whatever its scale is (see `__discreteAxes` in heatmapChart). */
+export function isCategoricalAxis(options: any, axis: 'x' | 'y'): boolean {
+  return options?.[axis]?.type === 'band' || options?.__discreteAxes?.[axis] === true;
 }
 
 /**
@@ -102,6 +118,16 @@ export function estimateTextPx(text?: string): number {
   const measured = measureTextPx(text, APPROX_AXIS_FONT_PX);
   if (measured !== null) return measured;
   return Math.ceil(text.length * TEXT_PX_PER_CHAR);
+}
+
+// Plot draws the numbers of an axis with equally wide digits (tabular-nums). A
+// canvas measures the proportional ones, which are narrower in Montserrat.
+const TABULAR_DIGIT_WIDTH_EM = 0.7;
+
+/** Pixel width of a number on a value axis. */
+function estimateAxisNumberPx(text: string): number {
+  const digits = text.replace(/\D/g, '').length;
+  return Math.ceil(digits * TABULAR_DIGIT_WIDTH_EM * APPROX_AXIS_FONT_PX) + estimateTextPx(text.replace(/\d/g, ''));
 }
 
 function estimateTextPxForFont(text: string, fontSize: number): number {
@@ -329,7 +355,12 @@ function roundValuesIn([a, b]: [number, number]): number[] {
 /**
  * Calculate dynamic Y-axis gutter width based on label content
  */
-export function computeDynamicYAxisGutterPx(grid: GridResultModel | null, rows: number, overrideWidthPx: number | null): number {
+export function computeDynamicYAxisGutterPx(
+  grid: GridResultModel | null,
+  rows: number,
+  overrideWidthPx: number | null,
+  categoryFontSize: number = DEFAULT_CATEGORY_FONT_PX,
+): number {
   if (usesOnlyAxislessRenderers(grid)) return 0;
   if (overrideWidthPx !== null) return Math.max(MIN_Y_AXIS_GUTTER_PX, overrideWidthPx);
 
@@ -337,14 +368,14 @@ export function computeDynamicYAxisGutterPx(grid: GridResultModel | null, rows: 
   for (let r = 0; r < rows; r++) {
     const sample = getPlotGridCellAtRow(grid, r);
     const yOpts: any = sample?.content.options?.y || {};
-    const yType = yOpts?.type;
     const yDomain = yOpts?.domain as any;
+    const categories = categoryLabelsOf(sample?.content.options, 'y');
     let tickWidth = 0;
-    if (yType === 'band' && Array.isArray(yDomain)) {
+    if (categories) {
       // Categorical axis: size from raw domain values (not tickFormat). tickFormat is
       // derived from the measured gutter, so using it here would shrink the gutter each
       // render until labels disappear.
-      const longest = Math.min(estimateLongestTickPx(yDomain), MAX_Y_BAND_TICK_WIDTH_PX);
+      const longest = Math.min(estimateLongestTickPx(categories, categoryFontSize), Y_AXIS_BAND_LINE_WIDTH_EM * categoryFontSize);
       tickWidth = longest + 10; // padding
     } else if (Array.isArray(yDomain) && yDomain.length === 2) {
       // Numeric/date axis: endpoints only (ticks are generated inside ObservablePlot).
@@ -357,12 +388,11 @@ export function computeDynamicYAxisGutterPx(grid: GridResultModel | null, rows: 
         typeof v === 'number' && Number.isFinite(v) ? formatTick(v) : String(v);
       // The ends of an automatic domain are rarely round, so their labels are the
       // longest ones. Those of a fixed range usually are: 0 and 1, but 0.25 between.
-      // Plot draws all digits equally wide, so a 1 is measured as a 0 there.
       const fixed = getValueAxes(sample?.content.options)?.y?.range && isContinuousNumericDomain(yDomain);
       const labels = fixed
-        ? [a, b, ...roundValuesIn(yDomain as [number, number])].map((v) => sizeEndpoint(v).replace(/\d/g, '0'))
+        ? [a, b, ...roundValuesIn(yDomain as [number, number])].map(sizeEndpoint)
         : [sizeEndpoint(a), sizeEndpoint(b)];
-      tickWidth = Math.max(...labels.map(estimateTextPx)) + Y_AXIS_TICK_ALLOWANCE_PX;
+      tickWidth = Math.max(...labels.map(estimateAxisNumberPx)) + Y_AXIS_TICK_ALLOWANCE_PX;
     }
     const rowWidth = Math.max(MIN_Y_AXIS_GUTTER_PX, tickWidth);
     if (rowWidth > maxWidth) maxWidth = rowWidth;
@@ -370,10 +400,36 @@ export function computeDynamicYAxisGutterPx(grid: GridResultModel | null, rows: 
   return maxWidth;
 }
 
+/** Room for the text of a rotated category label, at most. */
+const maxXCategoryLabelPx = (fontSize: number) => X_AXIS_BAND_LINE_WIDTH_EM * fontSize;
+/** Tick mark and padding below it, in the X gutter. */
+const X_CATEGORY_TICK_ALLOWANCE_PX = 14;
+
+/**
+ * The length category labels of an X axis are cut to. A rotated label runs down
+ * the gutter; a horizontal one does not, so its length has nothing to do with
+ * the gutter's height.
+ */
+export function xCategoryLabelRoomPx(
+  gutterPx: number,
+  fontSize: number = DEFAULT_CATEGORY_FONT_PX,
+  orientation: XAxisLabelStyle['categoryOrientation'] = 'vertical',
+): number {
+  return orientation === 'horizontal'
+    ? Math.max(gutterPx, X_CATEGORY_TICK_ALLOWANCE_PX + maxXCategoryLabelPx(fontSize))
+    : gutterPx;
+}
+
 /**
  * Calculate dynamic X-axis gutter height based on label content
  */
-export function computeDynamicXAxisGutterPx(grid: GridResultModel | null, columns: number, overrideHeightPx: number | null): number {
+export function computeDynamicXAxisGutterPx(
+  grid: GridResultModel | null,
+  columns: number,
+  overrideHeightPx: number | null,
+  categoryFontSize: number = DEFAULT_CATEGORY_FONT_PX,
+  categoryOrientation: XAxisLabelStyle['categoryOrientation'] = 'vertical',
+): number {
   if (usesOnlyAxislessRenderers(grid)) return 0;
   if (overrideHeightPx !== null) return Math.max(24, overrideHeightPx);
 
@@ -382,11 +438,16 @@ export function computeDynamicXAxisGutterPx(grid: GridResultModel | null, column
     const sample = getPlotGridCellAtCol(grid, c);
     const xOpts: any = sample?.content.options?.x || {};
     const xType = xOpts?.type;
-    const xDomain = xOpts?.domain as any;
+    const categories = categoryLabelsOf(sample?.content.options, 'x');
     let height = 24;
-    if (xType === 'band' && Array.isArray(xDomain)) {
-      const visibleTickPx = Math.min(estimateLongestTickPx(xDomain), MAX_X_BAND_TICK_HEIGHT_PX);
-      height = Math.max(30, 14 + visibleTickPx); // base tick + vertical label extent
+    if (categories) {
+      const oneLinePx = Math.max(30, Math.ceil(12 + categoryFontSize * 1.3));
+      height = categoryOrientation === 'horizontal'
+        ? oneLinePx
+        : Math.max(oneLinePx, X_CATEGORY_TICK_ALLOWANCE_PX + Math.min(
+            estimateLongestTickPx(categories, categoryFontSize),
+            maxXCategoryLabelPx(categoryFontSize),
+          ));
     } else if (xType === 'utc') {
       // time ticks may carry the date on a second line (formatDateAxisTick)
       height = 38;
