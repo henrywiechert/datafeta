@@ -1,5 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { Field, FieldOverrideState, ValueAxisStart } from '../../types';
+import { AxisRange, Field, FieldOverrideState, ValueAxisStart } from '../../types';
 import { isMeasureValuesField } from '../../utils/syntheticFields';
 
 /**
@@ -123,4 +123,22 @@ export function createValueAxisStartLookup(settings: {
   const targetIds = new Set((fieldOverrideTargets ?? []).map((target) => target.fieldId));
   return (field) =>
     (targetIds.has(field.id) ? fieldOverrides?.[field.id]?.valueAxisStart : undefined) ?? valueAxisStart;
+}
+
+/** The fixed range of a field's value axis; undefined when both ends are automatic. */
+export type AxisRangeLookup = (field: Field) => AxisRange | undefined;
+
+/**
+ * Resolve the fixed range of each measure's value axis. It is set at the axis
+ * itself, so it counts for every continuous measure drawn on one, also for
+ * those that are no override targets (e.g. the only measure of a bar chart).
+ */
+export function createAxisRangeLookup(settings: {
+  fieldOverrides?: Record<string, FieldOverrideState>;
+}): AxisRangeLookup {
+  return (field) => {
+    if (field.type !== 'measure' || field.flavour !== 'continuous') return undefined;
+    const range = settings.fieldOverrides?.[field.id]?.axisRange;
+    return range?.min === undefined && range?.max === undefined ? undefined : range;
+  };
 }

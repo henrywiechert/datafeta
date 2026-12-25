@@ -172,6 +172,12 @@ export type LineSeriesLabelMode = 'off' | 'end' | 'endInside';
  */
 export type ValueAxisStart = 'auto' | 'zero' | 'fit';
 
+/** Fixed ends of a value axis, in the measure's own values. An end that is not set stays automatic. */
+export interface AxisRange {
+  min?: number;
+  max?: number;
+}
+
 /** Geographic lon/lat bbox (WGS84) for map home or pan/zoom view overrides. */
 export type MapViewBounds = [lonMin: number, latMin: number, lonMax: number, latMax: number];
 
@@ -205,6 +211,9 @@ export interface FieldOverrideState {
 
   /** Where this measure's value axis starts; the sheet setting when unset */
   valueAxisStart?: ValueAxisStart;
+
+  /** Fixed range of this measure's value axis; for Measure Values, of the axis its members share */
+  axisRange?: AxisRange;
 }
 
 // Query optimization settings

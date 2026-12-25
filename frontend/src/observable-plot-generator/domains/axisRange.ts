@@ -1,0 +1,84 @@
+// Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Fixed range of a value axis (`FieldOverrideState.axisRange`).
+ *
+ * Domains come from several places (shared domains, layers, lines harmonized
+ * across facets), so the range is not built into them. Chart builders declare
+ * their value axes with `declareValueAxis`; `applyAxisRanges` sets the ranges
+ * once the whole grid exists, before a viewport is applied to it.
+ */
+import type * as Plot from '@observablehq/plot';
+import { AxisRange } from '../../types';
+import { domainExtent, getViewportAxes } from '../viewport/chartViewport';
+
+export interface ValueAxisInfo {
+  /** The measure on this axis, or the Measure Values field: whose range it is. */
+  fieldId: string;
+  /** Absent while both ends are automatic. */
+  range?: AxisRange;
+  /** The marks stack or fill to zero, so the axis always includes it. */
+  keepsZero?: boolean;
+}
+
+export type ValueAxes = Partial<Record<'x' | 'y', ValueAxisInfo>>;
+
+const VALUE_AXES_KEY = '__valueAxes';
+
+export function declareValueAxis(options: Plot.PlotOptions, axis: 'x' | 'y', info: ValueAxisInfo): void {
+  const target = options as any;
+  const axes: ValueAxes = target[VALUE_AXES_KEY] ?? (target[VALUE_AXES_KEY] = {});
+  axes[axis] = info;
+}
+
+export function getValueAxes(options: Plot.PlotOptions | undefined | null): ValueAxes | undefined {
+  return (options as any)?.[VALUE_AXES_KEY];
+}
+
+/**
+ * The domain with its fixed ends replaced. A range that leaves nothing to show
+ * (a maximum below the automatic minimum) is not applied. Applying the same
+ * range again changes nothing.
+ */
+export function resolveAxisRange(
+  domain: [number, number],
+  range: AxisRange | undefined,
+  keepsZero: boolean = false,
+): [number, number] {
+  if (!range) return domain;
+  let min = range.min ?? domain[0];
+  let max = range.max ?? domain[1];
+  if (keepsZero) {
+    min = Math.min(min, 0);
+    max = Math.max(max, 0);
+  }
+  return min < max ? [min, max] : domain;
+}
+
+/**
+ * Set the fixed ranges on the declared axes. Mutates the plot options in place
+ * (they are fresh per generation), like `applyChartViewport`, which runs next:
+ * it takes the domain set here as the home view.
+ */
+export function applyAxisRanges(plots: Array<{ options: Plot.PlotOptions }>): void {
+  for (const { options } of plots) {
+    const axes = getValueAxes(options);
+    if (!axes) continue;
+    for (const axis of ['x', 'y'] as const) {
+      const info = axes[axis];
+      const scale = (options as any)[axis];
+      const current = domainExtent(scale?.domain);
+      if (!info?.range || !current) continue;
+
+      const domain = resolveAxisRange(current, info.range, info.keepsZero);
+      scale.domain = domain;
+      scale.nice = false;
+
+      // The viewport is limited to the extent of the data; let it show the whole range.
+      const viewportAxis = getViewportAxes(options)?.[axis];
+      if (viewportAxis?.extent) {
+        const [min, max] = viewportAxis.extent;
+        viewportAxis.extent = [Math.min(min, domain[0]), Math.max(max, domain[1])];
+      }
+    }
+  }
+}
