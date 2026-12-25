@@ -1,6 +1,6 @@
 # Axis range: fixed minimum and maximum for value axes
 
-**Status (Dec 25, 2026):** approved by the user. Steps 1 to 6 are done: a range can be set in a popover at the axis or by dragging the scale. Step 7 (documentation) is done too. Still open: a check on a real tablet.
+**Status (Dec 25, 2026):** done and merged to master. A range can be set in a popover at the axis or by dragging the scale. The user checked it on a real tablet.
 
 ## Problem
 
@@ -134,7 +134,7 @@ The scales are drawn by `YAxes` and `XAxes`, one `AxisZoomGutter` per grid row o
 2. **Charts (done):** declare the value axes and apply the range, including the start of bars, layers and facets. Integration tests next to `valueAxisStart.integration.test.ts`.
 3. **Drawing (done):** clipping in `PlotArea`, and the facet zoom dialog.
 4. **Popover and pin (done):** with the wiring from `ChartArea`. The feature is usable after this step.
-5. **Check in the running app (done, except tablet)** with a small CSV: faceted bars (vertical and horizontal), stacks, lines over a discrete field and a date axis, scatter plots, independent axes, Measure Values, percentages, Rank, pan and zoom, invalid input, reset, undo, the facet zoom dialog, read-only in a dashboard. Open: a real tablet, see Risks.
+5. **Check in the running app (done)** with a small CSV: faceted bars (vertical and horizontal), stacks, lines over a discrete field and a date axis, scatter plots, independent axes, Measure Values, percentages, Rank, pan and zoom, invalid input, reset, undo, the facet zoom dialog, read-only in a dashboard. The user checked taps on a real tablet.
 6. **Dragging the scale (done)**, with its own check in the app: vertical and horizontal, both ends, facets, click without moving, Escape, undo.
 7. **Documentation (done):** "Axis Range" in `docs/building-charts/chart-customization.md` with a link from `measure-groups.md`, the generator's `ARCHITECTURE.md` § 7, `ChartGrid.md` and `Overrides.md`.
 
@@ -159,7 +159,7 @@ The scales are drawn by `YAxes` and `XAxes`, one `AxisZoomGutter` per grid row o
 - **Values that are cut off are easy to miss.** Bars above the maximum look as if they ended there. The first version shows the real value only in the tooltip. A marker could follow if this turns out to be a problem.
 - **Ranges stay when the aggregation changes.** 0..100 set for an average also applies after switching to a sum. The pin shows it, and the popover resets it.
 - **Dragging shares its place with resizing and zooming.** This is why it is a step of its own: if it gets in the way, the popover works without it.
-- **On tablets the resize handles cover most of the Y scale.** They leave about 8 of 33 px. Taps pass through them (`GridResizeHandle`), checked in Chrome with simulated touches only, not on a device. Dragging the scale can't work that way, so it is limited to the mouse; on a tablet the popover does the same.
+- **On tablets the resize handles cover most of the Y scale.** They leave about 8 of 33 px. Taps pass through them (`GridResizeHandle`); the user confirmed it on a real tablet. Dragging the scale can't work that way, so it is limited to the mouse; on a tablet the popover does the same.
 
 ## Later
 
