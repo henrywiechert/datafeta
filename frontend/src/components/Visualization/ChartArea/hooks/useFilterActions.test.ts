@@ -383,7 +383,7 @@ describe('useFilterActions category axis', () => {
 
   it('filters by several categories at once, as one undo step', () => {
     const { result } = actionsFor();
-    act(() => result.current.categoryAxisActions.onFilter('exclude', species, ['Adelie', null]));
+    act(() => result.current.categoryFilterActions.onFilter('exclude', species, ['Adelie', null]));
     expect(mockRecordUndoPoint).toHaveBeenCalledTimes(1);
     expect(payloadsOf(dispatch, 'SET_FILTER_CONFIGURATION')[0].config).toEqual(
       expect.objectContaining({ excludedValues: ['Adelie', null], selectionMode: 'exclude' }),
@@ -394,7 +394,7 @@ describe('useFilterActions category axis', () => {
     const { result } = actionsFor();
     const month = makeField('day', { dataType: 'datetime', dateTimePart: 'month', dateTimeMode: 'timeline' });
     const dates = [new Date(Date.UTC(2025, 2, 1)), new Date(Date.UTC(2026, 2, 1)), new Date(Date.UTC(2026, 3, 1))];
-    act(() => result.current.categoryAxisActions.onFilter('keep', month, dates));
+    act(() => result.current.categoryFilterActions.onFilter('keep', month, dates));
     expect(payloadsOf(dispatch, 'SET_FILTER_CONFIGURATION')[0].config).toEqual(
       expect.objectContaining({ selectedValues: [3, 4], dateTimePart: 'month', dateTimeMode: 'distinct' }),
     );
@@ -404,8 +404,8 @@ describe('useFilterActions category axis', () => {
     const filter = makeField('species', { id: 'f' });
     const config = { fieldId: 'f', columnName: 'species', type: 'discrete', selectedValues: ['Adelie', 'Gentoo'] };
     const { result } = actionsFor([filter], { f: config });
-    expect(result.current.categoryAxisActions.canExclude(species, ['Adelie'])).toBe(true);
-    expect(result.current.categoryAxisActions.canExclude(species, ['Adelie', 'Gentoo'])).toBe(false);
+    expect(result.current.categoryFilterActions.canExclude(species, ['Adelie'])).toBe(true);
+    expect(result.current.categoryFilterActions.canExclude(species, ['Adelie', 'Gentoo'])).toBe(false);
     expect(dispatch).not.toHaveBeenCalled();
   });
 });

@@ -16,7 +16,7 @@ import { previewDomain } from './utils/axisRangeDrag';
 import { getViewportAxes } from '../../../observable-plot-generator/viewport/chartViewport';
 import AxisRangeControl, { type AxisRangeChangeHandler } from './AxisRangeControl';
 import CategoryAxisControl from './CategoryAxisControl';
-import type { CategoryAxisActions } from '../../../utils/filterActions';
+import type { CategoryAxisActions } from '../../../utils/categoryAxisActions';
 
 interface YAxesProps {
   grid: GridResultModel;

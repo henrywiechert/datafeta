@@ -14,7 +14,7 @@ import { useContainerDimensions } from './hooks/useContainerDimensions';
 import { useScrollSync } from './hooks/useScrollSync';
 import type { ViewportGridConfig } from './viewport/viewportController';
 import type { AxisRangeChangeHandler } from './AxisRangeControl';
-import type { CategoryAxisActions } from '../../../utils/filterActions';
+import type { CategoryAxisActions } from '../../../utils/categoryAxisActions';
 import { CategorySelectionProvider } from './categorySelection';
 import { useViewportKeyboard } from './viewport/useViewportKeyboard';
 import { getViewportAxes } from '../../../observable-plot-generator/viewport/chartViewport';

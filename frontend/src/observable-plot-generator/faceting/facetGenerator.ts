@@ -8,7 +8,8 @@ import { FacetPlan } from './facetPlanner';
 import { SharedDomains } from './facetDomains';
 import { buildLabelConfig, buildCartesianPlotsConfig } from '../utils/configBuilder';
 import { coordinateFacetedGrid, CellGenerator, CellResult, FacetCellContext } from './facetCoordinator';
-import { computeBandPaddingFromSizeField, sortCategoriesByMeasure } from '../chartTypes/barCore';
+import { computeBandPaddingFromSizeField } from '../chartTypes/barCore';
+import { sortCategoriesByMeasure } from '../utils/categoryOrder';
 import { keepsZero, resolveBarLayoutMarkStyle, stacksRows } from '../helpers/chartTypeResolver';
 import { createBarCellGenerator } from './barFacetGenerator';
 import { generateCartesianPlots } from '../grid/coreGridGenerator';
@@ -60,6 +61,7 @@ function deriveChartConfig(
       sharedCategoryDomain = uniqueValuesForField(
         rowsWithValueToDraw(queryResult.rows, xFields, yFields),
         categoryField,
+        context.categoryOrders,
       );
     } else {
       // Fallback single category when none present
@@ -282,7 +284,7 @@ export function generateFacetedGrid(context: ChartGenerationContext, plan: Facet
   
   // Compute shared category domain for Gantt from FULL dataset (all facets)
   const ganttSharedCategoryDomain = ganttCategoryField
-    ? uniqueValuesForField(context.queryResult.rows, ganttCategoryField)
+    ? uniqueValuesForField(context.queryResult.rows, ganttCategoryField, context.categoryOrders)
     : undefined;
   
   const valueAxisStartOf = createValueAxisStartLookup(context);

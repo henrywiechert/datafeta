@@ -23,7 +23,7 @@ import PlotArea, { CellContextMenuHandler, CellZoomHandler, PlotBrushEvent } fro
 import XAxes from './XAxes';
 import YAxes from './YAxes';
 import type { AxisRangeChangeHandler } from './AxisRangeControl';
-import type { CategoryAxisActions } from '../../../utils/filterActions';
+import type { CategoryAxisActions } from '../../../utils/categoryAxisActions';
 import { TopFacetLabels, TopFacetHeaderTitle, LeftFacetLabels } from './FacetLabels';
 import GridResizeOverlay from './GridResizeOverlay';
 import GridResizeHandle from './GridResizeHandle';

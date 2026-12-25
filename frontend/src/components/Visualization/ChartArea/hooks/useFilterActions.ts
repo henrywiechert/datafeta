@@ -25,7 +25,7 @@ import {
   canApplyCategoryFilterAction,
   findDiscreteFilterFor,
   findRangeFilterFor,
-  type CategoryAxisActions,
+  type CategoryFilterActions,
   type CategoryFilterAction,
   type CategoryFilterRequest,
 } from '../../../../utils/filterActions';
@@ -335,7 +335,7 @@ export function useFilterActions({
   );
 
   // ── Category axis → Filter bridge ────────────────────────────────────
-  const categoryAxisActions = useMemo<CategoryAxisActions>(() => ({
+  const categoryFilterActions = useMemo<CategoryFilterActions>(() => ({
     onFilter: (action, field, values) => applyCategoryFilterAction({
       ...sheetFilterRequest(field, action, values),
       dispatch,
@@ -389,7 +389,7 @@ export function useFilterActions({
     handleShapeLegendFilterAction,
     handleLineStyleLegendFilterAction,
     handleSizeLegendFilterAction,
-    categoryAxisActions,
+    categoryFilterActions,
     gridWithTooltipAction,
   };
 }

@@ -189,6 +189,7 @@ export function computeChartConfigHash(config: ChartAffectingConfig): string {
     fieldToHashKey(config.eventField),
     JSON.stringify(config.eventLayerParams ?? {}),
     String(config.valueAxisStart || 'auto'),
+    JSON.stringify(config.categoryOrders ?? {}),
   ];
   
   const fullString = chartParts.join('|');

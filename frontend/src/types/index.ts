@@ -95,6 +95,8 @@ export type {
   LineColorMode,
   LineSeriesLabelMode,
   ValueAxisStart,
+  CategoryOrder,
+  CategoryOrders,
   AxisRange,
   DistributionVariant,
   PieVariant,

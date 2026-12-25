@@ -9,7 +9,7 @@ import ChartGrid, {
 } from '../../ChartGrid/ChartGrid';
 import { HeatmapSizeToolbarState } from '../../ChartGrid/hooks/useHeatmapSizeToolbar';
 import type { AxisRangeChangeHandler } from '../../ChartGrid/AxisRangeControl';
-import type { CategoryAxisActions } from '../../../../utils/filterActions';
+import type { CategoryAxisActions } from '../../../../utils/categoryAxisActions';
 import { CellSizeOverrides } from '../../ChartGrid/hooks/useCellSizeOverrides';
 import TableRowsNotice from '../../Table/TableRowsNotice';
 import TableViewRowsLazy from '../../Table/TableViewRowsLazy';

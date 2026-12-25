@@ -277,7 +277,13 @@ export function createBarCellGenerator(
         title = getResultColumnName(f);
       }
       // The band domain has text for dates; the filter needs the values themselves.
-      declareCategoryAxis(options, categoryAxis, categoryField, cellCategoryDomain ?? []);
+      declareCategoryAxis(
+        options,
+        categoryAxis,
+        categoryField,
+        cellCategoryDomain ?? [],
+        orientedFields.filter((field) => field.type === 'measure').map((field) => field.id),
+      );
       
       plots.push({
         id: `series-${s}`,

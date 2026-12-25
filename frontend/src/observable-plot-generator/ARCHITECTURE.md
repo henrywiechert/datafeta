@@ -294,6 +294,13 @@ declareValueAxis
   domain can hold text made from dates. A new chart type with a band axis is
   covered if it goes through `barFacetGenerator` or `generatePairChartOptions`;
   otherwise it calls `declareCategoryAxis` itself, as the heatmap does
+
+The order of categories is a sheet setting per field, `context.categoryOrders`.
+Whoever collects the values of a discrete field for an axis or for facets passes
+it on (`uniqueValuesForField`, `buildFacetSpace`, `computeSharedCategoricalDomains`,
+`deriveCategories`), and sorts by a measure afterwards if asked to
+(`sortCategoriesByMeasure`). Color, shape and stack order stay ascending: they
+use `compareCategoryValues` directly.
 - **`measureDomains.ts`**: Computes shared measure domains with padding.
   Bar cells of the cartesian grid (bars over a continuous field) read them as
   `sharedBarDomains`: totals per position on the other axis (`drawsBarCells`

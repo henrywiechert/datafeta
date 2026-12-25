@@ -15,7 +15,7 @@ ChartGrid/
 ├── YAxes.tsx                # Left Y-axis strip (one per row)
 ├── AxisRangeControl.tsx     # Pins, click and drag on a value scale (fixed axis range)
 ├── AxisRangePopover.tsx     # Min/Max fields of a fixed axis range
-├── CategoryAxisControl.tsx  # Select categories on a scale, Keep only / Exclude
+├── CategoryAxisControl.tsx  # Select categories on a scale: filter, sort, move
 ├── categorySelection.tsx    # Store of the selected categories, shared by all scales
 ├── FacetLabels.tsx          # Top/Left hierarchical facet headers
 ├── GridResizeOverlay.tsx    # Interactive column/row resize handles
@@ -215,7 +215,7 @@ The key innovation is separating scrolling concerns into three stacked layers:
 - `data: QueryResult` — Raw data (currently unused in ChartGrid, data is embedded in cell options)
 - `onPlotRenderComplete` — Callback to coordinate rendering completion
 - `onAxisRangeChange` — Saves a fixed axis range (field override, one undo step). Only `ChartArea` passes it; without it (`SheetView`, dashboards) ranges are shown but cannot be edited
-- `categoryAxisActions` — Filters by categories selected on an axis (`useFilterActions`). Also only from `ChartArea`; without it nothing can be selected
+- `categoryAxisActions` — Filters by categories selected on an axis (`useFilterActions`) and changes their order (`useCategoryOrderActions`). Also only from `ChartArea`; without it nothing can be selected
 
 **Renders:**
 - `ObservablePlot` — The actual Observable Plot renderer (for plot cells)
@@ -239,4 +239,4 @@ The key innovation is separating scrolling concerns into three stacked layers:
 8. **Map pan/zoom** — Map cells declare `geo` viewport axes keyed per cell (`lon@plotId`; the lat axis is in Mercator y, so pan/zoom is linear), so the shared viewport gestures, WASD and the CSS preview act on one facet only, and `independentDomains` doesn't lock them. Map axes zoom together (`lockAspect`), keeping the frame's aspect ratio. Projected plots have no x/y scale; a map fills its frame, so `axisFrame` spans the whole svg, and the preview reads the shown range from `geo.drawn(w, h)`; `geo.home(w, h)` is the axis's natural (reset) range. Map cells render without external axis gutters (`__hideExternalAxes`)
 9. **Fixed axis range** — `AxisRangeControl` lies over each scale whose axis the chart declares as a value axis (`getValueAxes`, see the generator's `ARCHITECTURE.md`, section 7). A click opens the popover; with the mouse the ends can be dragged, which only redraws the numbers until the release. `PlotArea` clips a cell along such an axis only if its marks reach beyond the range (`clipsAxis`), since a dot right at the end would be cut in half otherwise
 10. **Resize handles and touch** — On tablets the handles' hit areas (24 px) cover most of a Y scale. A touch that stays in place is passed on to what lies below them (`GridResizeHandle`). A press without movement ends with delta 0 and must keep automatic sizes
-11. **Selecting categories** — `CategoryAxisControl` lies over each scale whose axis the chart declares as a category axis (`getCategoryAxes`). One layer covers the scale and finds the category from the pointer position, so an axis with thousands of categories adds no elements. The selection lives in a store in context (`CategorySelectionProvider`), so a click re-renders the controls only. It is cleared by a new grid, Escape, and a click outside `[data-category-selection]`
+11. **Selecting categories** — `CategoryAxisControl` lies over each scale whose axis the chart declares as a category axis (`getCategoryAxes`). One layer covers the scale and finds the category from the pointer position, so an axis with thousands of categories adds no elements. The selection lives in a store in context (`CategorySelectionProvider`), so a click re-renders the controls only. It is cleared by a new grid (except after sorting or moving), Escape, and a click outside `[data-category-selection]`

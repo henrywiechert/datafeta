@@ -43,6 +43,12 @@ describe('sheetConfigHash', () => {
     });
   });
 
+  it('an order of categories changes the chart hash but not the query hash', () => {
+    const ordered: ChartAffectingConfig = { ...baseChartConfig(), categoryOrders: { cat: { mode: 'desc' } } };
+    expect(computeChartConfigHash(ordered)).not.toBe(computeChartConfigHash(baseChartConfig()));
+    expect(computeQueryConfigHash(ordered)).toBe(computeQueryConfigHash(baseChartConfig()));
+  });
+
   describe('event layer', () => {
     const name = { id: 'name', columnName: 'name', type: 'dimension', flavour: 'discrete', dataType: 'string' } as const;
 

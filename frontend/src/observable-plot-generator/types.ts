@@ -86,6 +86,8 @@ export interface CartesianPlotsConfig {
   rebaseSeries?: boolean;
   /** Where value axes start (see ValueAxisStart); 'auto' when unset. */
   valueAxisStart?: import('../types').ValueAxisStart;
+  /** Orders of the sheet's discrete fields, on axes and facets. */
+  categoryOrders?: import('../types').CategoryOrders;
   /** Statistical overlay configurations */
   overlays?: OverlayConfig[];
   /** Events of this grid's facet cell; drawn in the cells whose independent axis is their position field. */
@@ -222,6 +224,8 @@ export interface ChartGenerationContext {
   rebaseSeries?: boolean;
   /** Where value axes start (see ValueAxisStart); 'auto' when unset. */
   valueAxisStart?: import('../types').ValueAxisStart;
+  /** Orders of the sheet's discrete fields, on axes and facets. */
+  categoryOrders?: import('../types').CategoryOrders;
   /**
    * Field display alias lookup map (columnName → displayAlias).
    * Used to show user-defined aliases in chart labels, legends, and tooltips.

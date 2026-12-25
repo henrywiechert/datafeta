@@ -48,7 +48,7 @@ function getCategoryFieldId(context: ChartGenerationContext): string | null {
 
 function countObservedFacetCombos(rows: any[], fields: Field[]): number {
   if (fields.length === 0) return 1;
-  const valuesLevels = fields.map((f) => uniqueValuesForField(rows, f));
+  const valuesLevels = fields.map((f) => uniqueValuesForField(rows, f, undefined));
   return buildObservedFacetCombos(rows, fields, valuesLevels).length;
 }
 

@@ -181,6 +181,19 @@ export interface AxisRange {
 /** Geographic lon/lat bbox (WGS84) for map home or pan/zoom view overrides. */
 export type MapViewBounds = [lonMin: number, latMin: number, lonMax: number, latMax: number];
 
+/** Order of the categories of a discrete field, on axes and facets of a sheet. */
+export interface CategoryOrder {
+  mode: 'asc' | 'desc' | 'manual';
+  /**
+   * The manual order as value keys (`categoryValueKey`), kept while another mode
+   * is active. Values that are not listed follow in ascending order.
+   */
+  values?: string[];
+}
+
+/** Result column of the field -> its order; missing: ascending. */
+export type CategoryOrders = Record<string, CategoryOrder>;
+
 export interface FieldOverrideState {
   // Color overrides
   colorFieldId?: string | null;

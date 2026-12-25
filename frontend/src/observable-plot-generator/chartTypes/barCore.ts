@@ -3,7 +3,7 @@ import * as Plot from '@observablehq/plot';
 import { getResultColumnName } from '../../utils/fieldUtils';
 import { ColorScaleInfo } from '../utils/colorSchemeUtils';
 import { DEFAULT_AREA_FILL_OPACITY, DEFAULT_CHART_COLOR, BAND_PADDING, SIZE_DEFAULTS_BY_CHART_TYPE } from '../../config/chartLayoutConfig';
-import { Field } from '../../types';
+import { CategoryOrder, Field } from '../../types';
 import { BarLayoutMarkStyle, keepsZero, stacksRows } from '../helpers/chartTypeResolver';
 import { createTooltipFieldsGetter } from '../utils/tooltipUtils';
 import { createSizeScale } from '../utils/sizeUtils';
@@ -236,34 +236,8 @@ export function computeBandPaddingFromSizeField(rows: any[], sizeField?: Field, 
 }
 
 // ---------- Categories & Aggregation ---------------------------------------
-export function deriveCategories(data: any[], categoryColumn?: string): any[] {
-  return categoryColumn ? sortedUniqueValues(data, categoryColumn) : [' '];
-}
-
-/**
- * Categories in the order chosen with "sort by value": by the category totals
- * of the first of `measures` that has a sort order. Unchanged without one.
- */
-export function sortCategoriesByMeasure(
-  categories: any[],
-  data: any[],
-  categoryColumn: string,
-  measures: Field[],
-): any[] {
-  const measure = measures.find((m) => m.barSortOrder && m.barSortOrder !== 'none');
-  if (!measure) return categories;
-
-  const measureName = resolveMeasureAlias(measure);
-  const totals = new Map<any, number>();
-  for (const row of data) {
-    const value = row[measureName];
-    if (typeof value !== 'number' || !isFinite(value)) continue;
-    const key = categoryIdentity(row[categoryColumn]);
-    totals.set(key, (totals.get(key) ?? 0) + value);
-  }
-  const totalOf = (category: any) => totals.get(categoryIdentity(category)) ?? 0;
-  const direction = measure.barSortOrder === 'asc' ? 1 : -1;
-  return [...categories].sort((a, b) => direction * (totalOf(a) - totalOf(b)));
+export function deriveCategories(data: any[], categoryColumn?: string, order?: CategoryOrder): any[] {
+  return categoryColumn ? sortedUniqueValues(data, categoryColumn, order) : [' '];
 }
 
 /**

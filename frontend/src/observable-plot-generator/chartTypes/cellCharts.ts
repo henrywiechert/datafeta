@@ -13,10 +13,11 @@ import { buildCdfOptions } from './cdfChart';
 import { buildDensityOptions } from './densityChart';
 import { buildHeatmapOptions } from './heatmapChart';
 import { CellChartType, resolveBarLayoutMarkStyle, resolveChartTypeForPair } from '../helpers/chartTypeResolver';
-import { buildBarOptions, deriveCategories, resolveMeasureAlias, computeBandPaddingFromSizeField, sortCategoriesByMeasure, Orientation } from './barCore';
+import { buildBarOptions, deriveCategories, resolveMeasureAlias, computeBandPaddingFromSizeField, Orientation } from './barCore';
 import { deriveColorScaleInfo } from '../utils/colorSchemeUtils';
 import { declareValueAxis, ValueAxisInfo } from '../domains/axisRange';
 import { declareBandAxes } from '../domains/categoryAxis';
+import { sortCategoriesByMeasure } from '../utils/categoryOrder';
 
 // Types and helpers extracted to separate files
 import { ChartContext, ChartHandler, PairChartRequest } from './cellChartTypes';

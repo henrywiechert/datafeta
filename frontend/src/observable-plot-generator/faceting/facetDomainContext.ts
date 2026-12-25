@@ -49,7 +49,8 @@ export function buildFacetDomainContext(
     context.fieldOverrides,
     stacked,
     color.categories,
-    fitsData
+    fitsData,
+    context.categoryOrders
   ), queryResult.rows);
 
   const perColumnSharedDomains = independentDomains?.x
@@ -70,7 +71,8 @@ export function buildFacetDomainContext(
               context.fieldOverrides,
               stacked,
               undefined,
-              fitsData
+              fitsData,
+              context.categoryOrders
             ), colRows)
           : sharedDomains;
 
@@ -99,7 +101,8 @@ export function buildFacetDomainContext(
               context.fieldOverrides,
               stacked,
               undefined,
-              fitsData
+              fitsData,
+              context.categoryOrders
             ), rowRows)
           : sharedDomains;
 

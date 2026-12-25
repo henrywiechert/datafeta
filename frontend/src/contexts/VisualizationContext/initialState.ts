@@ -31,6 +31,7 @@ export const initialState: VisualizationState = {
   manualColor: DEFAULT_MANUAL_COLOR,
   categoryColors: {},
   categoryColorOrder: 'palette',
+  categoryOrders: {},
   // Facet background encoding state
   facetBackgroundField: null,
   facetBackgroundScheme: 'tableau10',

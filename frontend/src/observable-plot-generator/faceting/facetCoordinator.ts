@@ -46,6 +46,7 @@ export function coordinateFacetedGrid(config: FacetCoordinatorConfig): PlotResul
     rowsWithValueToDraw(queryResult.rows, context.xFields, context.yFields),
     rowFacetFields,
     colFacetFields,
+    context.categoryOrders,
   );
   const dataIndex = new FacetDataIndex(queryResult.rows, rowFacetFields, colFacetFields);
   const domainContext = buildFacetDomainContext(config, facetSpace, dataIndex);

@@ -2,7 +2,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import CategoryAxisControl from './CategoryAxisControl';
-import type { CategoryAxisActions } from '../../../utils/filterActions';
+import type { CategoryAxisActions } from '../../../utils/categoryAxisActions';
 import { CategorySelectionProvider } from './categorySelection';
 import { declareCategoryAxis } from '../../../observable-plot-generator/domains/categoryAxis';
 import type { Field } from '../../../types';
@@ -19,7 +19,15 @@ function optionsOf(values: any[] = VALUES, axis: 'x' | 'y' = 'x', field: Field =
   return options;
 }
 
-const makeActions = (canExclude = true) => ({ onFilter: jest.fn(), canExclude: jest.fn(() => canExclude) });
+const makeActions = (canExclude = true, order: Partial<Omit<CategoryAxisActions, 'onFilter'>> = {}) => ({
+  onFilter: jest.fn(),
+  canExclude: jest.fn(() => canExclude),
+  sortOptions: jest.fn(() => ({ current: 'asc', available: ['asc', 'desc'] })) as CategoryAxisActions['sortOptions'],
+  onSort: jest.fn(),
+  canMove: jest.fn(() => true) as CategoryAxisActions['canMove'],
+  onMove: jest.fn(),
+  ...order,
+});
 
 function renderAxis({
   options = optionsOf(),
@@ -100,6 +108,42 @@ describe('CategoryAxisControl', () => {
     expect(actions.canExclude).toHaveBeenCalledWith(country, ['DE']);
   });
 
+  it('sorts from the menu and marks the current order', () => {
+    const actions = makeActions(true, {
+      sortOptions: () => ({ current: 'manual', available: ['asc', 'desc', 'value-asc', 'value-desc', 'manual'] }),
+    });
+    renderAxis({ actions });
+    rightClickOn(0);
+    const sorts = screen.getAllByRole('menuitemradio');
+    expect(sorts.map((entry) => entry.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false', 'false', 'true']);
+    fireEvent.click(sorts[4]);
+    expect(actions.onSort).not.toHaveBeenCalled();
+    rightClickOn(0);
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Sort by value ↓' }));
+    expect(actions.onSort).toHaveBeenCalledWith(expect.objectContaining({ field: country }), 'value-desc');
+  });
+
+  it('moves the selection, and keeps it for the chart that follows only', () => {
+    const actions = makeActions(true, { canMove: (_axis, _values, move) => move !== 'start' });
+    const { showChart } = renderAxis({ actions });
+    clickOn(1);
+    clickOn(2, { metaKey: true });
+    rightClickOn(1);
+    expect(item('Move to start')).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(item('Move right'));
+    expect(actions.onMove).toHaveBeenCalledWith(expect.objectContaining({ values: VALUES }), ['FR', 'IT'], 'forward');
+    showChart(2);
+    expect(tints()).toHaveLength(1);
+    showChart(3);
+    expect(tints()).toEqual([]);
+  });
+
+  it('offers no moves if none is possible, as for dates', () => {
+    renderAxis({ actions: makeActions(true, { canMove: () => false }) });
+    rightClickOn(1);
+    expect(screen.queryByRole('menuitem', { name: /^Move/ })).toBeNull();
+  });
+
   it('opens the label style where the menu was', () => {
     const onEditLabels = jest.fn();
     renderAxis({ onEditLabels });
@@ -169,6 +213,9 @@ describe('CategoryAxisControl', () => {
     clickOn(2);
     clickOn(1);
     expect(screen.getAllByRole('toolbar')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'More…' }));
+    expect(item('Move left')).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     fireEvent.click(screen.getByRole('button', { name: 'Exclude' }));
     expect(actions.onFilter.mock.calls).toEqual([['exclude', country, ['DE', 'IT']]]);
     expect(screen.queryByRole('toolbar')).toBeNull();

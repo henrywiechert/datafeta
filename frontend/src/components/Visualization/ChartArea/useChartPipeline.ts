@@ -30,6 +30,8 @@ import { useRenderingTracking } from './hooks/useRenderingTracking';
 import { useSeriesHighlight } from './hooks/useSeriesHighlight';
 import { getResultColumnName } from '../../../utils/fieldUtils';
 import { createChartAffectingConfig } from '../../../utils/queryAffectingConfig';
+import type { CategoryAxisActions } from '../../../utils/categoryAxisActions';
+import { useCategoryOrderActions } from './hooks/useCategoryOrderActions';
 import { encodingFieldsFromChannels } from '../../../utils/encodingFields';
 import { filtersToHashKey } from '../../../utils/sheetConfigHash';
 import { buildEffectiveFilterConfigurations } from '../../../utils/effectiveFilters';
@@ -101,6 +103,7 @@ export function useChartPipeline(
     overlays,
     chartTypeParams,
     valueAxisStart,
+    categoryOrders,
     disabledFilterIds,
     categoryTickStyles,
     axisLabelStyles,
@@ -315,6 +318,7 @@ export function useChartPipeline(
       mapRegionLayer,
       eventLayer,
       valueAxisStart,
+      categoryOrders,
     });
 
   const {
@@ -322,9 +326,14 @@ export function useChartPipeline(
     handleShapeLegendFilterAction,
     handleLineStyleLegendFilterAction,
     handleSizeLegendFilterAction,
-    categoryAxisActions,
+    categoryFilterActions,
     gridWithTooltipAction,
   } = useFilterActions({ grid, virtualColumns });
+  const categoryOrderActions = useCategoryOrderActions();
+  const categoryAxisActions = useMemo<CategoryAxisActions>(
+    () => ({ ...categoryFilterActions, ...categoryOrderActions }),
+    [categoryFilterActions, categoryOrderActions],
+  );
 
   const handleHeatmapSizeToolbarChange = useCallback((toolbarState: HeatmapSizeToolbarState | null) => {
     setHeatmapSizeToolbarState(toolbarState);
@@ -525,12 +534,13 @@ export function useChartPipeline(
       eventField: channels.event.field,
       eventLayerParams: channels.event.params,
       valueAxisStart,
+      categoryOrders,
     }),
     [
       xAxisFields, yAxisFields, chartFilterConfigurations, channels,
       measureGroup, fieldOverrides, globalChartType, lineVariant, stackPercent, areaFillOpacity, lineColorMode, lineSeriesLabels, distributionVariant,
       isTableMode, tablePage, tablePageSize,
-      independentDomains, valueAxisStart,
+      independentDomains, valueAxisStart, categoryOrders,
     ],
   );
 

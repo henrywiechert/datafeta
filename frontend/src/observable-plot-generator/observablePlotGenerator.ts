@@ -102,6 +102,7 @@ function tableGridInputFromContext(context: ChartGenerationContext): TableGridIn
     fieldAliasLookup: context.fieldAliasLookup,
     tablePage: context.tablePage,
     tablePageSize: context.tablePageSize,
+    categoryOrders: context.categoryOrders,
   };
 }
 
@@ -358,6 +359,7 @@ function generatePlotCore(context: ChartGenerationContext, overrides?: ChartType
       chartViewport: context.chartViewport,
       rebaseSeries: context.rebaseSeries,
       valueAxisStart: context.valueAxisStart,
+      categoryOrders: context.categoryOrders,
       overlays: context.overlays,
       eventLayer: context.eventLayer,
     });

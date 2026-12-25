@@ -170,8 +170,8 @@ export function buildRangeFilterConfig(
 /** What the user does with values picked in the chart, a legend or the table. */
 export type CategoryFilterAction = 'keep' | 'exclude';
 
-/** What can be done with the categories selected on an axis. */
-export interface CategoryAxisActions {
+/** Filtering by the categories selected on an axis. */
+export interface CategoryFilterActions {
   onFilter: (action: CategoryFilterAction, field: Field, values: any[]) => void;
   canExclude: (field: Field, values: any[]) => boolean;
 }

@@ -28,7 +28,7 @@
  */
 
 import { getAggregationSpec } from '../../aggregations';
-import { ColorChannel, Field } from '../../types';
+import { CategoryOrders, ColorChannel, Field } from '../../types';
 import {
   GridCellModel,
   GridHeaderAxis,
@@ -79,6 +79,7 @@ export interface TableGridInput {
   fieldAliasLookup?: Record<string, string>;
   tablePage?: number;
   tablePageSize?: number;
+  categoryOrders?: CategoryOrders;
 }
 
 /** Default symbol used when no shape encoding resolves to a specific shape. */
@@ -453,7 +454,7 @@ function buildFacetSpaceContext(input: TableGridInput): FacetSpaceContext {
   const xHeaderFields = discreteHeaderFields(input.xFields);
   const yHeaderFields = discreteHeaderFields(input.yFields);
   const data = Array.isArray(input.rows) ? input.rows : [];
-  const facetSpace = buildFacetSpace(data, yHeaderFields, xHeaderFields);
+  const facetSpace = buildFacetSpace(data, yHeaderFields, xHeaderFields, input.categoryOrders);
   return {
     xHeaderFields,
     yHeaderFields,

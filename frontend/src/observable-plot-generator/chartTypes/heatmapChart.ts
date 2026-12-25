@@ -41,6 +41,7 @@ import { ChartGenerationContext, PlotResult, SharedDomains } from '../types';
 import { FacetPlan, planFacets } from '../faceting/facetPlanner';
 import { compareCategoryValues } from '../utils/categoryOrder';
 import { declareCategoryAxis } from '../domains/categoryAxis';
+import { computeSharedCategoricalDomains } from '../domains/numericDomains';
 import {
   coordinateFacetedGrid,
   CellGenerator,
@@ -563,7 +564,12 @@ export function generateHeatmapGrid(context: ChartGenerationContext): PlotResult
   const cell = cellGenerator(
     context.queryResult.rows,
     context,
-    { measure: {}, numeric: {}, categorical: {}, colorScale: null },
+    {
+      measure: {},
+      numeric: {},
+      categorical: computeSharedCategoricalDomains(context.queryResult.rows, [xField, yField], context.categoryOrders),
+      colorScale: null,
+    },
     { row: 0, col: 0 },
   );
   return {

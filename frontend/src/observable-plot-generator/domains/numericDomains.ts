@@ -1,8 +1,9 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
+import type { CategoryOrders } from '../../types';
 import { getResultColumnName } from '../../utils/fieldUtils';
 import { DOMAIN_PAD_RATIO } from '../../config/chartLayoutConfig';
 import { resolveDateTime } from '../../datetime/datetimeSemantics';
-import { sortedUniqueValues } from '../utils/categoryOrder';
+import { categoryOrderOf, sortedUniqueValues } from '../utils/categoryOrder';
 
 function parseNumericValue(value: any): number | null {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
@@ -117,7 +118,11 @@ export function computeSharedNumericDomains(
  * Build shared categorical domains for discrete dimensions by their column names.
  * Ensures consistent band domains across plots/facets even when some categories are missing locally.
  */
-export function computeSharedCategoricalDomains(data: any[], fields: any[]): Record<string, any[]> {
+export function computeSharedCategoricalDomains(
+  data: any[],
+  fields: any[],
+  orders?: CategoryOrders,
+): Record<string, any[]> {
   const domains: Record<string, any[]> = {};
   const dims = fields.filter((f) => f && f.type === 'dimension' && f.flavour === 'discrete');
   for (const f of dims) {
@@ -125,7 +130,7 @@ export function computeSharedCategoricalDomains(data: any[], fields: any[]): Rec
     const col = getResultColumnName(f);
     if (domains[col]) continue;
     
-    domains[col] = sortedUniqueValues(data, col);
+    domains[col] = sortedUniqueValues(data, col, categoryOrderOf(orders, f));
   }
   return domains;
 }

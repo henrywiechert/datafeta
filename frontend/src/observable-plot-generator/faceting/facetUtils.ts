@@ -1,7 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { Field } from '../../types';
+import { CategoryOrders, Field } from '../../types';
 import { getFieldColumnName } from '../helpers/fields';
-import { categoryIdentity, sortedUniqueValues } from '../utils/categoryOrder';
+import { categoryIdentity, categoryOrderOf, sortedUniqueValues } from '../utils/categoryOrder';
 
 /**
  * Result of bar/tick strip detection.
@@ -202,8 +202,9 @@ export function countUniqueValuesForField(rows: any[], field: Field): number {
 }
 
 /**
- * Returns a sorted list of unique values for a given field from the dataset.
+ * Returns the unique values for a given field from the dataset, in the order
+ * the sheet has for it.
  */
-export function uniqueValuesForField(rows: any[], field: Field): any[] {
-  return sortedUniqueValues(rows, getFieldColumnName(field));
+export function uniqueValuesForField(rows: any[], field: Field, orders: CategoryOrders | undefined): any[] {
+  return sortedUniqueValues(rows, getFieldColumnName(field), categoryOrderOf(orders, field));
 }

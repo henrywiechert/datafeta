@@ -1,7 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The part of an axis gutter that selects categories and filters by them: one
- * layer over the scale of a category axis, which finds the category from the
+ * The part of an axis gutter that selects categories, to filter by them or to
+ * change their order: one layer over the scale of a category axis, which finds the category from the
  * pointer position. The counterpart of `AxisRangeControl` for value axes.
  *
  * Only axes a chart declares with `declareCategoryAxis` have it. Without
@@ -12,7 +12,9 @@ import type * as Plot from '@observablehq/plot';
 import { Box, ButtonBase, Divider, Menu, MenuItem, Popper } from '@mui/material';
 import { getCategoryAxes, type CategoryAxisInfo } from '../../../observable-plot-generator/domains/categoryAxis';
 import { categoryValueKey } from '../../../observable-plot-generator/utils/categoryColors';
-import type { CategoryAxisActions, CategoryFilterAction } from '../../../utils/filterActions';
+import type { CategoryMove } from '../../../observable-plot-generator/utils/categoryOrder';
+import type { CategoryAxisActions, CategorySort } from '../../../utils/categoryAxisActions';
+import type { CategoryFilterAction } from '../../../utils/filterActions';
 import { getFieldDisplayName, getResultColumnName } from '../../../utils/fieldUtils';
 import { useFullscreenPortalTarget } from '../../../hooks/useFullscreenPortalTarget';
 import { useTabletUi } from '../../../hooks/useTabletUi';
@@ -32,6 +34,22 @@ const ARROW_STEPS = {
   x: { ArrowLeft: -1, ArrowRight: 1 },
   y: { ArrowUp: -1, ArrowDown: 1 },
 } as const;
+
+const SORT_LABELS: Record<CategorySort, string> = {
+  asc: 'Sort ascending',
+  desc: 'Sort descending',
+  'value-asc': 'Sort by value ↑',
+  'value-desc': 'Sort by value ↓',
+  manual: 'Manual order',
+};
+
+/** The moves of an axis in the words for its direction, in drawing order. */
+function moveLabels(axis: 'x' | 'y', runsUpwards: boolean): Array<[CategoryMove, string]> {
+  if (axis === 'x') return [['start', 'Move to start'], ['back', 'Move left'], ['forward', 'Move right'], ['end', 'Move to end']];
+  return runsUpwards
+    ? [['end', 'Move to top'], ['forward', 'Move up'], ['back', 'Move down'], ['start', 'Move to bottom']]
+    : [['start', 'Move to top'], ['back', 'Move up'], ['forward', 'Move down'], ['end', 'Move to bottom']];
+}
 
 /** The full name of a category; the scale often has room for a part of it only. */
 function categoryLabel(value: any): string {
@@ -130,6 +148,22 @@ const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues
     store.set(null);
   };
 
+  const sortBy = (sort: CategorySort) => {
+    setMenuPosition(null);
+    store.keepForNextChart();
+    actions.onSort(info, sort);
+  };
+
+  const moveSelection = (move: CategoryMove) => {
+    setMenuPosition(null);
+    if (!selection) return;
+    store.keepForNextChart();
+    actions.onMove(info, selection.values, move);
+  };
+
+  const openMenuAt = (rect: DOMRect) =>
+    setMenuPosition({ top: rect.top + rect.height / 2, left: rect.left + rect.width / 2 });
+
   const editLabels = () => {
     if (!menuPosition) return;
     const { left, top } = menuPosition;
@@ -163,8 +197,7 @@ const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues
       select(current, 'toggle');
     } else if (event.key === 'Enter') {
       select(current, 'context');
-      const rect = slotRect(current);
-      setMenuPosition({ top: rect.top + rect.height / 2, left: rect.left + rect.width / 2 });
+      openMenuAt(slotRect(current));
     } else {
       return;
     }
@@ -187,6 +220,12 @@ const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues
   // A new chart can have fewer categories.
   const activeIndex = active !== null && active < values.length ? active : null;
   const showsBar = isTablet && !menuPosition && selection?.source === source && selectedIndices.length > 0;
+  const sorts = menuPosition ? actions.sortOptions(info) : null;
+  const moves = menuPosition && selection
+    ? moveLabels(axis, readBands().step < 0).map(([move, label]) => ({
+        move, label, possible: actions.canMove(info, selection.values, move),
+      }))
+    : [];
   const canExclude = (menuPosition || showsBar) && selection ? actions.canExclude(field, selection.values) : false;
 
   return (
@@ -248,6 +287,23 @@ const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues
       >
         <MenuItem dense onClick={() => applyFilter('keep')}>Keep only</MenuItem>
         <MenuItem dense disabled={!canExclude} onClick={() => applyFilter('exclude')}>Exclude</MenuItem>
+        <Divider />
+        {sorts?.available.map((sort) => (
+          <MenuItem
+            key={sort}
+            dense
+            role="menuitemradio"
+            aria-checked={sort === sorts.current}
+            onClick={() => (sort === sorts.current ? setMenuPosition(null) : sortBy(sort))}
+          >
+            {SORT_LABELS[sort]}
+            {sort === sorts.current && <Box component="span" sx={{ ml: 'auto', pl: 2 }}>✔</Box>}
+          </MenuItem>
+        ))}
+        {moves.some(({ possible }) => possible) && <Divider />}
+        {moves.some(({ possible }) => possible) && moves.map(({ move, label, possible }) => (
+          <MenuItem key={move} dense disabled={!possible} onClick={() => moveSelection(move)}>{label}</MenuItem>
+        ))}
         {onEditLabels && <Divider />}
         {onEditLabels && <MenuItem dense onClick={editLabels}>Label style…</MenuItem>}
       </Menu>
@@ -284,6 +340,13 @@ const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues
                 {action === 'keep' ? 'Keep only' : 'Exclude'}
               </ButtonBase>
             ))}
+            <ButtonBase
+              aria-haspopup="menu"
+              onClick={() => openMenuAt(slotRect(activeIndex ?? selectedIndices[0]))}
+              sx={{ px: 2, minHeight: T.touchTarget, fontSize: 14 }}
+            >
+              More…
+            </ButtonBase>
           </Box>
         </Popper>
       )}

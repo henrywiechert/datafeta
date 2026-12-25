@@ -75,7 +75,8 @@ export function computeSharedDomainsFromContext(
     context.fieldOverrides,
     drawsBarCells(cellChartTypeInputsOf(context, options?.overrides), xFields, yFields) || undefined,
     color.categories,
-    (field) => valueAxisStartOf(field) === 'fit'
+    (field) => valueAxisStartOf(field) === 'fit',
+    context.categoryOrders
   ), context.queryResult.rows, context, { categoryField, facetFields, overrides: options?.overrides });
 
   // Merge with any overrides from context
@@ -236,6 +237,7 @@ export function buildCartesianPlotsConfig(
     chartViewport: context.chartViewport,
     rebaseSeries: context.rebaseSeries,
     valueAxisStart: context.valueAxisStart,
+    categoryOrders: context.categoryOrders,
     overlays: context.overlays,
     eventLayer,
     xTickFormat: buildCategoryTickFormatter('x', undefined, context.xAxisTickHeightPx),

@@ -8,7 +8,7 @@ import { applyMarkOverride, MarkSettings } from './markSettings';
 import { layersToDraw, measureLayersDomain, needsBandAxis, StyledMeasureLayer } from './measureLayers';
 import { dotLabelMark } from './dotLabels';
 import { mergeLayers } from './mergeLayers';
-import { deriveCategories, sortCategoriesByMeasure } from '../chartTypes/barCore';
+import { deriveCategories } from '../chartTypes/barCore';
 import type { PairChartRequest } from '../chartTypes/cellChartTypes';
 import { getFieldColumnName } from '../helpers/fields';
 import { CartesianPlotsConfig } from '../types';
@@ -19,6 +19,7 @@ import { cellChartTypeToUserType, OVERLAY_META } from '../overlays/types';
 import { rebaseLineCell } from '../chartTypes/lineChart/seriesRebase';
 import { applyEventLayer } from '../layers/eventLayerMarks';
 import { createAxisRangeLookup, createValueAxisStartLookup } from '../utils/fieldOverrides';
+import { categoryOrderOf, sortCategoriesByMeasure } from '../utils/categoryOrder';
 import { MANUAL_NO_SHAPE, resolveManualShapeOption } from '../utils/shapeUtils';
 import { toViewportNumber } from '../viewport/chartViewport';
 import { isMeasureValuesField } from '../../utils/syntheticFields';
@@ -62,6 +63,7 @@ export function generateCartesianPlots(config: CartesianPlotsConfig): CartesianP
     chartViewport,
     rebaseSeries = false,
     valueAxisStart,
+    categoryOrders,
     overlays: overlayConfigs,
     eventLayer,
   } = config;
@@ -227,7 +229,7 @@ export function generateCartesianPlots(config: CartesianPlotsConfig): CartesianP
 
     // Sorted by the values of all layers, so every layer has the same order.
     const categories = bandAxis
-      ? sortCategoriesByMeasure(deriveCategories(data, otherColumn), data, otherColumn, [valueField])
+      ? sortCategoriesByMeasure(deriveCategories(data, otherColumn, categoryOrderOf(categoryOrders, otherField)), data, otherColumn, [valueField])
       : undefined;
     const layerValueField = { ...valueField, barSortOrder: undefined };
 

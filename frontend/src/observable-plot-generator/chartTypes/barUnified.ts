@@ -1,7 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { ChartGenerationContext, LabelConfig, PlotResult } from '../types';
 import { getFieldColumnName } from '../helpers/fields';
-import { resolveMeasureAlias, buildBarOptions, computeBandPaddingFromSizeField, sortCategoriesByMeasure, createStackOrder, SINGLE_CATEGORY_COLUMN } from './barCore';
+import { resolveMeasureAlias, buildBarOptions, computeBandPaddingFromSizeField, createStackOrder, SINGLE_CATEGORY_COLUMN } from './barCore';
 import { BarLayoutMarkStyle, keepsZero, resolveBarLayoutMarkStyle, stacksRows } from '../helpers/chartTypeResolver';
 import { deriveColorScaleInfo, resolveContextColorChannel } from '../utils/colorSchemeUtils';
 import { getResultColumnName, getFieldDisplayName } from '../../utils/fieldUtils';
@@ -14,7 +14,7 @@ import { boxPlot } from './boxPlot';
 import { Field } from '../../types';
 import { computeSharedMeasureDomains } from '../domains/measureDomains';
 import { createAxisRangeLookup, createValueAxisStartLookup } from '../utils/fieldOverrides';
-import { compareCategoryValues } from '../utils/categoryOrder';
+import { compareCategoryValues, sortCategoriesByMeasure } from '../utils/categoryOrder';
 import { SHARE_COLUMN } from '../utils/shareAxis';
 import { buildLineStyleEncoding } from '../utils/lineStyleUtils';
 

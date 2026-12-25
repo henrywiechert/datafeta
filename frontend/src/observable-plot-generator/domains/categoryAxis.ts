@@ -15,6 +15,8 @@ export interface CategoryAxisInfo {
   field: Field;
   /** The values as they are in the data, one per band of the scale. */
   values: any[];
+  /** Ids of the measures the categories can be sorted by, if the chart does that. */
+  sortMeasureIds?: string[];
 }
 
 export type CategoryAxes = Partial<Record<'x' | 'y', CategoryAxisInfo>>;
@@ -30,11 +32,12 @@ export function declareCategoryAxis(
   axis: 'x' | 'y',
   field: Field | null | undefined,
   values: any[],
+  sortMeasureIds?: string[],
 ): void {
   if (!field || field.type !== 'dimension' || field.flavour !== 'discrete' || isMeasureNamesField(field)) return;
   const target = options as any;
   const axes: CategoryAxes = target[CATEGORY_AXES_KEY] ?? (target[CATEGORY_AXES_KEY] = {});
-  axes[axis] = { field, values };
+  axes[axis] = { field, values, ...(sortMeasureIds?.length && { sortMeasureIds }) };
 }
 
 /** `declareCategoryAxis` for every band axis whose domain holds the values of its field. */

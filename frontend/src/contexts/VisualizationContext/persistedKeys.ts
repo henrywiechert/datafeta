@@ -27,6 +27,7 @@ export const PERSISTED_STATE_KEYS = [
   'manualColor',
   'categoryColors',
   'categoryColorOrder',
+  'categoryOrders',
   'sizeField',
   'sizeRange',
   'manualSize',

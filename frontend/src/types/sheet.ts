@@ -95,6 +95,8 @@ export interface VisualizationStateSnapshot {
   categoryColors?: Record<string, Record<string, string>>;
   /** Missing in sheets saved before the setting existed: 'stable' */
   categoryColorOrder?: import('./channels').CategoryColorOrder;
+  /** Orders of discrete fields on axes and facets. */
+  categoryOrders?: import('./field').CategoryOrders;
   sizeField: Field | null;
   sizeRange: [number, number];
   manualSize: number;

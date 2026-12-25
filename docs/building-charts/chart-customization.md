@@ -71,6 +71,17 @@ In the Properties panel under **Sort**:
 - **Ascending** / **Descending** — bars are sorted by the measure value.
 - You can choose which measure to sort by when multiple measures are present.
 
+### Order of categories
+
+Right-click a category on an axis to change the order of its field (on a tablet: tap it, then **More…**):
+
+- **Sort ascending** / **Sort descending** — by name, number or date. Empty values come last.
+- **Sort by value ↑ / ↓** — the same as the setting above, for charts that support it.
+- **Move left**, **Move right**, **Move to start**, **Move to end** (on the Y axis: up, down, top, bottom) — sets a manual order, for example Low, Medium, High. Select several categories to move them together. Not available for dates and for more than 1,000 categories.
+- **Manual order** — returns to your own order after another sorting.
+
+The order belongs to the field and the sheet: it also applies when the field makes facets or table headers. Colors, the legend and the order of stacked segments do not change. Values that appear later come after the ones you have ordered.
+
 ---
 
 ## Axis Formatting

@@ -1,5 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { Field } from '../../types';
+import { CategoryOrders, Field } from '../../types';
 import { buildObservedFacetCombos, uniqueValuesForField } from './facetUtils';
 
 export interface FacetSpace {
@@ -9,9 +9,14 @@ export interface FacetSpace {
   safeColCombos: any[][];
 }
 
-export function buildFacetSpace(rows: any[], rowFacetFields: Field[], colFacetFields: Field[]): FacetSpace {
-  const rowValuesLevels = rowFacetFields.map((f) => uniqueValuesForField(rows, f));
-  const colValuesLevels = colFacetFields.map((f) => uniqueValuesForField(rows, f));
+export function buildFacetSpace(
+  rows: any[],
+  rowFacetFields: Field[],
+  colFacetFields: Field[],
+  categoryOrders: CategoryOrders | undefined,
+): FacetSpace {
+  const rowValuesLevels = rowFacetFields.map((f) => uniqueValuesForField(rows, f, categoryOrders));
+  const colValuesLevels = colFacetFields.map((f) => uniqueValuesForField(rows, f, categoryOrders));
   const rowCombos = buildObservedFacetCombos(rows, rowFacetFields, rowValuesLevels);
   const colCombos = buildObservedFacetCombos(rows, colFacetFields, colValuesLevels);
 

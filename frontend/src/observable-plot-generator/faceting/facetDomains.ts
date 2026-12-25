@@ -1,5 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { CategoryColors, Field, FieldOverrideState } from '../../types';
+import { CategoryColors, CategoryOrders, Field, FieldOverrideState } from '../../types';
 import { SharedDomains } from '../types';
 import { computeSharedMeasureDomains } from '../domains/measureDomains';
 import { computeSharedNumericDomains, computeSharedCategoricalDomains } from '../domains/numericDomains';
@@ -17,6 +17,7 @@ export type { SharedDomains };
  * @param stacked - Whether rows sharing a cell/category stack (see computeSharedMeasureDomains).
  *   Without a categoryField, bars stand at the values of the continuous dimensions on the other axis
  * @param fitsData - Which measure domains are fitted to the data instead of starting at zero
+ * @param categoryOrders - Orders of the categorical domains
  */
 export function computeSharedDomainsForFaceting(
   data: any[],
@@ -32,7 +33,8 @@ export function computeSharedDomainsForFaceting(
   fieldOverrides?: Record<string, FieldOverrideState>,
   stacked?: boolean,
   colorCategories?: CategoryColors,
-  fitsData?: (field: Field) => boolean
+  fitsData?: (field: Field) => boolean,
+  categoryOrders?: CategoryOrders
 ): SharedDomains {
   // Compute shared measure domains
   const continuousOf = (fields: Field[], type: Field['type']) =>
@@ -57,7 +59,7 @@ export function computeSharedDomainsForFaceting(
     ...(categoryField ? [categoryField] : [])
   ];
   const categoricalDomains = discreteFields.length > 0
-    ? computeSharedCategoricalDomains(data, discreteFields)
+    ? computeSharedCategoricalDomains(data, discreteFields, categoryOrders)
     : {};
 
   // Compute shared color domain

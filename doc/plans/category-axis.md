@@ -1,6 +1,6 @@
 # Category axis: select, format and order categories at the axis
 
-**Status (Dec 25, 2026):** plan approved by the user. Steps 1 to 3 are done and committed. Taps on a real tablet (step 2) are still to be checked by the user.
+**Status (Dec 25, 2026):** plan approved by the user. Steps 1 to 4 are done and committed. Taps on a real tablet (step 2) are still to be checked by the user.
 
 ## Problem
 
@@ -51,15 +51,17 @@ Proposed with the plan and confirmed by the user (Dec 25, 2026):
  Keep only
  Exclude
  ─────────────────────
- Sort            ▸  Ascending / Descending
-                    By value ↑ / By value ↓      (only where bars can be sorted by value today)
-                    Manual                       (only after an order has been set)
- Move to start
- Move to end
- Move one back / forward
+ Sort ascending         ✔
+ Sort descending
+ Sort by value ↑ / ↓       (only where bars can be sorted by value)
+ Manual order              (only after an order has been set)
+ ─────────────────────
+ Move to start / left / right / end      (on Y: top / up / down / bottom)
  ─────────────────────
  Label style…
 ```
+
+The menu is flat, as submenus are awkward with touch and keyboard. On tablets, **More…** in the action bar opens it. The Move entries are missing for dates.
 
 **Exclude** is disabled if it would leave the filter without a selected value (see below).
 
@@ -79,6 +81,7 @@ If Exclude would take the last value out of a selection, nothing happens. An emp
 ### Order
 
 - **Priority:** "By value" wins while it is set on a measure (`barSortOrder`), as today. Otherwise the order of the field applies, otherwise the natural order.
+- After sorting or moving, the selection stays, so a category can be moved several times in a row.
 - Choosing Ascending, Descending or Manual, or moving a category, also turns "By value" off. This is one undo step.
 - Moving a category starts from the order that is currently shown, so nothing else jumps.
 - Facet headers are not affected by "By value", as today, but by all other orders.
@@ -146,12 +149,16 @@ As with `declareValueAxis`, the chart builders declare it. New module `observabl
 New sheet setting, keyed by the result column of the field, like `categoryColors`:
 
 ```ts
-categoryOrders: Record<string, { mode: 'desc' } | { mode: 'manual'; values: string[] }>
+categoryOrders: Record<string, { mode: 'asc' | 'desc' | 'manual'; values?: string[] }>
 ```
+
+The manual order stays stored while another mode is active, so **Manual order** can bring it back.
 
 `values` uses the keys of `categoryValueKey`, like the manual colors. A missing entry means ascending. The setting has to be added to the persisted keys, the sheet types and `computeChartConfigHash`, but not to the query hash: changing the order must not run a query.
 
-`utils/categoryOrder.ts` gets the rules as pure functions: `createCategoryComparator(order)`, an optional order for `sortedUniqueValues`, and `moveCategories(stored, shown, moved, target)`, which also keeps the hidden values.
+`utils/categoryOrder.ts` has the rules as pure functions: `createCategoryComparator(order)`, an optional order for `sortedUniqueValues`, `sortCategoriesByMeasure` (moved from `barCore`), and `moveCategories`, which also keeps the hidden values. It moves within all categories of the field in the result, not only those on the scale: faceted columns often show a part of them, and the others would jump. "One step" goes past the next category on the scale.
+
+`useCategoryOrderActions` (`ChartArea/hooks`) turns the menu entries into two actions, `SET_CATEGORY_ORDER` and `SORT_CATEGORIES_BY_VALUE`. Neither touches `queryVersion`. The chart declares the measures it can sort by (`sortMeasureIds` of `declareCategoryAxis`), so "Sort by value" is offered only there.
 
 The order is applied where the categories are collected:
 
@@ -160,7 +167,8 @@ The order is applied where the categories are collected:
 | `computeSharedCategoricalDomains` | Shared domains of bars and heatmaps |
 | `uniqueValuesForField` in `facetSpace.ts` and `facetGenerator.ts` | Facet rows and columns, category axis of faceted bars, Gantt |
 | `deriveCategories` | Bars without shared domains, layers of Measure Values |
-| `getOrderedDistinctValues` in `heatmapChart.ts` | Heatmaps without shared domains |
+| `generateHeatmapGrid` | Heatmaps without facets, which had no shared domains before |
+| `buildFacetSpace` in `tableGrid.ts` | Headers of tables |
 
 "Sort by value" already takes these lists as its input and keeps them for equal values, so it needs no change. Color scales, shapes, line styles and stack order call `compareCategoryValues` directly and stay in natural order.
 
@@ -179,7 +187,7 @@ Each step is usable on its own and is committed by the user before the next one 
 1. **Exclude (done):** one implementation for legend, tooltip and table, and NULL in local filters. The effect: excluded categories stay excluded, and new ones appear.
 2. **Selection at the axis (done):** `declareCategoryAxis`, the control, and the menu with Keep only and Exclude. Includes tablets and the keyboard.
 3. **Font size (done):** setting, popover, width of the scale, cutting, measuring font.
-4. **Order:** setting, rules, all places in the table above, and the Sort and Move entries in the menu.
+4. **Order (done):** setting, rules, all places in the table above, and the Sort and Move entries in the menu.
 5. **Dragging** on the axis.
 6. **Facet headers:** the same menu on right-click (filter and order). A click still opens the style popover. On tablets, the popover gets a button that opens the menu.
 7. **Documentation:** `chart-customization.md`, `faceting.md` and `discrete-filters.md` in `docs/`, the generator's `ARCHITECTURE.md` § 7, and `ChartGrid.md`.

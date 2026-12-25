@@ -68,7 +68,19 @@ export class CategorySelectionStore {
   private selection: CategorySelection | null = null;
   private listeners = new Set<() => void>();
 
+  private keepsNext = false;
+
   get = (): CategorySelection | null => this.selection;
+
+  /** The next chart shows the same categories: after moving them, the selection stays. */
+  keepForNextChart(): void {
+    this.keepsNext = true;
+  }
+
+  chartChanged(): void {
+    if (!this.keepsNext) this.set(null);
+    this.keepsNext = false;
+  }
 
   set(selection: CategorySelection | null): void {
     if (selection === this.selection) return;
@@ -90,7 +102,7 @@ export const CATEGORY_SELECTION_ATTRIBUTE = 'data-category-selection';
 const KEEPS_SELECTION = `[${CATEGORY_SELECTION_ATTRIBUTE}], [data-grid-resize-handle]`;
 
 interface CategorySelectionProviderProps {
-  /** Changes with every new chart: the selection is cleared then. */
+  /** Changes with every new chart: the selection is cleared then, unless the store is told to keep it. */
   chart: unknown;
   children: React.ReactNode;
 }
@@ -98,7 +110,7 @@ interface CategorySelectionProviderProps {
 export const CategorySelectionProvider: React.FC<CategorySelectionProviderProps> = ({ chart, children }) => {
   const [store] = useState(() => new CategorySelectionStore());
 
-  useEffect(() => store.set(null), [store, chart]);
+  useEffect(() => store.chartChanged(), [store, chart]);
 
   useEffect(() => {
     const handleClick = (event: MouseEvent) => {

@@ -123,6 +123,8 @@ export interface VisualizationState {
   categoryColors: Record<string, Record<string, string>>;
   /** Which automatic colors discrete values get. */
   categoryColorOrder: import('../../types/channels').CategoryColorOrder;
+  /** Orders of discrete fields on axes and facets. */
+  categoryOrders: import('../../types').CategoryOrders;
   // Facet background encoding state
   facetBackgroundField: Field | null;
   facetBackgroundScheme: string;
@@ -381,6 +383,19 @@ export type VisualizationAction =
   | { type: 'CLEAR_MEASURE_GROUP' }
   // Cache restore action (used when switching sheets with cached data)
   | { type: 'RESTORE_CACHED_QUERY_RESULT'; payload: QueryResult }
+  // Order of categories. Does not bump queryVersion: only the drawing changes.
+  | {
+      type: 'SET_CATEGORY_ORDER';
+      payload: {
+        /** Result column of the field. */
+        fieldKey: string;
+        order: import('../../types').CategoryOrder;
+        /** Measures the categories were sorted by; that sort is turned off. */
+        measureIds?: string[];
+      };
+    }
+  /** Sort the categories by the first of these measures; the others stop sorting. */
+  | { type: 'SORT_CATEGORIES_BY_VALUE'; payload: { measureIds: string[]; direction: 'asc' | 'desc' } }
   // Axis label styling actions
   | { type: 'SET_X_AXIS_LABEL_STYLE'; payload: Partial<XAxisLabelStyle> }
   | { type: 'SET_Y_AXIS_LABEL_STYLE'; payload: Partial<YAxisLabelStyle> }

@@ -1,4 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
+import { Field } from '../../../types';
 import { VisualizationState, VisualizationAction } from '../types';
 import { sameFieldArray } from './utils';
 
@@ -15,6 +16,21 @@ function updateArrayEntry<T>(
   const nextValues = [...currentValues];
   nextValues[index] = nextValue;
   return nextValues;
+}
+
+/** Sets the "sort by value" of axis fields; `sortOf` returns undefined for fields to leave alone. */
+function withBarSortOrder(
+  state: VisualizationState,
+  sortOf: (fieldId: string) => Field['barSortOrder'] | undefined,
+): VisualizationState {
+  const update = (fields: Field[]) => {
+    const next = fields.map((field) => {
+      const barSortOrder = sortOf(field.id);
+      return barSortOrder && (field.barSortOrder ?? 'none') !== barSortOrder ? { ...field, barSortOrder } : field;
+    });
+    return next.some((field, index) => field !== fields[index]) ? next : fields;
+  };
+  return { ...state, xAxisFields: update(state.xAxisFields), yAxisFields: update(state.yAxisFields) };
 }
 
 /**
@@ -52,6 +68,18 @@ export function encodingReducer(state: VisualizationState, action: Visualization
     }
     case 'SET_CATEGORY_COLOR_ORDER':
       return { ...state, categoryColorOrder: action.payload };
+    case 'SET_CATEGORY_ORDER': {
+      const { fieldKey, order, measureIds = [] } = action.payload;
+      return {
+        ...withBarSortOrder(state, (id) => (measureIds.includes(id) ? 'none' : undefined)),
+        categoryOrders: { ...state.categoryOrders, [fieldKey]: order },
+      };
+    }
+    case 'SORT_CATEGORIES_BY_VALUE': {
+      const { measureIds, direction } = action.payload;
+      return withBarSortOrder(state, (id) =>
+        measureIds.includes(id) ? (id === measureIds[0] ? direction : 'none') : undefined);
+    }
     case 'RESET_CATEGORY_COLORS': {
       if (!state.categoryColors[action.payload.fieldKey]) return state;
       const { [action.payload.fieldKey]: _removed, ...others } = state.categoryColors;
