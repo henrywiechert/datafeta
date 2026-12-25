@@ -18,6 +18,8 @@ import { useAxisRangePreview } from './hooks/useAxisRangePreview';
 import { previewDomain } from './utils/axisRangeDrag';
 import { getViewportAxes } from '../../../observable-plot-generator/viewport/chartViewport';
 import AxisRangeControl, { type AxisRangeChangeHandler } from './AxisRangeControl';
+import CategoryAxisControl from './CategoryAxisControl';
+import type { CategoryAxisActions } from '../../../utils/filterActions';
 
 // Approximate horizontal room per numeric tick label; keeps narrow/faceted
 // columns from crowding ticks together.
@@ -46,6 +48,8 @@ interface XAxesProps {
   xIndependent?: boolean;
   /** Edits the fixed range of a value axis; without it (dashboards) ranges are only shown. */
   onAxisRangeChange?: AxisRangeChangeHandler;
+  /** Filters by categories selected on an axis; without it (dashboards) nothing can be selected. */
+  categoryAxisActions?: CategoryAxisActions;
 }
 
 function buildXAxisOptions(
@@ -110,6 +114,7 @@ const XAxes: React.FC<XAxesProps> = ({
   viewportController,
   xIndependent,
   onAxisRangeChange,
+  categoryAxisActions,
 }) => {
   useLiveViewportVersion(viewportController, AXIS_LIVE_UPDATE_INTERVAL_MS);
   const [rangePreview, setRangePreview] = useAxisRangePreview(grid.cells);
@@ -189,6 +194,7 @@ const XAxes: React.FC<XAxesProps> = ({
                   onPreview={setRangePreview}
                   zoomed={viewportColumn !== undefined && viewportController?.get(viewportColumn) !== undefined}
                 />
+                <CategoryAxisControl options={sample?.content.options} axis="x" actions={categoryAxisActions} />
                 <AxisViewportBar options={sample?.content.options} axis="x" controller={viewportController} />
               </AxisZoomGutter>
             );
@@ -250,6 +256,7 @@ export default React.memo(XAxes, (prevProps, nextProps) => {
     prevProps.viewportController === nextProps.viewportController &&
     prevProps.xIndependent === nextProps.xIndependent &&
     prevProps.onAxisRangeChange === nextProps.onAxisRangeChange &&
+    prevProps.categoryAxisActions === nextProps.categoryAxisActions &&
     prevProps.grid.cells === nextProps.grid.cells &&
     prevProps.grid.headers === nextProps.grid.headers &&
     prevProps.grid.layout === nextProps.grid.layout &&

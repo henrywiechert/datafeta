@@ -16,6 +16,7 @@ import { CellChartType, resolveBarLayoutMarkStyle, resolveChartTypeForPair } fro
 import { buildBarOptions, deriveCategories, resolveMeasureAlias, computeBandPaddingFromSizeField, sortCategoriesByMeasure, Orientation } from './barCore';
 import { deriveColorScaleInfo } from '../utils/colorSchemeUtils';
 import { declareValueAxis, ValueAxisInfo } from '../domains/axisRange';
+import { declareBandAxes } from '../domains/categoryAxis';
 
 // Types and helpers extracted to separate files
 import { ChartContext, ChartHandler, PairChartRequest } from './cellChartTypes';
@@ -757,7 +758,9 @@ export function generatePairChartOptions(request: PairChartRequest): Plot.PlotOp
   const yf = yField!;
   if (bandMark) {
     const bandCtx = { ...ctx, markStyle: bandMark };
-    return xf.type === 'measure' ? handleBarX(data, xf, yf, bandCtx) : handleBarY(data, xf, yf, bandCtx);
+    const options = xf.type === 'measure' ? handleBarX(data, xf, yf, bandCtx) : handleBarY(data, xf, yf, bandCtx);
+    declareBandAxes(options, { x: xf, y: yf });
+    return options;
   }
   const resolved: CellChartType = resolveChartTypeForPair(xf, yf, overrides);
   const selected: CellChartType = settings.distributionVariant === 'box-plot'
@@ -768,5 +771,7 @@ export function generatePairChartOptions(request: PairChartRequest): Plot.PlotOp
     return messageOptions('Unsupported combination');
   }
   
-  return handler(data, xf, yf, ctx);
+  const options = handler(data, xf, yf, ctx);
+  declareBandAxes(options, { x: xf, y: yf });
+  return options;
 }

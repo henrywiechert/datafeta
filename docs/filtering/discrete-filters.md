@@ -62,13 +62,18 @@ Changes are staged (no query runs yet). Click **Apply** to execute the filter an
 
 ### Keep only and Exclude in the chart
 
-Legends, pinned tooltips and the data table offer **Keep only** and **Exclude** for their values. Both take effect
-immediately and appear as a filter on the shelf:
+Legends, pinned tooltips, category axes and the data table offer **Keep only** and **Exclude** for their values. Both
+take effect immediately and appear as a filter on the shelf:
 
 - **Keep only** selects the values and replaces the previous filter on the field.
 - **Exclude** adds the values to an exclusion list (**Exclude ticked** is on), so values that appear later are still
   shown. If the field already has a filter with selected values, the excluded ones are unticked there instead. The last
   selected value cannot be excluded this way.
+
+On a category axis, click a category to select it. Ctrl/Cmd + click adds or removes one, Shift + click selects a range,
+and a right-click opens the menu. On a tablet, every tap adds or removes a category and the actions appear next to the
+axis. Escape or a click elsewhere clears the selection. With the keyboard, move with the arrow keys, select with Space
+and open the menu with Enter.
 
 ---
 

@@ -42,6 +42,7 @@ observable-plot-generator/
 │   └── eventLayerMarks.ts       # Events as rules or bands on the continuous axis
 ├── domains/                     # Domain computation
 │   ├── axisRange.ts             # Fixed min/max of value axes
+│   ├── categoryAxis.ts          # Declared category axes: field and values
 │   ├── measureDomains.ts
 │   └── numericDomains.ts
 ├── helpers/                     # Utility helpers
@@ -288,6 +289,11 @@ declareValueAxis
   afterwards.
 
 - **`axisRange.ts`**: Declared value axes and their fixed ranges (see above)
+- **`categoryAxis.ts`**: Declared category axes. The axis strips read the field
+  and its original values from it to offer selecting categories, as a band
+  domain can hold text made from dates. A new chart type with a band axis is
+  covered if it goes through `barFacetGenerator` or `generatePairChartOptions`;
+  otherwise it calls `declareCategoryAxis` itself, as the heatmap does
 - **`measureDomains.ts`**: Computes shared measure domains with padding.
   Bar cells of the cartesian grid (bars over a continuous field) read them as
   `sharedBarDomains`: totals per position on the other axis (`drawsBarCells`

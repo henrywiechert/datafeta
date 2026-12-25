@@ -9,6 +9,7 @@ import ChartGrid, {
 } from '../../ChartGrid/ChartGrid';
 import { HeatmapSizeToolbarState } from '../../ChartGrid/hooks/useHeatmapSizeToolbar';
 import type { AxisRangeChangeHandler } from '../../ChartGrid/AxisRangeControl';
+import type { CategoryAxisActions } from '../../../../utils/filterActions';
 import { CellSizeOverrides } from '../../ChartGrid/hooks/useCellSizeOverrides';
 import TableRowsNotice from '../../Table/TableRowsNotice';
 import TableViewRowsLazy from '../../Table/TableViewRowsLazy';
@@ -33,6 +34,8 @@ interface ChartRendererProps {
   viewport?: ChartGridViewportProps;
   /** Edits the fixed range of a value axis. Only the editor passes it. Forwarded to ChartGrid. */
   onAxisRangeChange?: AxisRangeChangeHandler;
+  /** Filters by categories selected on an axis; without it (dashboards) nothing can be selected. */
+  categoryAxisActions?: CategoryAxisActions;
   /** Brush selection configuration. Forwarded to ChartGrid. */
   brush?: ChartGridBrushProps;
   /** Table rows view mode */
@@ -81,6 +84,7 @@ const ChartRenderer: React.FC<ChartRendererProps> = ({
   gantt,
   viewport,
   onAxisRangeChange,
+  categoryAxisActions,
   brush,
   showTableRows = false,
   tableRowsData,
@@ -139,6 +143,7 @@ const ChartRenderer: React.FC<ChartRendererProps> = ({
         gantt={gantt}
         viewport={viewport}
         onAxisRangeChange={onAxisRangeChange}
+        categoryAxisActions={categoryAxisActions}
         brush={brush}
         labelStyles={labelStyles}
       />
@@ -159,7 +164,7 @@ const ChartRenderer: React.FC<ChartRendererProps> = ({
         />
       </Box>
     );
-  }, [tableRowsContent, grid, cellSizeOverrides, onPlotRenderComplete, gantt, viewport, onAxisRangeChange, brush, tableRefactorPagerData, onHeatmapSizeToolbarChange, labelStyles, globalChartType]);
+  }, [tableRowsContent, grid, cellSizeOverrides, onPlotRenderComplete, gantt, viewport, onAxisRangeChange, categoryAxisActions, brush, tableRefactorPagerData, onHeatmapSizeToolbarChange, labelStyles, globalChartType]);
 
   return (
     <Box 

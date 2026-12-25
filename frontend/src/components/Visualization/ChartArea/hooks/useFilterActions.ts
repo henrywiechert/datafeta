@@ -7,6 +7,7 @@
  *  • Tooltip-initiated keep / exclude (with datetime-part normalisation)
  *  • Tooltip-initiated ≤ / = / ≥ on continuous fields and aggregated measures
  *  • The same tooltip actions written to the session (global) filter store
+ *  • Keep / exclude for categories selected on an axis
  *  • Injection of the tooltip callback into the chart grid
  */
 
@@ -21,8 +22,12 @@ import {
   applyCategoryFilterAction,
   buildCategoryFilterConfig,
   buildRangeFilterConfig,
+  canApplyCategoryFilterAction,
   findDiscreteFilterFor,
   findRangeFilterFor,
+  type CategoryAxisActions,
+  type CategoryFilterAction,
+  type CategoryFilterRequest,
 } from '../../../../utils/filterActions';
 import { getResultColumnName } from '../../../../utils/fieldUtils';
 import type {
@@ -40,13 +45,22 @@ import type {
 import type { LegendFilterAction } from '../../Legend/LegendPanel';
 import type { GridResultModel } from '../../../../observable-plot-generator/gridModel';
 
-function distinctNormalised(
+/**
+ * Values picked in the chart, and all values of the field in the result, as the
+ * filter compares them: a filter on a date part holds its integers.
+ */
+function resolveFilterValues(
+  field: Field,
+  picked: any[] | 'visible',
   rows: any[] | undefined,
-  columnName: string,
-  normalise: (value: any) => any,
-): any[] {
-  if (!rows) return [];
-  return Array.from(new Set(rows.map((row) => normalise(row[columnName]))));
+  dateTimePart: DateTimePart | undefined,
+): { values: any[]; visibleValues: any[] } {
+  const columnName = getResultColumnName(field);
+  const distinct = (values: any[]) => Array.from(new Set(
+    dateTimePart ? values.map((value) => toDatePartInteger(value, dateTimePart)) : values,
+  ));
+  const visibleValues = distinct((rows ?? []).map((row) => row[columnName]));
+  return { values: picked === 'visible' ? visibleValues : distinct(picked), visibleValues };
 }
 
 interface UseFilterActionsProps {
@@ -228,6 +242,24 @@ export function useFilterActions({
     [dispatch, recordUndoPoint],
   );
 
+  /** "Keep only" / "Exclude" on values as they are in the chart, for the sheet's own filter. */
+  const sheetFilterRequest = useCallback(
+    (sourceField: Field, action: CategoryFilterAction, pickedValues: any[] | 'visible'): CategoryFilterRequest => {
+      const { filterFields, filterConfigurations, queryResult } = latest.current;
+      const dateTimePart = findDiscreteFilterFor(sourceField, filterFields, filterConfigurations)?.dateTimePart
+        ?? sourceField.dateTimePart;
+      return {
+        sourceField,
+        action,
+        ...resolveFilterValues(sourceField, pickedValues, queryResult?.rows, dateTimePart),
+        dateTimeMode: dateTimePart ? 'distinct' : undefined,
+        filterFields,
+        filterConfigurations,
+      };
+    },
+    [],
+  );
+
   // ── Tooltip → Filter bridge ──────────────────────────────────────────
   const handleTooltipFilterAction = useCallback(
     (action: TooltipFilterAction, field: TooltipField, scope: FilterScope = 'sheet') => {
@@ -243,18 +275,8 @@ export function useFilterActions({
       if (action !== 'filter-visible' && field.rawValue == null) return;
 
       const { filterFields, filterConfigurations, queryResult } = latest.current;
-
-      /** The values to keep or exclude, as date parts if the filter compares those. */
-      const resolveTooltipValues = (dateTimePart: DateTimePart | undefined) => {
-        const normalise = (value: any): any =>
-          dateTimePart ? toDatePartInteger(value, dateTimePart) : value;
-        const visibleValues = distinctNormalised(queryResult?.rows, getResultColumnName(sourceField), normalise);
-        return {
-          filterAction: action === 'exclude' ? 'exclude' as const : 'keep' as const,
-          values: action === 'filter-visible' ? visibleValues : [normalise(field.rawValue)],
-          visibleValues,
-        };
-      };
+      const filterAction = action === 'exclude' ? 'exclude' : 'keep';
+      const pickedValues = action === 'filter-visible' ? 'visible' : [field.rawValue];
 
       if (scope === 'session') {
         const {
@@ -275,7 +297,9 @@ export function useFilterActions({
           flavour: 'discrete',
           dateTimeMode: sourceField.dateTimePart ? 'distinct' : sourceField.dateTimeMode,
         };
-        const { filterAction, values, visibleValues } = resolveTooltipValues(target.dateTimePart);
+        const { values, visibleValues } = resolveFilterValues(
+          sourceField, pickedValues, queryResult?.rows, target.dateTimePart,
+        );
         const config = buildCategoryFilterConfig(
           target.dateTimePart ? { ...target, dateTimeMode: 'distinct' } : target,
           filterAction,
@@ -301,23 +325,24 @@ export function useFilterActions({
         return;
       }
 
-      const dateTimePart = findDiscreteFilterFor(sourceField, filterFields, filterConfigurations)?.dateTimePart
-        ?? sourceField.dateTimePart;
-      const { filterAction, values, visibleValues } = resolveTooltipValues(dateTimePart);
       applyCategoryFilterAction({
-        sourceField,
-        action: filterAction,
-        values,
-        visibleValues,
-        dateTimeMode: dateTimePart ? 'distinct' : undefined,
-        filterFields,
-        filterConfigurations,
+        ...sheetFilterRequest(sourceField, filterAction, pickedValues),
         dispatch,
         beforeChange: () => recordUndoPoint(),
       });
     },
-    [dispatch, recordUndoPoint, applyTooltipRangeAction],
+    [dispatch, recordUndoPoint, applyTooltipRangeAction, sheetFilterRequest],
   );
+
+  // ── Category axis → Filter bridge ────────────────────────────────────
+  const categoryAxisActions = useMemo<CategoryAxisActions>(() => ({
+    onFilter: (action, field, values) => applyCategoryFilterAction({
+      ...sheetFilterRequest(field, action, values),
+      dispatch,
+      beforeChange: () => recordUndoPoint(),
+    }),
+    canExclude: (field, values) => canApplyCategoryFilterAction(sheetFilterRequest(field, 'exclude', values)),
+  }), [dispatch, recordUndoPoint, sheetFilterRequest]);
 
   // ── Inject tooltip filter callback + link columns into each cell ─────
   // For plot cells these live on `options.__customTooltip`; for pie cells they
@@ -364,6 +389,7 @@ export function useFilterActions({
     handleShapeLegendFilterAction,
     handleLineStyleLegendFilterAction,
     handleSizeLegendFilterAction,
+    categoryAxisActions,
     gridWithTooltipAction,
   };
 }

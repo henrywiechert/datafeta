@@ -322,6 +322,7 @@ export function useChartPipeline(
     handleShapeLegendFilterAction,
     handleLineStyleLegendFilterAction,
     handleSizeLegendFilterAction,
+    categoryAxisActions,
     gridWithTooltipAction,
   } = useFilterActions({ grid, virtualColumns });
 
@@ -599,6 +600,8 @@ export function useChartPipeline(
   return {
     /** The generated grid, before the tooltip filter action is attached. */
     grid,
+    /** For charts whose axes can be edited (not on dashboards). */
+    categoryAxisActions,
     renderer: {
       grid: gridWithTooltipAction,
       queryResult,

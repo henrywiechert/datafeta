@@ -1,0 +1,52 @@
+// Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Category axes: which field an axis shows, and its categories in drawing order.
+ *
+ * Chart builders declare them with `declareCategoryAxis`, so that the scales
+ * can offer selecting categories. The scale of the plot is not enough for that:
+ * its domain can hold text made from dates, or the positions of sized heatmap
+ * cells, and it does not know its field.
+ */
+import type * as Plot from '@observablehq/plot';
+import type { Field } from '../../types';
+import { isMeasureNamesField } from '../../utils/syntheticFields';
+
+export interface CategoryAxisInfo {
+  field: Field;
+  /** The values as they are in the data, one per band of the scale. */
+  values: any[];
+}
+
+export type CategoryAxes = Partial<Record<'x' | 'y', CategoryAxisInfo>>;
+
+const CATEGORY_AXES_KEY = '__categoryAxes';
+
+/**
+ * Note on the options which categories an axis shows. Does nothing for an axis
+ * whose categories are not values of a discrete dimension (Measure Names).
+ */
+export function declareCategoryAxis(
+  options: Plot.PlotOptions,
+  axis: 'x' | 'y',
+  field: Field | null | undefined,
+  values: any[],
+): void {
+  if (!field || field.type !== 'dimension' || field.flavour !== 'discrete' || isMeasureNamesField(field)) return;
+  const target = options as any;
+  const axes: CategoryAxes = target[CATEGORY_AXES_KEY] ?? (target[CATEGORY_AXES_KEY] = {});
+  axes[axis] = { field, values };
+}
+
+/** `declareCategoryAxis` for every band axis whose domain holds the values of its field. */
+export function declareBandAxes(options: Plot.PlotOptions, fields: Record<'x' | 'y', Field>): void {
+  for (const axis of ['x', 'y'] as const) {
+    const scale = (options as any)[axis];
+    if (scale?.type === 'band' && Array.isArray(scale.domain)) {
+      declareCategoryAxis(options, axis, fields[axis], scale.domain);
+    }
+  }
+}
+
+export function getCategoryAxes(options: Plot.PlotOptions | undefined | null): CategoryAxes | undefined {
+  return (options as any)?.[CATEGORY_AXES_KEY];
+}

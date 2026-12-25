@@ -14,6 +14,8 @@ import { useContainerDimensions } from './hooks/useContainerDimensions';
 import { useScrollSync } from './hooks/useScrollSync';
 import type { ViewportGridConfig } from './viewport/viewportController';
 import type { AxisRangeChangeHandler } from './AxisRangeControl';
+import type { CategoryAxisActions } from '../../../utils/filterActions';
+import { CategorySelectionProvider } from './categorySelection';
 import { useViewportKeyboard } from './viewport/useViewportKeyboard';
 import { getViewportAxes } from '../../../observable-plot-generator/viewport/chartViewport';
 import { useChartGridLayout } from './hooks/useChartGridLayout';
@@ -63,6 +65,8 @@ interface ChartGridProps {
   viewport?: ChartGridViewportProps;
   /** Edits the fixed range of a value axis; without it (dashboards) ranges are only shown. */
   onAxisRangeChange?: AxisRangeChangeHandler;
+  /** Filters by categories selected on an axis; without it (dashboards) nothing can be selected. */
+  categoryAxisActions?: CategoryAxisActions;
   /** Brush selection configuration. */
   brush?: ChartGridBrushProps;
   /** Axis / facet / category label styling. */
@@ -96,6 +100,7 @@ const ChartGrid: React.FC<ChartGridProps> = ({
   gantt,
   viewport,
   onAxisRangeChange,
+  categoryAxisActions,
   brush,
   labelStyles,
 }) => {
@@ -240,31 +245,34 @@ const ChartGrid: React.FC<ChartGridProps> = ({
     return (
       <>
         <CrosshairSyncContext.Provider value={crosshairSync}>
-          <MultiPlotGrid
-            grid={grid}
-            layoutCalcs={layoutCalcs}
-            scrollSync={scrollSync}
-            containerDimensions={containerDimensions}
-            cellSizeOverrides={cellSizeOverrides}
-            refs={{
-              containerRef,
-              hScrollRef,
-              vScrollRef,
-              plotsTranslateRef,
-              plotGridRef,
-            }}
-            onPlotRenderComplete={onPlotRenderComplete}
-            isTransitioning={isTransitioning}
-            brushDisabled={brushDisabled}
-            onBrushEnd={onBrushEnd}
-            isGanttChart={isGanttChart}
-            viewport={viewport}
-            onAxisRangeChange={onAxisRangeChange}
-            onCellContextMenu={handleCellContextMenu}
-            onCellZoom={isTablet ? handleCellZoom : undefined}
-            autoExpandPinnedComparison={autoExpandPinnedComparison}
-            onAutoExpandPinnedComparisonChange={setAutoExpandPinnedComparison}
-          />
+          <CategorySelectionProvider chart={grid}>
+            <MultiPlotGrid
+              grid={grid}
+              layoutCalcs={layoutCalcs}
+              scrollSync={scrollSync}
+              containerDimensions={containerDimensions}
+              cellSizeOverrides={cellSizeOverrides}
+              refs={{
+                containerRef,
+                hScrollRef,
+                vScrollRef,
+                plotsTranslateRef,
+                plotGridRef,
+              }}
+              onPlotRenderComplete={onPlotRenderComplete}
+              isTransitioning={isTransitioning}
+              brushDisabled={brushDisabled}
+              onBrushEnd={onBrushEnd}
+              isGanttChart={isGanttChart}
+              viewport={viewport}
+              onAxisRangeChange={onAxisRangeChange}
+              categoryAxisActions={categoryAxisActions}
+              onCellContextMenu={handleCellContextMenu}
+              onCellZoom={isTablet ? handleCellZoom : undefined}
+              autoExpandPinnedComparison={autoExpandPinnedComparison}
+              onAutoExpandPinnedComparisonChange={setAutoExpandPinnedComparison}
+            />
+          </CategorySelectionProvider>
         </CrosshairSyncContext.Provider>
         <Menu
           open={contextMenu !== null}
@@ -317,6 +325,7 @@ export default React.memo(ChartGrid, (prevProps, nextProps) => {
     prevProps.viewport?.independentDomains?.x === nextProps.viewport?.independentDomains?.x &&
     prevProps.viewport?.independentDomains?.y === nextProps.viewport?.independentDomains?.y &&
     prevProps.onAxisRangeChange === nextProps.onAxisRangeChange &&
+    prevProps.categoryAxisActions === nextProps.categoryAxisActions &&
     prevProps.brush?.disabled === nextProps.brush?.disabled &&
     prevProps.brush?.onBrushEnd === nextProps.brush?.onBrushEnd &&
     prevProps.labelStyles.axisLabelStyles === nextProps.labelStyles.axisLabelStyles &&

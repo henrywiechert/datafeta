@@ -170,6 +170,12 @@ export function buildRangeFilterConfig(
 /** What the user does with values picked in the chart, a legend or the table. */
 export type CategoryFilterAction = 'keep' | 'exclude';
 
+/** What can be done with the categories selected on an axis. */
+export interface CategoryAxisActions {
+  onFilter: (action: CategoryFilterAction, field: Field, values: any[]) => void;
+  canExclude: (field: Field, values: any[]) => boolean;
+}
+
 /** Whether a discrete filter currently lets every value through (mirrors the query builder). */
 function passesEverything(config: DiscreteFilterConfig): boolean {
   if (config.matchMode === 'pattern') return !config.pattern?.trim();
@@ -251,16 +257,8 @@ export function buildCategoryFilterConfig(
   };
 }
 
-/**
- * Apply "Keep only" / "Exclude" to the sheet's filter on `sourceField`, adding
- * the filter if there is none, and re-run the query.
- *
- * A new filter gets its config before its metadata arrives, so that the
- * auto-init of `useFilterMetadata` does not overwrite it.
- *
- * `beforeChange` runs only if something changes (e.g. to record an undo point).
- */
-export function applyCategoryFilterAction(params: {
+/** "Keep only" / "Exclude" on the sheet's filter for `sourceField`. */
+export interface CategoryFilterRequest {
   sourceField: Field;
   action: CategoryFilterAction;
   values: any[];
@@ -269,12 +267,13 @@ export function applyCategoryFilterAction(params: {
   dateTimeMode?: Field['dateTimeMode'];
   filterFields: Field[];
   filterConfigurations: Record<string, FilterConfig>;
-  dispatch: Dispatch;
-  beforeChange?: () => void;
-}): void {
-  const { sourceField, action, values, visibleValues, filterFields, filterConfigurations, dispatch, beforeChange } = params;
+}
+
+/** The filter field and config the request leads to, or null if it cannot be applied. */
+function resolveCategoryFilterRequest(request: CategoryFilterRequest) {
+  const { sourceField, action, values, visibleValues, filterFields, filterConfigurations } = request;
   const existingField = findDiscreteFilterFor(sourceField, filterFields, filterConfigurations);
-  const dateTimeMode = params.dateTimeMode ?? (existingField ?? sourceField).dateTimeMode;
+  const dateTimeMode = request.dateTimeMode ?? (existingField ?? sourceField).dateTimeMode;
   const target: Field = existingField ?? { ...sourceField, id: uuidv4(), flavour: 'discrete', dateTimeMode };
   const config = buildCategoryFilterConfig(
     { ...target, dateTimeMode },
@@ -283,10 +282,32 @@ export function applyCategoryFilterAction(params: {
     existingField && (filterConfigurations[existingField.id] as DiscreteFilterConfig),
     visibleValues,
   );
-  if (!config) return;
+  return config && { target, config, isNew: !existingField };
+}
+
+/** False if Exclude would take the last value out of a selection (see `buildCategoryFilterConfig`). */
+export function canApplyCategoryFilterAction(request: CategoryFilterRequest): boolean {
+  return resolveCategoryFilterRequest(request) !== null;
+}
+
+/**
+ * Apply a request: add the filter if there is none, and re-run the query.
+ *
+ * A new filter gets its config before its metadata arrives, so that the
+ * auto-init of `useFilterMetadata` does not overwrite it.
+ *
+ * `beforeChange` runs only if something changes (e.g. to record an undo point).
+ */
+export function applyCategoryFilterAction(
+  request: CategoryFilterRequest & { dispatch: Dispatch; beforeChange?: () => void },
+): void {
+  const resolved = resolveCategoryFilterRequest(request);
+  if (!resolved) return;
+  const { target, config, isNew } = resolved;
+  const { filterFields, dispatch, beforeChange } = request;
 
   beforeChange?.();
-  if (!existingField) {
+  if (isNew) {
     dispatch({ type: 'SET_FILTER_FIELDS', payload: [...filterFields, target] });
   }
   dispatch({ type: 'SET_FILTER_CONFIGURATION', payload: { fieldId: target.id, config } });

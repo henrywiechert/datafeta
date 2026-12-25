@@ -15,6 +15,8 @@ import { useAxisRangePreview } from './hooks/useAxisRangePreview';
 import { previewDomain } from './utils/axisRangeDrag';
 import { getViewportAxes } from '../../../observable-plot-generator/viewport/chartViewport';
 import AxisRangeControl, { type AxisRangeChangeHandler } from './AxisRangeControl';
+import CategoryAxisControl from './CategoryAxisControl';
+import type { CategoryAxisActions } from '../../../utils/filterActions';
 
 interface YAxesProps {
   grid: GridResultModel;
@@ -28,6 +30,8 @@ interface YAxesProps {
   yIndependent?: boolean;
   /** Edits the fixed range of a value axis; without it (dashboards) ranges are only shown. */
   onAxisRangeChange?: AxisRangeChangeHandler;
+  /** Filters by categories selected on an axis; without it (dashboards) nothing can be selected. */
+  categoryAxisActions?: CategoryAxisActions;
 }
 
 /**
@@ -72,7 +76,7 @@ function buildYAxisOptions(
   } as any;
 }
 
-const YAxes: React.FC<YAxesProps> = ({ grid, rows, dynamicYAxisPx, rowHeights, hasRowFacets, viewportController, yIndependent, onAxisRangeChange }) => {
+const YAxes: React.FC<YAxesProps> = ({ grid, rows, dynamicYAxisPx, rowHeights, hasRowFacets, viewportController, yIndependent, onAxisRangeChange, categoryAxisActions }) => {
   useLiveViewportVersion(viewportController, AXIS_LIVE_UPDATE_INTERVAL_MS);
   const [rangePreview, setRangePreview] = useAxisRangePreview(grid.cells);
   const tickLineWidth = Math.max(3, Math.floor((dynamicYAxisPx - 8) / TEXT_PX_PER_CHAR));
@@ -121,6 +125,7 @@ const YAxes: React.FC<YAxesProps> = ({ grid, rows, dynamicYAxisPx, rowHeights, h
               onPreview={setRangePreview}
               zoomed={viewportColumn !== undefined && viewportController?.get(viewportColumn) !== undefined}
             />
+            <CategoryAxisControl options={sample?.content.options} axis="y" actions={categoryAxisActions} />
             <AxisViewportBar options={sample?.content.options} axis="y" controller={viewportController} />
           </AxisZoomGutter>
         );
@@ -137,7 +142,8 @@ export default React.memo(YAxes, (prevProps, nextProps) => {
     prevProps.hasRowFacets !== nextProps.hasRowFacets ||
     prevProps.viewportController !== nextProps.viewportController ||
     prevProps.yIndependent !== nextProps.yIndependent ||
-    prevProps.onAxisRangeChange !== nextProps.onAxisRangeChange
+    prevProps.onAxisRangeChange !== nextProps.onAxisRangeChange ||
+    prevProps.categoryAxisActions !== nextProps.categoryAxisActions
   ) {
     return false;
   }

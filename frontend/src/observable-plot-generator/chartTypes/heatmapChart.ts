@@ -40,6 +40,7 @@ import { createTooltipFieldsGetter } from '../utils/tooltipUtils';
 import { ChartGenerationContext, PlotResult, SharedDomains } from '../types';
 import { FacetPlan, planFacets } from '../faceting/facetPlanner';
 import { compareCategoryValues } from '../utils/categoryOrder';
+import { declareCategoryAxis } from '../domains/categoryAxis';
 import {
   coordinateFacetedGrid,
   CellGenerator,
@@ -373,6 +374,8 @@ export function buildHeatmapOptions(input: HeatmapOptionsInput): Plot.PlotOption
   if (useScaledRectMark) {
     (options as any).__discreteAxes = { x: true, y: true };
   }
+  declareCategoryAxis(options, 'x', xField, xDomainValues);
+  declareCategoryAxis(options, 'y', yField, yDomainValues);
 
   // Plot binds each element's `__data__` to its index in the mark's own data,
   // so the tooltip must resolve against the (re-sorted) array the mark renders.

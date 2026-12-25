@@ -23,6 +23,7 @@ import PlotArea, { CellContextMenuHandler, CellZoomHandler, PlotBrushEvent } fro
 import XAxes from './XAxes';
 import YAxes from './YAxes';
 import type { AxisRangeChangeHandler } from './AxisRangeControl';
+import type { CategoryAxisActions } from '../../../utils/filterActions';
 import { TopFacetLabels, TopFacetHeaderTitle, LeftFacetLabels } from './FacetLabels';
 import GridResizeOverlay from './GridResizeOverlay';
 import GridResizeHandle from './GridResizeHandle';
@@ -71,6 +72,8 @@ interface MultiPlotGridProps {
   viewport?: ViewportGridConfig;
   /** Edits the fixed range of a value axis; without it (dashboards) ranges are only shown. */
   onAxisRangeChange?: AxisRangeChangeHandler;
+  /** Filters by categories selected on an axis; without it (dashboards) nothing can be selected. */
+  categoryAxisActions?: CategoryAxisActions;
   onCellContextMenu?: CellContextMenuHandler;
   onCellZoom?: CellZoomHandler;
   autoExpandPinnedComparison?: boolean;
@@ -132,6 +135,7 @@ export const MultiPlotGrid: React.FC<MultiPlotGridProps> = ({
   isGanttChart,
   viewport,
   onAxisRangeChange,
+  categoryAxisActions,
   onCellContextMenu,
   onCellZoom,
   autoExpandPinnedComparison,
@@ -448,6 +452,7 @@ export const MultiPlotGrid: React.FC<MultiPlotGridProps> = ({
               viewportController={viewport?.controller}
               xIndependent={viewport?.independentDomains?.x}
               onAxisRangeChange={onAxisRangeChange}
+              categoryAxisActions={categoryAxisActions}
             />
           )}
         </div>
@@ -651,6 +656,7 @@ export const MultiPlotGrid: React.FC<MultiPlotGridProps> = ({
               viewportController={viewport?.controller}
               yIndependent={viewport?.independentDomains?.y}
               onAxisRangeChange={onAxisRangeChange}
+              categoryAxisActions={categoryAxisActions}
             />
           )}
             </div>

@@ -5,6 +5,7 @@ import { AxisRange, Field } from '../../types';
 import { LabelConfig } from '../types';
 import { getFieldColumnName } from '../helpers/fields';
 import { SharedDomains } from './facetDomains';
+import { declareCategoryAxis } from '../domains/categoryAxis';
 import { CellGenerator, CellResult, PositionedPlot } from './facetCoordinator';
 import { BarBuildParams, buildBarOptions, computeBandPaddingFromSizeField, createStackOrder, resolveMeasureAlias, SINGLE_CATEGORY_COLUMN } from '../chartTypes/barCore';
 import { BarLayoutMarkStyle, stacksRows } from '../helpers/chartTypeResolver';
@@ -275,6 +276,8 @@ export function createBarCellGenerator(
             );
         title = getResultColumnName(f);
       }
+      // The band domain has text for dates; the filter needs the values themselves.
+      declareCategoryAxis(options, categoryAxis, categoryField, cellCategoryDomain ?? []);
       
       plots.push({
         id: `series-${s}`,

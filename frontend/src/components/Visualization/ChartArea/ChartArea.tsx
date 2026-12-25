@@ -63,6 +63,7 @@ const ChartArea: React.FC<ChartAreaProps> = ({
   // -- Chart pipeline ----------------------------------------------------------
   const {
     grid,
+    categoryAxisActions,
     renderer,
     showLegend,
     legends,
@@ -198,7 +199,12 @@ const ChartArea: React.FC<ChartAreaProps> = ({
                   <Panel minSize={`${PLOT_MIN_PX}px`} style={{ overflow: 'hidden' }}>
                     <div className={styles.chartWrapper}>
                       <GeoScatterWarning />
-                      <ChartRenderer {...renderer} cellSizeOverrides={cellSizeOverrides} onAxisRangeChange={handleAxisRangeChange} />
+                      <ChartRenderer
+                        {...renderer}
+                        cellSizeOverrides={cellSizeOverrides}
+                        onAxisRangeChange={handleAxisRangeChange}
+                        categoryAxisActions={categoryAxisActions}
+                      />
                     </div>
                   </Panel>
 

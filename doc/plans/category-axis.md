@@ -1,6 +1,6 @@
 # Category axis: select, format and order categories at the axis
 
-**Status (Dec 25, 2026):** plan approved by the user. Step 1 is implemented and checked in the running app, not committed yet.
+**Status (Dec 25, 2026):** plan approved by the user. Step 1 is committed (f4044121). Step 2 is implemented and checked in the running app, not committed yet; taps on a real tablet are still to be checked by the user.
 
 ## Problem
 
@@ -37,7 +37,7 @@ Proposed with the plan and confirmed by the user (Dec 25, 2026):
 | Ctrl/Cmd + click | Adds or removes it |
 | Shift + click | Selects the range from the last clicked category |
 | Right-click | Opens the menu. A category that is not selected becomes the selection first |
-| Tap (tablet) | Selects, and shows a small bar with the menu's actions next to the selection |
+| Tap (tablet) | Adds or removes the category, as there are no modifier keys, and shows a small bar with the menu's actions next to the selection |
 | Escape, click elsewhere, new query result | Clears the selection |
 | Keyboard | The scale takes the focus. Arrow keys move, Space selects, Enter opens the menu |
 
@@ -105,7 +105,9 @@ Now `buildCategoryFilterConfig` in `utils/filterActions.ts` implements the table
 
 **NULL in local filters:** `buildRefinementWhereClause` (`filterTierManager.ts`) wrote a selection with NULL as `IN (…, NULL)`, which never matches NULL rows. Fixed in step 1, but it had no visible effect: `useQueryExecutor` passes no cache context, so every filter is a base filter and is applied by the backend.
 
-**Open, not changed:** a tooltip filter for all sheets removes the sheet's own filter on the field. With Exclude, values the sheet had excluded come back.
+**Kept as it is (user, Dec 25, 2026):** a tooltip filter for all sheets removes the sheet's own filter on the field. With Exclude, values the sheet had excluded come back.
+
+**Open: months and other parts on a timeline.** The tooltip, and with it the axis, filters by the date part alone: "Keep only" on January 2025 also keeps January 2026. In addition, DuckDB truncates timelines in the server's time zone instead of UTC, so on a machine in Berlin the bar for January is labeled December 31 and the filter finds nothing. That is an older bug outside this plan, offered to the user as a separate session.
 
 ### Which axes are category axes
 
@@ -113,15 +115,17 @@ As with `declareValueAxis`, the chart builders declare it. New module `observabl
 
 - `declareCategoryAxis(options, axis, { field, values })` and `getCategoryAxes(options)`.
 - `values` holds the categories in the order drawn. The scale alone is not enough: heatmaps with sized cells use a numeric scale with positions as values.
-- Declared by bars, and by lines, dots and areas over a discrete field (`buildBarOptions`), heatmaps and Gantt charts. `mergeLayers` passes the declaration on. Empty facet cells declare it too, because the scales read the first cell of a row or column.
+- Declared by the two places all charts with a band axis go through: `barFacetGenerator` (bars, lines, dots, areas, tick strips, box plots) and `generatePairChartOptions` (cells of the cartesian grid, Gantt). Heatmaps declare both axes themselves. `values` are the original values, as `barFacetGenerator` writes dates into the domain as text. Empty facet cells declare it too, because the scales read the first cell of a row or column.
 - Not declared: Measure Names (its values are not values of a column), and categories combined from several fields ("A • B" in `barUnified.ts`).
 
 ### Drawing and input
 
 - `CategoryAxisControl.tsx`, placed in the gutters of `XAxes` and `YAxes` next to `AxisRangeControl`. An axis has one or the other, never both.
 - One layer covers the scale and calculates the category from the pointer position. There is no element per category, as an axis can have thousands.
-- The selection is kept in `ChartGrid`, by field and value, so all scales of a field share it. It is not saved.
-- The menu is the existing `ContextMenu`.
+- The places of the bands are read from the drawn scale (`utils/categoryBands.ts`), because Plot rounds them to whole pixels if that leaves little space at the ends.
+- The layer lies over the labels and hides Plot's titles for cut ones, so it shows the full name itself.
+- The selection is kept in a small store next to the grid (`categorySelection.tsx`), by field and value, so all scales of a field share it and a click does not re-render the grid. It is not saved.
+- The menu is MUI's `Menu`, as for the cells of the grid: it works in fullscreen and with the keyboard, which `ContextMenu` does not.
 - `ChartArea` passes the handlers down, and `SheetView` (dashboards) passes none, as for the axis range. The memo comparisons of `XAxes` and `YAxes` have to include the new props.
 - Wheel zoom over the scale stays. The resize handles lie above the scale and win, and taps already pass through them.
 
@@ -171,8 +175,8 @@ The order is applied where the categories are collected:
 
 Each step is usable on its own and is committed by the user before the next one starts.
 
-1. **Exclude (done, not committed):** one implementation for legend, tooltip and table, and NULL in local filters. The effect: excluded categories stay excluded, and new ones appear.
-2. **Selection at the axis:** `declareCategoryAxis`, the control, and the menu with Keep only and Exclude. Includes tablets and the keyboard.
+1. **Exclude (done):** one implementation for legend, tooltip and table, and NULL in local filters. The effect: excluded categories stay excluded, and new ones appear.
+2. **Selection at the axis (done, not committed):** `declareCategoryAxis`, the control, and the menu with Keep only and Exclude. Includes tablets and the keyboard.
 3. **Font size:** setting, popover, width of the scale, cutting, measuring font.
 4. **Order:** setting, rules, all places in the table above, and the Sort and Move entries in the menu.
 5. **Dragging** on the axis.
