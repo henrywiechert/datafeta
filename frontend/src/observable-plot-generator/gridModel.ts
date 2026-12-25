@@ -31,6 +31,8 @@ export interface GridLayoutModel {
 
 export interface GridHeaderLevel {
   fieldLabel: string;
+  /** The field whose values the headers show, to filter by them and to sort them. */
+  field?: Field;
   values: any[];
 }
 

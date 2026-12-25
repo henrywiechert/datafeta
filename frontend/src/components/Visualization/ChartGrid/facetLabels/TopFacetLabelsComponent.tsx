@@ -9,9 +9,11 @@ import {
   FacetLabelAlign,
   FacetTopValuesLabelStyle,
 } from '../../../../contexts/VisualizationContext/types';
+import type { CategoryAxisActions } from '../../../../utils/categoryAxisActions';
 import FacetStylePopover from './FacetStylePopover';
 import FacetValueLevel from './FacetValueLevel';
 import { useHeaderStyleState } from './useHeaderStyleState';
+import { useFacetValueMenu } from './useFacetValueMenu';
 import { useValuesDepthHandlers } from './useValuesDepthHandlers';
 import { useValuesStyleState } from './useValuesStyleState';
 import {
@@ -29,6 +31,8 @@ interface TopFacetLabelsProps {
   facetTopValueHeightsPx: number[];
   /** Height (px) of each X-axis measure value row (Tableau "Measure Values"). */
   xMeasureBandHeightsPx?: number[];
+  /** Filters by and sorts the facets; without it (dashboards) the headers have no menu. */
+  categoryAxisActions?: CategoryAxisActions;
   showTitle?: boolean;
 }
 
@@ -146,6 +150,7 @@ const TopFacetLabelsComponent: React.FC<TopFacetLabelsProps> = ({
   facetTopHeaderPx,
   facetTopValueHeightsPx,
   xMeasureBandHeightsPx = [],
+  categoryAxisActions,
   showTitle = true,
 }) => {
   const { state, dispatch } = useVisualizationContext();
@@ -158,6 +163,12 @@ const TopFacetLabelsComponent: React.FC<TopFacetLabelsProps> = ({
   const colLevels = grid.headers?.cols?.levels || [];
 
   const valuesStyle = facetLabelStyles.topValues;
+  const valuesStyleState = useValuesStyleState(valuesStyle, {
+    defaultOrientation: 'horizontal',
+    defaultHorizontalAlign: 'center',
+    defaultVerticalAlign: 'center',
+    defaultWrapMode: 'wrap',
+  });
   const {
     anchorEl: valuesAnchor,
     activeDepth: activeValuesDepth,
@@ -167,12 +178,8 @@ const TopFacetLabelsComponent: React.FC<TopFacetLabelsProps> = ({
     activeWrapMode: activeValuesWrapMode,
     handleClick: handleValuesClick,
     handleClose: handleValuesClose,
-  } = useValuesStyleState(valuesStyle, {
-    defaultOrientation: 'horizontal',
-    defaultHorizontalAlign: 'center',
-    defaultVerticalAlign: 'center',
-    defaultWrapMode: 'wrap',
-  });
+  } = valuesStyleState;
+  const valueMenu = useFacetValueMenu({ levels: colLevels, actions: categoryAxisActions, styleState: valuesStyleState });
 
   const {
     handleAlignChange: handleValuesDepthAlignChange,
@@ -264,6 +271,8 @@ const TopFacetLabelsComponent: React.FC<TopFacetLabelsProps> = ({
               borderRight: `1px solid ${GRID_DIVIDER_COLOR}`,
             }}
             onValueClick={handleValuesClick}
+            onValueContextMenu={valueMenu.onValueContextMenu}
+            markedKey={valueMenu.markedKey(levelIdx)}
           />
         ))}
       </div>
@@ -283,8 +292,11 @@ const TopFacetLabelsComponent: React.FC<TopFacetLabelsProps> = ({
         onHorizontalAlignChange={(alignment) => handleValuesDepthAlignChange('horizontal', alignment)}
         onVerticalAlignChange={(alignment) => handleValuesDepthAlignChange('vertical', alignment)}
         onWrapModeChange={(mode) => handleValuesDepthWrapModeChange(mode)}
+        onOpenMenu={valueMenu.onOpenMenu}
         orientationOptions={['horizontal', 'vertical', 'angled']}
       />
+
+      {valueMenu.menu}
     </div>
   );
 };
@@ -296,6 +308,7 @@ export const TopFacetLabels = React.memo(TopFacetLabelsComponent, (prevProps, ne
     prevProps.facetTopHeaderPx === nextProps.facetTopHeaderPx &&
     prevProps.facetTopValueHeightsPx === nextProps.facetTopValueHeightsPx &&
     prevProps.xMeasureBandHeightsPx === nextProps.xMeasureBandHeightsPx &&
+    prevProps.categoryAxisActions === nextProps.categoryAxisActions &&
     prevProps.showTitle === nextProps.showTitle &&
     prevProps.grid.headers === nextProps.grid.headers &&
     prevProps.grid.layout === nextProps.grid.layout &&

@@ -172,6 +172,8 @@ describe('coordinateFacetedGrid', () => {
       cellGenerator: createRecordingCellGenerator(),
     });
 
+    // For the menu of the headers.
+    expect(result.facetLabels?.rowsLevels?.map(({ field }) => field)).toEqual([rowFacetField, cityField]);
     // Cross product would be 2×4 rows and 2×2 columns; only observed tuples remain.
     expect(result.facetLabels?.rowsOrderedValueTuples).toEqual([
       ['East', 'Berlin'],

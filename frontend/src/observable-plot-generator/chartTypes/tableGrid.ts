@@ -176,6 +176,7 @@ function buildHeaderAxis(
     }
     return {
       fieldLabel: getFieldDisplayName(field, fieldAliasLookup),
+      field,
       values: orderedValues,
     };
   });

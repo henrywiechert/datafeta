@@ -322,8 +322,8 @@ export interface PlotResult {
     cols?: { fieldLabel: string; values: any[] };
     groupSpan?: { columnsPerFacet: number; rowsPerFacet: number };
     // Multi-level (new)
-    rowsLevels?: Array<{ fieldLabel: string; values: any[] }>;
-    colsLevels?: Array<{ fieldLabel: string; values: any[] }>;
+    rowsLevels?: Array<{ fieldLabel: string; field?: Field; values: any[] }>;
+    colsLevels?: Array<{ fieldLabel: string; field?: Field; values: any[] }>;
     spans?: { columns: number[]; rows: number[]; baseCols: number; baseRows: number };
     /**
      * Ordered tuples of facet values in iteration order, parallel to the

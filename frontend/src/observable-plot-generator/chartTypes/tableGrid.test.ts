@@ -113,10 +113,10 @@ describe('generateTableGrid', () => {
     expect(grid.layout.columns).toBe(2);
 
     expect(grid.headers?.rows?.levels).toEqual([
-      { fieldLabel: 'region', values: ['East', 'West'] },
+      { fieldLabel: 'region', field: region, values: ['East', 'West'] },
     ]);
     expect(grid.headers?.cols?.levels).toEqual([
-      { fieldLabel: 'year', values: [2024, 2025] },
+      { fieldLabel: 'year', field: year, values: [2024, 2025] },
     ]);
 
     expect(grid.headers?.rows?.orderedValueTuples).toEqual([['East'], ['West']]);

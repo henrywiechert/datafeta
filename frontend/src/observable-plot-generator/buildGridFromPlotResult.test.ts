@@ -73,7 +73,7 @@ describe('buildGridFromPlotResult', () => {
     const result = buildPlotResult({
       facetLabels: {
         rowsLevels: [
-          { fieldLabel: 'Region', values: ['East', 'West'] },
+          { fieldLabel: 'Region', field: { id: 'region' }, values: ['East', 'West'] },
         ],
         colsLevels: [
           { fieldLabel: 'Year', values: [2024, 2025] },
@@ -84,7 +84,7 @@ describe('buildGridFromPlotResult', () => {
 
     const grid = buildGridFromPlotResult(result);
 
-    expect(grid.headers?.rows?.levels).toEqual([{ fieldLabel: 'Region', values: ['East', 'West'] }]);
+    expect(grid.headers?.rows?.levels).toEqual([{ fieldLabel: 'Region', field: { id: 'region' }, values: ['East', 'West'] }]);
     expect(grid.headers?.cols?.levels).toEqual([{ fieldLabel: 'Year', values: [2024, 2025] }]);
     expect(grid.headers?.rows?.baseSpan).toBe(3);
     expect(grid.headers?.cols?.baseSpan).toBe(2);

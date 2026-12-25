@@ -98,25 +98,20 @@ export function sortCategoriesByMeasure(
 }
 
 /**
- * Where categories are moved: to an end, past the next category in one direction,
- * or before the category at index `to` of the scale (its length: behind the last one).
- */
-export type CategoryMove = 'start' | 'back' | 'forward' | 'end' | { to: number };
-
-/**
- * A new manual order, as value keys, after moving categories. Several ones move
+ * A new manual order, as value keys, after moving categories before the one at
+ * index `to` of the scale (its length: behind the last one). Several ones move
  * as a block.
  *
  * `all` are the field's values in their current order, `shown` those on the
- * scale: "back" and "forward" go past a category the user sees. Values only
- * `stored` knows (a filter hides them) stay behind the one they followed.
+ * scale. Values only `stored` knows (a filter hides them) stay behind the one
+ * they followed.
  */
-export function moveCategories({ stored = [], all, shown, moved, move }: {
+export function moveCategories({ stored = [], all, shown, moved, to }: {
   stored?: string[];
   all: any[];
   shown: any[];
   moved: any[];
-  move: CategoryMove;
+  to: number;
 }): string[] {
   const movedKeys = new Set(moved.map(categoryValueKey));
   const allKeys = all.map(categoryValueKey);
@@ -124,24 +119,10 @@ export function moveCategories({ stored = [], all, shown, moved, move }: {
   const block = allKeys.filter((key) => movedKeys.has(key));
   const rest = allKeys.filter((key) => !movedKeys.has(key));
 
-  const isMoved = (key: string) => movedKeys.has(key);
-  const staysShown = (key: string) => !movedKeys.has(key);
-  /** The place in `rest` before or behind a category of the scale; undefined if there is none. */
-  const before = (key: string | undefined) => (key === undefined ? undefined : rest.indexOf(key));
-  const behind = (key: string | undefined) => (key === undefined ? undefined : rest.indexOf(key) + 1);
-  const firstMoved = shownKeys.findIndex(isMoved);
-  const lastMoved = shownKeys.length - 1 - [...shownKeys].reverse().findIndex(isMoved);
-
-  let target: number;
-  if (move === 'start') target = 0;
-  else if (move === 'end') target = rest.length;
-  else if (move === 'back') target = before(shownKeys[firstMoved - 1]) ?? 0;
-  else if (move === 'forward') target = behind(shownKeys.slice(lastMoved + 1)[0]) ?? rest.length;
-  else {
-    target = before(shownKeys.slice(move.to).find(staysShown))
-      ?? behind(shownKeys.slice(0, move.to).filter(staysShown).pop())
-      ?? 0;
-  }
+  const stays = (key: string) => !movedKeys.has(key);
+  const next = shownKeys.slice(to).find(stays);
+  const previous = shownKeys.slice(0, to).filter(stays).pop();
+  const target = next !== undefined ? rest.indexOf(next) : previous !== undefined ? rest.indexOf(previous) + 1 : 0;
 
   const result = [...rest.slice(0, target), ...block, ...rest.slice(target)];
   const present = new Set(result);

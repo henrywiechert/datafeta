@@ -1,5 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import React, { useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   FacetLabelAlign,
   FacetWrapMode,
@@ -9,6 +9,8 @@ import { resolveDepthValue } from '../utils/facetLabelUtils';
 interface ActiveDepthState {
   depthIndex: number;
   label: string;
+  /** The value as it is in the data. */
+  value?: any;
 }
 
 interface ValuesStyleConfig<TOrientation extends string> {
@@ -36,9 +38,9 @@ export function useValuesStyleState<TOrientation extends string>(
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const [activeDepth, setActiveDepth] = useState<ActiveDepthState | null>(null);
 
-  const handleClick = useCallback((e: React.MouseEvent<HTMLDivElement>, depthIndex: number, label: string) => {
+  const handleClick = useCallback((e: { currentTarget: HTMLElement }, depthIndex: number, label: string, value?: any) => {
     setAnchorEl(e.currentTarget);
-    setActiveDepth({ depthIndex, label });
+    setActiveDepth({ depthIndex, label, value });
   }, []);
 
   const handleClose = useCallback(() => {

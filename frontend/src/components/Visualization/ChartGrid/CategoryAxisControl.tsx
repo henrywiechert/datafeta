@@ -10,10 +10,9 @@
  */
 import React, { useContext, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type * as Plot from '@observablehq/plot';
-import { Box, ButtonBase, Divider, Menu, MenuItem, Popper } from '@mui/material';
+import { Box, ButtonBase, Popper } from '@mui/material';
 import { getCategoryAxes, type CategoryAxisInfo } from '../../../observable-plot-generator/domains/categoryAxis';
 import { categoryValueKey } from '../../../observable-plot-generator/utils/categoryColors';
-import type { CategoryMove } from '../../../observable-plot-generator/utils/categoryOrder';
 import type { CategoryAxisActions, CategorySort } from '../../../utils/categoryAxisActions';
 import type { CategoryFilterAction } from '../../../utils/filterActions';
 import { getFieldDisplayName, getResultColumnName } from '../../../utils/fieldUtils';
@@ -24,10 +23,12 @@ import {
   CATEGORY_SELECTION_ATTRIBUTE,
   CategorySelectionContext,
   nextCategorySelection,
+  type CategorySelection,
   type CategorySelectMode,
   type CategorySelectionStore,
 } from './categorySelection';
 import type { PopoverAnchor } from './labelPopoverControls';
+import CategoryMenu from './CategoryMenu';
 import DragCursorLayer, { DragValueTag } from './DragCursorLayer';
 import { useCategoryDrag } from './hooks/useCategoryDrag';
 import {
@@ -44,22 +45,6 @@ const ARROW_STEPS = {
   x: { ArrowLeft: -1, ArrowRight: 1 },
   y: { ArrowUp: -1, ArrowDown: 1 },
 } as const;
-
-const SORT_LABELS: Record<CategorySort, string> = {
-  asc: 'Sort ascending',
-  desc: 'Sort descending',
-  'value-asc': 'Sort by value ↑',
-  'value-desc': 'Sort by value ↓',
-  manual: 'Manual order',
-};
-
-/** The moves of an axis in the words for its direction, in drawing order. */
-function moveLabels(axis: 'x' | 'y', runsUpwards: boolean): Array<[CategoryMove, string]> {
-  if (axis === 'x') return [['start', 'Move to start'], ['back', 'Move left'], ['forward', 'Move right'], ['end', 'Move to end']];
-  return runsUpwards
-    ? [['end', 'Move to top'], ['forward', 'Move up'], ['back', 'Move down'], ['start', 'Move to bottom']]
-    : [['start', 'Move to top'], ['back', 'Move up'], ['forward', 'Move down'], ['end', 'Move to bottom']];
-}
 
 /** The full name of a category; the scale often has room for a part of it only. */
 function categoryLabel(value: any): string {
@@ -156,41 +141,33 @@ const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues
   };
 
   const applyFilter = (action: CategoryFilterAction) => {
-    setMenuPosition(null);
     if (selection) actions.onFilter(action, field, selection.values);
     store.set(null);
   };
 
   const sortBy = (sort: CategorySort) => {
-    setMenuPosition(null);
     store.keepForNextChart();
     actions.onSort(info, sort);
-  };
-
-  const moveSelection = (move: CategoryMove) => {
-    setMenuPosition(null);
-    if (!selection) return;
-    store.keepForNextChart();
-    actions.onMove(info, selection.values, move);
   };
 
   const openMenuAt = (rect: DOMRect) =>
     setMenuPosition({ top: rect.top + rect.height / 2, left: rect.left + rect.width / 2 });
 
-  const editLabels = () => {
-    if (!menuPosition) return;
-    const { left, top } = menuPosition;
-    setMenuPosition(null);
+  const editLabels = ({ left, top }: { left: number; top: number }) =>
     onEditLabels?.({ getBoundingClientRect: () => new DOMRect(left, top, 0, 0) });
-  };
 
+  // Not read from the store: a chart that arrives during the drag clears the selection.
+  const draggedRef = useRef<CategorySelection | null>(null);
   const { drag, startDrag } = useCategoryDrag({
     axis,
     layerRef,
     readBands,
     onDrop: (gap) => {
-      const moved = store.get()?.values ?? [];
-      if (actions.canMove(info, moved, { to: gap })) moveSelection({ to: gap });
+      const dragged = draggedRef.current;
+      if (!dragged || !actions.canMove(info, dragged.values, gap)) return;
+      store.set(dragged);
+      store.keepForNextChart();
+      actions.onMove(info, dragged.values, gap);
     },
   });
 
@@ -198,9 +175,12 @@ const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues
     if (event.button !== 0 || event.pointerType !== 'mouse') return;
     if (event.shiftKey || event.ctrlKey || event.metaKey) return;
     const index = indexAt(event);
-    const { values: moved } = nextSelection(index, 'context')!;
-    if (!actions.canMove(info, moved, 'start') && !actions.canMove(info, moved, 'end')) return;
-    startDrag(event, () => select(index, 'context'));
+    const dragged = nextSelection(index, 'context')!;
+    if (!actions.canMove(info, dragged.values, 0) && !actions.canMove(info, dragged.values, values.length)) return;
+    startDrag(event, () => {
+      draggedRef.current = dragged;
+      select(index, 'context');
+    });
   };
 
   const handleClick = (event: React.MouseEvent) => {
@@ -248,23 +228,18 @@ const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues
   };
 
   const gap = drag?.gap;
+  const dragged = drag ? draggedRef.current : null;
   // Not with every movement of the pointer: it sorts the categories of the result.
   const dropsAt = useMemo(
-    () => (gap !== undefined && selection && actions.canMove(info, selection.values, { to: gap }) ? gap : null),
-    [gap, selection, actions, info],
+    () => (gap !== undefined && dragged && actions.canMove(info, dragged.values, gap) ? gap : null),
+    [gap, dragged, actions, info],
   );
-  const hasBands = hovered !== null || active !== null || selectedIndices.length > 0;
+  const hasBands = drag !== null || hovered !== null || active !== null || selectedIndices.length > 0;
   const bands = hasBands ? readBands() : null;
   // A new chart can have fewer categories.
   const activeIndex = active !== null && active < values.length ? active : null;
   const showsBar = isTablet && !menuPosition && selection?.source === source && selectedIndices.length > 0;
-  const sorts = menuPosition ? actions.sortOptions(info) : null;
-  const moves = menuPosition && selection
-    ? moveLabels(axis, readBands().step < 0).map(([move, label]) => ({
-        move, label, possible: actions.canMove(info, selection.values, move),
-      }))
-    : [];
-  const canExclude = (menuPosition || showsBar) && selection ? actions.canExclude(field, selection.values) : false;
+  const canExclude = showsBar && actions.canExclude(field, selection.values);
 
   return (
     <>
@@ -329,46 +304,28 @@ const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues
         )}
       </Box>
 
-      {drag && selection && (
+      {drag && dragged && (
         <DragCursorLayer cursor="grabbing">
           <DragValueTag clientX={drag.clientX} clientY={drag.clientY} axis={axis}>
-            {selection.values.length === 1
-              ? categoryLabel(shownValues[selectedIndices[0]])
-              : `${selection.values.length} categories`}
+            {dragged.values.length === 1
+              ? categoryLabel(shownValues[values.findIndex((value) => categoryValueKey(value) === categoryValueKey(dragged.values[0]))])
+              : `${dragged.values.length} categories`}
           </DragValueTag>
         </DragCursorLayer>
       )}
 
-      <Menu
-        {...SELECTION_PROPS}
-        open={menuPosition !== null}
-        onClose={() => setMenuPosition(null)}
-        container={portalTarget}
-        anchorReference="anchorPosition"
-        anchorPosition={menuPosition ?? undefined}
-      >
-        <MenuItem dense onClick={() => applyFilter('keep')}>Keep only</MenuItem>
-        <MenuItem dense disabled={!canExclude} onClick={() => applyFilter('exclude')}>Exclude</MenuItem>
-        <Divider />
-        {sorts?.available.map((sort) => (
-          <MenuItem
-            key={sort}
-            dense
-            role="menuitemradio"
-            aria-checked={sort === sorts.current}
-            onClick={() => (sort === sorts.current ? setMenuPosition(null) : sortBy(sort))}
-          >
-            {SORT_LABELS[sort]}
-            {sort === sorts.current && <Box component="span" sx={{ ml: 'auto', pl: 2 }}>✔</Box>}
-          </MenuItem>
-        ))}
-        {moves.some(({ possible }) => possible) && <Divider />}
-        {moves.some(({ possible }) => possible) && moves.map(({ move, label, possible }) => (
-          <MenuItem key={label} dense disabled={!possible} onClick={() => moveSelection(move)}>{label}</MenuItem>
-        ))}
-        {onEditLabels && <Divider />}
-        {onEditLabels && <MenuItem dense onClick={editLabels}>Label style…</MenuItem>}
-      </Menu>
+      {menuPosition && selection && (
+        <CategoryMenu
+          position={menuPosition}
+          info={info}
+          selected={selection.values}
+          actions={actions}
+          onClose={() => setMenuPosition(null)}
+          onFilter={applyFilter}
+          onSort={sortBy}
+          onEditLabels={onEditLabels && (() => editLabels(menuPosition))}
+        />
+      )}
 
       {showsBar && (
         <Popper

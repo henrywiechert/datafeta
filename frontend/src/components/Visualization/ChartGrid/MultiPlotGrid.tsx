@@ -74,7 +74,7 @@ interface MultiPlotGridProps {
   viewport?: ViewportGridConfig;
   /** Edits the fixed range of a value axis; without it (dashboards) ranges are only shown. */
   onAxisRangeChange?: AxisRangeChangeHandler;
-  /** Filters by categories selected on an axis; without it (dashboards) nothing can be selected. */
+  /** Filters by and orders the categories of axes and facets; without it (dashboards) neither is possible. */
   categoryAxisActions?: CategoryAxisActions;
   onCellContextMenu?: CellContextMenuHandler;
   onCellZoom?: CellZoomHandler;
@@ -415,6 +415,7 @@ export const MultiPlotGrid: React.FC<MultiPlotGridProps> = ({
             facetTopValueHeightsPx={facetTopValueHeightsPx}
             xMeasureBandHeightsPx={xMeasureBandHeightsPx}
             showTitle={false}
+            categoryAxisActions={categoryAxisActions}
           />
 
           {/* ======================================================
@@ -619,6 +620,7 @@ export const MultiPlotGrid: React.FC<MultiPlotGridProps> = ({
                 facetLeftHeaderPx={facetLeftHeaderPx}
                 facetLeftValueWidthsPx={facetLeftValueWidthsPx}
                 yMeasureBandWidthsPx={yMeasureBandWidthsPx}
+                categoryAxisActions={categoryAxisActions}
               />
 
               {/* Y-axis vertical labels column */}

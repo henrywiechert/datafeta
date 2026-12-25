@@ -45,13 +45,13 @@ describe('useCategoryOrderActions', () => {
     const { actions, run } = setup();
     expect(actions().sortOptions(axis(['a', 'b', 'c']))).toEqual({ current: 'asc', available: ['asc', 'desc', 'value-asc', 'value-desc'] });
     expect(actions().sortOptions({ field: cat, values: [] }).available).toEqual(['asc', 'desc']);
-    run((current) => current.onMove(axis(['a', 'b', 'c']), ['c'], 'start'));
+    run((current) => current.onMove(axis(['a', 'b', 'c']), ['c'], 0));
     expect(actions().sortOptions(axis(['c', 'a', 'b']))).toEqual({ current: 'manual', available: ['asc', 'desc', 'value-asc', 'value-desc', 'manual'] });
   });
 
   it('keeps the manual order while another one is active', () => {
     const { run, order } = setup();
-    run((current) => current.onMove(axis(['a', 'b', 'c']), ['c'], 'back'));
+    run((current) => current.onMove(axis(['a', 'b', 'c']), ['c'], 1));
     run((current) => current.onSort(axis(['a', 'c', 'b']), 'desc'));
     expect(order()).toEqual({ mode: 'desc', values: ['a', 'c', 'b'] });
     run((current) => current.onSort(axis(['c', 'b', 'a']), 'manual'));
@@ -75,7 +75,7 @@ describe('useCategoryOrderActions', () => {
 
   it('moves from the order shown, also when sorted by value, as one undo step', () => {
     const { run, order, sorts } = setup({ yAxisFields: [{ ...measure('sales'), barSortOrder: 'desc' }, measure('cost')] });
-    run((current) => current.onMove(axis(['c', 'a', 'b']), ['b'], 'back'));
+    run((current) => current.onMove(axis(['c', 'a', 'b']), ['b'], 1));
     expect(order()).toEqual({ mode: 'manual', values: ['c', 'b', 'a'] });
     expect(sorts()).toEqual(['none', undefined]);
     expect(mockRecordUndoPoint).toHaveBeenCalledTimes(1);
@@ -83,31 +83,25 @@ describe('useCategoryOrderActions', () => {
   });
 
   it('only allows moves the user would see', () => {
-    const { actions } = setup();
-    const can = (values: any[], shown = ['a', 'b', 'c']) =>
-      (['start', 'back', 'forward', 'end'] as const).filter((move) => actions().canMove(axis(shown), values, move));
-    expect(can(['a'])).toEqual(['forward', 'end']);
-    expect(can(['b'])).toEqual(['start', 'back', 'forward', 'end']);
-    expect(can(['a', 'b', 'c'])).toEqual([]);
-    expect(can(['a'], ['a'])).toEqual([]);
-  });
-
-  it('moves to the place of a drop, but not back to where it was', () => {
     const { actions, run, order } = setup();
-    const shown = axis(['a', 'b', 'c']);
-    expect([0, 1, 2, 3].map((to) => actions().canMove(shown, ['a'], { to }))).toEqual([false, false, true, true]);
-    run((current) => current.onMove(shown, ['a'], { to: 1 }));
+    const can = (values: any[], shown = ['a', 'b', 'c']) =>
+      [...shown, null].map((_, to) => actions().canMove(axis(shown), values, to));
+    expect(can(['a'])).toEqual([false, false, true, true]);
+    expect(can(['b'])).toEqual([true, false, false, true]);
+    expect(can(['a', 'b', 'c'])).toEqual([false, false, false, false]);
+    expect(can(['a'], ['a'])).toEqual([false, false]);
+
+    run((current) => current.onMove(axis(['a', 'b', 'c']), ['a'], 1));
     expect(mockRecordUndoPoint).not.toHaveBeenCalled();
-    run((current) => current.onMove(shown, ['a'], { to: 2 }));
+    run((current) => current.onMove(axis(['a', 'b', 'c']), ['a'], 2));
     expect(order()).toEqual({ mode: 'manual', values: ['b', 'a', 'c'] });
-    expect(mockRecordUndoPoint).toHaveBeenCalledTimes(1);
   });
 
   it('does not move dates, or too many categories', () => {
     const { actions } = setup();
-    expect(actions().canMove(axis(['a', 'b'], { ...cat, dataType: 'datetime' }), ['a'], 'end')).toBe(false);
+    expect(actions().canMove(axis(['a', 'b'], { ...cat, dataType: 'datetime' }), ['a'], 2)).toBe(false);
     const many = Array.from({ length: MANUAL_ORDER_MAX_CATEGORIES + 1 }, (_, index) => `c${index}`);
     const large = setup({ queryResult: { columns: [], rows: rowsOf(...many), row_count: many.length } });
-    expect(large.actions().canMove(axis(many), ['c0'], 'end')).toBe(false);
+    expect(large.actions().canMove(axis(many), ['c0'], many.length)).toBe(false);
   });
 });

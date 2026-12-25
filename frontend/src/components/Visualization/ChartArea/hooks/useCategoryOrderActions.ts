@@ -17,7 +17,6 @@ import {
   moveCategories,
   sortCategoriesByMeasure,
   sortedUniqueValues,
-  type CategoryMove,
 } from '../../../../observable-plot-generator/utils/categoryOrder';
 import type { CategoryOrderActions, CategorySort } from '../../../../utils/categoryAxisActions';
 import { getResultColumnName } from '../../../../utils/fieldUtils';
@@ -41,7 +40,7 @@ export function useCategoryOrderActions(): CategoryOrderActions {
       return { measures: [...measures.filter(isActive), ...measures.filter((field) => !isActive(field))], active: measures.find(isActive) };
     };
 
-    const orderAfterMove = (axis: CategoryAxisInfo, moved: any[], move: CategoryMove) => {
+    const orderAfterMove = (axis: CategoryAxisInfo, moved: any[], to: number) => {
       const { queryResult, categoryOrders } = latest.current;
       const { field, values: shown } = axis;
       // Dates can only be reversed.
@@ -53,7 +52,7 @@ export function useCategoryOrderActions(): CategoryOrderActions {
         sortedUniqueValues(rows, column, order), rows, column, sortMeasuresOf(axis).measures,
       );
       if (all.length > MANUAL_ORDER_MAX_CATEGORIES) return null;
-      const keys = moveCategories({ stored: order?.values, all, shown, moved, move });
+      const keys = moveCategories({ stored: order?.values, all, shown, moved, to });
       // What the user would see: a change among hidden categories only is none.
       const shownKeys = shown.map(categoryValueKey);
       const isShown = new Set(shownKeys);
@@ -98,9 +97,9 @@ export function useCategoryOrderActions(): CategoryOrderActions {
         };
       },
       onSort,
-      canMove: (axis, values, move) => orderAfterMove(axis, values, move) !== null,
-      onMove: (axis, values, move) => {
-        const keys = orderAfterMove(axis, values, move);
+      canMove: (axis, values, to) => orderAfterMove(axis, values, to) !== null,
+      onMove: (axis, values, to) => {
+        const keys = orderAfterMove(axis, values, to);
         if (!keys) return;
         recordUndoPoint();
         dispatch({

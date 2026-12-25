@@ -1,4 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
+import type { Field } from '../types';
 import { PlotResult } from './types';
 import { GridCellContent, GridHeaderAxis, GridHeaders, GridResultModel } from './gridModel';
 
@@ -11,7 +12,7 @@ import { GridCellContent, GridHeaderAxis, GridHeaders, GridResultModel } from '.
  */
 
 function buildHeaderAxis(
-  levels: Array<{ fieldLabel: string; values: any[] }> | undefined,
+  levels: Array<{ fieldLabel: string; field?: Field; values: any[] }> | undefined,
   baseSpan: number,
   orderedValueTuples: any[][] | undefined,
 ): GridHeaderAxis | undefined {
@@ -22,6 +23,7 @@ function buildHeaderAxis(
   return {
     levels: levels.map((level) => ({
       fieldLabel: level.fieldLabel,
+      field: level.field,
       values: level.values,
     })),
     baseSpan: Math.max(1, baseSpan),

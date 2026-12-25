@@ -123,25 +123,14 @@ describe('CategoryAxisControl', () => {
     expect(actions.onSort).toHaveBeenCalledWith(expect.objectContaining({ field: country }), 'value-desc');
   });
 
-  it('moves the selection, and keeps it for the chart that follows only', () => {
-    const actions = makeActions(true, { canMove: (_axis, _values, move) => move !== 'start' });
-    const { showChart } = renderAxis({ actions });
-    clickOn(1);
-    clickOn(2, { metaKey: true });
+  it('keeps the selection for the sorted chart only', () => {
+    const { showChart } = renderAxis();
     rightClickOn(1);
-    expect(item('Move to start')).toHaveAttribute('aria-disabled', 'true');
-    fireEvent.click(item('Move right'));
-    expect(actions.onMove).toHaveBeenCalledWith(expect.objectContaining({ values: VALUES }), ['FR', 'IT'], 'forward');
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Sort descending' }));
     showChart(2);
     expect(tints()).toHaveLength(1);
     showChart(3);
     expect(tints()).toEqual([]);
-  });
-
-  it('offers no moves if none is possible, as for dates', () => {
-    renderAxis({ actions: makeActions(true, { canMove: () => false }) });
-    rightClickOn(1);
-    expect(screen.queryByRole('menuitem', { name: /^Move/ })).toBeNull();
   });
 
   describe('dragging', () => {
@@ -169,7 +158,7 @@ describe('CategoryAxisControl', () => {
       expect(dropLine()!.style.left).toBe('75%');
       expect(cursorLayer()).toHaveTextContent('DE');
       release();
-      expect(actions.onMove.mock.calls).toEqual([[expect.objectContaining({ values: VALUES }), ['DE'], { to: 3 }]]);
+      expect(actions.onMove.mock.calls).toEqual([[expect.objectContaining({ values: VALUES }), ['DE'], 3]]);
       expect([dropLine(), cursorLayer()]).toEqual([null, null]);
       expect(tints()).toEqual([['0%', '25%']]);
     });
@@ -183,7 +172,21 @@ describe('CategoryAxisControl', () => {
       moveTo(10);
       expect(cursorLayer()).toHaveTextContent('2 categories');
       release();
-      expect(actions.onMove.mock.calls).toEqual([[expect.anything(), ['FR', null], { to: 0 }]]);
+      expect(actions.onMove.mock.calls).toEqual([[expect.anything(), ['FR', null], 0]]);
+    });
+
+    it('goes on when a new chart arrives meanwhile, and selects the categories again', () => {
+      const actions = makeActions();
+      const { showChart } = renderAxis({ actions });
+      pressOn(0);
+      moveTo(290);
+      showChart(2);
+      expect(cursorLayer()).toHaveTextContent('DE');
+      expect(dropLine()!.style.left).toBe('75%');
+      release();
+      expect(actions.onMove.mock.calls).toEqual([[expect.anything(), ['DE'], 3]]);
+      showChart(3);
+      expect(tints()).toEqual([['0%', '25%']]);
     });
 
     it('stays a click if the mouse hardly moves', () => {
@@ -217,7 +220,7 @@ describe('CategoryAxisControl', () => {
     });
 
     it('shows no line and does nothing where the order would not change', () => {
-      const actions = makeActions(true, { canMove: (_axis, _values, move) => typeof move === 'string' || move.to > 2 });
+      const actions = makeActions(true, { canMove: (_axis, _values, to) => to !== 1 && to !== 2 });
       renderAxis({ actions });
       pressOn(1);
       moveTo(190);
@@ -254,7 +257,7 @@ describe('CategoryAxisControl', () => {
       // 18 px in 25 ms, until the end at 200 is visible.
       expect(container.scrollLeft).toBe(216);
       release();
-      expect(actions.onMove.mock.calls[0][2]).toEqual({ to: 4 });
+      expect(actions.onMove.mock.calls[0][2]).toBe(4);
       request.mockRestore();
     });
   });
@@ -329,7 +332,7 @@ describe('CategoryAxisControl', () => {
     clickOn(1);
     expect(screen.getAllByRole('toolbar')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'More…' }));
-    expect(item('Move left')).toBeInTheDocument();
+    expect(item('Keep only')).toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     fireEvent.click(screen.getByRole('button', { name: 'Exclude' }));
     expect(actions.onFilter.mock.calls).toEqual([['exclude', country, ['DE', 'IT']]]);

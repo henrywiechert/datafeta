@@ -19,8 +19,8 @@ export interface GridLayout {
  * Facet label configuration for grid headers
  */
 export interface FacetLabels {
-  rowsLevels?: Array<{ fieldLabel: string; values: any[] }>;
-  colsLevels?: Array<{ fieldLabel: string; values: any[] }>;
+  rowsLevels?: Array<{ fieldLabel: string; field?: Field; values: any[] }>;
+  colsLevels?: Array<{ fieldLabel: string; field?: Field; values: any[] }>;
   groupSpan: { columnsPerFacet: number; rowsPerFacet: number };
   spans: {
     baseCols: number;
@@ -117,12 +117,14 @@ export function computeFacetLabels(
     rowsLevels: rowFields.length > 0
       ? rowFields.map((f, i) => ({
           fieldLabel: getFieldDisplayName(f),
+          field: f,
           values: rowValuesLevels[i]
         }))
       : undefined,
     colsLevels: colFields.length > 0
       ? colFields.map((f, i) => ({
           fieldLabel: getFieldDisplayName(f),
+          field: f,
           values: colValuesLevels[i]
         }))
       : undefined,
