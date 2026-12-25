@@ -83,6 +83,16 @@ describe('applyAxisRanges', () => {
     expect(cell.options.y.domain).toBe(dates);
   });
 
+  it('looks at all cells before it notes that a range is beside all values', () => {
+    const cells = [[150, 200], [50, 90], []].map((values) => {
+      const cell = plot({ y: { domain: [0, 210] }, marks: [markOf(values)] });
+      declareValueAxis(cell.options, 'y', { fieldId: 'a', range: { min: 0, max: 100 } });
+      return cell;
+    });
+    applyAxisRanges(cells);
+    expect(cells.map(({ options }) => getValueAxes(options)?.y?.showsNothing)).toEqual([false, false, false]);
+  });
+
   it('passes on whether the axis keeps zero', () => {
     const stacked = plot({ y: { domain: [0, 105] } });
     declareValueAxis(stacked.options, 'y', { fieldId: 'a', range: { min: 50, max: 80 }, keepsZero: true });
@@ -101,6 +111,23 @@ describe('applyAxisRanges', () => {
     cells.forEach(({ options }) => {
       expect(getValueAxes(options)).toMatchObject({ x: { ignored: true }, y: { keepsZero: true } });
     });
+  });
+
+  /** Stands in for a Plot mark; the real ones are used in axisRangeOverflow.integration.test.ts. */
+  const markOf = (value: Array<number | null>) => ({ initialize: () => ({ channels: { y: { scale: 'y', value } } }) });
+
+  it.each([
+    [{ min: 0, max: 100 }, true],
+    [{ max: 100 }, true],
+    [{ min: 250, max: 300 }, true],
+    [{ min: 0, max: 160 }, false],
+    // A line from 150 to 200 crosses it.
+    [{ min: 160, max: 170 }, false],
+  ])('notes whether a range is beside all values, wherever the automatic axis starts: %j', (range, expected) => {
+    const cell = plot({ y: { domain: [0, 210] }, marks: [markOf([200, null, 150])] });
+    declareValueAxis(cell.options, 'y', { fieldId: 'a', range });
+    applyAxisRanges([cell]);
+    expect(getValueAxes(cell.options)?.y?.showsNothing).toBe(expected);
   });
 
   describe('on an axis that can be panned', () => {

@@ -147,6 +147,7 @@ describe('the axis range popover', () => {
   it.each([
     [{ keepsZero: true }, /start at zero/],
     [{ range: { max: 5 }, ignored: true }, /shows none of the values/],
+    [{ range: { min: 500, max: 600 }, showsNothing: true }, /All values are outside/],
   ])('explains why a value has no effect: %j', (info, hint) => {
     open(info);
     expect(screen.getByText(hint)).toBeInTheDocument();

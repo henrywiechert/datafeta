@@ -29,6 +29,8 @@ export interface ValueAxisInfo {
   overflows?: boolean;
   /** Set by `applyAxisRanges`: the range leaves nothing to show, so it is not applied. */
   ignored?: boolean;
+  /** Set by `applyAxisRanges`: the range is applied, but all values of all cells are outside. */
+  showsNothing?: boolean;
 }
 
 export type ValueAxes = Partial<Record<'x' | 'y', ValueAxisInfo>>;
@@ -72,18 +74,26 @@ function numericDomain(domain: unknown): [number, number] | null {
 }
 
 /**
- * Whether a mark has a value outside the range, seen as Plot draws it: with
+ * From the lowest to the highest value drawn on an axis, as Plot draws it: with
  * stacks added up and bars starting at zero. Marks that clip themselves
- * (reference lines) don't count.
+ * (reference lines) don't count. Null if there is nothing to draw.
  */
-function marksOverflow(options: Plot.PlotOptions, axis: 'x' | 'y', [min, max]: [number, number]): boolean {
-  return flatMarks(options).some((mark) => {
-    if (typeof mark.initialize !== 'function' || mark.clip) return false;
+function drawnExtent(options: Plot.PlotOptions, axis: 'x' | 'y'): [number, number] | null {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const mark of flatMarks(options)) {
+    if (typeof mark.initialize !== 'function' || mark.clip) continue;
     const channels: any[] = Object.values(mark.initialize(undefined, undefined, options).channels);
-    return channels.some(({ scale, value }) => scale === axis && Array.from(value ?? []).some(
-      (v) => typeof v === 'number' && (v < min || v > max),
-    ));
-  });
+    for (const { scale, value } of channels) {
+      if (scale !== axis) continue;
+      for (const v of Array.from(value ?? [])) {
+        if (typeof v !== 'number' || !Number.isFinite(v)) continue;
+        min = Math.min(min, v);
+        max = Math.max(max, v);
+      }
+    }
+  }
+  return min <= max ? [min, max] : null;
 }
 
 /**
@@ -111,6 +121,8 @@ export function applyAxisRanges(plots: Array<{ options: Plot.PlotOptions }>): vo
     }
   }
 
+  // Whether something of a measure is drawn inside its range, in any cell.
+  const inView = new Map<string, boolean>();
   for (const { options } of plots) {
     const axes = getValueAxes(options);
     if (!axes) continue;
@@ -123,7 +135,9 @@ export function applyAxisRanges(plots: Array<{ options: Plot.PlotOptions }>): vo
 
       const domain = resolveAxisRange(current, info.range, info.keepsZero);
       info.ignored = domain === current;
-      info.overflows = marksOverflow(options, axis, domain);
+      const drawn = drawnExtent(options, axis);
+      info.overflows = drawn !== null && (drawn[0] < domain[0] || drawn[1] > domain[1]);
+      if (drawn) inView.set(info.fieldId, inView.get(info.fieldId) || (drawn[0] <= domain[1] && drawn[1] >= domain[0]));
       scale.domain = domain;
       scale.nice = false;
       if (info.drawsBars && (domain[0] > 0 || domain[1] < 0)) {
@@ -136,6 +150,12 @@ export function applyAxisRanges(plots: Array<{ options: Plot.PlotOptions }>): vo
         const [min, max] = viewportAxis.extent;
         viewportAxis.extent = [Math.min(min, domain[0]), Math.max(max, domain[1])];
       }
+    }
+  }
+
+  for (const { options } of plots) {
+    for (const info of Object.values(getValueAxes(options) ?? {})) {
+      if (info?.range) info.showsNothing = inView.get(info.fieldId) === false;
     }
   }
 }

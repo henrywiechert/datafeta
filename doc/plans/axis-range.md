@@ -1,6 +1,6 @@
 # Axis range: fixed minimum and maximum for value axes
 
-**Status (Dec 25, 2026):** approved by the user. Steps 1 to 4 are committed: a range can be set at the axis. Checked in the running app: see step 5. Dragging (step 6) was only read in the code.
+**Status (Dec 25, 2026):** approved by the user. Steps 1 to 4 are committed: a range can be set at the axis. Step 5, the check in the running app, is done, except on a real tablet. Dragging (step 6) was only read in the code.
 
 ## Problem
 
@@ -96,7 +96,7 @@ The scales are drawn by `YAxes` and `XAxes`, one `AxisZoomGutter` per grid row o
 - Hovering highlights the scale; a click opens the popover. The scale can also be reached and opened with the keyboard.
 - A value is applied on Enter or when the field loses focus, not on every key, so that one entry is one undo step.
 - A minimum that is not below the maximum is not applied, and the field shows an error.
-- For axes that keep zero, a short hint says so. Another one appears if the range is not applied because it shows none of the values.
+- For axes that keep zero, a short hint says so. Others appear if the range is not applied because it shows none of the values, or if it is applied and all values lie outside, so the chart is empty (e.g. after the measure is split by another field). For the latter the drawn values of all cells count, not the automatic axis, which may start at zero.
 - Measures that are dates have no popover.
 
 **Pin:** a small icon near each fixed end of the scale. It is part of the scale's click area.
@@ -132,7 +132,7 @@ The scales are drawn by `YAxes` and `XAxes`, one `AxisZoomGutter` per grid row o
 2. **Charts (done):** declare the value axes and apply the range, including the start of bars, layers and facets. Integration tests next to `valueAxisStart.integration.test.ts`.
 3. **Drawing (done):** clipping in `PlotArea`, and the facet zoom dialog.
 4. **Popover and pin (done):** with the wiring from `ChartArea`. The feature is usable after this step.
-5. **Check in the running app** with a small CSV, using the list below. Done with step 4: faceted bars (vertical and horizontal), a line over a discrete field, a scatter plot with one point, invalid input, reset, undo, the facet zoom dialog, read-only in a dashboard. Open: stacks, Measure Values, independent axes, lines over a date axis, pan and zoom, percentages, Rank, tablet.
+5. **Check in the running app (done, except tablet)** with a small CSV: faceted bars (vertical and horizontal), stacks, lines over a discrete field and a date axis, scatter plots, independent axes, Measure Values, percentages, Rank, pan and zoom, invalid input, reset, undo, the facet zoom dialog, read-only in a dashboard. Open: a real tablet, see Risks.
 6. **Dragging the scale**, with its own check in the app.
 7. **Documentation:** a section after "Value Axis Start" in `docs/building-charts/chart-customization.md`, `ARCHITECTURE.md` § 7 and `ChartGrid.md`.
 
@@ -157,6 +157,7 @@ The scales are drawn by `YAxes` and `XAxes`, one `AxisZoomGutter` per grid row o
 - **Values that are cut off are easy to miss.** Bars above the maximum look as if they ended there. The first version shows the real value only in the tooltip. A marker could follow if this turns out to be a problem.
 - **Ranges stay when the aggregation changes.** 0..100 set for an average also applies after switching to a sum. The pin shows it, and the popover resets it.
 - **Dragging shares its place with resizing and zooming.** This is why it is a step of its own: if it gets in the way, the popover works without it.
+- **On tablets the Y scale is hard to tap.** The resize handles on both sides of it are 24 px wide there and leave about 8 of 33 px (measured with enlarged handles in Chrome, not on a device). Idea: a tap on a handle that does not move it goes to what lies below. It has to be solved before dragging, which needs more room than a tap.
 
 ## Later
 

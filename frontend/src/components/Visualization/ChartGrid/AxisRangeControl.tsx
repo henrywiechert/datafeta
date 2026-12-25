@@ -34,6 +34,7 @@ function describeRange({ min, max }: AxisRange, format: (value: number) => strin
 }
 
 function hintFor(info: ValueAxisInfo): string | undefined {
+  if (info.showsNothing) return 'All values are outside this range.';
   if (info.keepsZero) return 'These marks start at zero, so the axis always includes it.';
   if (info.ignored) return 'This range shows none of the values, so the axis stays automatic.';
   return undefined;
