@@ -1,12 +1,11 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React from 'react';
-import { Button, Popover } from '@mui/material';
+import { Popover } from '@mui/material';
 import {
   FacetLabelAlign,
   FacetWrapMode,
 } from '../../../../contexts/VisualizationContext/types';
 import { useFullscreenPortalTarget } from '../../../../hooks/useFullscreenPortalTarget';
-import { T } from '../../../../theme/tokens';
 import {
   FontSizeRow,
   LABEL_POPOVER_PAPER_PROPS,
@@ -44,8 +43,6 @@ export interface FacetStylePopoverProps {
   onWrapModeChange?: (wrapMode: FacetWrapMode) => void;
   /** When set, shows a button that returns the label size to auto-fit. */
   onResetSize?: () => void;
-  /** When set, shows a button for the menu of the value: on tablets there is no right-click. */
-  onOpenMenu?: () => void;
   orientationOptions: string[];
 }
 
@@ -65,7 +62,6 @@ const FacetStylePopover: React.FC<FacetStylePopoverProps> = ({
   onVerticalAlignChange,
   onWrapModeChange,
   onResetSize,
-  onOpenMenu,
   orientationOptions,
 }) => {
   const open = Boolean(anchorEl);
@@ -124,18 +120,6 @@ const FacetStylePopover: React.FC<FacetStylePopoverProps> = ({
             options={WRAP_OPTIONS}
             onChange={(val) => onWrapModeChange(val as FacetWrapMode)}
           />
-        )}
-
-        {onOpenMenu && (
-          <Button
-            variant="outlined"
-            fullWidth
-            onClick={onOpenMenu}
-            aria-haspopup="menu"
-            sx={{ minHeight: T.touchTarget, textTransform: 'none' }}
-          >
-            Filter and sort…
-          </Button>
         )}
       </LabelPopoverBody>
     </Popover>

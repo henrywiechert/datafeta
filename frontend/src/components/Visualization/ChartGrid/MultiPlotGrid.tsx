@@ -82,8 +82,8 @@ interface MultiPlotGridProps {
   onAutoExpandPinnedComparisonChange?: (enabled: boolean) => void;
 }
 
-/** Wider than the visible line so a click near the divider hits the handle, not the label. */
-const LABEL_HANDLE_HIT_PX = 10;
+/** A little wider than the visible line, to grab it easily. More would cover the labels, which can be clicked and dragged too. */
+const LABEL_HANDLE_HIT_PX = 4;
 
 interface AxisGutterDrag {
   orientation: 'horizontal' | 'vertical';

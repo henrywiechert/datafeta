@@ -3,7 +3,8 @@ import React from 'react';
 import { FacetTopValuesLabelStyle } from '../../../../contexts/VisualizationContext/types';
 import { categoryValueKey } from '../../../../observable-plot-generator/utils/categoryColors';
 import { T } from '../../../../theme/tokens';
-import { buildHierarchicalHeaderSegments } from '../utils/hierarchicalHeaderUtils';
+import type { HierarchicalHeaderSegment } from '../utils/hierarchicalHeaderUtils';
+import { CATEGORY_SELECTION_ATTRIBUTE } from '../categorySelection';
 import { renderWithBreaks } from '../utils/labelUtils';
 import {
   formatFacetValue,
@@ -27,23 +28,23 @@ export type FacetValuesStyle = Pick<
   | 'wrapModeByDepth'
 >;
 
-type FacetValueMouseHandler = (event: React.MouseEvent<HTMLDivElement>, levelIdx: number, label: string, value: any) => void;
-
-interface FacetValueLevelProps {
+export interface FacetValueLevelProps {
   /** `rows`: segments run down the left band; `cols`: across the top band. */
   axis: 'rows' | 'cols';
   levelIdx: number;
-  orderedTuples: any[][];
-  /** Cell tracks contributed by each tuple along the header axis. */
-  baseSpan: number;
+  segments: HierarchicalHeaderSegment[];
   valuesStyle: FacetValuesStyle;
   defaultOrientation: 'horizontal' | 'vertical';
   /** Axis-specific cell styling (borders, fixed track size). */
   cellStyle?: React.CSSProperties;
-  onValueClick: FacetValueMouseHandler;
-  onValueContextMenu: FacetValueMouseHandler;
-  /** Key of the value whose headers are marked, as its menu is open. */
-  markedKey?: string;
+  onClick: (event: React.MouseEvent<HTMLDivElement>, segment: HierarchicalHeaderSegment) => void;
+  onContextMenu?: (event: React.MouseEvent<HTMLDivElement>, segment: HierarchicalHeaderSegment) => void;
+  onPointerDown?: (event: React.PointerEvent<HTMLDivElement>, segment: HierarchicalHeaderSegment) => void;
+  onCell?: (segment: HierarchicalHeaderSegment, element: HTMLElement | null) => void;
+  /** Keys of the selected values; set if values can be selected at all. */
+  selectedKeys?: Set<string>;
+  /** Where dragged headers would land: before a header, or behind it. */
+  dropLine?: { segment: HierarchicalHeaderSegment; behind: boolean };
 }
 
 /**
@@ -53,14 +54,16 @@ interface FacetValueLevelProps {
 const FacetValueLevel: React.FC<FacetValueLevelProps> = ({
   axis,
   levelIdx,
-  orderedTuples,
-  baseSpan,
+  segments,
   valuesStyle,
   defaultOrientation,
   cellStyle,
-  onValueClick,
-  onValueContextMenu,
-  markedKey,
+  onClick,
+  onContextMenu,
+  onPointerDown,
+  onCell,
+  selectedKeys,
+  dropLine,
 }) => {
   const horizontalAlign = resolveDepthValue(
     valuesStyle.horizontalAlignByDepth,
@@ -89,7 +92,6 @@ const FacetValueLevel: React.FC<FacetValueLevelProps> = ({
   const shouldWrap = wrapMode === 'wrap';
   const isVerticalOrientation = orientation === 'vertical';
   const orientationStyles = getOrientationStyles(orientation, valuesStyle.fontSize);
-  const segments = buildHierarchicalHeaderSegments(orderedTuples, levelIdx, baseSpan, 1);
   const crossTrack = levelIdx + 2;
 
   // The label sticks to the visible edge(s) of the scroll layer while its
@@ -108,13 +110,16 @@ const FacetValueLevel: React.FC<FacetValueLevelProps> = ({
     <>
       {segments.map((seg) => {
         const label = formatFacetValue(seg.value);
-        const isMarked = markedKey !== undefined && categoryValueKey(seg.value) === markedKey;
+        const isSelected = selectedKeys?.has(categoryValueKey(seg.value));
         const span = `${seg.startIndex} / span ${seg.span}`;
         return (
           <div
             key={`${axis}-level-${levelIdx}-tuple-${seg.firstTupleIndex}`}
-            onClick={(event) => onValueClick(event, levelIdx, label, seg.value)}
-            onContextMenu={(event) => onValueContextMenu(event, levelIdx, label, seg.value)}
+            {...(selectedKeys && { [CATEGORY_SELECTION_ATTRIBUTE]: '' })}
+            ref={onCell && ((element) => onCell(seg, element))}
+            onClick={(event) => onClick(event, seg)}
+            onContextMenu={onContextMenu && ((event) => onContextMenu(event, seg))}
+            onPointerDown={onPointerDown && ((event) => onPointerDown(event, seg))}
             title={label}
             style={{
               gridColumn: axis === 'rows' ? crossTrack : span,
@@ -122,13 +127,14 @@ const FacetValueLevel: React.FC<FacetValueLevelProps> = ({
               display: 'flex',
               alignItems: resolveFlexAlignment(verticalAlign),
               justifyContent: resolveFlexAlignment(horizontalAlign),
-              background: isMarked ? T.accentTintStrong : 'transparent',
-              boxShadow: isMarked ? `inset 0 0 0 1px ${T.accentRing}` : undefined,
+              background: isSelected ? T.accentTintStrong : 'transparent',
+              boxShadow: isSelected ? `inset 0 0 0 1px ${T.accentRing}` : undefined,
               padding: shouldWrap ? '2px 4px' : 0,
               // `clip` instead of `hidden`: a `hidden` cell becomes the scroll
               // container of the sticky label and pins it to the cell itself.
               overflow: 'clip',
               cursor: 'pointer',
+              userSelect: selectedKeys ? 'none' : undefined,
               ...cellStyle,
             }}
           >
@@ -153,6 +159,29 @@ const FacetValueLevel: React.FC<FacetValueLevelProps> = ({
           </div>
         );
       })}
+      {dropLine && (
+        <div
+          data-testid="facet-drop-line"
+          style={{
+            ...(axis === 'rows'
+              ? {
+                  gridColumn: crossTrack,
+                  gridRow: `${dropLine.segment.startIndex} / span ${dropLine.segment.span}`,
+                  alignSelf: dropLine.behind ? 'end' : 'start',
+                  height: 3,
+                }
+              : {
+                  gridColumn: `${dropLine.segment.startIndex} / span ${dropLine.segment.span}`,
+                  gridRow: crossTrack,
+                  justifySelf: dropLine.behind ? 'end' : 'start',
+                  width: 3,
+                }),
+            zIndex: 1,
+            pointerEvents: 'none',
+            backgroundColor: T.textAccent,
+          }}
+        />
+      )}
     </>
   );
 };

@@ -75,8 +75,7 @@ and a right-click opens the menu. On a tablet, every tap adds or removes a categ
 axis. Escape or a click elsewhere clears the selection. With the keyboard, move with the arrow keys, select with Space
 and open the menu with Enter.
 
-On a facet header, a right-click opens the same menu for its value. On a tablet, tap the header and choose
-**Filter and sort…**.
+Facet headers are selected in the same way, except with the keyboard.
 
 ---
 

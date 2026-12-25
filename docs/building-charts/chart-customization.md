@@ -73,13 +73,13 @@ In the Properties panel under **Sort**:
 
 ### Order of categories
 
-Right-click a category on an axis, or a facet header, to change the order of its field (on a tablet: tap the category, then **More…**, or tap the header, then **Filter and sort…**):
+Right-click a category on an axis, or a facet header, to change the order of its field (on a tablet: tap it, then **More…**):
 
 - **Sort ascending** / **Sort descending** — by name, number or date. Empty values come last.
 - **Sort by value ↑ / ↓** — the same as the setting above, for charts that support it.
 - **Manual order** — returns to your own order after another sorting.
 
-For an order of your own, for example Low, Medium, High, drag a category along the axis with the mouse; a line shows where it will land. If it is part of a selection, all selected categories move together. The chart scrolls when you reach its edge, and Escape cancels. Not available for dates and for more than 1,000 categories. To order facets this way, put the field on the axis first and move it back afterwards.
+For an order of your own, for example Low, Medium, High, drag a category along the axis, or a facet header along the headers, with the mouse; a line shows where it will land. If it is part of a selection, all selected categories move together. The chart scrolls when you reach its edge, and Escape cancels. Not available for dates and for more than 1,000 categories.
 
 The order belongs to the field and the sheet: it also applies when the field makes facets or table headers. Colors, the legend and the order of stacked segments do not change. Values that appear later come after the ones you have ordered.
 
@@ -89,7 +89,7 @@ The order belongs to the field and the sheet: it also applies when the field mak
 
 - Axis tick labels are formatted automatically based on the field type (numbers use compact notation for large values, dates use locale-appropriate formats).
 - To rename a field's axis label, right-click the field in the axis drop zone and choose **Rename**.
-- Click an axis label (or a facet header) to change its font size and orientation.
+- Click an axis label to change its font size and orientation. For the values in facet headers, right-click one and choose **Label style…**; for the field names above or beside them, click the names.
 - If the axis shows categories, the same dialog has a **Category labels** section with their font size and, on the X axis, their orientation. It also opens with a right-click on a category and **Label style…**. The space for the labels follows the font size, unless you have set it by dragging.
 - Drag the line between an axis label or facet header and the chart to resize the label column or row. Use **Reset size** in the label's format dialog to return to the automatic size.
 

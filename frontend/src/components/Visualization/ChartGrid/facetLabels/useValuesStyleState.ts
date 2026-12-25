@@ -9,8 +9,6 @@ import { resolveDepthValue } from '../utils/facetLabelUtils';
 interface ActiveDepthState {
   depthIndex: number;
   label: string;
-  /** The value as it is in the data. */
-  value?: any;
 }
 
 interface ValuesStyleConfig<TOrientation extends string> {
@@ -38,9 +36,9 @@ export function useValuesStyleState<TOrientation extends string>(
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const [activeDepth, setActiveDepth] = useState<ActiveDepthState | null>(null);
 
-  const handleClick = useCallback((e: { currentTarget: HTMLElement }, depthIndex: number, label: string, value?: any) => {
+  const handleClick = useCallback((e: { currentTarget: HTMLElement }, depthIndex: number, label: string) => {
     setAnchorEl(e.currentTarget);
-    setActiveDepth({ depthIndex, label, value });
+    setActiveDepth({ depthIndex, label });
   }, []);
 
   const handleClose = useCallback(() => {

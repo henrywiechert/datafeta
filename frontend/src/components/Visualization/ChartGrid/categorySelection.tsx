@@ -1,12 +1,12 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The categories selected on the axes of a chart grid.
+ * The categories selected on the axes and in the facet headers of a chart grid.
  *
  * The selection belongs to a field, so every scale of that field shows it, in
  * all facets. It lives in a store next to the grid: a click re-renders the
  * scales' controls only, not the grid.
  */
-import React, { createContext, useEffect, useState } from 'react';
+import React, { createContext, useEffect, useState, useSyncExternalStore } from 'react';
 import { categoryValueKey } from '../../../observable-plot-generator/utils/categoryColors';
 
 export interface CategorySelection {
@@ -15,7 +15,7 @@ export interface CategorySelection {
   values: any[];
   /** The category clicked last without Shift: a range starts there. */
   anchor: any;
-  /** The scale it was made on; it shows the tablet's action bar. */
+  /** The scale or header level it was made on; it shows the tablet's action bar. */
   source: object;
 }
 
@@ -92,6 +92,12 @@ export class CategorySelectionStore {
     this.listeners.add(listener);
     return () => { this.listeners.delete(listener); };
   };
+}
+
+/** The selection, if it belongs to this field. */
+export function useCategorySelection(store: CategorySelectionStore, fieldKey: string): CategorySelection | null {
+  const stored = useSyncExternalStore(store.subscribe, store.get);
+  return stored?.fieldKey === fieldKey ? stored : null;
 }
 
 export const CategorySelectionContext = createContext<CategorySelectionStore | null>(null);

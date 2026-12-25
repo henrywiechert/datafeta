@@ -10,10 +10,9 @@ import {
   FacetLeftValuesLabelStyle,
 } from '../../../../contexts/VisualizationContext/types';
 import type { CategoryAxisActions } from '../../../../utils/categoryAxisActions';
+import FacetLevel from './FacetLevel';
 import FacetStylePopover from './FacetStylePopover';
-import FacetValueLevel from './FacetValueLevel';
 import { useHeaderStyleState } from './useHeaderStyleState';
-import { useFacetValueMenu } from './useFacetValueMenu';
 import { useValuesDepthHandlers } from './useValuesDepthHandlers';
 import { useValuesStyleState } from './useValuesStyleState';
 import {
@@ -32,7 +31,7 @@ interface LeftFacetLabelsProps {
   facetLeftValueWidthsPx: number[];
   /** Width (px) of each Y-axis measure value column (Tableau "Measure Values"). */
   yMeasureBandWidthsPx?: number[];
-  /** Filters by and sorts the facets; without it (dashboards) the headers have no menu. */
+  /** Filters by and orders the facets; without it (dashboards) headers cannot be selected. */
   categoryAxisActions?: CategoryAxisActions;
 }
 
@@ -77,12 +76,6 @@ const LeftFacetLabelsComponent: React.FC<LeftFacetLabelsProps> = ({
     defaultVerticalAlign: 'center',
     useDepthOverrides: false,
   });
-  const valuesStyleState = useValuesStyleState(valuesStyle, {
-    defaultOrientation: 'vertical',
-    defaultHorizontalAlign: 'center',
-    defaultVerticalAlign: 'center',
-    defaultWrapMode: 'wrap',
-  });
   const {
     anchorEl: valuesAnchor,
     activeDepth: activeValuesDepth,
@@ -92,9 +85,13 @@ const LeftFacetLabelsComponent: React.FC<LeftFacetLabelsProps> = ({
     activeWrapMode: activeValuesWrapMode,
     handleClick: handleValuesClick,
     handleClose: handleValuesClose,
-  } = valuesStyleState;
+  } = useValuesStyleState(valuesStyle, {
+    defaultOrientation: 'vertical',
+    defaultHorizontalAlign: 'center',
+    defaultVerticalAlign: 'center',
+    defaultWrapMode: 'wrap',
+  });
   const rowLevels = grid.headers?.rows?.levels || [];
-  const valueMenu = useFacetValueMenu({ levels: rowLevels, actions: categoryAxisActions, styleState: valuesStyleState });
 
   const handleHeaderDepthAlignChange = useCallback((axis: 'horizontal' | 'vertical', alignment: FacetLabelAlign) => {
     if (axis === 'horizontal') {
@@ -228,10 +225,11 @@ const LeftFacetLabelsComponent: React.FC<LeftFacetLabelsProps> = ({
         );
       })}
 
-      {rowLevels.map((_, levelIdx) => (
-        <FacetValueLevel
+      {rowLevels.map((level, levelIdx) => (
+        <FacetLevel
           key={`yval-level-${levelIdx}`}
           axis="rows"
+          level={level}
           levelIdx={levelIdx}
           orderedTuples={rowTuples}
           baseSpan={baseRows}
@@ -242,9 +240,8 @@ const LeftFacetLabelsComponent: React.FC<LeftFacetLabelsProps> = ({
             borderLeft: levelIdx > 0 ? `1px solid ${GRID_DIVIDER_COLOR}` : undefined,
             borderBottom: `1px solid ${GRID_DIVIDER_COLOR}`,
           }}
-          onValueClick={handleValuesClick}
-          onValueContextMenu={valueMenu.onValueContextMenu}
-          markedKey={valueMenu.markedKey(levelIdx)}
+          actions={categoryAxisActions}
+          onEditStyle={handleValuesClick}
         />
       ))}
 
@@ -280,11 +277,8 @@ const LeftFacetLabelsComponent: React.FC<LeftFacetLabelsProps> = ({
         onHorizontalAlignChange={(alignment) => handleValuesDepthAlignChange('horizontal', alignment)}
         onVerticalAlignChange={(alignment) => handleValuesDepthAlignChange('vertical', alignment)}
         onWrapModeChange={(mode) => handleValuesDepthWrapModeChange(mode)}
-        onOpenMenu={valueMenu.onOpenMenu}
         orientationOptions={['horizontal', 'vertical']}
       />
-
-      {valueMenu.menu}
     </div>
   );
 };

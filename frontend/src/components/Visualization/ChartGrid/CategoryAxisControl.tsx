@@ -8,31 +8,29 @@
  * Only axes a chart declares with `declareCategoryAxis` have it. Without
  * `actions` (dashboards) nothing can be selected.
  */
-import React, { useContext, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useContext, useId, useMemo, useRef, useState } from 'react';
 import type * as Plot from '@observablehq/plot';
-import { Box, ButtonBase, Popper } from '@mui/material';
+import { Box } from '@mui/material';
 import { getCategoryAxes, type CategoryAxisInfo } from '../../../observable-plot-generator/domains/categoryAxis';
 import { categoryValueKey } from '../../../observable-plot-generator/utils/categoryColors';
-import type { CategoryAxisActions, CategorySort } from '../../../utils/categoryAxisActions';
-import type { CategoryFilterAction } from '../../../utils/filterActions';
+import type { CategoryAxisActions } from '../../../utils/categoryAxisActions';
 import { getFieldDisplayName, getResultColumnName } from '../../../utils/fieldUtils';
-import { useFullscreenPortalTarget } from '../../../hooks/useFullscreenPortalTarget';
 import { useTabletUi } from '../../../hooks/useTabletUi';
 import { T } from '../../../theme/tokens';
 import {
   CATEGORY_SELECTION_ATTRIBUTE,
   CategorySelectionContext,
   nextCategorySelection,
-  type CategorySelection,
+  useCategorySelection,
   type CategorySelectMode,
   type CategorySelectionStore,
 } from './categorySelection';
 import type { PopoverAnchor } from './labelPopoverControls';
-import CategoryMenu from './CategoryMenu';
-import DragCursorLayer, { DragValueTag } from './DragCursorLayer';
+import CategoryPopups, { centerOf, type MenuPosition } from './CategoryPopups';
 import { useCategoryDrag } from './hooks/useCategoryDrag';
 import {
   categoryBandsOf,
+  categoryGapAt,
   categoryGapPosition,
   categoryIndexAt,
   categorySlots,
@@ -96,12 +94,10 @@ const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues
   const optionId = useId();
   const [hovered, setHovered] = useState<number | null>(null);
   const [active, setActive] = useState<number | null>(null);
-  const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null);
-  const portalTarget = useFullscreenPortalTarget();
+  const [menuPosition, setMenuPosition] = useState<MenuPosition | null>(null);
   const { isTablet } = useTabletUi();
 
-  const stored = useSyncExternalStore(store.subscribe, store.get);
-  const selection = stored?.fieldKey === fieldKey ? stored : null;
+  const selection = useCategorySelection(store, fieldKey);
   const selectedIndices = useMemo(() => {
     if (!selection) return [];
     const keys = new Set(selection.values.map(categoryValueKey));
@@ -140,48 +136,25 @@ const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues
     setActive(index);
   };
 
-  const applyFilter = (action: CategoryFilterAction) => {
-    if (selection) actions.onFilter(action, field, selection.values);
-    store.set(null);
-  };
-
-  const sortBy = (sort: CategorySort) => {
-    store.keepForNextChart();
-    actions.onSort(info, sort);
-  };
-
-  const openMenuAt = (rect: DOMRect) =>
-    setMenuPosition({ top: rect.top + rect.height / 2, left: rect.left + rect.width / 2 });
-
-  const editLabels = ({ left, top }: { left: number; top: number }) =>
-    onEditLabels?.({ getBoundingClientRect: () => new DOMRect(left, top, 0, 0) });
-
-  // Not read from the store: a chart that arrives during the drag clears the selection.
-  const draggedRef = useRef<CategorySelection | null>(null);
   const { drag, startDrag } = useCategoryDrag({
     axis,
-    layerRef,
-    readBands,
-    onDrop: (gap) => {
-      const dragged = draggedRef.current;
-      if (!dragged || !actions.canMove(info, dragged.values, gap)) return;
-      store.set(dragged);
-      store.keepForNextChart();
-      actions.onMove(info, dragged.values, gap);
+    store,
+    actions,
+    scaleOf: () => {
+      const rect = layerRef.current?.getBoundingClientRect();
+      return rect ? {
+        info,
+        rect,
+        gapAt: (client) => categoryGapAt(
+          readBands(),
+          axis === 'x' ? (client - rect.left) / rect.width : (client - rect.top) / rect.height,
+        ),
+      } : null;
     },
   });
 
-  const handlePointerDown = (event: React.PointerEvent) => {
-    if (event.button !== 0 || event.pointerType !== 'mouse') return;
-    if (event.shiftKey || event.ctrlKey || event.metaKey) return;
-    const index = indexAt(event);
-    const dragged = nextSelection(index, 'context')!;
-    if (!actions.canMove(info, dragged.values, 0) && !actions.canMove(info, dragged.values, values.length)) return;
-    startDrag(event, () => {
-      draggedRef.current = dragged;
-      select(index, 'context');
-    });
-  };
+  const handlePointerDown = (event: React.PointerEvent) =>
+    startDrag(event, nextSelection(indexAt(event), 'context')!);
 
   const handleClick = (event: React.MouseEvent) => {
     // A finger has no modifier keys, so every tap adds or removes a category.
@@ -209,7 +182,7 @@ const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues
       select(current, 'toggle');
     } else if (event.key === 'Enter') {
       select(current, 'context');
-      openMenuAt(slotRect(current));
+      setMenuPosition(centerOf(slotRect(current)));
     } else {
       return;
     }
@@ -227,19 +200,12 @@ const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues
     };
   };
 
-  const gap = drag?.gap;
-  const dragged = drag ? draggedRef.current : null;
-  // Not with every movement of the pointer: it sorts the categories of the result.
-  const dropsAt = useMemo(
-    () => (gap !== undefined && dragged && actions.canMove(info, dragged.values, gap) ? gap : null),
-    [gap, dragged, actions, info],
-  );
+  const dropsAt = drag?.dropsAt ?? null;
   const hasBands = drag !== null || hovered !== null || active !== null || selectedIndices.length > 0;
   const bands = hasBands ? readBands() : null;
   // A new chart can have fewer categories.
   const activeIndex = active !== null && active < values.length ? active : null;
-  const showsBar = isTablet && !menuPosition && selection?.source === source && selectedIndices.length > 0;
-  const canExclude = showsBar && actions.canExclude(field, selection.values);
+  const showsBar = isTablet && selection?.source === source && selectedIndices.length > 0;
 
   return (
     <>
@@ -304,71 +270,26 @@ const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues
         )}
       </Box>
 
-      {drag && dragged && (
-        <DragCursorLayer cursor="grabbing">
-          <DragValueTag clientX={drag.clientX} clientY={drag.clientY} axis={axis}>
-            {dragged.values.length === 1
-              ? categoryLabel(shownValues[values.findIndex((value) => categoryValueKey(value) === categoryValueKey(dragged.values[0]))])
-              : `${dragged.values.length} categories`}
-          </DragValueTag>
-        </DragCursorLayer>
-      )}
-
-      {menuPosition && selection && (
-        <CategoryMenu
-          position={menuPosition}
-          info={info}
-          selected={selection.values}
-          actions={actions}
-          onClose={() => setMenuPosition(null)}
-          onFilter={applyFilter}
-          onSort={sortBy}
-          onEditLabels={onEditLabels && (() => editLabels(menuPosition))}
-        />
-      )}
-
-      {showsBar && (
-        <Popper
-          {...SELECTION_PROPS}
-          open
-          container={portalTarget}
-          placement={axis === 'x' ? 'top' : 'right'}
-          anchorEl={{ getBoundingClientRect: () => slotRect(activeIndex ?? selectedIndices[0]) }}
-          sx={{ zIndex: 'tooltip' }}
-        >
-          <Box
-            role="toolbar"
-            aria-label="Selected categories"
-            sx={{
-              display: 'flex',
-              m: 0.5,
-              borderRadius: 1,
-              overflow: 'hidden',
-              color: T.textPrimary,
-              backgroundColor: T.surfaceRaised,
-              border: `1px solid ${T.borderStrong}`,
-            }}
-          >
-            {(['keep', 'exclude'] as const).map((action) => (
-              <ButtonBase
-                key={action}
-                disabled={action === 'exclude' && !canExclude}
-                onClick={() => applyFilter(action)}
-                sx={{ px: 2, minHeight: T.touchTarget, fontSize: 14, '&.Mui-disabled': { opacity: 0.4 } }}
-              >
-                {action === 'keep' ? 'Keep only' : 'Exclude'}
-              </ButtonBase>
-            ))}
-            <ButtonBase
-              aria-haspopup="menu"
-              onClick={() => openMenuAt(slotRect(activeIndex ?? selectedIndices[0]))}
-              sx={{ px: 2, minHeight: T.touchTarget, fontSize: 14 }}
-            >
-              More…
-            </ButtonBase>
-          </Box>
-        </Popper>
-      )}
+      <CategoryPopups
+        info={info}
+        axis={axis}
+        selection={selection}
+        store={store}
+        actions={actions}
+        menuPosition={menuPosition}
+        onMenuChange={setMenuPosition}
+        bar={showsBar ? {
+          placement: axis === 'x' ? 'top' : 'right',
+          anchorRect: () => slotRect(activeIndex ?? selectedIndices[0]),
+        } : null}
+        drag={drag}
+        labelOf={(value) => {
+          const key = categoryValueKey(value);
+          return categoryLabel(shownValues[values.findIndex((candidate) => categoryValueKey(candidate) === key)] ?? value);
+        }}
+        onEditLabels={onEditLabels && (({ left, top }) =>
+          onEditLabels({ getBoundingClientRect: () => new DOMRect(left, top, 0, 0) }))}
+      />
     </>
   );
 };

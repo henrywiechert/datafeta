@@ -25,7 +25,7 @@ Proposed with the plan and confirmed by the user (Dec 25, 2026):
 | Font settings | Size only, no font family or bold. Category labels only; numbers and dates on continuous axes keep their size |
 | Dates | Ascending or descending, but no manual order. This includes date parts such as month or weekday |
 | New values | Values that are not in a manual order come after the listed ones, in natural order |
-| Dragging | On the axis, with the mouse only. It is the only way to set a manual order: the user had the Move entries removed from the menu (Dec 25, 2026), so tablets, the keyboard and facet headers can sort, but not move |
+| Dragging | On the axis and in facet headers, with the mouse only. It is the only way to set a manual order: the user had the Move entries removed from the menu (Dec 25, 2026), so tablets and the keyboard can sort, but not move |
 
 ## Behavior
 
@@ -61,7 +61,7 @@ Proposed with the plan and confirmed by the user (Dec 25, 2026):
 
 The menu is flat, as submenus are awkward with touch and keyboard. On tablets, **More…** in the action bar opens it.
 
-Facet headers have the same menu, for the one value that was clicked; all headers of that value are marked while it is open. "By value" is not offered there. A click still opens the style popover, which has a button for the menu on tablets. Dashboards have no menu.
+Facet headers are selected like the categories of an axis (user, Dec 25, 2026), with the same menu and, on tablets, the same bar; all headers of a selected value are marked. "By value" is not offered there, and they cannot be used with the keyboard. The style popover of the values opens with **Label style…** only. Where nothing can be selected (dashboards, Measure Names, measures in table headers), a click still opens it.
 
 **Exclude** is disabled if it would leave the filter without a selected value (see below).
 
@@ -189,7 +189,7 @@ Each step is usable on its own and is committed by the user before the next one 
 3. **Font size (done):** setting, popover, width of the scale, cutting, measuring font.
 4. **Order (done):** setting, rules, all places in the table above, and the Sort entries in the menu (and Move, removed in step 6).
 5. **Dragging** on the axis (done): `hooks/useCategoryDrag.ts`, with `utils/mouseDrag.ts` shared with the drag of a value scale.
-6. **Facet headers (done):** the same menu on right-click (`CategoryMenu.tsx`, `facetLabels/useFacetValueMenu.tsx`), also for tables. The header levels of the grid model carry their field for it. The Move entries are gone from the menu.
+6. **Facet headers (done):** the same selection, menu and dragging as on the axis (`facetLabels/FacetLevel.tsx`, `CategoryPopups.tsx`), also for tables. A header is dragged among those with the same parent, but the field keeps one order for all groups. The header levels of the grid model carry their field for it. The Move entries are gone from the menu.
 7. **Documentation:** `chart-customization.md`, `faceting.md` and `discrete-filters.md` in `docs/`, the generator's `ARCHITECTURE.md` § 7, and `ChartGrid.md`.
 
 ## Tests
