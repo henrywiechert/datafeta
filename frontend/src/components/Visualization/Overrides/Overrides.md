@@ -218,6 +218,8 @@ interface FieldOverrideState {
 
   // Value axis (unset: the sheet setting)
   valueAxisStart?: ValueAxisStart;
+  // Fixed min/max; edited at the axis (ChartGrid/AxisRangeControl), not in this panel
+  axisRange?: AxisRange;
   
   // Color
   colorFieldId?: string | null;

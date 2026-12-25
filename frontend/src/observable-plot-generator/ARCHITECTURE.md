@@ -41,6 +41,7 @@ observable-plot-generator/
 │   ├── types.ts                 # Layer rows status, event layer params
 │   └── eventLayerMarks.ts       # Events as rules or bands on the continuous axis
 ├── domains/                     # Domain computation
+│   ├── axisRange.ts             # Fixed min/max of value axes
 │   ├── measureDomains.ts
 │   └── numericDomains.ts
 ├── helpers/                     # Utility helpers
@@ -54,6 +55,7 @@ observable-plot-generator/
     ├── dateFormatUtils.ts
     ├── fieldOverrides.ts
     ├── labelUtils.ts
+    ├── plotMarks.ts
     ├── sizeUtils.ts
     └── tooltipUtils.ts
 ```
@@ -260,6 +262,32 @@ domain and its marks agree:
 - `zero`: line cells pass `includeZero` to `buildLineOptions`, scatter cells
   widen their measure domains to zero (`cellCharts`).
 
+A measure or a Measure Values field can also have a fixed range
+(`FieldOverrideState.axisRange`, read with `createAxisRangeLookup`). Domains
+come from many places, so no builder applies it. Each one only declares its
+value axes, and `axisRange.ts` does the rest once the whole grid exists:
+
+```
+builders → facets, harmonizeLineChartDomains → styleCalcAxes → applyAxisRanges → applyChartViewport
+declareValueAxis
+```
+
+- **Declare an axis** (`declareValueAxis`) whenever it shows a measure's own
+  values, also without a range: the axis strips read it to offer the editor.
+  Axes of shares and indexed lines are not declared. `mergeLayers` combines the
+  declarations of its layers.
+- **Keeping zero** counts per measure for the whole grid: if marks stack or fill
+  in one cell, the axis keeps zero in all of them.
+- **Bars** always start at zero when there is a range (no `cutBarBaseline`) and
+  are cut at the edge; `applyAxisRanges` adds the `axisBreakMark`.
+- **Overflow:** `applyAxisRanges` compares the range with the values the marks
+  draw, stacks added up (`mark.initialize`, a Plot internal), and notes
+  `overflows` per cell. Renderers cut where `clipsAxis` says so: the grid with
+  CSS, the Zoom facet dialog with `clipMarks`.
+- **Pan and zoom:** the range becomes the home view, as the viewport is applied
+  afterwards.
+
+- **`axisRange.ts`**: Declared value axes and their fixed ranges (see above)
 - **`measureDomains.ts`**: Computes shared measure domains with padding.
   Bar cells of the cartesian grid (bars over a continuous field) read them as
   `sharedBarDomains`: totals per position on the other axis (`drawsBarCells`
@@ -273,6 +301,7 @@ domain and its marks agree:
 - **`configBuilder.ts`**: Builds config objects from context
 - **`colorSchemeUtils.ts`**: Color scale derivation
 - **`labelUtils.ts`**: Data label rendering
+- **`plotMarks.ts`**: Finished marks of any builder: flatten, change, cut along one axis
 - **`tooltipUtils.ts`**: Custom tooltip formatting
 - **`fieldOverrides.ts`**: Per-field override resolution
 

@@ -46,6 +46,8 @@ The group and its measures offer these settings:
 
 Fields for Color, Size or Label can only be set for the whole sheet, in the **ALL** row.
 
+To fix the minimum or maximum of the shared axis, click its numbers. See [Axis Range](chart-customization.md#axis-range-bar-line-and-scatter-charts).
+
 Measures with the same settings are drawn together, so bars still stack. Lines, ticks and points are drawn in front of bars.
 
 ---

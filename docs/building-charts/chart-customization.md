@@ -98,6 +98,28 @@ A narrow axis far from zero writes its tick labels out ("3,960" instead of "4K")
 
 ---
 
+## Axis Range (Bar, Line and Scatter Charts)
+
+The axis of a measure normally takes its range from the data. You can fix its minimum, its maximum or both, for example to show a score on 0 to 100 or to give two sheets the same axis:
+
+1. Click the numbers of the axis. A small dialog opens.
+2. Enter **Min**, **Max** or both, and press Enter. An empty field means automatic: that end keeps following the data and the **Value axis** setting. For a measure shown as a percentage, enter 50 for 50%.
+
+With a mouse you can also **drag an end of the axis**. The number you grab follows the pointer: pull it towards the other end to show a larger range, or outwards to show a smaller one. The values snap to round numbers, and Escape cancels.
+
+A small pin marks each fixed end. **Reset to automatic** in the dialog removes both.
+
+- **It belongs to the measure.** The range applies in every facet, also with independent axes. Several measures on an axis each have their own; measures combined in Measure Values share one. It is saved with the sheet.
+- **Values outside the range are cut off** at the edge of the chart. The data, totals and tooltips do not change. Bars on an axis without zero get the same zigzag as with **Fit to data**.
+- **Stacked bars, areas and filled lines always include zero.** A minimum above zero has no effect on them.
+- **A range that leaves nothing to show is not applied**, for example a maximum below all values while the minimum is automatic. The dialog says so. It also tells you when all values lie outside the range and the chart is therefore empty, which can happen after you split the measure by another field.
+- **Zooming still works.** The fixed range is what the chart returns to when you reset the zoom. While the axis is zoomed, its ends cannot be dragged.
+- 100% bars and areas and lines indexed to 100 have no range, as their axis does not show the measure's own values. Dates and categories have none either.
+
+On a dashboard the range and its pins are shown, but cannot be changed.
+
+---
+
 ## Chart Type Override
 
 See [Chart Types](chart-types.md) for details on forcing a specific chart type via the Properties panel.

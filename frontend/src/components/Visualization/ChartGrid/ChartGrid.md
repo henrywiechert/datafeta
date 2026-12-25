@@ -13,10 +13,13 @@ ChartGrid/
 ├── PlotArea.tsx             # CSS Grid with actual ObservablePlot cells
 ├── XAxes.tsx                # Bottom X-axis strip (one per column)
 ├── YAxes.tsx                # Left Y-axis strip (one per row)
+├── AxisRangeControl.tsx     # Pins, click and drag on a value scale (fixed axis range)
+├── AxisRangePopover.tsx     # Min/Max fields of a fixed axis range
 ├── FacetLabels.tsx          # Top/Left hierarchical facet headers
 ├── GridResizeOverlay.tsx    # Interactive column/row resize handles
 ├── GridResizeHandle.tsx     # Individual resize handle component
 ├── VirtualResizeLine.tsx    # Visual feedback line during resize
+├── DragCursorLayer.tsx      # Cursor over the whole page while a handle or scale is dragged
 ├── FacetZoomDialog.tsx      # Zoom facet: one cell enlarged in a dialog;
 │                            #   dots/strokes scale up from the cell size
 │                            #   (../scaleMarkSizes.ts)
@@ -28,8 +31,11 @@ ChartGrid/
 │   ├── useRowHeightCalculation # Dynamic row height from container
 │   ├── useContainerDimensions # ResizeObserver for container
 │   ├── useDoubleTap         # Touch double tap → Zoom facet (tablet)
+│   ├── useAxisRangeDrag     # Mouse drag of a scale's end
+│   ├── useAxisRangePreview  # Dragged end, shown by all scales of the measure
 │   └── useStabilization     # Prevents layout thrash on transitions
 └── utils/
+    ├── axisRangeDrag.ts     # Pure math of dragging a scale: stretch, snap
     └── layoutUtils.ts       # Pure layout calculation functions
 ```
 
@@ -193,6 +199,8 @@ The key innovation is separating scrolling concerns into three stacked layers:
 | `useContainerDimensions` | ResizeObserver tracking container size | `{ width, height }` |
 | `useStabilization` | Prevents rapid re-layout during transitions | `pendingRowHeightRef` |
 | `useDoubleTap` | Touch double tap on a cell opens Zoom facet directly (tablet only; desktop uses the right-click menu) | capture-phase pointer handlers |
+| `useAxisRangeDrag` | Mouse drag of an end of a value scale, with click threshold and Escape | `drag`, `startDrag`, `takeDragClick` |
+| `useAxisRangePreview` | The dragged end, kept after the release until the redrawn grid arrives | `AxisRangePreview` |
 
 ---
 
@@ -202,6 +210,7 @@ The key innovation is separating scrolling concerns into three stacked layers:
 - `grid: GridResultModel` — The generated grid result with `cells`, `layout`, and optional `headers`
 - `data: QueryResult` — Raw data (currently unused in ChartGrid, data is embedded in cell options)
 - `onPlotRenderComplete` — Callback to coordinate rendering completion
+- `onAxisRangeChange` — Saves a fixed axis range (field override, one undo step). Only `ChartArea` passes it; without it (`SheetView`, dashboards) ranges are shown but cannot be edited
 
 **Renders:**
 - `ObservablePlot` — The actual Observable Plot renderer (for plot cells)
@@ -223,3 +232,5 @@ The key innovation is separating scrolling concerns into three stacked layers:
 6. **User resize** — `GridResizeOverlay` provides drag handles on gridlines for manual cell sizing
 7. **Sticky facet values** — Facet value labels (`facetLabels/FacetValueLevel`) use `position: sticky` so a label spanning many rows/columns stays at the visible edge of its scroll layer while its segment is on screen (left values: vertical layer, top values: horizontal layer). Offsets follow the alignment along the scroll axis: start → leading edge, end → trailing edge, center → both. Value cells use `overflow: clip` (not `hidden`, which would make each cell the sticky label's scroll container), and the label never fills its cell along the scroll axis, otherwise it has no room to move
 8. **Map pan/zoom** — Map cells declare `geo` viewport axes keyed per cell (`lon@plotId`; the lat axis is in Mercator y, so pan/zoom is linear), so the shared viewport gestures, WASD and the CSS preview act on one facet only, and `independentDomains` doesn't lock them. Map axes zoom together (`lockAspect`), keeping the frame's aspect ratio. Projected plots have no x/y scale; a map fills its frame, so `axisFrame` spans the whole svg, and the preview reads the shown range from `geo.drawn(w, h)`; `geo.home(w, h)` is the axis's natural (reset) range. Map cells render without external axis gutters (`__hideExternalAxes`)
+9. **Fixed axis range** — `AxisRangeControl` lies over each scale whose axis the chart declares as a value axis (`getValueAxes`, see the generator's `ARCHITECTURE.md`, section 7). A click opens the popover; with the mouse the ends can be dragged, which only redraws the numbers until the release. `PlotArea` clips a cell along such an axis only if its marks reach beyond the range (`clipsAxis`), since a dot right at the end would be cut in half otherwise
+10. **Resize handles and touch** — On tablets the handles' hit areas (24 px) cover most of a Y scale. A touch that stays in place is passed on to what lies below them (`GridResizeHandle`). A press without movement ends with delta 0 and must keep automatic sizes

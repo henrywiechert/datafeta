@@ -1,6 +1,6 @@
 # Axis range: fixed minimum and maximum for value axes
 
-**Status (Dec 25, 2026):** approved by the user. Steps 1 to 6 are committed: a range can be set in a popover at the axis or by dragging the scale. Still open: a check on a real tablet. Step 7 (documentation) is next.
+**Status (Dec 25, 2026):** approved by the user. Steps 1 to 6 are done: a range can be set in a popover at the axis or by dragging the scale. Step 7 (documentation) is done too. Still open: a check on a real tablet.
 
 ## Problem
 
@@ -136,7 +136,7 @@ The scales are drawn by `YAxes` and `XAxes`, one `AxisZoomGutter` per grid row o
 4. **Popover and pin (done):** with the wiring from `ChartArea`. The feature is usable after this step.
 5. **Check in the running app (done, except tablet)** with a small CSV: faceted bars (vertical and horizontal), stacks, lines over a discrete field and a date axis, scatter plots, independent axes, Measure Values, percentages, Rank, pan and zoom, invalid input, reset, undo, the facet zoom dialog, read-only in a dashboard. Open: a real tablet, see Risks.
 6. **Dragging the scale (done)**, with its own check in the app: vertical and horizontal, both ends, facets, click without moving, Escape, undo.
-7. **Documentation:** a section after "Value Axis Start" in `docs/building-charts/chart-customization.md`, `ARCHITECTURE.md` § 7 and `ChartGrid.md`.
+7. **Documentation (done):** "Axis Range" in `docs/building-charts/chart-customization.md` with a link from `measure-groups.md`, the generator's `ARCHITECTURE.md` § 7, `ChartGrid.md` and `Overrides.md`.
 
 ## Tests
 
