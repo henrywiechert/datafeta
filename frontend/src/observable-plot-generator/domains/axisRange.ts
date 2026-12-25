@@ -10,6 +10,7 @@
 import type * as Plot from '@observablehq/plot';
 import { AxisRange } from '../../types';
 import { axisBreakMark } from '../utils/axisBreak';
+import { flatMarks } from '../utils/plotMarks';
 import { domainExtent, getViewportAxes } from '../viewport/chartViewport';
 
 export interface ValueAxisInfo {
@@ -21,6 +22,8 @@ export interface ValueAxisInfo {
   keepsZero?: boolean;
   /** Bars are drawn: without zero in the range, a mark shows that the axis is cut. */
   drawsBars?: boolean;
+  /** Set by `applyAxisRanges` for an axis with a range: marks of this cell reach beyond it. */
+  overflows?: boolean;
 }
 
 export type ValueAxes = Partial<Record<'x' | 'y', ValueAxisInfo>>;
@@ -58,10 +61,36 @@ export function resolveAxisRange(
 }
 
 /**
+ * Whether a mark has a value outside the range, seen as Plot draws it: with
+ * stacks added up and bars starting at zero. Marks that clip themselves
+ * (reference lines) don't count.
+ */
+function marksOverflow(options: Plot.PlotOptions, axis: 'x' | 'y', [min, max]: [number, number]): boolean {
+  return flatMarks(options).some((mark) => {
+    if (typeof mark.initialize !== 'function' || mark.clip) return false;
+    const channels: any[] = Object.values(mark.initialize(undefined, undefined, options).channels);
+    return channels.some(({ scale, value }) => scale === axis && Array.from(value ?? []).some(
+      (v) => typeof v === 'number' && (v < min || v > max),
+    ));
+  });
+}
+
+/**
+ * Whether marks can reach beyond the end of the axis, so that whoever draws the
+ * cell has to cut them there. True for every axis that can be panned; with a
+ * fixed range only if this cell needs it, as a dot right at the end of the axis
+ * would be cut in half.
+ */
+export function clipsAxis(options: Plot.PlotOptions | undefined | null, axis: 'x' | 'y'): boolean {
+  return Boolean(getViewportAxes(options)?.[axis] || getValueAxes(options)?.[axis]?.overflows);
+}
+
+/**
  * Set the fixed ranges on the declared axes. An axis keeps zero in every cell
- * if the marks of any cell need it, so the cells stay comparable. Mutates the plot options in place
- * (they are fresh per generation), like `applyChartViewport`, which runs next:
- * it takes the domain set here as the home view.
+ * if the marks of any cell need it, so the cells stay comparable. Mutates the
+ * plot options in place (they are fresh per generation), like
+ * `applyChartViewport`, which runs next: it takes the domain set here as the
+ * home view.
  */
 export function applyAxisRanges(plots: Array<{ options: Plot.PlotOptions }>): void {
   const keepsZero = new Set<string>();
@@ -81,6 +110,7 @@ export function applyAxisRanges(plots: Array<{ options: Plot.PlotOptions }>): vo
       if (!info?.range || !current) continue;
 
       const domain = resolveAxisRange(current, info.range, keepsZero.has(info.fieldId));
+      info.overflows = marksOverflow(options, axis, domain);
       scale.domain = domain;
       scale.nice = false;
       if (info.drawsBars && (domain[0] > 0 || domain[1] < 0)) {

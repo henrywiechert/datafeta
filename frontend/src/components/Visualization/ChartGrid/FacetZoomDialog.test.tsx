@@ -76,6 +76,20 @@ describe('FacetZoomDialog', () => {
     expect(opts.color.domain).toEqual([0, 100]);
   });
 
+  it.each([true, false])('keeps a fixed range and cuts the marks beyond it, if there are any: %s', (overflows) => {
+    const grid = buildGrid();
+    const options = (grid.cells[0].content as any).options;
+    options.marks[0].render = () => null;
+    options.__valueAxes = { y: { fieldId: 'm', range: { max: 1000 }, overflows } };
+    render(<FacetZoomDialog grid={grid} plotId="facet-1" onClose={() => {}} />);
+
+    const opts = mockReceivedOptions[0];
+    expect(opts.y.domain).toEqual([0, 1000]);
+    expect(opts.y.tickFormat).toBe(formatNumericTick);
+    expect(opts.marks[0].data).toBe(options.marks[0].data);
+    expect(opts.marks[0].render !== options.marks[0].render).toBe(overflows);
+  });
+
   describe('Esc in browser fullscreen', () => {
     const lock = jest.fn().mockResolvedValue(undefined);
     const unlock = jest.fn();

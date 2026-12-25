@@ -93,6 +93,12 @@ describe('rescaleZoomPlotAxes', () => {
     expect(y.domain).toEqual([-0.5, 4.5]);
   });
 
+  it('keeps the domain of an axis with a fixed range only', () => {
+    const withAxis = (info: object) => rescaleZoomPlotAxes(options({ __valueAxes: { y: { fieldId: 'm', ...info } } }));
+    expect(withAxis({ range: { max: 1000 } }).y.domain).toEqual([0, 1000]);
+    expect(withAxis({ range: undefined }).y.domain).toBeUndefined();
+  });
+
   it('keeps original domains when the cell has no rows', () => {
     const input = options({
       marks: [],

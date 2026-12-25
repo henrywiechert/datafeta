@@ -419,6 +419,13 @@ describe('PlotArea pan/zoom clipping', () => {
     expect(style.overflowY).toBe('');
   });
 
+  it('clips along an axis with a fixed range only if marks reach beyond it', () => {
+    const ranged = (overflows: boolean) => cellStyle({ __valueAxes: { y: { fieldId: 'm', range: { max: 1 }, overflows } } });
+    expect(ranged(true).overflowY).toBe('clip');
+    expect(ranged(true).overflowX).toBe('');
+    expect(ranged(false).overflowY).toBe('');
+  });
+
   it('leaves cells without pannable axes unclipped', () => {
     const style = cellStyle({});
     expect(style.overflowX).toBe('');

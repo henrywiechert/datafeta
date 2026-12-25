@@ -28,6 +28,7 @@ import { useDoubleTap } from './hooks/useDoubleTap';
 import { NO_PAN_ATTRIBUTE, useViewportGestures } from './viewport/useViewportGestures';
 import { lockedAxisMessage, showLockedAxisHint } from './viewport/lockedAxisHint';
 import { liveAxisProjection, useLiveViewportVersion, useViewportPreview } from './viewport/useViewportPreview';
+import { clipsAxis } from '../../../observable-plot-generator/domains/axisRange';
 import { getViewportAxes } from '../../../observable-plot-generator/viewport/chartViewport';
 import type { ViewportGridConfig } from './viewport/viewportController';
 
@@ -409,15 +410,14 @@ const PlotCell: React.FC<PlotCellProps> = ({
   const doubleTap = useDoubleTap(onCellZoom && (() => onCellZoom(cell.id, measureCell(wrapperRef.current))));
 
   // Plot SVGs render with `overflow: visible` (see ObservablePlot), and with a
-  // pan/zoom viewport marks extend past the visible domain (cull margin, bars
-  // and line segments crossing the edge) -- clip them at the cell along the
-  // pannable axes, or they draw into neighbouring facets. `clip` (unlike
-  // `hidden`) leaves the other axis visible for cross-facet measurements.
-  const viewportAxes = getViewportAxes(cell.content.options);
+  // pan/zoom viewport or a fixed axis range marks extend past the visible
+  // domain (cull margin, bars and line segments crossing the edge) -- clip them
+  // at the cell along those axes, or they draw into neighbouring facets. `clip`
+  // (unlike `hidden`) leaves the other axis visible for cross-facet measurements.
   const cellStyle: React.CSSProperties = {
     ...buildBaseCellStyle(cell),
-    ...(viewportAxes?.x ? { overflowX: 'clip' } : {}),
-    ...(viewportAxes?.y ? { overflowY: 'clip' } : {}),
+    ...(clipsAxis(cell.content.options, 'x') ? { overflowX: 'clip' } : {}),
+    ...(clipsAxis(cell.content.options, 'y') ? { overflowY: 'clip' } : {}),
   };
 
   return (

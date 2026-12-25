@@ -8,9 +8,12 @@
  *   - continuous X/Y drop their domain and Plot autoscales from this cell's marks
  *     (including after stack transforms, which we must not recompute here)
  *   - band X/Y keep order but drop categories that do not appear in this cell
+ *   - an axis with a fixed range (`axisRange`) keeps it
  *   - color is left untouched
  *   - heatmap size-encoded axes (`__discreteAxes`) keep their index domain
  */
+
+import { getValueAxes } from '../../../../observable-plot-generator/domains/axisRange';
 
 type AxisName = 'x' | 'y';
 
@@ -99,10 +102,10 @@ function rescaleOneAxis(
   axisName: AxisName,
   rows: any[],
   marks: any[] | undefined,
-  discreteAxis: boolean,
+  keepDomain: boolean,
 ): any {
   if (!axis || rows.length === 0) return axis;
-  if (discreteAxis) return axis;
+  if (keepDomain) return axis;
 
   if (isBandAxis(axis)) {
     return {
@@ -125,9 +128,10 @@ function rescaleOneAxis(
 export function rescaleZoomPlotAxes(options: any): { x?: any; y?: any } {
   const rows = collectCellRows(options);
   const marks = options?.marks;
-  const discrete = options?.__discreteAxes ?? {};
+  const keepDomain = (axis: AxisName) =>
+    options?.__discreteAxes?.[axis] === true || getValueAxes(options)?.[axis]?.range !== undefined;
   return {
-    x: rescaleOneAxis(options?.x, 'x', rows, marks, discrete.x === true),
-    y: rescaleOneAxis(options?.y, 'y', rows, marks, discrete.y === true),
+    x: rescaleOneAxis(options?.x, 'x', rows, marks, keepDomain('x')),
+    y: rescaleOneAxis(options?.y, 'y', rows, marks, keepDomain('y')),
   };
 }

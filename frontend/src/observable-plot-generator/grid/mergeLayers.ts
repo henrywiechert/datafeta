@@ -7,15 +7,8 @@ import type * as Plot from '@observablehq/plot';
 import type { CustomTooltipConfig } from '../../types';
 import { attachLineDomainMetadata, type LineDomainInfo } from '../chartTypes/lineChart/domains';
 import { declareValueAxis, getValueAxes } from '../domains/axisRange';
+import { flatMarks, withProperties } from '../utils/plotMarks';
 import { declareViewportAxis, domainExtent, getViewportAxes, viewportDate } from '../viewport/chartViewport';
-
-/** The single marks of a plot; `Plot.Markish` allows nested arrays and gaps. */
-const flatMarks = (options: Plot.PlotOptions): any[] =>
-  (options.marks ?? [] as any[]).flat(Infinity).filter((mark: any) => mark != null);
-
-/** The mark with some properties replaced; the original stays as it is. */
-const withProperties = (mark: any, properties: Record<string, unknown>): any =>
-  Object.assign(Object.create(mark), properties);
 
 /**
  * Binds the mark's elements to their rows. Plot binds them to row indices,

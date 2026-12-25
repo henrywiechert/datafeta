@@ -4,6 +4,8 @@ import { Dialog, DialogTitle, DialogContent, IconButton } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import * as Plot from '@observablehq/plot';
 import { GridResultModel, getPlotGridCellById } from '../../../observable-plot-generator/gridModel';
+import { clipsAxis, getValueAxes } from '../../../observable-plot-generator/domains/axisRange';
+import { clipMarks, flatMarks } from '../../../observable-plot-generator/utils/plotMarks';
 import ObservablePlot from '../ObservablePlot';
 import { formatNumericTick, isContinuousNumericDomain } from '../../../observable-plot-generator/utils/numericTickFormat';
 import { computeZoomBandXAxis, computeZoomBandYAxis } from './utils/layoutUtils';
@@ -40,7 +42,8 @@ interface FacetZoomDialogProps {
 /**
  * Modal overlay that enlarges a single facet cell for closer inspection.
  * Renders the cell's plot with axes intact (no suppressAxes), rescaled to this
- * cell's data. No filter changes, no re-query — purely a client-side view.
+ * cell's data, except for axes with a fixed range. No filter changes, no
+ * re-query — purely a client-side view.
  * Dots and line strokes grow with the enlargement (see scaleMarkSizes).
  */
 const FacetZoomDialog: React.FC<FacetZoomDialogProps> = ({
@@ -146,13 +149,17 @@ const FacetZoomDialog: React.FC<FacetZoomDialogProps> = ({
     );
   }
 
+  // An axis with a fixed range keeps it, so marks beyond it have to be cut. The
+  // grid cell cuts them at its border, but here the axes are drawn around the frame.
+  const marks = (['x', 'y'] as const)
+    .filter((axis) => getValueAxes(restOptions)?.[axis]?.range && clipsAxis(restOptions, axis))
+    .reduce(clipMarks, flatMarks(restOptions));
+
   const zoomedOptions: Plot.PlotOptions = {
     ...restOptions,
     ...(xAxis ? { x: bandX ? { ...xAxis, axis: null, tickFormat: undefined } : xAxis } : {}),
     ...(yAxis ? { y: bandY ? { ...yAxis, axis: null } : yAxis } : {}),
-    ...(bandAxisMarks.length > 0
-      ? { marks: [...(restOptions.marks ?? []), ...bandAxisMarks] }
-      : {}),
+    marks: [...marks, ...bandAxisMarks],
     marginLeft,
     marginBottom,
     style: { ...(restOptions.style ?? {}), fontSize: '14px' },

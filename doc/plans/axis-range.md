@@ -1,6 +1,6 @@
 # Axis range: fixed minimum and maximum for value axes
 
-**Status (Dec 25, 2026):** approved by the user. Steps 1 and 2 are committed: charts follow a stored range, but there is no way to set one yet. The rest was read in the code, not run.
+**Status (Dec 25, 2026):** approved by the user. Steps 1 to 3 are committed: charts follow a stored range and are cut at its ends, but there is no way to set one yet. The rest was read in the code, not run.
 
 ## Problem
 
@@ -74,8 +74,9 @@ Shares and indexed lines are not declared: `buildBarOptions` and `buildLineOptio
 
 ### Drawing
 
-- **Clipping:** SVGs draw beyond their cell. `PlotArea` clips a cell only along axes that can be panned, so bars and most lines would run into the neighboring facet. It also has to clip along an axis with a fixed range, but only if the cell has values outside it or bars on an axis without zero. Otherwise a point at exactly 100 on a 0..100 axis would be cut in half.
-- **Facet zoom dialog:** `rescaleZoomPlotAxes` drops continuous domains so that Plot fits the axis to the cell. An axis with a fixed range has to keep its domain there, and the dialog has to clip as well.
+- **Clipping:** SVGs draw beyond their cell. `PlotArea` clips a cell along axes that can be panned, and along an axis with a fixed range, but only if the cell has values outside it or bars on an axis without zero. Otherwise a point at exactly 100 on a 0..100 axis would be cut in half.
+- **Values outside the range:** `applyAxisRanges` finds them per cell and notes them on the declaration (`overflows`). It asks the marks for their channels (`mark.initialize`), so stacks are added up and bars include zero, whichever builder or layer they come from. Automatic axes are not checked. Marks with a clip of their own (the fixed reference line) don't count.
+- **Facet zoom dialog:** `rescaleZoomPlotAxes` drops continuous domains so that Plot fits the axis to the cell. The axis of a measure with a range keeps the domain shown in the cell. The dialog draws its axes around the frame, so the marks are cut there instead of the whole SVG (`clipMarks` in `utils/plotMarks.ts`). Plot's own `clip` cuts along both axes, which would also cut dots and line labels at the edge of the other one.
 
 ### Editing at the axis
 
@@ -125,7 +126,7 @@ The scales are drawn by `YAxes` and `XAxes`, one `AxisZoomGutter` per grid row o
 
 1. **Rules and lookup (done):** `axisRange.ts`, the type and `createAxisRangeLookup`, with unit tests. No visible change.
 2. **Charts (done):** declare the value axes and apply the range, including the start of bars, layers and facets. Integration tests next to `valueAxisStart.integration.test.ts`.
-3. **Drawing:** clipping in `PlotArea`, and the facet zoom dialog.
+3. **Drawing (done):** clipping in `PlotArea`, and the facet zoom dialog.
 4. **Popover and pin:** with the wiring from `ChartArea`. The feature is usable after this step.
 5. **Check in the running app** with a small CSV, using the list below.
 6. **Dragging the scale**, with its own check in the app.
@@ -148,7 +149,7 @@ The scales are drawn by `YAxes` and `XAxes`, one `AxisZoomGutter` per grid row o
 
 ## Risks
 
-- **Step 3 needs to know whether a cell has values outside the range.** For stacks that means the totals, not the single values. The automatic domain cannot be used for this, because it includes padding.
+- **Finding values outside the range uses `mark.initialize`**, which Plot does not document. An update of Plot could break it; `axisRangeOverflow.integration.test.ts` runs with the real library and would show it.
 - **Values that are cut off are easy to miss.** Bars above the maximum look as if they ended there. The first version shows the real value only in the tooltip. A marker could follow if this turns out to be a problem.
 - **Ranges stay when the aggregation changes.** 0..100 set for an average also applies after switching to a sum. The pin shows it, and the popover resets it.
 - **Dragging shares its place with resizing and zooming.** This is why it is a step of its own: if it gets in the way, the popover works without it.
