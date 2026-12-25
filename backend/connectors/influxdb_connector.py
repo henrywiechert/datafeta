@@ -24,6 +24,7 @@ import pyarrow.compute as pc
 from backend.dialects import DuckDbDialect, SqlDialect
 from backend.exceptions import DataSourceConnectionError, InvalidInputError, QueryExecutionError
 from backend.models.data_source import Column, Database, Table
+from backend.utils.duckdb_connection import connect_duckdb
 from backend.utils.type_conversion import process_query_result_data
 
 from .base import BaseConnector
@@ -193,7 +194,7 @@ class InfluxDbConnector(BaseConnector):
             schemas = describe_measurements(client, cfg.influx_database)
             plans = self._plan(schemas, cfg.influx_measurements)
             self._db_path = os.path.join(data_dir, f"influxdb_{uuid.uuid4().hex}.duckdb")
-            self._con = duckdb.connect(self._db_path)
+            self._con = connect_duckdb(self._db_path)
             total_rows = self._load(client, cfg, plans)
         except Exception:
             self.disconnect()

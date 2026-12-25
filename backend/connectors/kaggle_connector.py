@@ -16,6 +16,7 @@ from .base import BaseConnector
 from .file_handlers import CsvFileHandler, build_csv_handler_config
 from .fk_detection import detect_foreign_keys_by_naming_convention
 from backend.exceptions import DataSourceConnectionError, InvalidInputError, QueryExecutionError
+from backend.utils.duckdb_connection import connect_duckdb
 from backend.utils.type_conversion import process_query_result_data
 
 if TYPE_CHECKING:
@@ -331,7 +332,7 @@ class KaggleConnector(BaseConnector):
         # Use DuckDB to inspect the CSV schema
         con = None
         try:
-            con = duckdb.connect(database=':memory:', read_only=False)
+            con = connect_duckdb()
             
             # Create a temporary view from the CSV
             safe_view_name = self.sql_dialect.quote_identifier(table)
@@ -367,7 +368,7 @@ class KaggleConnector(BaseConnector):
         csv_files = self._list_dataset_files()
         for csv_file in csv_files:
             self._download_file(csv_file)
-        con = duckdb.connect(database=':memory:', read_only=False)
+        con = connect_duckdb()
         for csv_file in csv_files:
             table_name = self._sanitize_table_name(csv_file)
             file_path = os.path.join(self.download_dir, os.path.basename(csv_file))

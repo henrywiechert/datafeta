@@ -16,6 +16,7 @@ import requests
 from backend.dialects import DuckDbDialect, SqlDialect
 from backend.exceptions import DataSourceConnectionError, InvalidInputError, QueryExecutionError
 from backend.models.data_source import Column, Database, ForeignKeyRelationship, Table
+from backend.utils.duckdb_connection import connect_duckdb
 from backend.utils.type_conversion import process_query_result_data
 
 from .base import BaseConnector
@@ -390,7 +391,7 @@ class HuggingFaceConnector(BaseConnector):
         return tables
 
     def _create_duckdb_connection(self) -> duckdb.DuckDBPyConnection:
-        con = duckdb.connect(database=":memory:", read_only=False)
+        con = connect_duckdb()
         try:
             con.install_extension("httpfs")
         except Exception:

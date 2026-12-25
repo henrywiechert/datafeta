@@ -20,6 +20,7 @@ from backend.dialects import SqlDialect, DuckDbDialect
 from .base import BaseConnector
 from .fk_detection import detect_foreign_keys_by_naming_convention
 from backend.exceptions import DataSourceConnectionError, InvalidInputError, QueryExecutionError
+from backend.utils.duckdb_connection import connect_duckdb
 from backend.utils.type_conversion import process_query_result_data
 
 logger = logging.getLogger(__name__)
@@ -277,7 +278,7 @@ class SqliteConnector(BaseConnector):
         if not self._file_path:
             raise DataSourceConnectionError("Not connected to a SQLite database.")
 
-        con = duckdb.connect(database=':memory:', read_only=False)
+        con = connect_duckdb()
         try:
             if not _extension_installed:
                 try:

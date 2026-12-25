@@ -13,6 +13,7 @@ from backend.models.data_source import Database, Table, Column
 from backend.dialects import SqlDialect, DuckDbDialect
 from .base import BaseConnector
 from backend.exceptions import DataSourceConnectionError, InvalidInputError, QueryExecutionError
+from backend.utils.duckdb_connection import connect_duckdb
 
 logger = logging.getLogger(__name__)
 
@@ -199,7 +200,7 @@ class HiveParquetConnector(BaseConnector):
 
         con = None
         try:
-            con = duckdb.connect(database=':memory:', read_only=False)
+            con = connect_duckdb()
             
             # Read schema from the partition files
             reader_sql = self._build_partition_reader_sql(table)
@@ -268,7 +269,7 @@ class HiveParquetConnector(BaseConnector):
 
         con = None
         try:
-            con = duckdb.connect(database=':memory:', read_only=False)
+            con = connect_duckdb()
             self._create_all_views(con)
 
             loaded = list(self._loaded_partitions.keys())
@@ -308,7 +309,7 @@ class HiveParquetConnector(BaseConnector):
 
         con = None
         try:
-            con = duckdb.connect(database=':memory:', read_only=False)
+            con = connect_duckdb()
             self._create_all_views(con)
 
             loaded = list(self._loaded_partitions.keys())

@@ -22,6 +22,7 @@ from typing import Any, Dict, List, Optional, Sequence, Union
 import duckdb
 
 from backend.exceptions import FileProcessingError, InvalidInputError
+from backend.utils.duckdb_connection import connect_duckdb
 
 from .base import (
     BaseFileHandler,
@@ -92,7 +93,7 @@ class JsonFileHandler(BaseFileHandler):
         return self._options
 
     def list_parts(self, path: str) -> Optional[List[PartInfo]]:
-        con = duckdb.connect(database=':memory:')
+        con = connect_duckdb()
         try:
             file_parts = self._parts(con, path)
         finally:
@@ -116,7 +117,7 @@ class JsonFileHandler(BaseFileHandler):
         were split (no saved parts) restores the file as the one table it was.
         Anything else becomes one table and ``parts`` does not apply.
         """
-        con = duckdb.connect(database=':memory:')
+        con = connect_duckdb()
         try:
             file_parts = self._parts(con, path)
             if file_parts is not None and (parts is not None or not isinstance(file_parts[0], RecordType)):

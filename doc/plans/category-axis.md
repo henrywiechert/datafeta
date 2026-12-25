@@ -110,7 +110,7 @@ Now `buildCategoryFilterConfig` in `utils/filterActions.ts` implements the table
 
 **Kept as it is (user, Dec 25, 2026):** a tooltip filter for all sheets removes the sheet's own filter on the field. With Exclude, values the sheet had excluded come back.
 
-**Months and other parts on a timeline.** The tooltip, and with it the axis, filters by the date part alone: "Keep only" on January 2025 also keeps January 2026. Decided by the user (Dec 25, 2026): on a timeline, both should filter for exactly the selected month. This has to wait for the following bug: DuckDB truncates timelines in the server's time zone instead of UTC, so on a machine in Berlin the bar for January is labeled December 31 and the filter finds nothing. That is an older bug outside this plan, offered to the user as a separate session.
+**Months and other parts on a timeline.** The tooltip, and with it the axis, filters by the date part alone: "Keep only" on January 2025 also keeps January 2026. Decided by the user (Dec 25, 2026): on a timeline, both should filter for exactly the selected month. It had to wait for a bug that is fixed now: DuckDB truncated timelines in the server's time zone instead of UTC, so on a machine in Berlin the bar for January was labeled December 31 and the filter found nothing (`backend/utils/duckdb_connection.py`).
 
 ### Which axes are category axes
 
@@ -216,5 +216,5 @@ Each step is usable on its own and is committed by the user before the next one 
 - Keep only and Exclude for all sheets from the axis, as in the tooltip.
 - Order of Measure Names; an order for the legend; copying an order to other sheets.
 - Font size for numbers and dates on continuous axes.
-- Keep only and Exclude for exactly the selected month on a timeline, on the axis and in the tooltip (decided; waits for the time zone fix).
+- Keep only and Exclude for exactly the selected month on a timeline, on the axis and in the tooltip (decided; the time zone bug it waited for is fixed).
 - Cut horizontal labels to the width of their band.

@@ -22,6 +22,7 @@ from .base import BaseConnector
 from .file_handlers import BaseFileHandler, build_parsing_options, handler_for
 from .fk_detection import detect_foreign_keys_by_naming_convention
 from backend.exceptions import DataSourceConnectionError, InvalidInputError, QueryExecutionError
+from backend.utils.duckdb_connection import connect_duckdb
 from backend.utils.type_conversion import process_query_result_data
 from backend.utils.load_progress import LoadProgress
 
@@ -226,7 +227,7 @@ class FileConnector(BaseConnector):
         uploads, with mostly the same columns and compatible types."""
         if any(m.source_file is None or m.upload == info.upload for m in members):
             return False
-        con = duckdb.connect(database=':memory:')
+        con = connect_duckdb()
         try:
             existing = self._view_columns(con, table_name, members)
             new = self._view_columns(con, f"{table_name}__new", [info])
@@ -356,7 +357,7 @@ class FileConnector(BaseConnector):
 
         con = None
         try:
-            con = duckdb.connect(database=':memory:', read_only=False)
+            con = connect_duckdb()
             safe_view_name = self.sql_dialect.quote_identifier(table)
             self._create_view(con, table, members)
 
@@ -420,7 +421,7 @@ class FileConnector(BaseConnector):
 
         con = None
         try:
-            con = duckdb.connect(database=':memory:', read_only=False)
+            con = connect_duckdb()
             self._create_all_views(con)
 
             table_names = [f.table_name for f in self._files]
@@ -464,7 +465,7 @@ class FileConnector(BaseConnector):
 
         con = None
         try:
-            con = duckdb.connect(database=':memory:', read_only=False)
+            con = connect_duckdb()
             self._create_all_views(con)
 
             table_names = [f.table_name for f in self._files]

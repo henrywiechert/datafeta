@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Optional, Sequence
 import duckdb
 
 from backend.exceptions import FileProcessingError, InvalidInputError
+from backend.utils.duckdb_connection import connect_duckdb
 
 from .base import (
     CSV_OPTIONS,
@@ -142,7 +143,7 @@ class CsvFileHandler(BaseFileHandler):
 
     def _convert_to_parquet(self, path: str, parquet_path: str, report: ProgressReport) -> None:
         """Write the CSV, shaped by view_select_list, to ``parquet_path``."""
-        con = duckdb.connect(database=':memory:')
+        con = connect_duckdb()
         try:
             # Sniff the types once: each read of a full-sample reader would rescan the file.
             describe = con.execute(f"DESCRIBE SELECT * FROM {self.build_reader_sql(path)};").fetchall()
