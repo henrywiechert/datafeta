@@ -158,8 +158,9 @@ class ResultBudget(BaseModel):
     strategy: Literal['none', 'random', 'stratified', 'preserve_extremes'] = 'none'
     stratify_field: Optional[str] = None
     min_per_stratum: Optional[int] = Field(None, ge=0)
-    # Fields to preserve extremes for (used with preserve_extremes strategy)
-    # If not specified, will auto-detect continuous dimensions
+    # Fields to preserve extremes for (used with preserve_extremes and stratified).
+    # If not specified, preserve_extremes auto-detects continuous dimensions, and
+    # stratified keeps no extremes.
     preserve_fields: Optional[List[str]] = None
 
 class CdfField(BaseModel):

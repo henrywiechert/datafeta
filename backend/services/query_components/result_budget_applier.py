@@ -115,7 +115,7 @@ def apply_result_budget(
     # --- Stratified sampling ---
     if strategy == "stratified" and stratify_field:
         result = _apply_stratified_sampling(
-            base_sql, stratify_field, max_rows, min_per, dialect, logger
+            base_sql, query_desc, stratify_field, max_rows, min_per, dialect, logger
         )
         if result is not None:
             return result
@@ -137,6 +137,7 @@ def apply_result_budget(
 
 def _apply_stratified_sampling(
     base_sql: str,
+    query_desc: "QueryDescription",
     stratify_field: str,
     max_rows: int,
     min_per: int,
@@ -146,7 +147,9 @@ def _apply_stratified_sampling(
     """
     Apply stratified sampling with window functions.
     
-    Preserves proportions across discrete categories.
+    Preserves proportions across discrete categories. With preserve_fields, the
+    rows with the smallest and largest value of each stratum are drawn first, so
+    they count towards its share instead of adding to the budget.
     
     Returns:
         SQL string with stratified sampling, or None if stratify field not found.
@@ -187,17 +190,48 @@ def _apply_stratified_sampling(
     # max_rows, but never below 1 so no category is fully dropped.
     floor_expr = f"greatest(least({floor_per}, {floor_cap_expr}), 1)"
 
+    preserve_fields = query_desc.result_budget.preserve_fields
+    preserved = (
+        _resolve_preserve_quote_fields(preserve_fields, query_desc, select_region, quote_char)
+        if preserve_fields
+        else []
+    )
+    row_source = "base"
+    projection = "base.*"
+    draw_order = rand_func
+    if preserved:
+        # Ranked by row_number, not compared with min()/max(): of many equal
+        # smallest values only one row goes first, or they would crowd out the rest.
+        ranks = {
+            f"{RANK_COLUMN_PREFIX}{end}_{idx}": f"{field} {direction}"
+            for idx, field in enumerate(preserved)
+            for end, direction in (("min", "ASC"), ("max", "DESC"))
+        }
+        rank_exprs = ",\n      ".join(
+            f"row_number() OVER (PARTITION BY {qf} ORDER BY {order}) AS {quote_identifier(name, quote_char)}"
+            for name, order in ranks.items()
+        )
+        is_extreme = " OR ".join(f"{quote_identifier(name, quote_char)} = 1" for name in ranks)
+        row_source = f"""(
+    SELECT
+      base.*,
+      {rank_exprs}
+    FROM base
+  ) AS ranked"""
+        projection = dialect.star_except(list(ranks))
+        draw_order = f"CASE WHEN {is_extreme} THEN 0 ELSE 1 END, {rand_func}"
+
     return f"""
 WITH base AS (
   {base_sql}
 )
 SELECT * FROM (
   SELECT
-    base.*,
-    row_number() OVER (PARTITION BY {qf} ORDER BY {rand_func}) AS rn,
+    {projection},
+    row_number() OVER (PARTITION BY {qf} ORDER BY {draw_order}) AS rn,
     count(*) OVER (PARTITION BY {qf}) AS cat_cnt,
     count(*) OVER () AS total_cnt
-  FROM base
+  FROM {row_source}
 ) AS sampled
 CROSS JOIN (
   SELECT count(DISTINCT {qf}) AS n_strata FROM base

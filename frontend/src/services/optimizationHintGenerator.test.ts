@@ -166,6 +166,18 @@ describe('optimizationHintGenerator - Field-Level Hints', () => {
         });
     });
     
+    test('keepDuplicateRows switches off everything that removes duplicates', () => {
+        const hints = generateOptimizationHints({
+            dimensions: [{ field: 'value', flavour: 'continuous' }],
+            measures: [],
+            roundingSettings: { enabled: true },
+            keepDuplicateRows: true
+        });
+
+        expect(hints.enable_global_distinct).toBe(false);
+        expect(hints.field_hints).toEqual([]);
+    });
+
     describe('generateOptimizationHintsFromFields', () => {
         test('should generate field hints from Field objects (continuous dims)', () => {
             const xAxisFields: Field[] = [

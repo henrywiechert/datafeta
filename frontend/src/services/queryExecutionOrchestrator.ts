@@ -262,12 +262,13 @@ class QueryExecutionOrchestrator {
 
         let localSql = '';
         if (!viewQueryDesc.measures || viewQueryDesc.measures.length === 0) {
-          // Dimension-only query: use DISTINCT to avoid returning all raw rows
+          // Dimension-only query: use DISTINCT to avoid returning all raw rows,
+          // unless the chart needs the duplicates (needsDuplicateRows)
           localSql = buildSelectSql({
             tableName: cacheTableName,
             selectItems: dimSelectItems,
             whereClause: localWhere,
-            distinct: true,
+            distinct: viewQueryDesc.optimization_hints?.enable_global_distinct !== false,
           });
         } else {
           localSql = buildAggregateSql({

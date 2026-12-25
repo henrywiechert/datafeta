@@ -382,17 +382,38 @@ export function applyPointBudgetSql(
     // cardinality grows so the total stays bounded by maxRows, but never
     // below 1 so no category is fully dropped.
     const floorExpr = `greatest(least(${floorPerStratum}, cast(${maxRows} / greatest(n_strata, 1) as integer)), 1)`;
+
+    // The smallest and largest value of each stratum are drawn first, as in the
+    // backend applier: they count towards its share instead of adding to the budget.
+    const ranks = (preserveFields ?? []).flatMap((field, idx) =>
+      ([['min', 'ASC'], ['max', 'DESC']] as const).map(([end, direction]) => ({
+        name: quoteIdent(`__rb_${end}_${idx}`),
+        order: `${quoteIdent(field)} ${direction}`,
+      }))
+    );
+    const rowSource = ranks.length > 0
+      ? `(
+    SELECT
+      base.*,
+      ${ranks.map(({ name, order }) => `row_number() OVER (PARTITION BY ${strat} ORDER BY ${order}) AS ${name}`).join(',\n      ')}
+    FROM base
+  ) AS ends`
+      : 'base';
+    const projection = ranks.length > 0 ? `* EXCLUDE (${ranks.map(({ name }) => name).join(', ')})` : 'base.*';
+    const drawOrder = ranks.length > 0
+      ? `CASE WHEN ${ranks.map(({ name }) => `${name} = 1`).join(' OR ')} THEN 0 ELSE 1 END, random()`
+      : 'random()';
     return `
 WITH base AS (
   ${baseSql}
 ),
 ranked AS (
   SELECT
-    base.*,
-    row_number() OVER (PARTITION BY ${strat} ORDER BY random()) AS rn,
+    ${projection},
+    row_number() OVER (PARTITION BY ${strat} ORDER BY ${drawOrder}) AS rn,
     count(*) OVER (PARTITION BY ${strat}) AS cat_cnt,
     count(*) OVER () AS total_cnt
-  FROM base
+  FROM ${rowSource}
 )
 SELECT * FROM ranked
 CROSS JOIN (

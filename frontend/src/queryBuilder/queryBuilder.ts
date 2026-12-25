@@ -2,6 +2,7 @@
 import { Field, QueryDescription, Measure, OrderBy, Filter, FilterConfig, ColumnCasts, ColumnCastConfig, CdfField, BoxPlotField, VirtualTableDefinition, UserChartType, DistributionVariant } from '../types';
 import { getResultColumnName } from '../utils/fieldUtils';
 import { isCdfAllowed } from '../utils/cdfUtils';
+import { isDistributionShape } from '../utils/distributionUtils';
 import { findWindowCalcOrderByDimension, isWindowCalcAlias, planWindowCalc } from '../utils/windowCalcUtils';
 import {
   dateTimeOutputName,
@@ -586,18 +587,6 @@ export const buildCdfQuery = ({
   };
 };
 
-function qualifiesForBoxPlotSummaryQuery(xAxisFields: Field[], yAxisFields: Field[]): boolean {
-  const axisFields = [...xAxisFields, ...yAxisFields];
-  if (axisFields.some((field) => field.type === 'measure')) {
-    return false;
-  }
-
-  const xContinuous = xAxisFields.filter((field) => field.type === 'dimension' && field.flavour === 'continuous');
-  const yContinuous = yAxisFields.filter((field) => field.type === 'dimension' && field.flavour === 'continuous');
-
-  return (xContinuous.length > 0) !== (yContinuous.length > 0);
-}
-
 export const buildBoxPlotQuery = ({
   xAxisFields,
   yAxisFields,
@@ -617,7 +606,7 @@ export const buildBoxPlotQuery = ({
   virtualTable?: VirtualTableDefinition | null;
   virtualColumns?: import('../types').VirtualColumnDefinition[];
 }): QueryDescription | null => {
-  if (!selectedTable || !qualifiesForBoxPlotSummaryQuery(xAxisFields, yAxisFields)) {
+  if (!selectedTable || !isDistributionShape(xAxisFields, yAxisFields)) {
     return null;
   }
 
@@ -749,7 +738,7 @@ export const buildQuery = ({
   if (
     distributionVariant === 'box-plot' &&
     xAxisFields && yAxisFields &&
-    qualifiesForBoxPlotSummaryQuery(xAxisFields, yAxisFields)
+    isDistributionShape(xAxisFields, yAxisFields)
   ) {
     return buildBoxPlotQuery({
       xAxisFields,

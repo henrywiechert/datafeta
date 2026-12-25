@@ -10,6 +10,7 @@
 import { useMemo } from 'react';
 import { buildQuery } from '../../../../queryBuilder/queryBuilder';
 import { QueryDescription, Field, OptimizationHints, VirtualTableDefinition, VirtualColumnDefinition, QueryOptimizationSettings, UserChartType, DistributionVariant, MapChartParams, DEFAULT_MAP_PARAMS } from '../../../../types';
+import { needsDuplicateRows } from '../../../../utils/distributionUtils';
 import { generateOptimizationHintsFromFields } from '../../../../services/optimizationHintGenerator';
 import { buildViewSpec, BuildViewSpecInput, ViewSpec } from '../../../../viewPlanner';
 import { mapRegionKey, mapBinVirtualColumns, mapRegionFilters, MAP_POINTS_HOME_WIDTH } from '../../../../viewPlanner/mapBinning';
@@ -220,6 +221,7 @@ export const useQueryBuilder = ({
         colorField,
         sizeField,
         userPreference: 'auto',
+        keepDuplicateRows: viewSpec.queryMode === 'raw' && needsDuplicateRows(plannedX, plannedY, globalChartType),
         roundingSettings: optimizationSettings
           ? {
               enabled: optimizationSettings.enableRounding,
@@ -243,7 +245,7 @@ export const useQueryBuilder = ({
       console.error('❌ Failed to generate optimization hints:', error);
       return null;
     }
-  }, [viewSpec, colorField, sizeField, optimizationSettings]);
+  }, [viewSpec, colorField, sizeField, optimizationSettings, globalChartType]);
 
   // Build the query description from the canonical view spec.
   const queryDescription = useMemo((): QueryDescription | null => {

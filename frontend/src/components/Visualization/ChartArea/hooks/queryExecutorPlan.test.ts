@@ -41,6 +41,22 @@ describe('postProcessQueryResult sampled detection', () => {
     expect(run(19999, { maxPoints: 20000, shouldAttachBudget: true })).toBeUndefined();
   });
 
+  it('flags a stratified result by the full size in its rows, not by the limit', () => {
+    const stratified: SamplingBudget = { maxPoints: 20000, shouldAttachBudget: true, stratified: true };
+    const sampledOf = (rowCount: number, fullSize: number | bigint) =>
+      postProcessQueryResult({
+        result: { columns: [], rows: [{ v: 1, total_cnt: fullSize }], row_count: rowCount } as any,
+        fieldsForRemapping: [],
+        samplingBudget: stratified,
+      }).sampled;
+
+    // Three categories, each share rounded down.
+    expect(sampledOf(19998, 90000)).toEqual({ limit: 20000, type: 'point' });
+    expect(sampledOf(19998, BigInt(90000))).toEqual({ limit: 20000, type: 'point' });
+    // Complete, although it has exactly as many rows as the limit.
+    expect(sampledOf(20000, 20000)).toBeUndefined();
+  });
+
   it('flags a line result inside the reserved window', () => {
     const lineBudget: SamplingBudget = {
       maxPoints: Infinity,

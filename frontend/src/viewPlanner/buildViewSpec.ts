@@ -2,6 +2,7 @@
 import { getChartTypeDescriptor } from '../observable-plot-generator/chartTypeRegistry';
 import { isMeasureNamesField, isMeasureValuesField } from '../utils/syntheticFields';
 import { getQueryTypeFromFields } from '../queryBuilder/queryBuilder';
+import { isDistributionShape } from '../utils/distributionUtils';
 import { getResultColumnName } from '../utils/fieldUtils';
 import { listEncodingFields } from '../utils/encodingFields';
 import { Field } from '../types';
@@ -86,18 +87,6 @@ function dedupeFieldsByOutputIdentity(fields: Field[]): Field[] {
   return out;
 }
 
-function qualifiesForBoxPlotSummaryQuery(xAxisFields: Field[], yAxisFields: Field[]): boolean {
-  const axisFields = [...xAxisFields, ...yAxisFields];
-  if (axisFields.some((field) => field.type === 'measure')) {
-    return false;
-  }
-
-  const xContinuous = xAxisFields.filter((field) => field.type === 'dimension' && field.flavour === 'continuous');
-  const yContinuous = yAxisFields.filter((field) => field.type === 'dimension' && field.flavour === 'continuous');
-
-  return (xContinuous.length > 0) !== (yContinuous.length > 0);
-}
-
 export function buildQueryFieldsFromViewInput(input: BuildViewSpecInput): Field[] {
   const xFields = input.xAxisFields.map((field) => withAxis(field, 'x'));
   const yFields = input.yAxisFields.map((field) => withAxis(field, 'y'));
@@ -171,7 +160,7 @@ function deriveGrain(input: BuildViewSpecInput, queryFields: Field[]): ViewGrain
 
   if (
     input.distributionVariant === 'box-plot' &&
-    qualifiesForBoxPlotSummaryQuery(input.xAxisFields, input.yAxisFields)
+    isDistributionShape(input.xAxisFields, input.yAxisFields)
   ) {
     return 'boxPlotSummary';
   }

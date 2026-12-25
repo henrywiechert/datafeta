@@ -4,6 +4,7 @@ import { apiService } from '../apiService';
 import { duckdbService } from './duckdbService';
 import { columnCacheManager } from './columnCacheManager';
 import { filterTierManager } from './filterTierManager';
+import { buildSelectSql } from './localSqlBuilder';
 import { queryDecisionEngine, QueryDecision } from './queryDecisionEngine';
 
 // Mock Worker for JSDOM
@@ -126,6 +127,25 @@ describe('QueryExecutionOrchestrator', () => {
     expect(result.result.local_query).toBe(true);
     expect(mockDuckDBService.query).toHaveBeenCalled();
     expect(mockApiService.executeQueryArrow).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    [undefined, true],
+    [{ enable_global_distinct: true }, true],
+    [{ enable_global_distinct: false }, false],
+  ])('local query without measures follows the DISTINCT hint (%j)', async (hints, distinct) => {
+    mockQueryDecisionEngine.decide.mockResolvedValue({
+      strategy: 'cache_hit', requiresBackendQuery: false, baseFilterHash: 'hash123', reason: 'test',
+    });
+    mockColumnCacheManager.getCacheTableName.mockReturnValue('cached_table');
+    mockDuckDBService.query.mockResolvedValue({ columns: ['col1'], rows: [{ col1: 1 }] });
+
+    await orchestrator.execute({
+      ...mockInput,
+      viewQueryDesc: { ...mockInput.viewQueryDesc, optimization_hints: hints } as any,
+    });
+
+    expect(buildSelectSql).toHaveBeenCalledWith(expect.objectContaining({ distinct }));
   });
 
   test('should fetch raw columns and cache them when strategy is raw_columns', async () => {

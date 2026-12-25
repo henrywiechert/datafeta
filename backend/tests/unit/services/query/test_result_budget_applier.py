@@ -315,6 +315,70 @@ class TestStratifiedHighCardinalityCap:
             assert cats == {"big", "small_0", "small_1", "small_2"}
 
 
+class TestStratifiedKeepsExtremes:
+    """The ends of each strip stay, whatever the random draw is."""
+
+    def _desc(self, max_rows: int, min_per_stratum: int = 0) -> QueryDescription:
+        desc = _stratified_desc(max_rows=max_rows, min_per_stratum=min_per_stratum)
+        desc.result_budget.preserve_fields = ["v"]
+        return desc
+
+    def _run(self, table_sql: str, max_rows: int):
+        duckdb = pytest.importorskip("duckdb")
+        con = duckdb.connect()
+        con.execute(f"CREATE TABLE t AS {table_sql}")
+        sql = apply_result_budget(
+            _tick_strip_sql(), self._desc(max_rows), dialect=DuckDbDialect()
+        )
+        cursor = con.execute(sql)
+        columns = [d[0] for d in cursor.description]
+        return columns, [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+    def test_min_and_max_of_every_category_are_in_the_sample(self):
+        table = "SELECT 'cat_' || (i % 4) AS cat, i AS v FROM range(40000) tbl(i)"
+        for _ in range(3):
+            _, rows = self._run(table, max_rows=400)
+            for k in range(4):
+                values = [r["v"] for r in rows if r["cat"] == f"cat_{k}"]
+                assert min(values) == k
+                assert max(values) == 39996 + k
+
+    def test_extremes_do_not_add_to_the_budget(self):
+        _, rows = self._run(
+            "SELECT 'cat_' || (i % 4) AS cat, i AS v FROM range(40000) tbl(i)", max_rows=400
+        )
+        assert len(rows) == 400
+
+    def test_repeated_extreme_values_keep_their_share(self):
+        # Half of the rows hold the smallest value. Only one of them is kept
+        # for sure; the others are drawn like any other row.
+        _, rows = self._run(
+            "SELECT 'a' AS cat, CASE WHEN i % 2 = 0 THEN 0 ELSE i END AS v FROM range(40000) tbl(i)",
+            max_rows=2000,
+        )
+        share = sum(r["v"] == 0 for r in rows) / len(rows)
+        assert 0.4 < share < 0.6
+
+    def test_duplicates_come_back_when_everything_fits(self):
+        _, rows = self._run("SELECT 'a' AS cat, 5 AS v FROM range(1000)", max_rows=50000)
+        assert len(rows) == 1000
+
+    def test_helper_rank_columns_are_projected_away(self):
+        columns, _ = self._run("SELECT 'a' AS cat, i AS v FROM range(10) tbl(i)", max_rows=5)
+        assert not [c for c in columns if c.startswith("__rb_")]
+
+    def test_clickhouse_syntax(self):
+        from backend.dialects import ClickHouseDialect
+
+        sql = apply_result_budget(
+            "SELECT `cat` `cat`, `v` `v` FROM `db`.`t`",
+            self._desc(max_rows=5000),
+            dialect=ClickHouseDialect(),
+        )
+        assert "* EXCEPT (`__rb_min_0`, `__rb_max_0`)" in sql
+        assert "row_number() OVER (PARTITION BY `cat` ORDER BY `v` DESC)" in sql
+
+
 class TestStrategyDowngrades:
     """A requested strategy that cannot run must fall back to a global sample."""
 

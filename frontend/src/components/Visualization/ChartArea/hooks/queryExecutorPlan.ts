@@ -1,6 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { Field, QueryDescription, QueryOptimizationSettings, DistributionVariant, QueryResult, UserChartType, LineColorMode } from '../../../../types';
 import { classifyChartType, computePointBudget } from '../../../../services/chartTypeClassifier';
+import { isNeverSampled } from '../../../../utils/distributionUtils';
 import { validateAndCleanData, remapCastExpressionColumns } from '../utils/dataValidation';
 import { EncodingFields, listEncodingFields } from '../../../../utils/encodingFields';
 
@@ -16,6 +17,8 @@ export interface SamplingBudget {
    */
   pointReservedRows?: number;
   lineReservedRows?: number;
+  /** Stratified sampling: the rows carry the size of the full result (total_cnt). */
+  stratified?: boolean;
 }
 
 const EXTREMES_ROWS_PER_FIELD = 2;
@@ -30,14 +33,7 @@ export function prepareBudgetedQuery(args: {
 }) {
   const { queryDesc, colorField, distributionVariant, globalChartType, optimizationSettings, lineColorMode } = args;
   const classification = classifyChartType(queryDesc, colorField, distributionVariant, lineColorMode);
-  // Pie: not a point/line chart, sampling makes no sense.
-  // Gantt: each row is a rendered span, not a disposable sample of a
-  // distribution -- row-count sampling (random or stratified by lane) drops
-  // spans irrespective of their position in time, which makes dense periods
-  // look misleadingly sparse. Fetch the true result and let the render-cost
-  // warning (validateRenderCost, row-count based for gantt) gate huge results
-  // instead of silently truncating them.
-  const effectiveClassification = globalChartType === 'pie' || globalChartType === 'gantt'
+  const effectiveClassification = isNeverSampled(globalChartType)
     ? { ...classification, isLineChart: false, isPointChart: false }
     : classification;
   const pointBudget = computePointBudget(effectiveClassification, queryDesc, colorField, optimizationSettings);
@@ -81,6 +77,7 @@ export function prepareBudgetedQuery(args: {
       ? (pointBudget.preserveFields?.length ?? 0) * EXTREMES_ROWS_PER_FIELD
       : 0,
     lineReservedRows: (pointBudget.continuousFields?.length ?? 0) * EXTREMES_ROWS_PER_FIELD,
+    stratified: pointBudget.strategy === 'stratified',
   };
 
   return {
@@ -132,8 +129,14 @@ export function postProcessQueryResult(args: {
   const cleanedResult = validateAndCleanData(remappedResult);
 
   if (samplingBudget) {
-    const { maxPoints, shouldAttachBudget, lineBudgetMaxRows, pointReservedRows = 0, lineReservedRows = 0 } = samplingBudget;
-    if (shouldAttachBudget && Number.isFinite(maxPoints) && result.row_count >= maxPoints - pointReservedRows) {
+    const { maxPoints, shouldAttachBudget, lineBudgetMaxRows, pointReservedRows = 0, lineReservedRows = 0, stratified } = samplingBudget;
+    // Each stratum's share is rounded down, so a stratified sample often stays
+    // a few rows below the limit. Its rows know the full size, so compare that.
+    const fullSize = stratified ? Number(result.rows[0]?.total_cnt) : NaN;
+    const reachesLimit = Number.isFinite(fullSize)
+      ? fullSize > result.row_count
+      : result.row_count >= maxPoints - pointReservedRows;
+    if (shouldAttachBudget && Number.isFinite(maxPoints) && reachesLimit) {
       cleanedResult.sampled = { limit: maxPoints, type: 'point' };
     } else if (lineBudgetMaxRows && Number.isFinite(lineBudgetMaxRows) && result.row_count >= lineBudgetMaxRows - lineReservedRows) {
       cleanedResult.sampled = { limit: lineBudgetMaxRows, type: 'line' };

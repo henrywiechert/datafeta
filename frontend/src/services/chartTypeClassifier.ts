@@ -48,7 +48,7 @@ export interface PointBudgetConfig {
   stratifyField?: string;
   /** Sampling strategy */
   strategy: 'none' | 'random' | 'stratified' | 'preserve_extremes';
-  /** Fields to preserve min/max for (used with preserve_extremes strategy) */
+  /** Fields to preserve min/max for: overall with preserve_extremes, per stratum with stratified */
   preserveFields?: string[];
   /** For line charts: max rows for aggregated result */
   lineBudgetMaxRows?: number;
@@ -374,11 +374,19 @@ export function computePointBudget(
 
   const stratifyField = findStratifyField(queryDesc, colorField, hasDiscreteColor);
 
+  // Keep the ends of a distribution in the sample: a strip would otherwise
+  // lose its outliers, and draw different ones with each query.
+  const valueFields = dims
+    .filter((d) => d.axis && d.flavour === 'continuous' && d.date_mode !== 'distinct')
+    .map((d) => getDimensionOutputName(d));
+  const unstratified = valueFields.length > 0 ? 'preserve_extremes' : 'random';
+
   return {
     maxPoints,
     minPerStratum,
     stratifyField,
-    strategy: stratifyField ? 'stratified' : 'random',
+    strategy: stratifyField ? 'stratified' : unstratified,
+    preserveFields: valueFields.length > 0 ? valueFields : undefined,
   };
 }
 

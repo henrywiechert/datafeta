@@ -69,4 +69,21 @@ describe('stratified budget SQL', () => {
 
     expect(sql).toContain('greatest(least(200, cast(5000 / greatest(n_strata, 1) as integer)), 1)');
   });
+
+  it('draws the smallest and largest value of each stratum first', () => {
+    const sql = applyPointBudgetSql(RAW, {
+      maxRows: 5000, strategy: 'stratified', stratifyField: 'cat', preserveFields: ['v'],
+    });
+
+    expect(sql).toContain('row_number() OVER (PARTITION BY "cat" ORDER BY "v" ASC) AS "__rb_min_0"');
+    expect(sql).toContain('row_number() OVER (PARTITION BY "cat" ORDER BY "v" DESC) AS "__rb_max_0"');
+    expect(sql).toContain('ORDER BY CASE WHEN "__rb_min_0" = 1 OR "__rb_max_0" = 1 THEN 0 ELSE 1 END, random()) AS rn');
+    expect(sql).toContain('* EXCLUDE ("__rb_min_0", "__rb_max_0")');
+  });
+
+  it('adds no ranks without fields to preserve', () => {
+    const sql = applyPointBudgetSql(RAW, { maxRows: 5000, strategy: 'stratified', stratifyField: 'cat' });
+
+    expect(sql).not.toContain('__rb_');
+  });
 });

@@ -133,12 +133,15 @@ export function generateOptimizationHints(options: {
     measures: Measure[];
     userPreference?: OptimizationPreference;
     roundingSettings?: RoundingSettingsOverride;
+    /** Return every row, see needsDuplicateRows. Rounding removes duplicates too, so it is off as well. */
+    keepDuplicateRows?: boolean;
 }): OptimizationHints {
     const {
         dimensions = [],
         measures = [],
         userPreference = 'auto',
-        roundingSettings
+        roundingSettings,
+        keepDuplicateRows = false
     } = options;
     
     // Handle user preference override
@@ -148,6 +151,15 @@ export function generateOptimizationHints(options: {
             enable_global_distinct: false,
             optimization_level: 'none',
             purpose: 'user_disabled'
+        };
+    }
+
+    if (keepDuplicateRows) {
+        return {
+            field_hints: [],
+            enable_global_distinct: false,
+            optimization_level: 'none',
+            purpose: 'keep_duplicate_rows'
         };
     }
     
@@ -225,8 +237,9 @@ export function generateOptimizationHintsFromFields(options: {
     sizeField?: Field | null;
     userPreference?: OptimizationPreference;
     roundingSettings?: RoundingSettingsOverride;
+    keepDuplicateRows?: boolean;
 }): OptimizationHints {
-    const { xAxisFields, yAxisFields, colorField, sizeField, userPreference, roundingSettings } = options;
+    const { xAxisFields, yAxisFields, colorField, sizeField, userPreference, roundingSettings, keepDuplicateRows } = options;
     
     // Collect all unique fields
     const allFields: Field[] = [
@@ -268,7 +281,8 @@ export function generateOptimizationHintsFromFields(options: {
         dimensions,
         measures,
         userPreference,
-        roundingSettings
+        roundingSettings,
+        keepDuplicateRows
     });
 }
 

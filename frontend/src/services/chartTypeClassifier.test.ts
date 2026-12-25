@@ -119,6 +119,21 @@ describe('computePointBudget for a multi-strip tick chart', () => {
     expect(budget.strategy).toBe('stratified');
     expect(budget.stratifyField).toBe('category');
   });
+
+  it('keeps the ends of the value, with and without a category', () => {
+    const strips = qd([dim('value', 'continuous', 'x'), dim('category', 'discrete', 'y')]);
+    expect(computePointBudget(classifyChartType(strips, null), strips, null))
+      .toMatchObject({ strategy: 'stratified', preserveFields: ['value'] });
+
+    const strip = qd([dim('value', 'continuous', 'x')]);
+    expect(computePointBudget(classifyChartType(strip, null), strip, null))
+      .toMatchObject({ strategy: 'preserve_extremes', preserveFields: ['value'] });
+  });
+
+  it('has no ends to keep without a continuous axis', () => {
+    const q = qd([dim('a', 'discrete', 'x'), dim('b', 'discrete', 'y')]);
+    expect(computePointBudget(classifyChartType(q, null), q, null).preserveFields).toBeUndefined();
+  });
 });
 
 describe('Full DateTime is a continuous axis, not a discrete stratum', () => {
