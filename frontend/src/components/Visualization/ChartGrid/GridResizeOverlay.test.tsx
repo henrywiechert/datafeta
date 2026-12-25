@@ -76,6 +76,45 @@ describe('GridResizeOverlay facet handles', () => {
     expect(onColumnResize).toHaveBeenCalledWith({ currentSize: 120, delta: 32 });
   });
 
+  it('keeps the automatic sizes when a handle is pressed but not moved', () => {
+    const resized = jest.fn();
+    const { getAllByTestId } = render(
+      <GridResizeOverlay
+        columns={2}
+        rows={2}
+        columnTemplate="120px 120px"
+        rowTemplate="80px 80px"
+        leftFixedWidth={180}
+        bottomFixedHeight={30}
+        topHeaderHeight={60}
+        containerWidth={500}
+        containerHeight={300}
+        horizontalScrollOffset={0}
+        verticalScrollOffset={0}
+        plotGridRef={React.createRef<HTMLDivElement>()}
+        onColumnResize={resized}
+        onRowResize={resized}
+        facetLeftValueWidthsPx={[40]}
+        facetTopValueHeightsPx={[20]}
+        onFacetColumnResize={resized}
+        onFacetRowResize={resized}
+        measureBandColWidthsPx={[30]}
+        measureBandRowHeightsPx={[20]}
+        onMeasureBandColumnResize={resized}
+        onMeasureBandRowResize={resized}
+      />,
+    );
+    const handles = getAllByTestId(/-handle-/);
+    ['top-facet-col', 'facet-col', 'facet-row', 'band-col', 'band-row'].forEach((kind) => {
+      expect(handles.some((handle) => handle.dataset.testid?.startsWith(kind))).toBe(true);
+    });
+    document.querySelectorAll('[data-grid-resize-handle]').forEach((handle) => {
+      fireEvent.pointerDown(handle, { button: 0, clientX: 5, clientY: 5 });
+      fireEvent.pointerUp(document);
+    });
+    expect(resized).not.toHaveBeenCalled();
+  });
+
   it('does not render plot resize handles when plot resizing is disabled', () => {
     const plotGridRef = React.createRef<HTMLDivElement>();
 

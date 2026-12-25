@@ -383,7 +383,7 @@ const GridResizeOverlay: React.FC<GridResizeOverlayProps> = ({
     // Clear virtual line
     setDragState(null);
     
-    if (!onColumnResize) return;
+    if (!onColumnResize || delta === 0) return;
     
     onColumnResize({
       currentSize: getTrackSize(columnPositions, index),
@@ -415,7 +415,7 @@ const GridResizeOverlay: React.FC<GridResizeOverlayProps> = ({
     // Clear virtual line
     setDragState(null);
     
-    if (!onRowResize) return;
+    if (!onRowResize || delta === 0) return;
     
     onRowResize({
       currentSize: getTrackSize(rowPositions, index),
@@ -441,7 +441,7 @@ const GridResizeOverlay: React.FC<GridResizeOverlayProps> = ({
   const handleFacetColumnResizeEnd = (delta: number, depthIndex: number) => {
     const currentSize = facetLeftValueWidthsPx[depthIndex];
     setDragState(null);
-    if (!onFacetColumnResize || currentSize === undefined) return;
+    if (!onFacetColumnResize || currentSize === undefined || delta === 0) return;
     onFacetColumnResize(depthIndex, { currentSize, delta });
   };
 
@@ -463,7 +463,7 @@ const GridResizeOverlay: React.FC<GridResizeOverlayProps> = ({
   const handleFacetRowResizeEnd = (delta: number, depthIndex: number) => {
     const currentSize = facetTopValueHeightsPx[depthIndex];
     setDragState(null);
-    if (!onFacetRowResize || currentSize === undefined) return;
+    if (!onFacetRowResize || currentSize === undefined || delta === 0) return;
     onFacetRowResize(depthIndex, { currentSize, delta });
   };
 
@@ -485,7 +485,7 @@ const GridResizeOverlay: React.FC<GridResizeOverlayProps> = ({
   const handleBandColumnResizeEnd = (delta: number, bandIndex: number) => {
     const currentSize = measureBandColWidthsPx[bandIndex];
     setDragState(null);
-    if (!onMeasureBandColumnResize || currentSize === undefined) return;
+    if (!onMeasureBandColumnResize || currentSize === undefined || delta === 0) return;
     onMeasureBandColumnResize(bandIndex, { currentSize, delta });
   };
 
@@ -507,7 +507,7 @@ const GridResizeOverlay: React.FC<GridResizeOverlayProps> = ({
   const handleBandRowResizeEnd = (delta: number, bandIndex: number) => {
     const currentSize = measureBandRowHeightsPx[bandIndex];
     setDragState(null);
-    if (!onMeasureBandRowResize || currentSize === undefined) return;
+    if (!onMeasureBandRowResize || currentSize === undefined || delta === 0) return;
     onMeasureBandRowResize(bandIndex, { currentSize, delta });
   };
 

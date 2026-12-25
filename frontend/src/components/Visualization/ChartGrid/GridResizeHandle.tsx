@@ -7,6 +7,17 @@ import { useFullscreenPortalTarget } from '../../../hooks/useFullscreenPortalTar
 
 const TABLET_RESIZE_HIT_PX = 24;
 
+/** A finger that moves less than this taps; it does not resize. */
+const TOUCH_SLOP_PX = 8;
+
+const HANDLE_ATTRIBUTE = 'data-grid-resize-handle';
+
+/** Click what lies below the resize handles at this point. */
+function clickBelowHandles(clientX: number, clientY: number): void {
+  const below = document.elementsFromPoint(clientX, clientY).find((el) => !el.closest(`[${HANDLE_ATTRIBUTE}]`));
+  below?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, detail: 1, clientX, clientY }));
+}
+
 /**
  * Carries the resize cursor and `user-select: none` for the length of a drag.
  * Both are inherited properties: set on <body> they restyle every node of a
@@ -31,6 +42,7 @@ interface GridResizeHandleProps {
   crossAxisOffset?: number; // px offset on the orthogonal axis where the handle starts
   onResizeStart?: () => void;
   onResizeMove?: (delta: number) => void;
+  /** Delta 0: the handle was not moved, or the gesture was cancelled. Keep automatic sizes then. */
   onResizeEnd?: (delta: number) => void;
   zIndex?: number;
   /** Overrides the pointer hit thickness (px) for handles that sit next to clickable labels. */
@@ -45,6 +57,9 @@ interface GridResizeHandleProps {
  * 
  * Positioned on gridlines in the axis areas. Shows hover state and
  * provides drag functionality for resizing.
+ *
+ * On tablets the hit areas are wide enough to cover most of an axis scale, so a
+ * tap goes to what lies below: the scale's range popover, an axis label.
  */
 const GridResizeHandle: React.FC<GridResizeHandleProps> = ({
   orientation,
@@ -63,6 +78,8 @@ const GridResizeHandle: React.FC<GridResizeHandleProps> = ({
   const [isDragging, setIsDragging] = useState(false);
   const startPositionRef = useRef<number>(0);
   const currentDeltaRef = useRef<number>(0);
+  // Where a finger or pen went down, as long as it stays in place. Never set for the mouse.
+  const tapRef = useRef<{ x: number; y: number } | null>(null);
   const { isTablet } = useTabletUi();
 
   const isHorizontal = orientation === 'horizontal';
@@ -77,6 +94,8 @@ const GridResizeHandle: React.FC<GridResizeHandleProps> = ({
     setIsDragging(true);
     startPositionRef.current = isHorizontal ? e.clientY : e.clientX;
     currentDeltaRef.current = 0;
+    const isTouch = e.pointerType === 'touch' || e.pointerType === 'pen';
+    tapRef.current = isTouch ? { x: e.clientX, y: e.clientY } : null;
     
     if (onResizeStart) {
       onResizeStart();
@@ -91,6 +110,8 @@ const GridResizeHandle: React.FC<GridResizeHandleProps> = ({
     const handlePointerMove = (e: PointerEvent) => {
       const currentPos = isHorizontal ? e.clientY : e.clientX;
       const delta = currentPos - startPositionRef.current;
+      if (tapRef.current && Math.abs(delta) < TOUCH_SLOP_PX) return;
+      tapRef.current = null;
       currentDeltaRef.current = delta;
       
       if (onResizeMove) {
@@ -108,7 +129,10 @@ const GridResizeHandle: React.FC<GridResizeHandleProps> = ({
 
     const handlePointerUp = () => finish(currentDeltaRef.current);
     // A cancelled gesture abandons the resize.
-    const handlePointerCancel = () => finish(0);
+    const handlePointerCancel = () => {
+      tapRef.current = null;
+      finish(0);
+    };
 
     document.addEventListener('pointermove', handlePointerMove);
     document.addEventListener('pointerup', handlePointerUp);
@@ -121,6 +145,15 @@ const GridResizeHandle: React.FC<GridResizeHandleProps> = ({
     };
   }, [isDragging, isHorizontal, onResizeMove, onResizeEnd]);
 
+  // On the click, not on pointerup: a popover opened earlier would receive the click and close.
+  const handleClick = (e: React.MouseEvent) => {
+    const tap = tapRef.current;
+    if (!tap) return;
+    tapRef.current = null;
+    e.stopPropagation();
+    clickBelowHandles(tap.x, tap.y);
+  };
+
   // Only show visual handle in axis areas when hovered or dragging.
   // Tablet has no hover, so the line rests faintly visible instead.
   const showVisual = (isHovered || isDragging) && isInAxisArea;
@@ -129,7 +162,9 @@ const GridResizeHandle: React.FC<GridResizeHandleProps> = ({
   return (
     <div
       data-testid={testId}
+      {...{ [HANDLE_ATTRIBUTE]: '' }}
       onPointerDown={handlePointerDown}
+      onClick={handleClick}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       style={{

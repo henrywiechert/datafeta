@@ -118,6 +118,7 @@ The scales are drawn by `YAxes` and `XAxes`, one `AxisZoomGutter` per grid row o
 |---|---|
 | Wheel with modifier over the scale zooms | Unchanged. It stays temporary; dragging saves the range with the sheet |
 | Double-click on the zoom bar (`AxisViewportBar`) resets the zoom | Clicks on the bar do not open the popover |
+| Tap on a resize handle (tablet: 24 px hit area, which covers most of the Y scale) | A tap that stays in place goes to what lies below. From 8 px on it is a resize |
 | Row and column resize handles at the ends of the scale | They lie above the scale and win. The drag area starts where they end, which on tablets is further in (24 px hit area) |
 
 **Wiring:** `ChartArea` passes an optional handler through `ChartRenderer` and `ChartGrid` to the axes. It dispatches `UPDATE_FIELD_OVERRIDE` after `useRecordUndoPoint`. `SheetView`, which dashboards use, passes none: the range and the pin are shown there, but cannot be edited. The memo comparisons of `YAxes` and `XAxes` have to include the handler.
@@ -157,7 +158,7 @@ The scales are drawn by `YAxes` and `XAxes`, one `AxisZoomGutter` per grid row o
 - **Values that are cut off are easy to miss.** Bars above the maximum look as if they ended there. The first version shows the real value only in the tooltip. A marker could follow if this turns out to be a problem.
 - **Ranges stay when the aggregation changes.** 0..100 set for an average also applies after switching to a sum. The pin shows it, and the popover resets it.
 - **Dragging shares its place with resizing and zooming.** This is why it is a step of its own: if it gets in the way, the popover works without it.
-- **On tablets the Y scale is hard to tap.** The resize handles on both sides of it are 24 px wide there and leave about 8 of 33 px (measured with enlarged handles in Chrome, not on a device). Idea: a tap on a handle that does not move it goes to what lies below. It has to be solved before dragging, which needs more room than a tap.
+- **On tablets the resize handles cover most of the Y scale.** They leave about 8 of 33 px. Taps pass through them (`GridResizeHandle`), checked in Chrome with simulated touches only, not on a device. Dragging the scale (step 6) can't work that way: there the handles have to become narrower, or the drag has to start in the middle.
 
 ## Later
 

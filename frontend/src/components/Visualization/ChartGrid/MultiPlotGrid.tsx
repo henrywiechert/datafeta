@@ -312,6 +312,8 @@ export const MultiPlotGrid: React.FC<MultiPlotGridProps> = ({
   }, [dispatch, facetRowConstraints]);
 
   const handleCategoryYWidthResize = useCallback((intent: { currentSize: number; delta: number }) => {
+    // A plain click or tap on a handle must not freeze the auto size (likewise below).
+    if (intent.delta === 0) return;
     dispatch({
       type: 'SET_CATEGORY_Y_WIDTH_PX',
       payload: Math.max(MIN_CATEGORY_Y_WIDTH_PX, intent.currentSize + intent.delta),
@@ -319,6 +321,7 @@ export const MultiPlotGrid: React.FC<MultiPlotGridProps> = ({
   }, [dispatch]);
 
   const handleCategoryXHeightResize = useCallback((intent: { currentSize: number; delta: number }) => {
+    if (intent.delta === 0) return;
     dispatch({
       type: 'SET_CATEGORY_X_HEIGHT_PX',
       payload: Math.max(MIN_CATEGORY_X_HEIGHT_PX, intent.currentSize - intent.delta), // subtraction because negative delta (moving up) means larger height
@@ -326,7 +329,6 @@ export const MultiPlotGrid: React.FC<MultiPlotGridProps> = ({
   }, [dispatch]);
 
   const handleXLabelRowResize = useCallback((intent: { currentSize: number; delta: number }) => {
-    // A plain click on the handle must not freeze the auto size.
     if (intent.delta === 0) return;
     dispatch({
       type: 'SET_X_AXIS_LABEL_STYLE',
