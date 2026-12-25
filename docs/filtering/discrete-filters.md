@@ -60,6 +60,16 @@ excludes every value shown, so the chart comes back empty. Query Regex ticks the
 
 Changes are staged (no query runs yet). Click **Apply** to execute the filter and refresh the chart.
 
+### Keep only and Exclude in the chart
+
+Legends, pinned tooltips and the data table offer **Keep only** and **Exclude** for their values. Both take effect
+immediately and appear as a filter on the shelf:
+
+- **Keep only** selects the values and replaces the previous filter on the field.
+- **Exclude** adds the values to an exclusion list (**Exclude ticked** is on), so values that appear later are still
+  shown. If the field already has a filter with selected values, the excluded ones are unticked there instead. The last
+  selected value cannot be excluded this way.
+
 ---
 
 ## Pattern mode (SQL LIKE)

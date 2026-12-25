@@ -4,8 +4,6 @@ import { useFilterActions } from './useFilterActions';
 import type { Field } from '../../../../types';
 
 const mockUseVisualizationContext = jest.fn();
-const mockAddFieldAsDiscreteFilter = jest.fn();
-const mockUpdateExistingDiscreteFilter = jest.fn();
 const mockRecordUndoPoint = jest.fn();
 const mockAddSessionFilterField = jest.fn();
 const mockSetAndApplySessionFilterConfiguration = jest.fn();
@@ -22,14 +20,6 @@ jest.mock('../../../../contexts/DataSourceContext', () => ({
 // Stable identity across renders, as the real hook guarantees.
 jest.mock('../../../../hooks/useRecordUndoPoint', () => ({
   useRecordUndoPoint: () => mockRecordUndoPoint,
-}));
-
-jest.mock('../../../../utils/filterActions', () => ({
-  findDiscreteFilterFor: jest.requireActual('../../../../utils/filterActions').findDiscreteFilterFor,
-  findRangeFilterFor: jest.requireActual('../../../../utils/filterActions').findRangeFilterFor,
-  buildRangeFilterConfig: jest.requireActual('../../../../utils/filterActions').buildRangeFilterConfig,
-  addFieldAsDiscreteFilter: (...args: any[]) => mockAddFieldAsDiscreteFilter(...args),
-  updateExistingDiscreteFilter: (...args: any[]) => mockUpdateExistingDiscreteFilter(...args),
 }));
 
 const emptySessionFilters = () => ({
@@ -52,6 +42,10 @@ const makeField = (columnName: string, overrides?: Partial<Field>): Field => ({
   dataType: 'string',
   ...overrides,
 });
+
+/** Payloads of the dispatched actions of one type. */
+const payloadsOf = (dispatch: jest.Mock, type: string) =>
+  dispatch.mock.calls.map(([action]) => action).filter((action) => action.type === type).map((action) => action.payload);
 
 describe('useFilterActions discrete legend bridge', () => {
   const dispatch = jest.fn();
@@ -93,18 +87,20 @@ describe('useFilterActions discrete legend bridge', () => {
     });
 
     expect(mockRecordUndoPoint).toHaveBeenCalled();
-    expect(mockUpdateExistingDiscreteFilter).toHaveBeenCalledWith(
-      'filter-species',
-      'species',
-      ['Gentoo'],
-      dispatch,
-      'month',
-      'distinct',
-    );
-    expect(mockAddFieldAsDiscreteFilter).not.toHaveBeenCalled();
+    expect(payloadsOf(dispatch, 'SET_FILTER_CONFIGURATION')).toEqual([{
+      fieldId: 'filter-species',
+      config: expect.objectContaining({
+        columnName: 'species',
+        selectedValues: ['Gentoo'],
+        dateTimePart: 'month',
+        dateTimeMode: 'distinct',
+      }),
+    }]);
+    expect(payloadsOf(dispatch, 'SET_FILTER_FIELDS')).toEqual([]);
+    expect(dispatch).toHaveBeenLastCalledWith({ type: 'APPLY_FILTERS' });
   });
 
-  it('creates a new discrete shape filter for exclude actions using the complement set', () => {
+  it('excludes shape legend values with an exclusion list, so later values are still shown', () => {
     const shapeField = makeField('category');
     const filterFields = [makeField('other_filter')];
 
@@ -126,16 +122,16 @@ describe('useFilterActions discrete legend bridge', () => {
     });
 
     expect(mockRecordUndoPoint).toHaveBeenCalled();
-    expect(mockAddFieldAsDiscreteFilter).toHaveBeenCalledWith(
-      shapeField,
-      ['A', 'C'],
-      filterFields,
-      dispatch,
-    );
-    expect(mockUpdateExistingDiscreteFilter).not.toHaveBeenCalled();
+    const [fields] = payloadsOf(dispatch, 'SET_FILTER_FIELDS');
+    expect(fields).toEqual([filterFields[0], expect.objectContaining({ columnName: 'category' })]);
+    expect(fields[1].id).not.toBe(shapeField.id);
+    expect(payloadsOf(dispatch, 'SET_FILTER_CONFIGURATION')).toEqual([{
+      fieldId: fields[1].id,
+      config: expect.objectContaining({ selectedValues: [], excludedValues: ['B'], selectionMode: 'exclude' }),
+    }]);
   });
 
-  it('creates a new discrete size filter for exclude actions using the complement set', () => {
+  it('excludes size legend values with an exclusion list', () => {
     const sizeField = makeField('region');
 
     mockUseVisualizationContext.mockReturnValue({
@@ -156,7 +152,35 @@ describe('useFilterActions discrete legend bridge', () => {
       result.current.handleSizeLegendFilterAction('exclude', ['East'], ['East', 'West', null]);
     });
 
-    expect(mockAddFieldAsDiscreteFilter).toHaveBeenCalledWith(sizeField, ['West', null], [], dispatch);
+    expect(payloadsOf(dispatch, 'SET_FILTER_CONFIGURATION')[0].config).toEqual(
+      expect.objectContaining({ selectedValues: [], excludedValues: ['East'], selectionMode: 'exclude' }),
+    );
+  });
+
+  it('records no undo point when excluding would empty the selection', () => {
+    const colorField = makeField('species');
+    const filterField = makeField('species', { id: 'filter-species' });
+
+    mockUseVisualizationContext.mockReturnValue({
+      dispatch,
+      state: {
+        colorField,
+        shapeField: null,
+        filterFields: [filterField],
+        filterConfigurations: {
+          [filterField.id]: { fieldId: filterField.id, columnName: 'species', type: 'discrete', selectedValues: ['Adelie'] },
+        },
+        queryResult: null,
+      },
+    });
+
+    const { result } = renderHook(() => useFilterActions({ grid: null }));
+    act(() => {
+      result.current.handleLegendFilterAction('exclude', ['Adelie'], ['Adelie']);
+    });
+
+    expect(mockRecordUndoPoint).not.toHaveBeenCalled();
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it('does nothing when the relevant legend field is not configured', () => {
@@ -179,8 +203,7 @@ describe('useFilterActions discrete legend bridge', () => {
     });
 
     expect(mockRecordUndoPoint).not.toHaveBeenCalled();
-    expect(mockAddFieldAsDiscreteFilter).not.toHaveBeenCalled();
-    expect(mockUpdateExistingDiscreteFilter).not.toHaveBeenCalled();
+    expect(dispatch).not.toHaveBeenCalled();
   });
 });
 
@@ -269,13 +292,38 @@ describe('useFilterActions tooltip bridge with several datetime parts of one col
       onFilterAction('keep', { label: 'weekday', value: 3, rawValue: 3, sourceField: weekdayAxis });
     });
 
-    expect(mockUpdateExistingDiscreteFilter).not.toHaveBeenCalled();
-    expect(mockAddFieldAsDiscreteFilter).toHaveBeenCalledWith(
-      weekdayAxis,
-      [3],
-      [monthFilter],
+    const [fields] = payloadsOf(dispatch, 'SET_FILTER_FIELDS');
+    expect(fields).toEqual([monthFilter, expect.objectContaining({ dateTimePart: 'weekday' })]);
+    expect(payloadsOf(dispatch, 'SET_FILTER_CONFIGURATION')).toEqual([{
+      fieldId: fields[1].id,
+      config: expect.objectContaining({ selectedValues: [3], dateTimePart: 'weekday', dateTimeMode: 'distinct' }),
+    }]);
+  });
+
+  it('excludes a timeline value by its date part', () => {
+    const monthAxis = makeField('reviewed_at', {
+      id: 'axis-month', dataType: 'datetime', dateTimePart: 'month', dateTimeMode: 'timeline',
+    });
+    const grid = {
+      layout: { rows: 1, columns: 1 },
+      cells: [{ id: 'c', content: { kind: 'plot', options: { __customTooltip: { enabled: true } } } }],
+    } as any;
+    mockUseVisualizationContext.mockReturnValue({
       dispatch,
-    );
+      state: { colorField: null, shapeField: null, filterFields: [], filterConfigurations: {}, queryResult: null },
+    });
+    const { result } = renderHook(() => useFilterActions({ grid }));
+    const { onFilterAction } = (result.current.gridWithTooltipAction as any).cells[0].content.options.__customTooltip;
+
+    act(() => {
+      const march = new Date(Date.UTC(2026, 2, 1));
+      onFilterAction('exclude', { label: 'month', value: march, rawValue: march, sourceField: monthAxis });
+    });
+
+    expect(payloadsOf(dispatch, 'SET_FILTER_FIELDS')[0][0].dateTimeMode).toBe('distinct');
+    expect(payloadsOf(dispatch, 'SET_FILTER_CONFIGURATION')[0].config).toEqual(expect.objectContaining({
+      excludedValues: [3], selectionMode: 'exclude', dateTimePart: 'month', dateTimeMode: 'distinct',
+    }));
   });
 
   it('updates the filter whose datetime part matches the tooltip field', () => {
@@ -311,15 +359,11 @@ describe('useFilterActions tooltip bridge with several datetime parts of one col
       });
     });
 
-    expect(mockAddFieldAsDiscreteFilter).not.toHaveBeenCalled();
-    expect(mockUpdateExistingDiscreteFilter).toHaveBeenCalledWith(
-      'filter-weekday',
-      'reviewed_at',
-      [3],
-      dispatch,
-      'weekday',
-      'distinct',
-    );
+    expect(payloadsOf(dispatch, 'SET_FILTER_FIELDS')).toEqual([]);
+    expect(payloadsOf(dispatch, 'SET_FILTER_CONFIGURATION')).toEqual([{
+      fieldId: 'filter-weekday',
+      config: expect.objectContaining({ selectedValues: [3], dateTimePart: 'weekday', dateTimeMode: 'distinct' }),
+    }]);
   });
 });
 
@@ -361,7 +405,7 @@ describe('useFilterActions tooltip session scope', () => {
       action('keep', { label: 'Species', value: 'Adelie', rawValue: 'Adelie', sourceField: species }, 'session');
     });
 
-    expect(mockAddFieldAsDiscreteFilter).not.toHaveBeenCalled();
+    expect(payloadsOf(dispatch, 'SET_FILTER_FIELDS')).toEqual([]);
     expect(mockAddSessionFilterField).toHaveBeenCalledTimes(1);
     const created = mockAddSessionFilterField.mock.calls[0][0];
     expect(mockRecordUndoPoint).toHaveBeenCalledWith({
@@ -448,12 +492,13 @@ describe('useFilterActions tooltip session scope', () => {
       expect.objectContaining({
         selectedValues: [],
         excludedValues: ['Adelie'],
+        selectionMode: 'exclude',
         scope: 'session',
       }),
     );
   });
 
-  it('drops an excluded value from an existing session selection and remembers the exclusion', () => {
+  it('takes an excluded value out of an existing session selection', () => {
     const sessionField = makeField('species', { id: 'session-species' });
     mockUseDataSourceSessionFilters.mockReturnValue({
       ...emptySessionFilters(),
@@ -477,10 +522,7 @@ describe('useFilterActions tooltip session scope', () => {
 
     expect(mockSetAndApplySessionFilterConfiguration).toHaveBeenCalledWith(
       'session-species',
-      expect.objectContaining({
-        selectedValues: ['Gentoo'],
-        excludedValues: ['Adelie'],
-      }),
+      expect.objectContaining({ selectedValues: ['Gentoo'], excludedValues: undefined, scope: 'session' }),
     );
   });
 
@@ -567,7 +609,6 @@ describe('useFilterActions tooltip range actions', () => {
       config: { fieldId: created.id, columnName: 'rnti', type: 'continuous', min: null, max: 42 },
     });
     expect(dispatched('APPLY_FILTERS')).toHaveLength(1);
-    expect(mockAddFieldAsDiscreteFilter).not.toHaveBeenCalled();
   });
 
   it('moves only the lower bound of an existing range filter for gte', () => {

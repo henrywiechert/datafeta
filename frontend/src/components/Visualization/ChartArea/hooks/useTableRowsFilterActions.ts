@@ -3,8 +3,8 @@
  * useTableRowsFilterActions – handles context-menu filter actions from TableViewRows.
  *
  * Supports:
- *  • "Keep only" – creates a discrete filter with only the selected value(s)
- *  • "Exclude"   – creates a discrete filter using excludedValues (NOT IN optimisation)
+ *  • "Keep only" – a discrete filter with only the selected value(s)
+ *  • "Exclude"   – a discrete filter without the selected value(s)
  *
  * Reuses the shared filterActions utilities so that filters appear in the
  * filter bar and participate in undo/redo like any other filter.
@@ -13,13 +13,9 @@
 import { useCallback, useMemo } from 'react';
 import { useVisualizationContext } from '../../../../contexts/VisualizationContext';
 import { useRecordUndoPoint } from '../../../../hooks/useRecordUndoPoint';
-import {
-  addFieldAsDiscreteFilter,
-  findDiscreteFilterFor,
-  updateExistingDiscreteFilter,
-} from '../../../../utils/filterActions';
+import { applyCategoryFilterAction } from '../../../../utils/filterActions';
 import { getResultColumnName } from '../../../../utils/fieldUtils';
-import type { Field, DiscreteFilterConfig } from '../../../../types';
+import type { Field } from '../../../../types';
 import type { TableCellFilterAction } from '../../Table/TableViewRows';
 
 export function useTableRowsFilterActions() {
@@ -52,80 +48,16 @@ export function useTableRowsFilterActions() {
       const sourceField = allFields.find((f) => getResultColumnName(f) === columnName);
       if (!sourceField) return;
 
-      recordUndoPoint();
-
-      // Check for existing filter on this column
-      const existingFilter = findDiscreteFilterFor(sourceField, filterFields, filterConfigurations);
-
-      if (action === 'keep') {
-        // "Keep only" – selectedValues = the clicked values
-        if (existingFilter) {
-          updateExistingDiscreteFilter(
-            existingFilter.id,
-            existingFilter.columnName,
-            values,
-            dispatch,
-            existingFilter.dateTimePart,
-            existingFilter.dateTimeMode,
-          );
-        } else {
-          addFieldAsDiscreteFilter(sourceField, values, filterFields, dispatch);
-        }
-      } else {
-        // "Exclude" – store excludedValues so the query builder uses NOT IN.
-        // We create/update a filter config directly with excludedValues set.
-        if (existingFilter) {
-          const current = filterConfigurations[existingFilter.id] as DiscreteFilterConfig;
-          // Merge: accumulate excluded values
-          const prevExcluded = current.excludedValues ?? [];
-          const newExcluded = Array.from(
-            new Set([...prevExcluded, ...values].map((v) => (v === null || v === undefined ? null : v))),
-          );
-          // Remove newly excluded from selectedValues
-          const excludeSet = new Set(newExcluded.map(String));
-          const newSelected = current.selectedValues.filter(
-            (v) => !excludeSet.has(String(v)),
-          );
-
-          const config: DiscreteFilterConfig = {
-            fieldId: existingFilter.id,
-            columnName: existingFilter.columnName,
-            type: 'discrete',
-            selectedValues: newSelected,
-            excludedValues: newExcluded,
-            totalAvailableCount: current.totalAvailableCount,
-            dateTimePart: existingFilter.dateTimePart,
-            dateTimeMode: existingFilter.dateTimeMode,
-          };
-          dispatch({
-            type: 'SET_FILTER_CONFIGURATION',
-            payload: { fieldId: existingFilter.id, config },
-          });
-          dispatch({ type: 'APPLY_FILTERS' });
-        } else {
-          // No existing filter – create one with excludedValues.
-          // selectedValues is empty (meaning "all except excluded")
-          // but the query builder uses NOT IN when excludedValues is present.
-          // However, addFieldAsDiscreteFilter always creates with selectedValues.
-          // We create the field, then immediately overwrite the config.
-          const newField = addFieldAsDiscreteFilter(sourceField, [], filterFields, dispatch);
-
-          const config: DiscreteFilterConfig = {
-            fieldId: newField.id,
-            columnName: newField.columnName,
-            type: 'discrete',
-            selectedValues: [],
-            excludedValues: values,
-            dateTimePart: sourceField.dateTimePart,
-            dateTimeMode: sourceField.dateTimeMode,
-          };
-          dispatch({
-            type: 'SET_FILTER_CONFIGURATION',
-            payload: { fieldId: newField.id, config },
-          });
-          dispatch({ type: 'APPLY_FILTERS' });
-        }
-      }
+      // The table is paged, so the values a pattern filter lets through are not known here.
+      applyCategoryFilterAction({
+        sourceField,
+        action,
+        values,
+        filterFields,
+        filterConfigurations,
+        dispatch,
+        beforeChange: () => recordUndoPoint(),
+      });
     },
     [allFields, filterFields, filterConfigurations, dispatch, recordUndoPoint],
   );

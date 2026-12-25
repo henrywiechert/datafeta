@@ -18,11 +18,11 @@ import { useVisualizationContext } from '../../../../contexts/VisualizationConte
 import { useRecordUndoPoint } from '../../../../hooks/useRecordUndoPoint';
 import { toDatePartInteger } from '../utils/dateTimeConversion';
 import {
-  addFieldAsDiscreteFilter,
+  applyCategoryFilterAction,
+  buildCategoryFilterConfig,
   buildRangeFilterConfig,
   findDiscreteFilterFor,
   findRangeFilterFor,
-  updateExistingDiscreteFilter,
 } from '../../../../utils/filterActions';
 import { getResultColumnName } from '../../../../utils/fieldUtils';
 import type {
@@ -47,56 +47,6 @@ function distinctNormalised(
 ): any[] {
   if (!rows) return [];
   return Array.from(new Set(rows.map((row) => normalise(row[columnName]))));
-}
-
-/**
- * Session discrete config for a tooltip action.
- * Keep and filter-visible replace the selection and drop any exclusion list.
- * Exclude appends one value to the exclusion list and drops it from the selection.
- * An empty selection with exclusions is NOT IN, which the query builder already emits.
- */
-function buildSessionDiscreteConfig(
-  fieldId: string,
-  columnName: string,
-  action: TooltipFilterAction,
-  excludedValue: any,
-  keepValues: any[],
-  existing: DiscreteFilterConfig | undefined,
-  dateTimePart: DateTimePart | undefined,
-  dateTimeMode: Field['dateTimeMode'],
-): DiscreteFilterConfig {
-  if (action === 'exclude') {
-    const prevExcluded = existing?.excludedValues ?? [];
-    const excludedValues = Array.from(
-      new Set([...prevExcluded, excludedValue].map((value) => (value == null ? null : value))),
-    );
-    const excludeSet = new Set(excludedValues.map((value) => String(value)));
-    const selectedValues = (existing?.selectedValues ?? []).filter(
-      (value) => !excludeSet.has(String(value)),
-    );
-    return {
-      fieldId,
-      columnName,
-      type: 'discrete',
-      selectedValues,
-      excludedValues,
-      matchMode: 'selection',
-      dateTimePart,
-      dateTimeMode,
-      scope: 'session',
-    };
-  }
-
-  return {
-    fieldId,
-    columnName,
-    type: 'discrete',
-    selectedValues: keepValues,
-    matchMode: 'selection',
-    dateTimePart,
-    dateTimeMode,
-    scope: 'session',
-  };
 }
 
 interface UseFilterActionsProps {
@@ -171,36 +121,16 @@ export function useFilterActions({
       if (!field) return;
 
       const { filterFields, filterConfigurations } = latest.current;
-      recordUndoPoint();
-
-      const keepValues =
-        action === 'keep'
-          ? values
-          : allDomainValues.filter(v => {
-              const valStr = String(v);
-              return !values.some(sv => String(sv) === valStr);
-            });
-
-      const existingFilter = findDiscreteFilterFor(field, filterFields, filterConfigurations);
-
-      if (existingFilter) {
-        updateExistingDiscreteFilter(
-          existingFilter.id,
-          existingFilter.columnName,
-          keepValues,
-          dispatch,
-          existingFilter.dateTimePart,
-          existingFilter.dateTimeMode,
-        );
-        return;
-      }
-
-      addFieldAsDiscreteFilter(
-        field,
-        keepValues,
+      applyCategoryFilterAction({
+        sourceField: field,
+        action,
+        values,
+        visibleValues: allDomainValues,
         filterFields,
+        filterConfigurations,
         dispatch,
-      );
+        beforeChange: () => recordUndoPoint(),
+      });
     },
     [dispatch, recordUndoPoint],
   );
@@ -314,6 +244,18 @@ export function useFilterActions({
 
       const { filterFields, filterConfigurations, queryResult } = latest.current;
 
+      /** The values to keep or exclude, as date parts if the filter compares those. */
+      const resolveTooltipValues = (dateTimePart: DateTimePart | undefined) => {
+        const normalise = (value: any): any =>
+          dateTimePart ? toDatePartInteger(value, dateTimePart) : value;
+        const visibleValues = distinctNormalised(queryResult?.rows, getResultColumnName(sourceField), normalise);
+        return {
+          filterAction: action === 'exclude' ? 'exclude' as const : 'keep' as const,
+          values: action === 'filter-visible' ? visibleValues : [normalise(field.rawValue)],
+          visibleValues,
+        };
+      };
+
       if (scope === 'session') {
         const {
           sessionFilterFields: sessionFields,
@@ -326,56 +268,28 @@ export function useFilterActions({
         // A session filter on this column wins. The sheet's own filter on the same
         // column and part is removed afterwards so the two do not AND.
         const sessionMatch = findDiscreteFilterFor(sourceField, sessionFields, sessionConfigs);
-        const fieldId = sessionMatch?.id ?? uuidv4();
+        const sheetMatch = findDiscreteFilterFor(sourceField, filterFields, filterConfigurations);
+        const target: Field = sessionMatch ?? {
+          ...sourceField,
+          id: uuidv4(),
+          flavour: 'discrete',
+          dateTimeMode: sourceField.dateTimePart ? 'distinct' : sourceField.dateTimeMode,
+        };
+        const { filterAction, values, visibleValues } = resolveTooltipValues(target.dateTimePart);
+        const config = buildCategoryFilterConfig(
+          target.dateTimePart ? { ...target, dateTimeMode: 'distinct' } : target,
+          filterAction,
+          values,
+          sessionMatch && (sessionConfigs[sessionMatch.id] as DiscreteFilterConfig),
+          visibleValues,
+        );
+        if (!config) return;
+
         // Sheet snapshot plus the previous state of this one global filter.
         // Undo on this tile restores both; other global filters are left alone.
-        recordUndoPoint(captureSessionFilterUndo(fieldId, sessionFields, sessionApplied, sessionConfigs));
-        const sheetMatch = findDiscreteFilterFor(sourceField, filterFields, filterConfigurations);
-        const partField = sessionMatch ?? sourceField;
-        const filterDateTimePart = partField.dateTimePart;
-        const filterDateTimeMode = partField.dateTimeMode;
-        const needsPartExtraction = !!filterDateTimePart;
-        const effectiveDateTimeMode = needsPartExtraction
-          ? ('distinct' as const)
-          : filterDateTimeMode;
-        const normalise = (value: any): any =>
-          needsPartExtraction ? toDatePartInteger(value, filterDateTimePart!) : value;
-
-        const resultColName = getResultColumnName(sourceField);
-        const keepValues = action === 'keep'
-          ? [normalise(field.rawValue)]
-          : action === 'filter-visible'
-            ? distinctNormalised(queryResult?.rows, resultColName, normalise)
-            : [];
-
-        const existingConfig = sessionMatch
-          ? sessionConfigs[sessionMatch.id] as DiscreteFilterConfig | undefined
-          : undefined;
-        const created: Field | undefined = sessionMatch
-          ? undefined
-          : {
-              ...sourceField,
-              id: fieldId,
-              flavour: 'discrete',
-              dateTimePart: filterDateTimePart,
-              dateTimeMode: effectiveDateTimeMode,
-            };
-        if (created) addSessionField(created);
-
-        const columnName = sessionMatch?.columnName ?? created!.columnName;
-        applySessionConfig(
-          fieldId,
-          buildSessionDiscreteConfig(
-            fieldId,
-            columnName,
-            action,
-            action === 'exclude' ? normalise(field.rawValue) : undefined,
-            keepValues,
-            existingConfig?.type === 'discrete' ? existingConfig : undefined,
-            filterDateTimePart,
-            effectiveDateTimeMode,
-          ),
-        );
+        recordUndoPoint(captureSessionFilterUndo(target.id, sessionFields, sessionApplied, sessionConfigs));
+        if (!sessionMatch) addSessionField(target);
+        applySessionConfig(target.id, { ...config, scope: 'session' });
 
         if (sheetMatch) {
           dispatch({
@@ -387,65 +301,20 @@ export function useFilterActions({
         return;
       }
 
-      recordUndoPoint();
-
-      const existingFilter = findDiscreteFilterFor(sourceField, filterFields, filterConfigurations);
-      const filterDateTimePart: DateTimePart | undefined =
-        existingFilter?.dateTimePart ?? sourceField.dateTimePart;
-      const filterDateTimeMode =
-        existingFilter?.dateTimeMode ?? sourceField.dateTimeMode;
-
-      const needsPartExtraction = !!filterDateTimePart;
-      const effectiveDateTimeMode = needsPartExtraction
-        ? ('distinct' as const)
-        : filterDateTimeMode;
-
-      /** Normalise a single value if datetime extraction is required. */
-      const normalise = (v: any): any =>
-        needsPartExtraction ? toDatePartInteger(v, filterDateTimePart!) : v;
-
-      let keepValues: any[];
-
-      if (action === 'filter-visible') {
-        const resultColName = getResultColumnName(sourceField);
-        keepValues = queryResult?.rows
-          ? Array.from(
-              new Set(queryResult.rows.map((row: any) => normalise(row[resultColName]))),
-            )
-          : [];
-      } else if (action === 'keep') {
-        keepValues = [normalise(field.rawValue)];
-      } else {
-        const resultColName = getResultColumnName(sourceField);
-        const allValues = queryResult?.rows
-          ? Array.from(
-              new Set(queryResult.rows.map((row: any) => normalise(row[resultColName]))),
-            )
-          : [];
-        const excludeStr = String(normalise(field.rawValue));
-        keepValues = allValues.filter(v => String(v) !== excludeStr);
-      }
-
-      if (existingFilter) {
-        updateExistingDiscreteFilter(
-          existingFilter.id,
-          existingFilter.columnName,
-          keepValues,
-          dispatch,
-          filterDateTimePart,
-          effectiveDateTimeMode,
-        );
-      } else {
-        const fieldForFilter = needsPartExtraction
-          ? { ...sourceField, dateTimeMode: 'distinct' as const }
-          : sourceField;
-        addFieldAsDiscreteFilter(
-          fieldForFilter,
-          keepValues,
-          filterFields,
-          dispatch,
-        );
-      }
+      const dateTimePart = findDiscreteFilterFor(sourceField, filterFields, filterConfigurations)?.dateTimePart
+        ?? sourceField.dateTimePart;
+      const { filterAction, values, visibleValues } = resolveTooltipValues(dateTimePart);
+      applyCategoryFilterAction({
+        sourceField,
+        action: filterAction,
+        values,
+        visibleValues,
+        dateTimeMode: dateTimePart ? 'distinct' : undefined,
+        filterFields,
+        filterConfigurations,
+        dispatch,
+        beforeChange: () => recordUndoPoint(),
+      });
     },
     [dispatch, recordUndoPoint, applyTooltipRangeAction],
   );

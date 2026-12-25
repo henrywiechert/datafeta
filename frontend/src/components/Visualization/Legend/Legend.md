@@ -66,7 +66,7 @@ Legend/
 - **Selection model:** Click = single select, Ctrl/Cmd+click = toggle (multi-select)
 - **Context menu:** Right-click on a selected item opens "Keep only" / "Exclude"
 - **Keep only:** Creates/updates a discrete filter with only the selected categories
-- **Exclude:** Creates/updates a discrete filter with all categories *except* the selected ones
+- **Exclude:** Adds the selected categories to an exclusion list, or takes them out of an existing selection
 
 ### Continuous Legend
 
@@ -152,11 +152,8 @@ colorField + queryResult + colorScheme + colorBias
          ▼
     handleLegendFilterAction (useFilterActions, wired by useChartPipeline)
          │
-         ├── existing filter? ──► updateExistingDiscreteFilter()
-         │                           (filterActions.ts)
-         └── no filter? ──────► addFieldAsDiscreteFilter()
-                                    (filterActions.ts)
-         │
+    applyCategoryFilterAction() (filterActions.ts; also used by the tooltip and the table)
+         │   updates the field's discrete filter or adds one
          ▼
     SET_FILTER_CONFIGURATION + APPLY_FILTERS dispatches
          │
@@ -177,7 +174,7 @@ colorField + queryResult + colorScheme + colorBias
 | `colorSchemes.ts` | → | Imports `DEFAULT_CATEGORICAL_SCHEME` |
 | `fieldUtils` | → | Uses `getFieldDisplayName()` for header label |
 | `ContextMenu` | → | Reuses the shared context menu component for "Keep only / Exclude" popup |
-| `filterActions.ts` | → (via ChartArea) | `addFieldAsDiscreteFilter()` / `updateExistingDiscreteFilter()` to create/update filters |
+| `filterActions.ts` | → (via ChartArea) | `applyCategoryFilterAction()` to create/update filters; the rules are in `buildCategoryFilterConfig()` |
 | `types.ts` | → | `Field`, `QueryResult` types |
 
 ---

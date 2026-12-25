@@ -18,6 +18,7 @@ import {
 } from '../types';
 import { VisualizationAction } from '../contexts/VisualizationContext';
 import { getResultColumnName } from './fieldUtils';
+import { categoryValueKey } from '../observable-plot-generator/utils/categoryColors';
 
 // Re-export for convenience so callers don't need an extra import
 export type Dispatch = React.Dispatch<VisualizationAction>;
@@ -166,55 +167,130 @@ export function buildRangeFilterConfig(
   };
 }
 
+/** What the user does with values picked in the chart, a legend or the table. */
+export type CategoryFilterAction = 'keep' | 'exclude';
+
+/** Whether a discrete filter currently lets every value through (mirrors the query builder). */
+function passesEverything(config: DiscreteFilterConfig): boolean {
+  if (config.matchMode === 'pattern') return !config.pattern?.trim();
+  if (config.excludedValues?.length) return false;
+  const selectedCount = config.selectedValues.length;
+  return selectedCount === 0 || selectedCount === config.totalAvailableCount;
+}
+
+/** `values` followed by those of `added` it does not contain yet; undefined counts as NULL. */
+function unionValues(values: any[], added: any[]): any[] {
+  const byKey = new Map<string, any>();
+  for (const value of [...values, ...added]) {
+    const key = categoryValueKey(value);
+    if (!byKey.has(key)) byKey.set(key, value ?? null);
+  }
+  return Array.from(byKey.values());
+}
+
+function withoutValues(values: any[], removed: any[]): any[] {
+  const removedKeys = new Set(removed.map(categoryValueKey));
+  return values.filter((value) => !removedKeys.has(categoryValueKey(value)));
+}
+
 /**
- * Create a new discrete filter field from an existing Field (e.g. the color
- * field) and immediately configure + apply it.
+ * Discrete filter config for "Keep only" / "Exclude" on `values`.
  *
- * The config is pre-seeded *before* metadata arrives so that
- * `useFilterMetadata`'s auto-init guard (`if (!filterConfigurations[field.id])`)
- * is satisfied and does not overwrite our selection.
+ * Keep replaces whatever the filter held by a selection. Exclude stores an
+ * exclusion list, so values that appear later are still shown, unless
+ * `existing` is a selection: then the values are taken out of it.
  *
- * @returns The newly created filter Field (with its new id)
+ * A filter cannot hold a pattern and a list at once. Excluding from a pattern
+ * filter therefore selects the rest of `visibleValues`, if the caller knows them.
+ *
+ * Returns null when Exclude would leave a selection without values: the query
+ * builders read an empty selection as "no filter", which would bring all values back.
  */
-export function addFieldAsDiscreteFilter(
-  sourceField: Field,
-  selectedValues: any[],
-  currentFilterFields: Field[],
-  dispatch: Dispatch,
-): Field {
-  // Clone the source field with a fresh ID, force discrete flavour
-  const filterField: Field = {
-    ...sourceField,
-    id: uuidv4(),
-    flavour: 'discrete',
+export function buildCategoryFilterConfig(
+  target: Pick<Field, 'id' | 'columnName' | 'dateTimePart' | 'dateTimeMode'>,
+  action: CategoryFilterAction,
+  values: any[],
+  existing?: DiscreteFilterConfig,
+  visibleValues?: any[],
+): DiscreteFilterConfig | null {
+  const base = {
+    fieldId: target.id,
+    columnName: target.columnName,
+    type: 'discrete' as const,
+    matchMode: 'selection' as const,
+    dateTimePart: target.dateTimePart,
+    dateTimeMode: target.dateTimeMode,
+    valueListMode: existing?.valueListMode,
   };
+  const selection = (selectedValues: any[]): DiscreteFilterConfig | null =>
+    selectedValues.length > 0 ? { ...base, selectedValues } : null;
 
-  // 1. Append to the filter field list
-  dispatch({
-    type: 'SET_FILTER_FIELDS',
-    payload: [...currentFilterFields, filterField],
-  });
+  if (action === 'keep') return selection(values);
 
-  // 2. Pre-seed the filter configuration
-  const config: DiscreteFilterConfig = {
-    fieldId: filterField.id,
-    columnName: filterField.columnName,
-    type: 'discrete',
-    selectedValues,
-    matchMode: 'selection',
-    dateTimePart: filterField.dateTimePart,
-    dateTimeMode: filterField.dateTimeMode,
+  const restricts = existing !== undefined && !passesEverything(existing);
+  if (restricts && existing.matchMode === 'pattern') {
+    if (visibleValues) return selection(withoutValues(visibleValues, values));
+  } else if (restricts && existing.selectionMode !== 'exclude' && existing.selectedValues.length > 0) {
+    const remaining = selection(withoutValues(existing.selectedValues, values));
+    return remaining && {
+      ...remaining,
+      // The filter panel stores the unticked values too, for a shorter NOT IN query.
+      excludedValues: existing.excludedValues?.length
+        ? unionValues(existing.excludedValues, values)
+        : undefined,
+      totalAvailableCount: existing.totalAvailableCount,
+    };
+  }
+
+  const alreadyExcluded = existing && existing.matchMode !== 'pattern' ? existing.excludedValues ?? [] : [];
+  return {
+    ...base,
+    selectedValues: [],
+    excludedValues: unionValues(alreadyExcluded, values),
+    selectionMode: 'exclude',
   };
+}
 
-  dispatch({
-    type: 'SET_FILTER_CONFIGURATION',
-    payload: { fieldId: filterField.id, config },
-  });
+/**
+ * Apply "Keep only" / "Exclude" to the sheet's filter on `sourceField`, adding
+ * the filter if there is none, and re-run the query.
+ *
+ * A new filter gets its config before its metadata arrives, so that the
+ * auto-init of `useFilterMetadata` does not overwrite it.
+ *
+ * `beforeChange` runs only if something changes (e.g. to record an undo point).
+ */
+export function applyCategoryFilterAction(params: {
+  sourceField: Field;
+  action: CategoryFilterAction;
+  values: any[];
+  visibleValues?: any[];
+  /** Date mode of the filter when `values` were converted for it; default: that of the field. */
+  dateTimeMode?: Field['dateTimeMode'];
+  filterFields: Field[];
+  filterConfigurations: Record<string, FilterConfig>;
+  dispatch: Dispatch;
+  beforeChange?: () => void;
+}): void {
+  const { sourceField, action, values, visibleValues, filterFields, filterConfigurations, dispatch, beforeChange } = params;
+  const existingField = findDiscreteFilterFor(sourceField, filterFields, filterConfigurations);
+  const dateTimeMode = params.dateTimeMode ?? (existingField ?? sourceField).dateTimeMode;
+  const target: Field = existingField ?? { ...sourceField, id: uuidv4(), flavour: 'discrete', dateTimeMode };
+  const config = buildCategoryFilterConfig(
+    { ...target, dateTimeMode },
+    action,
+    values,
+    existingField && (filterConfigurations[existingField.id] as DiscreteFilterConfig),
+    visibleValues,
+  );
+  if (!config) return;
 
-  // 3. Auto-apply so the query re-executes immediately
+  beforeChange?.();
+  if (!existingField) {
+    dispatch({ type: 'SET_FILTER_FIELDS', payload: [...filterFields, target] });
+  }
+  dispatch({ type: 'SET_FILTER_CONFIGURATION', payload: { fieldId: target.id, config } });
   dispatch({ type: 'APPLY_FILTERS' });
-
-  return filterField;
 }
 
 /**

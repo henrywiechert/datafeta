@@ -3,10 +3,13 @@ import {
   addFieldAsContinuousFilter,
   updateExistingContinuousFilter,
   addFieldAsDiscreteZoomFilter,
+  applyCategoryFilterAction,
+  buildCategoryFilterConfig,
   buildRangeFilterConfig,
   findRangeFilterFor,
 } from './filterActions';
-import { Field, FilterConfig } from '../types';
+import { convertFilterConfigsToFilters } from '../queryBuilder/queryBuilder';
+import { DiscreteFilterConfig, Field, FilterConfig } from '../types';
 
 const makeField = (columnName: string, overrides?: Partial<Field>): Field => ({
   id: 'src-1',
@@ -199,5 +202,118 @@ describe('buildRangeFilterConfig', () => {
       min: null,
       max: 500,
     });
+  });
+});
+
+describe('buildCategoryFilterConfig', () => {
+  const target = { id: 'f', columnName: 'country' };
+  const filter = (overrides: Partial<DiscreteFilterConfig> = {}): DiscreteFilterConfig => ({
+    fieldId: 'f', columnName: 'country', type: 'discrete', selectedValues: [], ...overrides,
+  });
+  const excluding = (...excludedValues: any[]) =>
+    expect.objectContaining({ selectedValues: [], excludedValues, selectionMode: 'exclude', matchMode: 'selection' });
+
+  describe('keep', () => {
+    it.each<[string, DiscreteFilterConfig | undefined]>([
+      ['no filter', undefined],
+      ['a selection', filter({ selectedValues: ['DE', 'FR'], totalAvailableCount: 5 })],
+      ['an exclusion list', filter({ excludedValues: ['US'], selectionMode: 'exclude' })],
+      ['a pattern', filter({ matchMode: 'pattern', pattern: 'D%' })],
+    ])('replaces %s by the values', (_, existing) => {
+      const config = buildCategoryFilterConfig(target, 'keep', ['IT', null], existing)!;
+      expect(config.selectedValues).toEqual(['IT', null]);
+      expect(config.matchMode).toBe('selection');
+      expect(config.excludedValues).toBeUndefined();
+      expect(config.selectionMode).toBeUndefined();
+      expect(config.totalAvailableCount).toBeUndefined();
+    });
+  });
+
+  describe('exclude', () => {
+    it.each<[string, DiscreteFilterConfig | undefined]>([
+      ['no filter', undefined],
+      ['a filter without values', filter()],
+      ['a filter with all values selected', filter({ selectedValues: ['DE', 'FR'], totalAvailableCount: 2 })],
+      ['an empty pattern', filter({ matchMode: 'pattern', pattern: ' ', selectedValues: ['DE'] })],
+    ])('stores an exclusion list for %s', (_, existing) => {
+      expect(buildCategoryFilterConfig(target, 'exclude', ['DE', undefined], existing)).toEqual(excluding('DE', null));
+    });
+
+    it('adds to an exclusion list, also one saved without the exclude mode', () => {
+      expect(buildCategoryFilterConfig(target, 'exclude', ['DE', 'US'], filter({ excludedValues: ['US'], selectionMode: 'exclude' })))
+        .toEqual(excluding('US', 'DE'));
+      expect(buildCategoryFilterConfig(target, 'exclude', ['DE'], filter({ excludedValues: ['US'] })))
+        .toEqual(excluding('US', 'DE'));
+    });
+
+    it('takes the values out of a selection', () => {
+      const config = buildCategoryFilterConfig(target, 'exclude', ['DE', null], filter({ selectedValues: ['DE', 'FR', null] }))!;
+      expect(config.selectedValues).toEqual(['FR']);
+      expect(config.selectionMode).toBeUndefined();
+      expect(config.excludedValues).toBeUndefined();
+    });
+
+    it('keeps the stored rest of a selection complete, as the query may use it', () => {
+      const config = buildCategoryFilterConfig(target, 'exclude', ['DE'], filter({
+        selectedValues: ['DE', 'FR', 'IT', 'ES'], excludedValues: ['US'], totalAvailableCount: 5,
+      }))!;
+      expect(config.selectedValues).toEqual(['FR', 'IT', 'ES']);
+      expect(convertFilterConfigsToFilters({ f: config })).toEqual([
+        expect.objectContaining({ operator: 'not in', value: ['US', 'DE'] }),
+      ]);
+    });
+
+    it('changes nothing when no selected value would remain', () => {
+      expect(buildCategoryFilterConfig(target, 'exclude', ['DE'], filter({ selectedValues: ['DE'] }))).toBeNull();
+    });
+
+    it('selects the remaining visible values of a pattern filter', () => {
+      const pattern = filter({ matchMode: 'pattern', pattern: 'D%' });
+      const config = buildCategoryFilterConfig(target, 'exclude', ['DE'], pattern, ['DE', 'DK'])!;
+      expect(config).toEqual(expect.objectContaining({ selectedValues: ['DK'], matchMode: 'selection' }));
+      expect(config.excludedValues).toBeUndefined();
+      // Without knowing the visible values, the pattern gives way to an exclusion list.
+      expect(buildCategoryFilterConfig(target, 'exclude', ['DE'], pattern)).toEqual(excluding('DE'));
+    });
+  });
+});
+
+describe('applyCategoryFilterAction', () => {
+  const country = makeField('country', { flavour: 'discrete', dataType: 'string' });
+
+  it('adds a filter with its config, then applies it once', () => {
+    const dispatch = jest.fn();
+    const beforeChange = jest.fn(() => expect(dispatch).not.toHaveBeenCalled());
+    applyCategoryFilterAction({
+      sourceField: country, action: 'exclude', values: ['DE'], filterFields: [], filterConfigurations: {}, dispatch, beforeChange,
+    });
+
+    expect(beforeChange).toHaveBeenCalledTimes(1);
+    expect(dispatch.mock.calls.map(([action]) => action.type)).toEqual([
+      'SET_FILTER_FIELDS', 'SET_FILTER_CONFIGURATION', 'APPLY_FILTERS',
+    ]);
+    const created = dispatch.mock.calls[0][0].payload[0];
+    expect(created.id).not.toBe(country.id);
+    expect(dispatch.mock.calls[1][0].payload).toEqual({
+      fieldId: created.id,
+      config: expect.objectContaining({ fieldId: created.id, excludedValues: ['DE'], selectionMode: 'exclude' }),
+    });
+  });
+
+  it('applies the date mode of converted values to an existing filter too', () => {
+    const dispatch = jest.fn();
+    const month = makeField('day', { id: 'f', flavour: 'discrete', dateTimePart: 'month', dateTimeMode: 'timeline' });
+    applyCategoryFilterAction({
+      sourceField: month,
+      action: 'keep',
+      values: [3],
+      dateTimeMode: 'distinct',
+      filterFields: [month],
+      filterConfigurations: { f: { fieldId: 'f', columnName: 'day', type: 'discrete', selectedValues: [] } },
+      dispatch,
+    });
+    expect(dispatch.mock.calls[0][0].payload.config).toEqual(expect.objectContaining({
+      selectedValues: [3], dateTimePart: 'month', dateTimeMode: 'distinct',
+    }));
   });
 });

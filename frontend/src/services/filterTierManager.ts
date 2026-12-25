@@ -419,8 +419,13 @@ class FilterTierManager {
             conditions.push(`(${columnExpr} NOT IN (${quotedExcluded.join(', ')}) OR ${columnExpr} IS NULL)`);
           }
         } else if (selectedLen > 0) {
-          const quotedValues = selectedValues.map(quoteValue);
-          conditions.push(`${columnExpr} IN (${quotedValues.join(', ')})`);
+          // `IN (NULL)` matches no row, so NULL needs its own condition (as in the backend).
+          const quotedValues = selectedValues.map(quoteValue).filter((v: string) => v !== 'NULL');
+          const inCondition = quotedValues.length > 0 ? `${columnExpr} IN (${quotedValues.join(', ')})` : undefined;
+          const nullCondition = quotedValues.length < selectedLen ? `${columnExpr} IS NULL` : undefined;
+          conditions.push(inCondition && nullCondition
+            ? `(${inCondition} OR ${nullCondition})`
+            : (inCondition ?? nullCondition)!);
         }
       } else if (config.type === 'continuous' || config.type === 'range') {
         // Range filter: BETWEEN or >= / <=. A null bound is unbounded, as in

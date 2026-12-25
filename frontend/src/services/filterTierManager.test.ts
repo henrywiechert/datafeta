@@ -81,6 +81,18 @@ describe('FilterTierManager.buildRefinementWhereClause', () => {
     expect(sql).toBe('("category" NOT IN (\'Books\') OR "category" IS NULL)');
   });
 
+  test.each([
+    [['Books', null], '("category" IN (\'Books\') OR "category" IS NULL)'],
+    [[null], '"category" IS NULL'],
+    [['Books', 'NULL'], '"category" IN (\'Books\', \'NULL\')'],
+  ])('matches NULL rows only when NULL is selected: %j', (selectedValues, expected) => {
+    const sql = new FilterTierManager().buildRefinementWhereClause({
+      category: { columnName: 'category', type: 'discrete', selectedValues },
+    });
+
+    expect(sql).toBe(expected);
+  });
+
   test('skips discrete pattern mode when the pattern is empty', () => {
     const manager = new FilterTierManager();
 
