@@ -9,6 +9,7 @@
  */
 import type * as Plot from '@observablehq/plot';
 import { AxisRange } from '../../types';
+import { axisBreakMark } from '../utils/axisBreak';
 import { domainExtent, getViewportAxes } from '../viewport/chartViewport';
 
 export interface ValueAxisInfo {
@@ -18,6 +19,8 @@ export interface ValueAxisInfo {
   range?: AxisRange;
   /** The marks stack or fill to zero, so the axis always includes it. */
   keepsZero?: boolean;
+  /** Bars are drawn: without zero in the range, a mark shows that the axis is cut. */
+  drawsBars?: boolean;
 }
 
 export type ValueAxes = Partial<Record<'x' | 'y', ValueAxisInfo>>;
@@ -55,11 +58,19 @@ export function resolveAxisRange(
 }
 
 /**
- * Set the fixed ranges on the declared axes. Mutates the plot options in place
+ * Set the fixed ranges on the declared axes. An axis keeps zero in every cell
+ * if the marks of any cell need it, so the cells stay comparable. Mutates the plot options in place
  * (they are fresh per generation), like `applyChartViewport`, which runs next:
  * it takes the domain set here as the home view.
  */
 export function applyAxisRanges(plots: Array<{ options: Plot.PlotOptions }>): void {
+  const keepsZero = new Set<string>();
+  for (const { options } of plots) {
+    for (const info of Object.values(getValueAxes(options) ?? {})) {
+      if (info?.keepsZero) keepsZero.add(info.fieldId);
+    }
+  }
+
   for (const { options } of plots) {
     const axes = getValueAxes(options);
     if (!axes) continue;
@@ -69,9 +80,12 @@ export function applyAxisRanges(plots: Array<{ options: Plot.PlotOptions }>): vo
       const current = domainExtent(scale?.domain);
       if (!info?.range || !current) continue;
 
-      const domain = resolveAxisRange(current, info.range, info.keepsZero);
+      const domain = resolveAxisRange(current, info.range, keepsZero.has(info.fieldId));
       scale.domain = domain;
       scale.nice = false;
+      if (info.drawsBars && (domain[0] > 0 || domain[1] < 0)) {
+        options.marks = [...(options.marks ?? []), axisBreakMark(axis, domain[1] < 0)];
+      }
 
       // The viewport is limited to the extent of the data; let it show the whole range.
       const viewportAxis = getViewportAxes(options)?.[axis];

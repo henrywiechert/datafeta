@@ -90,6 +90,27 @@ describe.each([
     expect(options.y.domain).toEqual([0, headroom(100)]);
   });
 
+  test('a fixed range of the axis keeps zero for the stack and cuts single bars', () => {
+    const ranged = (colorBy: Field | null) => cells(xFields, [values], rows, {
+      ...overrides,
+      [values.id]: { axisRange: { min: 5, max: 50 } },
+    }, { globalChartType: 'bar', manualSize: 40, colorBy })[0];
+
+    const stacked = ranged(names);
+    expect(stacked.options.y.domain).toEqual([0, 50]);
+    expect(stacked.svg.querySelectorAll('.axis-break')).toHaveLength(0);
+
+    // Without the measures on Color every measure is a layer of its own.
+    const single = ranged(null);
+    expect(single.options.y.domain).toEqual([5, 50]);
+    expect(single.svg.querySelectorAll('.axis-break')).toHaveLength(1);
+    const { apply } = (single.svg as any).scale('y');
+    expect(single.bars.length).toBeGreaterThan(0);
+    single.bars.forEach((bar) => {
+      expect(Number(bar.getAttribute('y')) + Number(bar.getAttribute('height'))).toBeCloseTo(apply(0));
+    });
+  });
+
   test('the line has a line width, not the size of the bars', () => {
     const [{ svg }] = build();
     const line = svg.querySelector('[aria-label="line"]')!;

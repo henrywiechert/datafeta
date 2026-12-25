@@ -6,6 +6,7 @@
 import type * as Plot from '@observablehq/plot';
 import type { CustomTooltipConfig } from '../../types';
 import { attachLineDomainMetadata, type LineDomainInfo } from '../chartTypes/lineChart/domains';
+import { declareValueAxis, getValueAxes } from '../domains/axisRange';
 import { declareViewportAxis, domainExtent, getViewportAxes, viewportDate } from '../viewport/chartViewport';
 
 /** The single marks of a plot; `Plot.Markish` allows nested arrays and gaps. */
@@ -92,7 +93,7 @@ export function mergeLayers({ layers, valueAxis, valueColumn, valueDomain, value
     : coveringDomain(internal.map((options) => axisOf(options, otherAxis).domain)) ?? lead.domain;
 
   const {
-    __customTooltip, __seriesHighlightData, __lineChartDomainInfo, __viewport, ...rest
+    __customTooltip, __seriesHighlightData, __lineChartDomainInfo, __viewport, __valueAxes, ...rest
   } = Object.assign({}, ...[...internal].reverse());
   const merged = {
     ...rest,
@@ -107,6 +108,15 @@ export function mergeLayers({ layers, valueAxis, valueColumn, valueDomain, value
     for (const info of (options.__lineChartDomainInfo ?? []) as LineDomainInfo[]) {
       if (info.axis === otherAxis) attachLineDomainMetadata({ plotOptions: merged, ...info });
     }
+  }
+
+  const valueAxes = layers.flatMap((options) => getValueAxes(options)?.[valueAxis] ?? []);
+  if (valueAxes.length > 0) {
+    declareValueAxis(merged, valueAxis, {
+      ...valueAxes[0],
+      keepsZero: valueAxes.some((info) => info.keepsZero),
+      drawsBars: valueAxes.some((info) => info.drawsBars),
+    });
   }
 
   for (const axis of ['x', 'y'] as const) {

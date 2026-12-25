@@ -18,7 +18,7 @@ import { STACK_OUTER_COLUMN } from '../chartTypes/lineChart/stackedArea';
 import { cellChartTypeToUserType, OVERLAY_META } from '../overlays/types';
 import { rebaseLineCell } from '../chartTypes/lineChart/seriesRebase';
 import { applyEventLayer } from '../layers/eventLayerMarks';
-import { createValueAxisStartLookup } from '../utils/fieldOverrides';
+import { createAxisRangeLookup, createValueAxisStartLookup } from '../utils/fieldOverrides';
 import { MANUAL_NO_SHAPE, resolveManualShapeOption } from '../utils/shapeUtils';
 import { toViewportNumber } from '../viewport/chartViewport';
 import { isMeasureValuesField } from '../../utils/syntheticFields';
@@ -130,6 +130,7 @@ export function generateCartesianPlots(config: CartesianPlotsConfig): CartesianP
   });
 
   const valueAxisStartOf = createValueAxisStartLookup({ valueAxisStart, fieldOverrides, fieldOverrideTargets });
+  const axisRangeOf = createAxisRangeLookup({ fieldOverrides });
 
   const sheetSettings: MarkSettings = {
     colorField, colorScheme, colorBias, colorReversed, manualColor,
@@ -176,6 +177,7 @@ export function generateCartesianPlots(config: CartesianPlotsConfig): CartesianP
       lineColorMode,
       lineSeriesLabels,
       valueAxisStartOf,
+      axisRangeOf,
       colorScaleInfo: sharedColorScale,
       xTickFormat: config.xTickFormat,
       yTickFormat: config.yTickFormat,
@@ -330,6 +332,8 @@ export function generateCartesianPlots(config: CartesianPlotsConfig): CartesianP
       xField: rebased?.xField ?? xField,
       yField: rebased?.yField ?? yField,
       overrides: chartTypeOverrides,
+      // A range set for the values says nothing about their index.
+      ...(rebased && { axisRangeOf: undefined }),
     });
     if (!overlayConfigs?.length) return options;
 

@@ -7,6 +7,7 @@ import { barUnified } from './chartTypes/barUnified';
 import { generateChartOptions as genChartOptionsRule } from './rules/chartRules';
 import { Field } from '../types';
 import { computeSharedDomainsFromContext, buildLabelConfig } from './utils/configBuilder';
+import { applyAxisRanges } from './domains/axisRange';
 import { applyChartViewport } from './viewport/chartViewport';
 import { analyzeFields } from './analysis/fieldAnalysis';
 import { ChartTypeOverrides, detectDefaultUserChartType } from './helpers/chartTypeResolver';
@@ -558,6 +559,7 @@ function generatePlotAsResult(context: ChartGenerationContext, overrides?: Chart
     }
 
     styleCalcAxes(result.plots, effectiveContext);
+    applyAxisRanges(result.plots);
 
     // Pan/zoom: charts declare their pannable axes; the viewport becomes the
     // domain of those axes once the whole grid (incl. line harmonization) exists.

@@ -10,7 +10,7 @@ import { LabelConfig, ChartViewport } from '../types';
 import { BarLayoutMarkStyle, ChartTypeOverrides } from '../helpers/chartTypeResolver';
 import type { ColorScaleInfo } from '../utils/colorSchemeUtils';
 import type { LineStyleEncoding } from '../utils/lineStyleUtils';
-import type { ValueAxisStartLookup } from '../utils/fieldOverrides';
+import type { AxisRangeLookup, ValueAxisStartLookup } from '../utils/fieldOverrides';
 
 /**
  * Domain types for shared scales
@@ -64,6 +64,8 @@ export interface ChartContext {
   lineSeriesLabels?: LineSeriesLabelMode;
   /** Where each measure's value axis starts; 'auto' when unset. */
   valueAxisStartOf?: ValueAxisStartLookup;
+  /** The fixed range of each measure's value axis. Unset when the axis does not show the measure's own values. */
+  axisRangeOf?: AxisRangeLookup;
   /** KDE parameters when rendering density charts. */
   densityParams?: DensityParams;
   xTickFormat?: (d: any) => string;

@@ -1,6 +1,6 @@
 # Axis range: fixed minimum and maximum for value axes
 
-**Status (Dec 25, 2026):** approved by the user. Step 1 is implemented, not committed; it changes nothing visible yet. The rest was read in the code, not run.
+**Status (Dec 25, 2026):** approved by the user. Steps 1 and 2 are committed: charts follow a stored range, but there is no way to set one yet. The rest was read in the code, not run.
 
 ## Problem
 
@@ -24,7 +24,7 @@ Decided by the user (Dec 25, 2026):
 | Resulting range is empty (e.g. Max 100, automatic minimum 150) | The range is not applied |
 | Facets | The same range in every cell, also with independent axes |
 | Values outside the range | Cut off at the edge of the cell. The data, totals, stacks and tooltips do not change |
-| Bars, zero outside the range | Drawn from the edge of the axis, with the existing break mark |
+| Bars, zero outside the range | Cut off at the edge of the axis, with the existing break mark |
 | Pan and zoom on the value axis | The fixed range is the home view. The user can zoom out to values outside it; a reset returns to it |
 | Zoom along the other axis of a line chart | A fixed side stays; an automatic side still follows the visible data |
 | Measure group | One range for the group, set at the axis of Measure Values. Members have none, as they share the axis |
@@ -65,11 +65,16 @@ New module `observable-plot-generator/domains/axisRange.ts`:
 
 Builders that declare it: `buildBarOptions`, `buildLineOptions` and `handleScatter`. `mergeLayers` combines the declarations of its layers: if one layer keeps zero, the pane does.
 
-**Bars are the exception.** `buildBarOptions` puts the start of the bars and the break mark into the marks, so it has to resolve the range itself, before `cutBarBaseline`. Otherwise, bars set to "Fit to data" with a minimum of 50 would start at the fitted edge instead of at 50. Three callers pass the range on: `barUnified`, `barFacetGenerator` and `createBar` in `cellCharts`.
+`applyAxisRanges` also settles two things a single cell cannot know:
+
+- **Keeping zero:** if the marks stack in one facet, the axis keeps zero in all of them. Otherwise the cells would have different axes.
+- **Bars on a cut axis:** with a fixed range the bars always start at zero, also with "Fit to data", and are cut off at the edge of the cell (step 3). The break mark is added here, once per pane. Without a range nothing changes: fitted bars still start at the edge of the axis.
+
+Shares and indexed lines are not declared: `buildBarOptions` and `buildLineOptions` skip it for 100%, and `coreGridGenerator` passes no lookup for an indexed cell.
 
 ### Drawing
 
-- **Clipping:** SVGs draw beyond their cell. `PlotArea` clips a cell only along axes that can be panned, so bars and most lines would run into the neighboring facet. It also has to clip along an axis with a fixed range, but only if the cell has values outside it. Otherwise a point at exactly 100 on a 0..100 axis would be cut in half.
+- **Clipping:** SVGs draw beyond their cell. `PlotArea` clips a cell only along axes that can be panned, so bars and most lines would run into the neighboring facet. It also has to clip along an axis with a fixed range, but only if the cell has values outside it or bars on an axis without zero. Otherwise a point at exactly 100 on a 0..100 axis would be cut in half.
 - **Facet zoom dialog:** `rescaleZoomPlotAxes` drops continuous domains so that Plot fits the axis to the cell. An axis with a fixed range has to keep its domain there, and the dialog has to clip as well.
 
 ### Editing at the axis
@@ -119,7 +124,7 @@ The scales are drawn by `YAxes` and `XAxes`, one `AxisZoomGutter` per grid row o
 ## Steps
 
 1. **Rules and lookup (done):** `axisRange.ts`, the type and `createAxisRangeLookup`, with unit tests. No visible change.
-2. **Charts:** declare the value axes and apply the range, including the start of bars, layers and facets. Integration tests next to `valueAxisStart.integration.test.ts`.
+2. **Charts (done):** declare the value axes and apply the range, including the start of bars, layers and facets. Integration tests next to `valueAxisStart.integration.test.ts`.
 3. **Drawing:** clipping in `PlotArea`, and the facet zoom dialog.
 4. **Popover and pin:** with the wiring from `ChartArea`. The feature is usable after this step.
 5. **Check in the running app** with a small CSV, using the list below.

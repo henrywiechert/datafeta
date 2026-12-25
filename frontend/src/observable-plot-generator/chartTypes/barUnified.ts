@@ -13,7 +13,7 @@ import { tickStrip } from './tickStrip';
 import { boxPlot } from './boxPlot';
 import { Field } from '../../types';
 import { computeSharedMeasureDomains } from '../domains/measureDomains';
-import { createValueAxisStartLookup } from '../utils/fieldOverrides';
+import { createAxisRangeLookup, createValueAxisStartLookup } from '../utils/fieldOverrides';
 import { compareCategoryValues } from '../utils/categoryOrder';
 import { SHARE_COLUMN } from '../utils/shareAxis';
 import { buildLineStyleEncoding } from '../utils/lineStyleUtils';
@@ -88,6 +88,7 @@ export function barUnified(
 
   const markStyle = resolveBarLayoutMarkStyle(context.globalChartType, context.lineVariant);
   const valueAxisStartOf = createValueAxisStartLookup(context);
+  const axisRangeOf = createAxisRangeLookup(context);
   const fitsData = (measure: Field) => valueAxisStartOf(measure) === 'fit' && !keepsZero(markStyle, context.lineVariant);
 
   // Shared value domains across measures for consistent scaling (stack-aware)
@@ -136,6 +137,7 @@ export function barUnified(
       colorScale,
       bandPadding,
       zeroBaseline: !fitsData(measure),
+      valueAxis: { fieldId: measure.id, range: axisRangeOf(measure) },
       valueDomainOverride: useStackedDomain ? undefined : sharedDomains[measureName],
       tooltipFields: tooltipFields,
       // When there's no color field, use the global manualColor as the bar fill

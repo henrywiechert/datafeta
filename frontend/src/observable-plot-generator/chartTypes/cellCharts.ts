@@ -15,6 +15,7 @@ import { buildHeatmapOptions } from './heatmapChart';
 import { CellChartType, resolveBarLayoutMarkStyle, resolveChartTypeForPair } from '../helpers/chartTypeResolver';
 import { buildBarOptions, deriveCategories, resolveMeasureAlias, computeBandPaddingFromSizeField, sortCategoriesByMeasure, Orientation } from './barCore';
 import { deriveColorScaleInfo } from '../utils/colorSchemeUtils';
+import { declareValueAxis, ValueAxisInfo } from '../domains/axisRange';
 
 // Types and helpers extracted to separate files
 import { ChartContext, ChartHandler, PairChartRequest } from './cellChartTypes';
@@ -22,6 +23,21 @@ import { aggregateValues, resolveXYColumns, messageOptions, scatterForDimOnly, r
 
 // Re-export types for external consumers
 export type { Domains, ChartContext, ChartHandler, PairChartRequest } from './cellChartTypes';
+
+// ---------- Value Axes ------------------------------------------------------
+
+function valueAxisOf(measure: Field, ctx: ChartContext): ValueAxisInfo | undefined {
+  return ctx.axisRangeOf && { fieldId: measure.id, range: ctx.axisRangeOf(measure) };
+}
+
+/** Declare the axes of a scatter chart that show a measure. */
+function withValueAxes(options: Plot.PlotOptions, xf: Field, yf: Field, ctx: ChartContext): Plot.PlotOptions {
+  for (const [axis, field] of [['x', xf], ['y', yf]] as const) {
+    const info = field.type === 'measure' ? valueAxisOf(field, ctx) : undefined;
+    if (info) declareValueAxis(options, axis, info);
+  }
+  return options;
+}
 
 // ---------- Unified Bar Creation --------------------------------------------
 
@@ -82,6 +98,7 @@ function createBar(
     colorScale,
     bandPadding: dynamicPadding,
     zeroBaseline: ctx.valueAxisStartOf?.(measure) !== 'fit',
+    valueAxis: valueAxisOf(measure, ctx),
     valueDomainOverride: useStackedDomain ? undefined : valueDomain,
     tooltipFields: ctx.tooltipFields,
     manualColor: colorField ? undefined : (ctx.color.manual || undefined),
@@ -198,20 +215,20 @@ function handleScatter(data: any[], xf: Field, yf: Field, ctx: ChartContext): Pl
       [xCol]: aggregateValues(data, xCol, (xf as any).aggregation),
       [yCol]: aggregateValues(data, yCol, (yf as any).aggregation)
     }];
-    return scatterChart(
+    return withValueAxes(scatterChart(
       single, xCol, yCol, domainOptions,
       ctx.color,
       ctx.sizeField, ctx.sizeRange, ctx.manualSize, ctx.sizeScaleData,
       ctx.labelCfg, ctx.tooltipFields, ctx.facetFields, ctx.shapeField, ctx.manualShape
-    );
+    ), xf, yf, ctx);
   }
   
-  return scatterChart(
+  return withValueAxes(scatterChart(
     data, xCol, yCol, domainOptions,
     ctx.color,
     ctx.sizeField, ctx.sizeRange, ctx.manualSize, ctx.sizeScaleData,
     ctx.labelCfg, ctx.tooltipFields, ctx.facetFields, ctx.shapeField, ctx.manualShape
-  );
+  ), xf, yf, ctx);
 }
 
 function handleLine(data: any[], xf: Field, yf: Field, ctx: ChartContext): Plot.PlotOptions {
@@ -248,6 +265,7 @@ function handleLine(data: any[], xf: Field, yf: Field, ctx: ChartContext): Plot.
       lineColorMode: ctx.lineColorMode,
       seriesLabels: ctx.lineSeriesLabels,
       includeZero: ctx.valueAxisStartOf?.(measureOnX ? xf : yf) === 'zero',
+      valueAxis: valueAxisOf(measureOnX ? xf : yf, ctx),
       colorScaleInfo: ctx.colorScaleInfo,
       lineStyle: ctx.lineStyle,
       chartViewport: ctx.chartViewport,
@@ -256,12 +274,12 @@ function handleLine(data: any[], xf: Field, yf: Field, ctx: ChartContext): Plot.
   
   // Fallback: both measures or both dimensions → scatter
   const { xCol, yCol } = resolveXYColumns(xf, yf);
-  return scatterChart(
+  return withValueAxes(scatterChart(
     data, xCol, yCol, { x: getFieldDisplayName(xf), y: getFieldDisplayName(yf), viewport: ctx.chartViewport },
     ctx.color,
     ctx.sizeField, ctx.sizeRange, ctx.manualSize, ctx.sizeScaleData,
     ctx.labelCfg, ctx.tooltipFields, ctx.facetFields, undefined, ctx.manualShape
-  );
+  ), xf, yf, ctx);
 }
 
 function handleBarX(data: any[], xf: Field, yf: Field, ctx: ChartContext): Plot.PlotOptions {

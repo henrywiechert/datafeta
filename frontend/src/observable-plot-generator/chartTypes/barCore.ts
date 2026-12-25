@@ -10,6 +10,7 @@ import { createSizeScale } from '../utils/sizeUtils';
 import { deriveShapeScaleInfo, getSymbolForValue, MANUAL_NO_SHAPE, resolveManualShapeOption } from '../utils/shapeUtils';
 import { fitValueDomain } from '../domains/measureDomains';
 import { axisBreakMark } from '../utils/axisBreak';
+import { declareValueAxis, ValueAxisInfo } from '../domains/axisRange';
 import { categoryIdentity, sortedUniqueValues } from '../utils/categoryOrder';
 import { formatPercent } from '../../utils/valueFormat';
 import { describeShares, SHARE_COLUMN, shareDomain, withCategoryShares } from '../utils/shareAxis';
@@ -50,6 +51,8 @@ export interface BarBuildParams {
    * keep zero.
    */
   zeroBaseline?: boolean;
+  /** Whose values the measure axis shows, and their fixed range. */
+  valueAxis?: Pick<ValueAxisInfo, 'fieldId' | 'range'>;
   valueDomainOverride?: [number, number];
   tooltipFields?: Field[];    // additional fields to show in tooltip
   /**
@@ -492,7 +495,8 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
   // A fitted axis: bars cannot start at zero, which is outside the frame.
   const rowsStack = stacksRows(markStyle) && rowsShareCategory(data, categoryColumn);
   const fitted = !percent && !zeroBaseline && !keepsZero(markStyle, params.line?.variant) && !rowsStack;
-  const barBaseline = fitted && markStyle === 'bar' ? cutBarBaseline(domain) : null;
+  // With a fixed range the axis is not known yet: the bars start at zero and are cut at the edge.
+  const barBaseline = fitted && markStyle === 'bar' && !params.valueAxis?.range ? cutBarBaseline(domain) : null;
   if (!zeroBaseline && !fitted && cutBarBaseline(domain) !== null) {
     // Stacked marks need zero even when the shared domain was fitted for other cells.
     domain = [Math.min(domain[0], 0), Math.max(domain[1], 0)];
@@ -584,9 +588,19 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
     ...(measureFormat === 'percent' ? { tickFormat: formatPercent } : {}),
   } as any;
 
-  /** Facets share the largest extent; an empty cell only adopts it. */
-  const finishShares = (options: Plot.PlotOptions) => {
-    if (!percent) return options;
+  const finishMeasureAxis = (options: Plot.PlotOptions) => {
+    if (!percent) {
+      if (params.valueAxis) {
+        declareValueAxis(options, O.measure, {
+          ...params.valueAxis,
+          keepsZero: rowsStack || keepsZero(markStyle, params.line?.variant),
+          drawsBars: markStyle === 'bar',
+        });
+      }
+      return options;
+    }
+    // An axis of shares does not show the measure's own values, so it is not declared.
+    // Facets share the largest extent; an empty cell only adopts it.
     describeShares(options, O.measure, measureLabel, measureField);
     const info = { plotOptions: options, axis: O.measure, column: measureName };
     if (rows.length > 0) attachLineDomainMetadata({ ...info, domain });
@@ -595,7 +609,7 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
   };
 
   if (markStyle === 'line' || markStyle === 'area') {
-    return finishShares({
+    return finishMeasureAxis({
       ...buildCategoryLineLayer(markData, categories, measureLabel, params),
       [O.category]: axisCategory,
       [O.measure]: axisMeasure,
@@ -683,7 +697,7 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
     )
   };
 
-  return finishShares(plot);
+  return finishMeasureAxis(plot);
 }
 
 // ---------- Convenience to prepare measure alias ---------------------------

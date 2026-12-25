@@ -12,6 +12,7 @@ import { seriesEndLabelTexts } from './marks';
 import { describeShares } from '../../utils/shareAxis';
 import { LINE_ORIENTATION } from './orientation';
 import { compareSeriesRows, prepareStackedLineData, STACK_MIDDLE_COLUMN, STACK_OUTER_COLUMN } from './stackedArea';
+import { declareValueAxis } from '../../domains/axisRange';
 import { declareViewportAxis, domainExtent } from '../../viewport/chartViewport';
 import { getWindowCalcSpec } from '../../../utils/windowCalcUtils';
 import type { ViewportRange } from '../../viewport/chartViewport';
@@ -81,6 +82,7 @@ export function buildLineOptions(params: LineBuildParams): Plot.PlotOptions {
     lineColorMode = 'alongPath',
     seriesLabels = 'off',
     includeZero = false,
+    valueAxis,
     colorScaleInfo,
     lineStyle,
     chartViewport,
@@ -112,6 +114,11 @@ export function buildLineOptions(params: LineBuildParams): Plot.PlotOptions {
   const { clean, budgetedSorted, dotData, axisKind, seriesGroups } = prepare(viewportRange);
   /** Where the marks sit on the value axis. */
   const positionColumn = stacked ? STACK_OUTER_COLUMN : dependentColumn;
+  const declareMeasureAxis = (options: Plot.PlotOptions) => {
+    // An axis of shares does not show the measure's own values.
+    if (!valueAxis || (percent && stacked)) return;
+    declareValueAxis(options, O.dependentAxis, { ...valueAxis, keepsZero: fillsToZero(variant) });
+  };
 
   if (clean.length === 0) {
     // An empty facet cell still owns an axis gutter when it leads its grid row
@@ -125,6 +132,7 @@ export function buildLineOptions(params: LineBuildParams): Plot.PlotOptions {
     attachLineDomainReceiver({ plotOptions: emptyOptions, axis: O.independentAxis, column: independentColumn });
     declareViewportAxis(emptyOptions, O.independentAxis, { column: independentColumn });
     if (calcValueAxis) declareViewportAxis(emptyOptions, O.dependentAxis, { column: dependentColumn });
+    declareMeasureAxis(emptyOptions);
     return emptyOptions;
   }
 
@@ -298,6 +306,7 @@ export function buildLineOptions(params: LineBuildParams): Plot.PlotOptions {
   if (calcExtent) {
     declareViewportAxis(plotOptions, O.dependentAxis, { column: dependentColumn, extent: calcExtent });
   }
+  declareMeasureAxis(plotOptions);
 
   return plotOptions;
 }

@@ -3,6 +3,7 @@ import { ColorChannel, Field, LineColorMode, LineSeriesLabelMode, LineVariant } 
 import { LabelConfig } from '../../types';
 import type { ColorScaleInfo } from '../../utils/colorSchemeUtils';
 import type { LineStyleEncoding } from '../../utils/lineStyleUtils';
+import type { ValueAxisInfo } from '../../domains/axisRange';
 import type { ChartViewport } from '../../viewport/chartViewport';
 
 export type LineOrientation = 'horizontal' | 'vertical';
@@ -55,6 +56,8 @@ export interface LineBuildParams {
   seriesLabels?: LineSeriesLabelMode;
   /** The measure axis reaches zero (areas always do). */
   includeZero?: boolean;
+  /** Whose values the measure axis shows, and their fixed range. */
+  valueAxis?: Pick<ValueAxisInfo, 'fieldId' | 'range'>;
   /** Dash pattern per line, from a discrete field or one fixed style. */
   lineStyle?: LineStyleEncoding;
   /** Pan/zoom window; only the entry for the independent column applies. */
