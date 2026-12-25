@@ -18,7 +18,7 @@ import { getValueAxes, type ValueAxisInfo } from '../../../observable-plot-gener
 import { formatPercent } from '../../../utils/valueFormat';
 import { T } from '../../../theme/tokens';
 import AxisRangePopover from './AxisRangePopover';
-import DragCursorLayer from './DragCursorLayer';
+import DragCursorLayer, { DragValueTag } from './DragCursorLayer';
 import { useAxisRangeDrag } from './hooks/useAxisRangeDrag';
 import { withDraggedEnd, type AxisEnd, type AxisRangePreview } from './utils/axisRangeDrag';
 
@@ -156,24 +156,9 @@ const AxisRangeControl: React.FC<AxisRangeControlProps> = ({ options, axis, onCh
       </ButtonBase>
       {drag && (
         <DragCursorLayer cursor={cursor}>
-          <div
-            style={{
-              position: 'absolute',
-              left: drag.clientX + 14,
-              top: drag.clientY,
-              transform: axis === 'x' ? 'translate(0, -150%)' : 'translate(0, -50%)',
-              padding: '3px 8px',
-              borderRadius: 999,
-              fontSize: 11,
-              fontWeight: 600,
-              whiteSpace: 'nowrap',
-              background: T.inverseSurface,
-              color: T.inverseText,
-              border: `1px solid ${T.inverseBorder}`,
-            }}
-          >
+          <DragValueTag clientX={drag.clientX} clientY={drag.clientY} axis={axis}>
             {`${drag.end === 'min' ? 'Min' : 'Max'} ${percent ? formatPercent(drag.value) : drag.value.toLocaleString('en-US', { maximumFractionDigits: 12 })}`}
-          </div>
+          </DragValueTag>
         </DragCursorLayer>
       )}
       {position && (

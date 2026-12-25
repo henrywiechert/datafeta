@@ -97,8 +97,11 @@ export function sortCategoriesByMeasure(
   return [...categories].sort((a, b) => direction * (totalOf(a) - totalOf(b)));
 }
 
-/** Where categories are moved: to an end, or past the next category in one direction. */
-export type CategoryMove = 'start' | 'back' | 'forward' | 'end';
+/**
+ * Where categories are moved: to an end, past the next category in one direction,
+ * or before the category at index `to` of the scale (its length: behind the last one).
+ */
+export type CategoryMove = 'start' | 'back' | 'forward' | 'end' | { to: number };
 
 /**
  * A new manual order, as value keys, after moving categories. Several ones move
@@ -122,14 +125,23 @@ export function moveCategories({ stored = [], all, shown, moved, move }: {
   const rest = allKeys.filter((key) => !movedKeys.has(key));
 
   const isMoved = (key: string) => movedKeys.has(key);
-  const neighbour = move === 'back'
-    ? shownKeys.slice(0, Math.max(0, shownKeys.findIndex(isMoved))).pop()
-    : move === 'forward'
-      ? shownKeys.slice(shownKeys.reduce((last, key, index) => (isMoved(key) ? index : last), -1) + 1)[0]
-      : undefined;
+  const staysShown = (key: string) => !movedKeys.has(key);
+  /** The place in `rest` before or behind a category of the scale; undefined if there is none. */
+  const before = (key: string | undefined) => (key === undefined ? undefined : rest.indexOf(key));
+  const behind = (key: string | undefined) => (key === undefined ? undefined : rest.indexOf(key) + 1);
+  const firstMoved = shownKeys.findIndex(isMoved);
+  const lastMoved = shownKeys.length - 1 - [...shownKeys].reverse().findIndex(isMoved);
+
   let target: number;
-  if (neighbour !== undefined) target = rest.indexOf(neighbour) + (move === 'forward' ? 1 : 0);
-  else target = move === 'start' || move === 'back' ? 0 : rest.length;
+  if (move === 'start') target = 0;
+  else if (move === 'end') target = rest.length;
+  else if (move === 'back') target = before(shownKeys[firstMoved - 1]) ?? 0;
+  else if (move === 'forward') target = behind(shownKeys.slice(lastMoved + 1)[0]) ?? rest.length;
+  else {
+    target = before(shownKeys.slice(move.to).find(staysShown))
+      ?? behind(shownKeys.slice(0, move.to).filter(staysShown).pop())
+      ?? 0;
+  }
 
   const result = [...rest.slice(0, target), ...block, ...rest.slice(target)];
   const present = new Set(result);

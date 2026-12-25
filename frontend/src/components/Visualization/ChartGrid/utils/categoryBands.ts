@@ -53,6 +53,17 @@ export function categoryIndexAt(bands: CategoryBands, fraction: number): number 
   return Math.min(bands.count - 1, Math.max(0, index));
 }
 
+/** The gap between two categories nearest to a place: 0 is before the first one, `count` behind the last one. */
+export function categoryGapAt(bands: CategoryBands, fraction: number): number {
+  const gap = Math.round((fraction - bands.first) / bands.step + 0.5);
+  return Math.min(bands.count, Math.max(0, gap));
+}
+
+/** Where a gap is on the scale. */
+export function categoryGapPosition(bands: CategoryBands, gap: number): number {
+  return bands.first + (gap - 0.5) * bands.step;
+}
+
 /** Start and size of the slots from one category to another. */
 export function categorySlots(bands: CategoryBands, from: number, to: number = from): { start: number; size: number } {
   const [a, b] = [bands.first + from * bands.step, bands.first + to * bands.step];

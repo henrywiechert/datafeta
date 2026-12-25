@@ -1,9 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { draggedEndValue, type AxisEnd } from '../utils/axisRangeDrag';
-
-/** Pointer travel before a press becomes a drag; below it stays a click. */
-const DRAG_THRESHOLD_PX = 4;
+import { trackMouseDrag } from '../utils/mouseDrag';
 
 interface UseAxisRangeDragArgs {
   axis: 'x' | 'y';
@@ -47,44 +45,28 @@ export function useAxisRangeDrag(args: UseAxisRangeDragArgs) {
     };
     let value: number | null = null;
 
-    const onMove = (move: PointerEvent) => {
-      const client = axis === 'x' ? move.clientX : move.clientY;
-      if (!movedRef.current && Math.abs(client - start) < DRAG_THRESHOLD_PX) return;
-      movedRef.current = true;
-      const next = draggedEndValue(domain, end, positionOf(start), positionOf(client));
-      if (next !== value) latest.current.onPreview({ end, value: next });
-      value = next;
-      setDrag({ end, value: next, clientX: move.clientX, clientY: move.clientY });
-    };
-    const stop = () => {
-      document.removeEventListener('pointermove', onMove);
-      document.removeEventListener('pointerup', onUp);
-      document.removeEventListener('pointercancel', cancel);
-      window.removeEventListener('keydown', onKeyDown, true);
+    const onCancel = () => {
       cancelRef.current = null;
       setDrag(null);
-    };
-    const cancel = () => {
-      stop();
       latest.current.onPreview(null);
     };
-    const onUp = () => {
-      if (value === null) return cancel();
-      stop();
-      latest.current.onCommit(end, value);
-    };
-    const onKeyDown = (key: KeyboardEvent) => {
-      if (key.key !== 'Escape') return;
-      key.preventDefault();
-      key.stopPropagation();
-      cancel();
-    };
     cancelRef.current?.();
-    cancelRef.current = cancel;
-    document.addEventListener('pointermove', onMove);
-    document.addEventListener('pointerup', onUp);
-    document.addEventListener('pointercancel', cancel);
-    window.addEventListener('keydown', onKeyDown, true);
+    cancelRef.current = trackMouseDrag(e, axis, {
+      onMove: (move) => {
+        movedRef.current = true;
+        const next = draggedEndValue(domain, end, positionOf(start), positionOf(axis === 'x' ? move.clientX : move.clientY));
+        if (next !== value) latest.current.onPreview({ end, value: next });
+        value = next;
+        setDrag({ end, value: next, clientX: move.clientX, clientY: move.clientY });
+      },
+      onDrop: () => {
+        if (value === null) return onCancel();
+        cancelRef.current = null;
+        setDrag(null);
+        latest.current.onCommit(end, value);
+      },
+      onCancel,
+    });
   }, []);
 
   /** Whether a click only ends a drag (also a cancelled one). Asking takes it back. */

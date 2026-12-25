@@ -2,6 +2,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { useFullscreenPortalTarget } from '../../../hooks/useFullscreenPortalTarget';
+import { T } from '../../../theme/tokens';
 
 /**
  * Carries the resize cursor and `user-select: none` for the length of a drag.
@@ -21,5 +22,32 @@ const DragCursorLayer: React.FC<{ cursor: string; children?: React.ReactNode }> 
     portalTarget,
   );
 };
+
+/** What is being dragged, next to the pointer. For the inside of a `DragCursorLayer`. */
+export const DragValueTag: React.FC<{ clientX: number; clientY: number; axis: 'x' | 'y'; children: React.ReactNode }> = ({
+  clientX,
+  clientY,
+  axis,
+  children,
+}) => (
+  <div
+    style={{
+      position: 'absolute',
+      left: clientX + 14,
+      top: clientY,
+      transform: axis === 'x' ? 'translate(0, -150%)' : 'translate(0, -50%)',
+      padding: '3px 8px',
+      borderRadius: 999,
+      fontSize: 11,
+      fontWeight: 600,
+      whiteSpace: 'nowrap',
+      background: T.inverseSurface,
+      color: T.inverseText,
+      border: `1px solid ${T.inverseBorder}`,
+    }}
+  >
+    {children}
+  </div>
+);
 
 export default DragCursorLayer;

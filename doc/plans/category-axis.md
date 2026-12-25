@@ -1,6 +1,6 @@
 # Category axis: select, format and order categories at the axis
 
-**Status (Dec 25, 2026):** plan approved by the user. Steps 1 to 4 are done and committed. Taps on a real tablet (step 2) are still to be checked by the user.
+**Status (Dec 25, 2026):** plan approved by the user. Steps 1 to 4 are done and committed. Step 5 is written but has no tests yet and was not tried in the app; see the step. Taps on a real tablet (step 2) are still to be checked by the user.
 
 ## Problem
 
@@ -188,7 +188,7 @@ Each step is usable on its own and is committed by the user before the next one 
 2. **Selection at the axis (done):** `declareCategoryAxis`, the control, and the menu with Keep only and Exclude. Includes tablets and the keyboard.
 3. **Font size (done):** setting, popover, width of the scale, cutting, measuring font.
 4. **Order (done):** setting, rules, all places in the table above, and the Sort and Move entries in the menu.
-5. **Dragging** on the axis.
+5. **Dragging** on the axis (in progress, not committed): `hooks/useCategoryDrag.ts`, `utils/mouseDrag.ts` (also used by `useAxisRangeDrag` now), `categoryGapAt` and `categoryGapPosition` in `utils/categoryBands.ts`, `{ to: number }` as a `CategoryMove`, and the drop line and tag in `CategoryAxisControl.tsx`. Still to do: unit tests, all checks, and a check in the app (both axes, a block, Escape, scrolling at the edge, click without moving, dates, facets, an upward heatmap, and dragging the ends of a value scale, as its code was changed).
 6. **Facet headers:** the same menu on right-click (filter and order). A click still opens the style popover. On tablets, the popover gets a button that opens the menu.
 7. **Documentation:** `chart-customization.md`, `faceting.md` and `discrete-filters.md` in `docs/`, the generator's `ARCHITECTURE.md` § 7, and `ChartGrid.md`.
 

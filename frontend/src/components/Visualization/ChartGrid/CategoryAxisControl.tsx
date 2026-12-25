@@ -27,7 +27,16 @@ import {
   type CategorySelectionStore,
 } from './categorySelection';
 import type { PopoverAnchor } from './labelPopoverControls';
-import { categoryBandsOf, categoryIndexAt, categorySlots, consecutiveRuns, type CategoryBands } from './utils/categoryBands';
+import DragCursorLayer, { DragValueTag } from './DragCursorLayer';
+import { useCategoryDrag } from './hooks/useCategoryDrag';
+import {
+  categoryBandsOf,
+  categoryGapPosition,
+  categoryIndexAt,
+  categorySlots,
+  consecutiveRuns,
+  type CategoryBands,
+} from './utils/categoryBands';
 
 const SELECTION_PROPS = { [CATEGORY_SELECTION_ATTRIBUTE]: '' };
 const ARROW_STEPS = {
@@ -137,8 +146,11 @@ const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues
       : new DOMRect(rect.left, rect.top + start * rect.height, rect.width, size * rect.height);
   };
 
+  const nextSelection = (index: number, mode: CategorySelectMode) =>
+    nextCategorySelection(store.get(), { fieldKey, value: values[index], axisValues: values, mode, source });
+
   const select = (index: number, mode: CategorySelectMode) => {
-    store.set(nextCategorySelection(store.get(), { fieldKey, value: values[index], axisValues: values, mode, source }));
+    store.set(nextSelection(index, mode));
     setActive(index);
   };
 
@@ -169,6 +181,25 @@ const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues
     const { left, top } = menuPosition;
     setMenuPosition(null);
     onEditLabels?.({ getBoundingClientRect: () => new DOMRect(left, top, 0, 0) });
+  };
+
+  const { drag, startDrag } = useCategoryDrag({
+    axis,
+    layerRef,
+    readBands,
+    onDrop: (gap) => {
+      const moved = store.get()?.values ?? [];
+      if (actions.canMove(info, moved, { to: gap })) moveSelection({ to: gap });
+    },
+  });
+
+  const handlePointerDown = (event: React.PointerEvent) => {
+    if (event.button !== 0 || event.pointerType !== 'mouse') return;
+    if (event.shiftKey || event.ctrlKey || event.metaKey) return;
+    const index = indexAt(event);
+    const { values: moved } = nextSelection(index, 'context')!;
+    if (!actions.canMove(info, moved, 'start') && !actions.canMove(info, moved, 'end')) return;
+    startDrag(event, () => select(index, 'context'));
   };
 
   const handleClick = (event: React.MouseEvent) => {
@@ -215,6 +246,7 @@ const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues
     };
   };
 
+  const dropsAt = drag && selection && actions.canMove(info, selection.values, { to: drag.gap }) ? drag.gap : null;
   const hasBands = hovered !== null || active !== null || selectedIndices.length > 0;
   const bands = hasBands ? readBands() : null;
   // A new chart can have fewer categories.
@@ -239,6 +271,7 @@ const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues
         aria-label={`Categories of ${getFieldDisplayName(field)}`}
         aria-activedescendant={activeIndex !== null ? optionId : undefined}
         title={hovered !== null && hovered < values.length ? categoryLabel(shownValues[hovered]) : undefined}
+        onPointerDown={handlePointerDown}
         onClick={handleClick}
         onContextMenu={handleContextMenu}
         onKeyDown={handleKeyDown}
@@ -264,6 +297,19 @@ const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues
         {bands && hovered !== null && hovered < values.length && (
           <div style={{ ...bandStyle(bands, hovered), backgroundColor: T.stateHover }} />
         )}
+        {bands && dropsAt !== null && (
+          <div
+            data-testid="category-drop-line"
+            style={{
+              position: 'absolute',
+              pointerEvents: 'none',
+              backgroundColor: T.textAccent,
+              ...(axis === 'x'
+                ? { top: 0, bottom: 0, width: 3, marginLeft: -1.5, left: `${categoryGapPosition(bands, dropsAt) * 100}%` }
+                : { left: 0, right: 0, height: 3, marginTop: -1.5, top: `${categoryGapPosition(bands, dropsAt) * 100}%` }),
+            }}
+          />
+        )}
         {bands && activeIndex !== null && (
           <div
             id={optionId}
@@ -276,6 +322,16 @@ const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues
           />
         )}
       </Box>
+
+      {drag && selection && (
+        <DragCursorLayer cursor="grabbing">
+          <DragValueTag clientX={drag.clientX} clientY={drag.clientY} axis={axis}>
+            {selection.values.length === 1
+              ? categoryLabel(shownValues[selectedIndices[0]])
+              : `${selection.values.length} categories`}
+          </DragValueTag>
+        </DragCursorLayer>
+      )}
 
       <Menu
         {...SELECTION_PROPS}
@@ -302,7 +358,7 @@ const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues
         ))}
         {moves.some(({ possible }) => possible) && <Divider />}
         {moves.some(({ possible }) => possible) && moves.map(({ move, label, possible }) => (
-          <MenuItem key={move} dense disabled={!possible} onClick={() => moveSelection(move)}>{label}</MenuItem>
+          <MenuItem key={label} dense disabled={!possible} onClick={() => moveSelection(move)}>{label}</MenuItem>
         ))}
         {onEditLabels && <Divider />}
         {onEditLabels && <MenuItem dense onClick={editLabels}>Label style…</MenuItem>}
