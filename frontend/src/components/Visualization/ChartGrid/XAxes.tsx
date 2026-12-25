@@ -14,6 +14,7 @@ import type { ViewportController } from './viewport/viewportController';
 import { AXIS_LIVE_UPDATE_INTERVAL_MS, liveAxisDomain, useLiveViewportVersion } from './viewport/useViewportPreview';
 import AxisViewportBar from './viewport/AxisViewportBar';
 import AxisZoomGutter from './viewport/AxisZoomGutter';
+import AxisRangeControl, { type AxisRangeChangeHandler } from './AxisRangeControl';
 
 // Approximate horizontal room per numeric tick label; keeps narrow/faceted
 // columns from crowding ticks together.
@@ -40,6 +41,8 @@ interface XAxesProps {
   viewportController?: ViewportController;
   /** X has independent per-facet domains, so the zoom wheel over the gutter cannot zoom it. */
   xIndependent?: boolean;
+  /** Edits the fixed range of a value axis; without it (dashboards) ranges are only shown. */
+  onAxisRangeChange?: AxisRangeChangeHandler;
 }
 
 function buildXAxisOptions(
@@ -103,6 +106,7 @@ const XAxes: React.FC<XAxesProps> = ({
   renderScales = true,
   viewportController,
   xIndependent,
+  onAxisRangeChange,
 }) => {
   useLiveViewportVersion(viewportController, AXIS_LIVE_UPDATE_INTERVAL_MS);
   const [xLabelPopoverAnchor, setXLabelPopoverAnchor] = useState<HTMLElement | null>(null);
@@ -173,6 +177,7 @@ const XAxes: React.FC<XAxesProps> = ({
                 }}
               >
                 <ObservablePlot options={{ ...buildXAxisOptions(xLabel, xDomain, dynamicXAxisPx, xType, xPadding, xTicks, effectiveXTickFormat, xTickSpacing), marks: [Plot.axisX({ tickRotate: xRotate as any, ...(xTicks !== undefined ? { ticks: xTicks } : {}), ...(xTickSpacing !== undefined ? { tickSpacing: xTickSpacing } : {}), ...(effectiveXTickFormat !== undefined ? { tickFormat: effectiveXTickFormat } : {}), ...(xType === 'band' ? { textOverflow: 'ellipsis', lineWidth: tickLineWidth } : {}) })] as any }} />
+                <AxisRangeControl options={sample?.content.options} axis="x" onChange={onAxisRangeChange} />
                 <AxisViewportBar options={sample?.content.options} axis="x" controller={viewportController} />
               </AxisZoomGutter>
             );
@@ -233,6 +238,7 @@ export default React.memo(XAxes, (prevProps, nextProps) => {
     prevProps.renderScales === nextProps.renderScales &&
     prevProps.viewportController === nextProps.viewportController &&
     prevProps.xIndependent === nextProps.xIndependent &&
+    prevProps.onAxisRangeChange === nextProps.onAxisRangeChange &&
     prevProps.grid.cells === nextProps.grid.cells &&
     prevProps.grid.headers === nextProps.grid.headers &&
     prevProps.grid.layout === nextProps.grid.layout &&

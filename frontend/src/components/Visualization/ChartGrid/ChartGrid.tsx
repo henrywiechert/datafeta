@@ -13,6 +13,7 @@ import { useRowHeightCalculation } from './hooks/useRowHeightCalculation';
 import { useContainerDimensions } from './hooks/useContainerDimensions';
 import { useScrollSync } from './hooks/useScrollSync';
 import type { ViewportGridConfig } from './viewport/viewportController';
+import type { AxisRangeChangeHandler } from './AxisRangeControl';
 import { useViewportKeyboard } from './viewport/useViewportKeyboard';
 import { getViewportAxes } from '../../../observable-plot-generator/viewport/chartViewport';
 import { useChartGridLayout } from './hooks/useChartGridLayout';
@@ -60,6 +61,8 @@ interface ChartGridProps {
   gantt?: ChartGridGanttProps;
   /** Pan/zoom configuration. */
   viewport?: ChartGridViewportProps;
+  /** Edits the fixed range of a value axis; without it (dashboards) ranges are only shown. */
+  onAxisRangeChange?: AxisRangeChangeHandler;
   /** Brush selection configuration. */
   brush?: ChartGridBrushProps;
   /** Axis / facet / category label styling. */
@@ -92,6 +95,7 @@ const ChartGrid: React.FC<ChartGridProps> = ({
   globalChartType,
   gantt,
   viewport,
+  onAxisRangeChange,
   brush,
   labelStyles,
 }) => {
@@ -255,6 +259,7 @@ const ChartGrid: React.FC<ChartGridProps> = ({
             onBrushEnd={onBrushEnd}
             isGanttChart={isGanttChart}
             viewport={viewport}
+            onAxisRangeChange={onAxisRangeChange}
             onCellContextMenu={handleCellContextMenu}
             onCellZoom={isTablet ? handleCellZoom : undefined}
             autoExpandPinnedComparison={autoExpandPinnedComparison}
@@ -311,6 +316,7 @@ export default React.memo(ChartGrid, (prevProps, nextProps) => {
     prevProps.viewport?.controller === nextProps.viewport?.controller &&
     prevProps.viewport?.independentDomains?.x === nextProps.viewport?.independentDomains?.x &&
     prevProps.viewport?.independentDomains?.y === nextProps.viewport?.independentDomains?.y &&
+    prevProps.onAxisRangeChange === nextProps.onAxisRangeChange &&
     prevProps.brush?.disabled === nextProps.brush?.disabled &&
     prevProps.brush?.onBrushEnd === nextProps.brush?.onBrushEnd &&
     prevProps.labelStyles.axisLabelStyles === nextProps.labelStyles.axisLabelStyles &&

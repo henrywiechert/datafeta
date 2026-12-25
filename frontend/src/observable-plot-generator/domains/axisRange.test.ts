@@ -63,11 +63,44 @@ describe('applyAxisRanges', () => {
     expect(getValueAxes(automatic.options)).toEqual({ y: { fieldId: 'a' } });
   });
 
+  it('widens the axis of a single value, which has no width of its own', () => {
+    const single = (range: { min?: number; max?: number }) => {
+      const cell = plot({ y: { domain: [60, 60] } });
+      declareValueAxis(cell.options, 'y', { fieldId: 'a', range });
+      applyAxisRanges([cell]);
+      return cell.options;
+    };
+    expect(single({ min: 0, max: 100 }).y.domain).toEqual([0, 100]);
+    expect(single({ min: 0 }).y.domain).toEqual([0, 60]);
+    expect(getValueAxes(single({ max: 5 }))?.y?.ignored).toBe(true);
+  });
+
+  it('leaves dates alone', () => {
+    const dates = [new Date(0), new Date(1000)];
+    const cell = plot({ y: { domain: dates } });
+    declareValueAxis(cell.options, 'y', { fieldId: 'a', range: { min: 0, max: 100 } });
+    applyAxisRanges([cell]);
+    expect(cell.options.y.domain).toBe(dates);
+  });
+
   it('passes on whether the axis keeps zero', () => {
     const stacked = plot({ y: { domain: [0, 105] } });
     declareValueAxis(stacked.options, 'y', { fieldId: 'a', range: { min: 50, max: 80 }, keepsZero: true });
     applyAxisRanges([stacked]);
     expect(stacked.options.y.domain).toEqual([0, 80]);
+  });
+
+  it('notes for the popover what has no effect', () => {
+    const cells = [{ keepsZero: true }, {}].map((info) => {
+      const cell = plot({ x: { domain: [150, 200] }, y: { domain: [0, 105] } });
+      declareValueAxis(cell.options, 'x', { fieldId: 'a', range: { max: 100 } });
+      declareValueAxis(cell.options, 'y', { fieldId: 'b', ...info });
+      return cell;
+    });
+    applyAxisRanges(cells);
+    cells.forEach(({ options }) => {
+      expect(getValueAxes(options)).toMatchObject({ x: { ignored: true }, y: { keepsZero: true } });
+    });
   });
 
   describe('on an axis that can be panned', () => {

@@ -1,6 +1,6 @@
 # Axis range: fixed minimum and maximum for value axes
 
-**Status (Dec 25, 2026):** approved by the user. Steps 1 to 3 are committed: charts follow a stored range and are cut at its ends, but there is no way to set one yet. The rest was read in the code, not run.
+**Status (Dec 25, 2026):** approved by the user. Steps 1 to 4 are committed: a range can be set at the axis. Checked in the running app: see step 5. Dragging (step 6) was only read in the code.
 
 ## Problem
 
@@ -68,6 +68,7 @@ Builders that declare it: `buildBarOptions`, `buildLineOptions` and `handleScatt
 `applyAxisRanges` also settles two things a single cell cannot know:
 
 - **Keeping zero:** if the marks stack in one facet, the axis keeps zero in all of them. Otherwise the cells would have different axes.
+- **Axis of a single value:** its automatic domain has no width (60..60). A range applies to it as well.
 - **Bars on a cut axis:** with a fixed range the bars always start at zero, also with "Fit to data", and are cut off at the edge of the cell (step 3). The break mark is added here, once per pane. Without a range nothing changes: fitted bars still start at the edge of the axis.
 
 Shares and indexed lines are not declared: `buildBarOptions` and `buildLineOptions` skip it for 100%, and `coreGridGenerator` passes no lookup for an indexed cell.
@@ -82,7 +83,7 @@ Shares and indexed lines are not declared: `buildBarOptions` and `buildLineOptio
 
 The scales are drawn by `YAxes` and `XAxes`, one `AxisZoomGutter` per grid row or column. Only declared value axes react; category and date axes stay as they are.
 
-**Popover** (new `AxisRangePopover.tsx`, built from `labelPopoverControls` like `AxisLabelStylePopover`):
+**Popover** (`AxisRangeControl.tsx` with the button and pins, `AxisRangePopover.tsx`, built from `labelPopoverControls` like `AxisLabelStylePopover`):
 
 ```
  100 ┤   ┌─ Axis range: AVG(score) ─┐
@@ -95,9 +96,12 @@ The scales are drawn by `YAxes` and `XAxes`, one `AxisZoomGutter` per grid row o
 - Hovering highlights the scale; a click opens the popover. The scale can also be reached and opened with the keyboard.
 - A value is applied on Enter or when the field loses focus, not on every key, so that one entry is one undo step.
 - A minimum that is not below the maximum is not applied, and the field shows an error.
-- For axes that keep zero, a short hint says so.
+- For axes that keep zero, a short hint says so. Another one appears if the range is not applied because it shows none of the values.
+- Measures that are dates have no popover.
 
-**Pin:** a small icon on the scale shows that a side is fixed. It is part of the scale's click area.
+**Pin:** a small icon near each fixed end of the scale. It is part of the scale's click area.
+
+**Width of the Y scale:** it is estimated from the labels of the two ends. With a fixed range those are often round and short (0 and 1, but 0.25 between), so the numbers between are measured too.
 
 **Dragging the scale:**
 
@@ -127,8 +131,8 @@ The scales are drawn by `YAxes` and `XAxes`, one `AxisZoomGutter` per grid row o
 1. **Rules and lookup (done):** `axisRange.ts`, the type and `createAxisRangeLookup`, with unit tests. No visible change.
 2. **Charts (done):** declare the value axes and apply the range, including the start of bars, layers and facets. Integration tests next to `valueAxisStart.integration.test.ts`.
 3. **Drawing (done):** clipping in `PlotArea`, and the facet zoom dialog.
-4. **Popover and pin:** with the wiring from `ChartArea`. The feature is usable after this step.
-5. **Check in the running app** with a small CSV, using the list below.
+4. **Popover and pin (done):** with the wiring from `ChartArea`. The feature is usable after this step.
+5. **Check in the running app** with a small CSV, using the list below. Done with step 4: faceted bars (vertical and horizontal), a line over a discrete field, a scatter plot with one point, invalid input, reset, undo, the facet zoom dialog, read-only in a dashboard. Open: stacks, Measure Values, independent axes, lines over a date axis, pan and zoom, percentages, Rank, tablet.
 6. **Dragging the scale**, with its own check in the app.
 7. **Documentation:** a section after "Value Axis Start" in `docs/building-charts/chart-customization.md`, `ARCHITECTURE.md` § 7 and `ChartGrid.md`.
 

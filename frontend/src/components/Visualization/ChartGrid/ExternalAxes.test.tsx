@@ -1,6 +1,6 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React from 'react';
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import YAxes from './YAxes';
 import XAxes from './XAxes';
 import { GridResultModel } from '../../../observable-plot-generator/gridModel';
@@ -51,6 +51,46 @@ const renderX = (axisOptions: any, dynamicXAxisPx: number) => {
   );
   return mockReceivedOptions[mockReceivedOptions.length - 1].x.tickFormat;
 };
+
+describe('external axes: range of a value axis', () => {
+  const grid = (axis: 'x' | 'y') => {
+    const model = gridWith(axis, { label: 'temp', domain: [0, 105] });
+    (model.cells[0].content as any).options.__valueAxes = { [axis]: { fieldId: 'temp' } };
+    return model;
+  };
+  const axes = {
+    y: (props: object) => <YAxes grid={grids.y} rows={1} dynamicYAxisPx={40} rowHeights={rowHeights} hasRowFacets={false} {...props} />,
+    x: (props: object) => (
+      <XAxes
+        grid={grids.x}
+        columns={1}
+        dynamicXAxisPx={40}
+        plotTemplateColumns="1fr"
+        totalContentWidthPx={300}
+        xLabelRowPx={20}
+        xAxisLabelStyle={labelStyle}
+        onXAxisLabelStyleChange={noop}
+        {...props}
+      />
+    ),
+  };
+  const grids = { x: grid('x'), y: grid('y') };
+  const rowHeights = [100];
+  const labelStyle = { fontSize: 12, orientation: 'horizontal' } as any;
+  const noop = () => {};
+
+  it.each(['x', 'y'] as const)('can be edited on %s once there is a handler', (axis) => {
+    const { rerender } = render(axes[axis]({}));
+    expect(screen.queryByRole('button', { name: 'Axis range of temp' })).toBeNull();
+
+    const onAxisRangeChange = jest.fn();
+    rerender(axes[axis]({ onAxisRangeChange }));
+    fireEvent.click(screen.getByRole('button', { name: 'Axis range of temp' }));
+    fireEvent.change(screen.getByLabelText('Max'), { target: { value: '100' } });
+    fireEvent.blur(screen.getByLabelText('Max'));
+    expect(onAxisRangeChange).toHaveBeenCalledWith('temp', { max: 100 });
+  });
+});
 
 describe('external axes: category ticks are cut to the gutter', () => {
   beforeEach(() => {

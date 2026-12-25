@@ -78,8 +78,9 @@ jest.mock('../../../hooks/useColorValueDomain', () => ({
   useColorValueDomain: () => null,
 }));
 
+const mockRecordUndoPoint = jest.fn();
 jest.mock('../../../hooks/useRecordUndoPoint', () => ({
-  useRecordUndoPoint: () => jest.fn(),
+  useRecordUndoPoint: () => mockRecordUndoPoint,
 }));
 
 jest.mock('../../../hooks/useSheetCacheCoordinator', () => ({
@@ -170,8 +171,12 @@ jest.mock('../FacetLimitDialog', () => ({
   default: ({ open }: { open: boolean }) => open ? <div data-testid="facet-limit-dialog" /> : null,
 }));
 
+const mockRendererProps = jest.fn();
 jest.mock('./components', () => ({
-  ChartRenderer: () => <div data-testid="chart-renderer" />,
+  ChartRenderer: (props: any) => {
+    mockRendererProps(props);
+    return <div data-testid="chart-renderer" />;
+  },
   ChartControls: () => <div data-testid="chart-controls" />,
   DebugPanel: () => <div data-testid="debug-panel" />,
 }));
@@ -411,6 +416,28 @@ describe('ChartArea', () => {
     expect(screen.queryByTestId('line-style-legend')).not.toBeInTheDocument();
     expect(screen.queryByTestId('size-legend')).not.toBeInTheDocument();
     expect(screen.queryByTestId('facet-limit-dialog')).not.toBeInTheDocument();
+  });
+
+  test('saves an axis range with the field overrides, as one undo step', () => {
+    const dispatch = jest.fn();
+    mockUseVisualizationContext.mockReturnValue({
+      sheetId: 'sheet-1',
+      state: initialState as any,
+      dispatch,
+      startOperation: jest.fn(),
+      completeOperation: jest.fn(),
+      getUndoableSnapshot: jest.fn(() => ({ snapshot: true })),
+    } as any);
+    render(<ChartArea />);
+    dispatch.mockClear();
+    mockRecordUndoPoint.mockClear();
+
+    mockRendererProps.mock.calls[mockRendererProps.mock.calls.length - 1][0].onAxisRangeChange('temp', { min: 0, max: 100 });
+    expect(dispatch.mock.calls).toEqual([[
+      { type: 'UPDATE_FIELD_OVERRIDE', payload: { fieldId: 'temp', override: { axisRange: { min: 0, max: 100 } } } },
+    ]]);
+    expect(mockRecordUndoPoint).toHaveBeenCalledTimes(1);
+    expect(mockRecordUndoPoint.mock.invocationCallOrder[0]).toBeLessThan(dispatch.mock.invocationCallOrder[0]);
   });
 
   test('suppresses legends in the raw-rows table view even with rows and channels set', () => {

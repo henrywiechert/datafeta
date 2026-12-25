@@ -5,6 +5,7 @@ import { useVisualizationContext } from '../../../contexts/VisualizationContext'
 import { useDataSource } from '../../../contexts/DataSourceContext';
 import { useBoundSheet } from '../../../hooks/useBoundSheet';
 import { useUndoRedo } from '../../../hooks/useUndoRedo';
+import { useRecordUndoPoint } from '../../../hooks/useRecordUndoPoint';
 import { useDebugView, useFullscreen } from './hooks';
 import { useChartControlsProps } from './hooks/useChartControlsProps';
 import { useChartPipeline } from './useChartPipeline';
@@ -25,6 +26,7 @@ import {
 import FacetLimitDialog from '../FacetLimitDialog';
 import GeoScatterWarning from './components/GeoScatterWarning';
 import { useCellSizeOverrides } from '../ChartGrid/hooks/useCellSizeOverrides';
+import type { AxisRangeChangeHandler } from '../ChartGrid/AxisRangeControl';
 import type { SheetCellSizes } from '../../../types/sheet';
 
 /**
@@ -33,7 +35,8 @@ import type { SheetCellSizes } from '../../../types/sheet';
  * The chart itself (query, generation, interactions) comes from
  * `useChartPipeline`. ChartArea adds what only the editor has: the resizable
  * legend column with the shown filters, the per-sheet panel sizes, the
- * toolbar, the debug drawer, fullscreen and the facet-limit dialog.
+ * toolbar, editing axis ranges, the debug drawer, fullscreen and the
+ * facet-limit dialog.
  */
 interface ChartAreaProps {
   axisDropFieldIdsRef?: React.MutableRefObject<string[] | null>;
@@ -108,6 +111,12 @@ const ChartArea: React.FC<ChartAreaProps> = ({
     xAxisFields,
     yAxisFields,
   ]);
+
+  const recordUndoPoint = useRecordUndoPoint();
+  const handleAxisRangeChange = useCallback<AxisRangeChangeHandler>((fieldId, axisRange) => {
+    recordUndoPoint();
+    dispatch({ type: 'UPDATE_FIELD_OVERRIDE', payload: { fieldId, override: { axisRange } } });
+  }, [recordUndoPoint, dispatch]);
 
   const storedCellSizes = sheet?.panelLayout?.cellSizes;
   const cellSizeStore = useMemo(
@@ -189,7 +198,7 @@ const ChartArea: React.FC<ChartAreaProps> = ({
                   <Panel minSize={`${PLOT_MIN_PX}px`} style={{ overflow: 'hidden' }}>
                     <div className={styles.chartWrapper}>
                       <GeoScatterWarning />
-                      <ChartRenderer {...renderer} cellSizeOverrides={cellSizeOverrides} />
+                      <ChartRenderer {...renderer} cellSizeOverrides={cellSizeOverrides} onAxisRangeChange={handleAxisRangeChange} />
                     </div>
                   </Panel>
 

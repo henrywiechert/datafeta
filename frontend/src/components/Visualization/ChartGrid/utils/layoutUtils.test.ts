@@ -311,6 +311,21 @@ describe('layoutUtils', () => {
     expect(widthOf({ domain: [0, 1], tickFormat: (v: number) => `${v * 100}%` })).toBeGreaterThan(widthOf({ domain: [0, 1] }));
   });
 
+  it('leaves room for the numbers between the round ends of a fixed range', () => {
+    const widthOf = (domain: number[], range?: object) => computeDynamicYAxisGutterPx(buildGrid({
+      cells: [{
+        id: 'r0',
+        position: { row: 0, col: 0 },
+        content: { kind: 'plot', options: { y: { domain }, __valueAxes: { y: { fieldId: 'm', range } } } },
+      } as any],
+      layout: { type: 'grid', columns: 1, rows: 1, columnSizes: ['fr'], rowSizes: ['fr'] },
+    }), 1, null);
+    expect(widthOf([2000, 2600], { min: 2000, max: 2600 })).toBe(widthOf([2000, 2550]));
+    expect(widthOf([2000, 2600], { min: 2000, max: 2600 })).toBeGreaterThan(widthOf([2000, 2600]));
+    expect(widthOf([-1, 1], { min: -1, max: 1 })).toBeGreaterThan(widthOf([-1, 1]));
+    expect(widthOf([5, 5], { max: 5 })).toBe(widthOf([5, 5]));
+  });
+
   it('caps the Y-axis gutter for long categorical ticks to the rendered band width', () => {
     const grid = buildGrid({
       cells: [

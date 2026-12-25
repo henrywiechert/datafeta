@@ -8,6 +8,7 @@ import ChartGrid, {
   ChartGridLabelStyles,
 } from '../../ChartGrid/ChartGrid';
 import { HeatmapSizeToolbarState } from '../../ChartGrid/hooks/useHeatmapSizeToolbar';
+import type { AxisRangeChangeHandler } from '../../ChartGrid/AxisRangeControl';
 import { CellSizeOverrides } from '../../ChartGrid/hooks/useCellSizeOverrides';
 import TableRowsNotice from '../../Table/TableRowsNotice';
 import TableViewRowsLazy from '../../Table/TableViewRowsLazy';
@@ -30,6 +31,8 @@ interface ChartRendererProps {
   gantt?: ChartGridGanttProps;
   /** Pan/zoom configuration. Forwarded to ChartGrid. */
   viewport?: ChartGridViewportProps;
+  /** Edits the fixed range of a value axis. Only the editor passes it. Forwarded to ChartGrid. */
+  onAxisRangeChange?: AxisRangeChangeHandler;
   /** Brush selection configuration. Forwarded to ChartGrid. */
   brush?: ChartGridBrushProps;
   /** Table rows view mode */
@@ -77,6 +80,7 @@ const ChartRenderer: React.FC<ChartRendererProps> = ({
   onPlotRenderComplete,
   gantt,
   viewport,
+  onAxisRangeChange,
   brush,
   showTableRows = false,
   tableRowsData,
@@ -134,6 +138,7 @@ const ChartRenderer: React.FC<ChartRendererProps> = ({
         globalChartType={globalChartType}
         gantt={gantt}
         viewport={viewport}
+        onAxisRangeChange={onAxisRangeChange}
         brush={brush}
         labelStyles={labelStyles}
       />
@@ -154,7 +159,7 @@ const ChartRenderer: React.FC<ChartRendererProps> = ({
         />
       </Box>
     );
-  }, [tableRowsContent, grid, cellSizeOverrides, onPlotRenderComplete, gantt, viewport, brush, tableRefactorPagerData, onHeatmapSizeToolbarChange, labelStyles, globalChartType]);
+  }, [tableRowsContent, grid, cellSizeOverrides, onPlotRenderComplete, gantt, viewport, onAxisRangeChange, brush, tableRefactorPagerData, onHeatmapSizeToolbarChange, labelStyles, globalChartType]);
 
   return (
     <Box 

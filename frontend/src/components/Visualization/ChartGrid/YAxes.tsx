@@ -11,6 +11,7 @@ import type { ViewportController } from './viewport/viewportController';
 import { AXIS_LIVE_UPDATE_INTERVAL_MS, liveAxisDomain, useLiveViewportVersion } from './viewport/useViewportPreview';
 import AxisViewportBar from './viewport/AxisViewportBar';
 import AxisZoomGutter from './viewport/AxisZoomGutter';
+import AxisRangeControl, { type AxisRangeChangeHandler } from './AxisRangeControl';
 
 interface YAxesProps {
   grid: GridResultModel;
@@ -22,6 +23,8 @@ interface YAxesProps {
   viewportController?: ViewportController;
   /** Y has independent per-facet domains, so the zoom wheel over the gutter cannot zoom it. */
   yIndependent?: boolean;
+  /** Edits the fixed range of a value axis; without it (dashboards) ranges are only shown. */
+  onAxisRangeChange?: AxisRangeChangeHandler;
 }
 
 /**
@@ -66,7 +69,7 @@ function buildYAxisOptions(
   } as any;
 }
 
-const YAxes: React.FC<YAxesProps> = ({ grid, rows, dynamicYAxisPx, rowHeights, hasRowFacets, viewportController, yIndependent }) => {
+const YAxes: React.FC<YAxesProps> = ({ grid, rows, dynamicYAxisPx, rowHeights, hasRowFacets, viewportController, yIndependent, onAxisRangeChange }) => {
   useLiveViewportVersion(viewportController, AXIS_LIVE_UPDATE_INTERVAL_MS);
   const tickLineWidth = Math.max(3, Math.floor((dynamicYAxisPx - 8) / TEXT_PX_PER_CHAR));
   // Category ticks are cut to what the gutter holds (see XAxes).
@@ -106,6 +109,7 @@ const YAxes: React.FC<YAxesProps> = ({ grid, rows, dynamicYAxisPx, rowHeights, h
             }}
           >
             <ObservablePlot options={{ ...buildYAxisOptions(yDomain, dynamicYAxisPx, yType, yPadding, yTicks, effectiveYTickFormat, yReverse), height: trackHeightPx, marks: [Plot.axisY({ ...(yTicks !== undefined ? { ticks: yTicks } : {}), ...(effectiveYTickFormat !== undefined ? { tickFormat: effectiveYTickFormat } : {}), ...(yType === 'band' ? { textOverflow: 'ellipsis', lineWidth: tickLineWidth } : {}) })] as any }} />
+            <AxisRangeControl options={sample?.content.options} axis="y" onChange={onAxisRangeChange} />
             <AxisViewportBar options={sample?.content.options} axis="y" controller={viewportController} />
           </AxisZoomGutter>
         );
@@ -121,7 +125,8 @@ export default React.memo(YAxes, (prevProps, nextProps) => {
     prevProps.dynamicYAxisPx !== nextProps.dynamicYAxisPx ||
     prevProps.hasRowFacets !== nextProps.hasRowFacets ||
     prevProps.viewportController !== nextProps.viewportController ||
-    prevProps.yIndependent !== nextProps.yIndependent
+    prevProps.yIndependent !== nextProps.yIndependent ||
+    prevProps.onAxisRangeChange !== nextProps.onAxisRangeChange
   ) {
     return false;
   }

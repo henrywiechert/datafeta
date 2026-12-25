@@ -11,19 +11,24 @@ import type * as Plot from '@observablehq/plot';
 import { AxisRange } from '../../types';
 import { axisBreakMark } from '../utils/axisBreak';
 import { flatMarks } from '../utils/plotMarks';
-import { domainExtent, getViewportAxes } from '../viewport/chartViewport';
+import { getViewportAxes } from '../viewport/chartViewport';
 
 export interface ValueAxisInfo {
   /** The measure on this axis, or the Measure Values field: whose range it is. */
   fieldId: string;
   /** Absent while both ends are automatic. */
   range?: AxisRange;
-  /** The marks stack or fill to zero, so the axis always includes it. */
+  /**
+   * The marks stack or fill to zero, so the axis always includes it. After
+   * `applyAxisRanges` this counts for the measure's axis in every cell.
+   */
   keepsZero?: boolean;
   /** Bars are drawn: without zero in the range, a mark shows that the axis is cut. */
   drawsBars?: boolean;
   /** Set by `applyAxisRanges` for an axis with a range: marks of this cell reach beyond it. */
   overflows?: boolean;
+  /** Set by `applyAxisRanges`: the range leaves nothing to show, so it is not applied. */
+  ignored?: boolean;
 }
 
 export type ValueAxes = Partial<Record<'x' | 'y', ValueAxisInfo>>;
@@ -42,8 +47,8 @@ export function getValueAxes(options: Plot.PlotOptions | undefined | null): Valu
 
 /**
  * The domain with its fixed ends replaced. A range that leaves nothing to show
- * (a maximum below the automatic minimum) is not applied. Applying the same
- * range again changes nothing.
+ * (a maximum below the automatic minimum) is not applied: the same `domain`
+ * object comes back. Applying the same range again changes nothing.
  */
 export function resolveAxisRange(
   domain: [number, number],
@@ -58,6 +63,12 @@ export function resolveAxisRange(
     max = Math.max(max, 0);
   }
   return min < max ? [min, max] : domain;
+}
+
+/** The numeric domain of an axis. Its ends are equal if there is only one value to show. */
+function numericDomain(domain: unknown): [number, number] | null {
+  if (!Array.isArray(domain) || domain.length !== 2 || !domain.every(Number.isFinite)) return null;
+  return domain[0] <= domain[1] ? [domain[0], domain[1]] : null;
 }
 
 /**
@@ -105,11 +116,13 @@ export function applyAxisRanges(plots: Array<{ options: Plot.PlotOptions }>): vo
     if (!axes) continue;
     for (const axis of ['x', 'y'] as const) {
       const info = axes[axis];
+      if (info && keepsZero.has(info.fieldId)) info.keepsZero = true;
       const scale = (options as any)[axis];
-      const current = domainExtent(scale?.domain);
+      const current = numericDomain(scale?.domain);
       if (!info?.range || !current) continue;
 
-      const domain = resolveAxisRange(current, info.range, keepsZero.has(info.fieldId));
+      const domain = resolveAxisRange(current, info.range, info.keepsZero);
+      info.ignored = domain === current;
       info.overflows = marksOverflow(options, axis, domain);
       scale.domain = domain;
       scale.nice = false;

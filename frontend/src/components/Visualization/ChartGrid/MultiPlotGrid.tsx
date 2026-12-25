@@ -22,6 +22,7 @@ import { CellSizeOverrides } from './hooks/useCellSizeOverrides';
 import PlotArea, { CellContextMenuHandler, CellZoomHandler, PlotBrushEvent } from './PlotArea';
 import XAxes from './XAxes';
 import YAxes from './YAxes';
+import type { AxisRangeChangeHandler } from './AxisRangeControl';
 import { TopFacetLabels, TopFacetHeaderTitle, LeftFacetLabels } from './FacetLabels';
 import GridResizeOverlay from './GridResizeOverlay';
 import GridResizeHandle from './GridResizeHandle';
@@ -68,6 +69,8 @@ interface MultiPlotGridProps {
   isGanttChart?: boolean;
   /** Pan/zoom configuration for plot cells. */
   viewport?: ViewportGridConfig;
+  /** Edits the fixed range of a value axis; without it (dashboards) ranges are only shown. */
+  onAxisRangeChange?: AxisRangeChangeHandler;
   onCellContextMenu?: CellContextMenuHandler;
   onCellZoom?: CellZoomHandler;
   autoExpandPinnedComparison?: boolean;
@@ -128,6 +131,7 @@ export const MultiPlotGrid: React.FC<MultiPlotGridProps> = ({
   onBrushEnd,
   isGanttChart,
   viewport,
+  onAxisRangeChange,
   onCellContextMenu,
   onCellZoom,
   autoExpandPinnedComparison,
@@ -441,6 +445,7 @@ export const MultiPlotGrid: React.FC<MultiPlotGridProps> = ({
               renderScales={!hideExternalAxes}
               viewportController={viewport?.controller}
               xIndependent={viewport?.independentDomains?.x}
+              onAxisRangeChange={onAxisRangeChange}
             />
           )}
         </div>
@@ -643,6 +648,7 @@ export const MultiPlotGrid: React.FC<MultiPlotGridProps> = ({
               hasRowFacets={hasRowFacets}
               viewportController={viewport?.controller}
               yIndependent={viewport?.independentDomains?.y}
+              onAxisRangeChange={onAxisRangeChange}
             />
           )}
             </div>

@@ -26,7 +26,8 @@ import {
 import { UserChartType } from '../../../../types';
 import { formatFacetValue } from './facetLabelUtils';
 import { getUniformCellSizeConstraints } from './uniformCellSizing';
-import { numericTickFormatFor } from '../../../../observable-plot-generator/utils/numericTickFormat';
+import { getValueAxes } from '../../../../observable-plot-generator/domains/axisRange';
+import { isContinuousNumericDomain, numericTickFormatFor } from '../../../../observable-plot-generator/utils/numericTickFormat';
 import type { CSSProperties } from 'react';
 
 // Fallback only: used when real text measurement (canvas) is unavailable, e.g.
@@ -314,6 +315,17 @@ export function computeAutoFacetLeftValueWidths(
   });
 }
 
+/** Round numbers inside a domain, about as close together as the ticks of a tall axis. */
+function roundValuesIn([a, b]: [number, number]): number[] {
+  const rough = Math.abs(b - a) / 20;
+  if (!(rough > 0)) return [];
+  const magnitude = 10 ** Math.floor(Math.log10(rough));
+  const step = magnitude * ([1, 2, 5].find((m) => m * magnitude >= rough) ?? 10);
+  const first = Math.ceil(Math.min(a, b) / step);
+  const last = Math.floor(Math.max(a, b) / step);
+  return Array.from({ length: last - first + 1 }, (_, i) => (first + i) * step);
+}
+
 /**
  * Calculate dynamic Y-axis gutter width based on label content
  */
@@ -343,7 +355,14 @@ export function computeDynamicYAxisGutterPx(grid: GridResultModel | null, rows: 
       const formatTick = typeof yOpts.tickFormat === 'function' ? yOpts.tickFormat : numericTickFormatFor(yDomain);
       const sizeEndpoint = (v: any): string =>
         typeof v === 'number' && Number.isFinite(v) ? formatTick(v) : String(v);
-      tickWidth = Math.max(estimateTextPx(sizeEndpoint(a)), estimateTextPx(sizeEndpoint(b))) + Y_AXIS_TICK_ALLOWANCE_PX;
+      // The ends of an automatic domain are rarely round, so their labels are the
+      // longest ones. Those of a fixed range usually are: 0 and 1, but 0.25 between.
+      // Plot draws all digits equally wide, so a 1 is measured as a 0 there.
+      const fixed = getValueAxes(sample?.content.options)?.y?.range && isContinuousNumericDomain(yDomain);
+      const labels = fixed
+        ? [a, b, ...roundValuesIn(yDomain as [number, number])].map((v) => sizeEndpoint(v).replace(/\d/g, '0'))
+        : [sizeEndpoint(a), sizeEndpoint(b)];
+      tickWidth = Math.max(...labels.map(estimateTextPx)) + Y_AXIS_TICK_ALLOWANCE_PX;
     }
     const rowWidth = Math.max(MIN_Y_AXIS_GUTTER_PX, tickWidth);
     if (rowWidth > maxWidth) maxWidth = rowWidth;
