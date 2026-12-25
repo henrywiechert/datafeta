@@ -14,6 +14,15 @@ describe('computeKde1d', () => {
     expect(curve.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))).toBe(true);
   });
 
+  it.each([[-575, 1075], [0, 100_000], [9.98, 10.02]])('draws equal values as a narrow peak on the axis %d to %d', (min, max) => {
+    const curve = computeKde1d([10, 10, 10], { extent: [min, max] });
+    const peak = curve.reduce((best, p) => (p.y > best.y ? p : best), curve[0]);
+    expect(Math.abs(peak.x - 10)).toBeLessThan((max - min) / 100);
+    expect(curve[curve.length - 1].x - curve[0].x).toBeLessThan((max - min) / 10);
+    expect(curve[0].x).toBeGreaterThanOrEqual(min);
+    expect(curve[curve.length - 1].y).toBeLessThan(peak.y / 1000);
+  });
+
   it('returns empty for no finite values', () => {
     expect(computeKde1d([NaN, Infinity])).toEqual([]);
   });

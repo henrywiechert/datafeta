@@ -230,6 +230,10 @@ Input:
   - Flattens nested grids into single output grid with offset positions
 - **`createBarCellGenerator()`**: Specialized cell generator for bar/tick charts
 - **`facetDomains.ts`**: Computes shared domains for faceted charts
+- **`generateDensityGrid()`**: Density charts take their X domain from the shared
+  numeric domains and compute each curve over it. As the curves span the shared
+  domain, `__cellDomains` tells the Zoom facet dialog the cell's own range. The Y
+  scale is shared per X field through `harmonizeLineChartDomains`.
 
 ### 6. Chart Renderers (`chartTypes/`)
 Each module generates `Plot.PlotOptions` for a specific chart type:

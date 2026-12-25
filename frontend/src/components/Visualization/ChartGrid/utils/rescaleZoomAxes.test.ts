@@ -123,4 +123,13 @@ describe('rescaleZoomPlotAxes', () => {
     }));
     expect(x.domain).toEqual(['A', 'B', 'C']);
   });
+
+  it('uses the own range of a cell whose marks span the shared domain', () => {
+    const { x, y } = rescaleZoomPlotAxes(options({
+      x: { label: 'v', domain: [-575, 1075] },
+      __cellDomains: { x: [5, 105] },
+    }));
+    expect(x).toEqual({ label: 'v', domain: [5, 105] });
+    expect(y.domain).toBeUndefined();
+  });
 });

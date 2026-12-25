@@ -151,8 +151,10 @@ const FacetZoomDialog: React.FC<FacetZoomDialogProps> = ({
 
   // An axis with a fixed range keeps it, so marks beyond it have to be cut. The
   // grid cell cuts them at its border, but here the axes are drawn around the frame.
+  // The same goes for marks that span the shared domain (`__cellDomains`).
   const marks = (['x', 'y'] as const)
-    .filter((axis) => getValueAxes(restOptions)?.[axis]?.range && clipsAxis(restOptions, axis))
+    .filter((axis) => restOptions.__cellDomains?.[axis]
+      || (getValueAxes(restOptions)?.[axis]?.range && clipsAxis(restOptions, axis)))
     .reduce(clipMarks, flatMarks(restOptions));
 
   const zoomedOptions: Plot.PlotOptions = {

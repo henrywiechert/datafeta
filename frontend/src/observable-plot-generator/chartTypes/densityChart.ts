@@ -3,8 +3,9 @@ import * as Plot from '@observablehq/plot';
 import { DEFAULT_CHART_COLOR } from '../../config/chartLayoutConfig';
 import { ColorChannel, DEFAULT_DENSITY_PARAMS, DensityParams, Field } from '../../types';
 import { getResultColumnName } from '../../utils/fieldUtils';
-import { computeKde1d, Kde1dPoint } from '../../utils/kde1d';
+import { computeKde1d, Kde1dOptions, Kde1dPoint } from '../../utils/kde1d';
 import { ColorScaleInfo, buildPlotColorScaleOptions, deriveColorScaleInfo, resolveContextColorChannel } from '../utils/colorSchemeUtils';
+import { attachLineDomainMetadata, attachLineDomainReceiver } from './lineChart/domains';
 import { T } from '../../theme/tokens';
 
 export interface DensityBuildParams {
@@ -14,6 +15,8 @@ export interface DensityBuildParams {
   color?: ColorChannel;
   densityParams?: DensityParams;
   colorScaleInfo?: ColorScaleInfo | null;
+  /** X domain shared with other cells; has to contain the values. Without it, the axis fits the curves. */
+  xDomain?: [number, number];
 }
 
 interface DensitySeries {
@@ -35,7 +38,7 @@ function buildDensitySeries(
   valueColumn: string,
   colorField: Field | undefined,
   colorColumnName: string | undefined,
-  kdeOptions: ReturnType<typeof resolveKdeOptions>,
+  kdeOptions: Kde1dOptions,
 ): DensitySeries[] {
   if (colorField?.flavour === 'discrete' && colorColumnName) {
     const groups = new Map<any, any[]>();
@@ -60,6 +63,21 @@ function buildDensitySeries(
       kdeOptions,
     ),
   }];
+}
+
+/** All values of all cells are the same if the ends are equal; an axis needs some width. */
+function widenEqualEnds([min, max]: [number, number]): [number, number] {
+  return min < max ? [min, max] : [min - 1, max + 1];
+}
+
+/** The curve with its zero density drawn up to both ends of the axis. */
+function extendToDomain(points: Kde1dPoint[], [min, max]: [number, number]): Kde1dPoint[] {
+  if (points.length === 0) return points;
+  return [
+    ...(points[0].x > min ? [{ x: min, y: 0 }] : []),
+    ...points,
+    ...(points[points.length - 1].x < max ? [{ x: max, y: 0 }] : []),
+  ];
 }
 
 function buildSeriesMarks(
@@ -135,6 +153,7 @@ export function buildDensityOptions(params: DensityBuildParams): Plot.PlotOption
     densityParams,
     colorScaleInfo,
   } = params;
+  const xDomain = params.xDomain && widenEqualEnds(params.xDomain);
   const color = resolveContextColorChannel(params as any);
   const colorField = color.field ?? undefined;
   const manualColor = color.manual || undefined;
@@ -149,8 +168,12 @@ export function buildDensityOptions(params: DensityBuildParams): Plot.PlotOption
 
   const clean = data.filter((row) => Number.isFinite(row[valueColumn]));
 
+  const densityAxis = { label: 'Density', grid: true, tickFormat: () => '' };
+
   if (clean.length === 0) {
-    return {
+    const emptyOptions: Plot.PlotOptions = {
+      // The shared axes are drawn from the first cell of a column or row, also if that is empty.
+      ...(xDomain && { x: { label: valueLabel, domain: xDomain }, y: { ...densityAxis } as any }),
       marks: [
         Plot.text([data.length > 0 ? 'No numeric values for density estimate' : 'No data available.'], {
           frameAnchor: 'middle',
@@ -159,6 +182,8 @@ export function buildDensityOptions(params: DensityBuildParams): Plot.PlotOption
         }),
       ],
     };
+    attachLineDomainReceiver({ plotOptions: emptyOptions, axis: 'y', column: valueColumn });
+    return emptyOptions;
   }
 
   const colorColumnName = colorField ? getResultColumnName(colorField) : undefined;
@@ -167,7 +192,7 @@ export function buildDensityOptions(params: DensityBuildParams): Plot.PlotOption
     : null;
   const fallbackColor = manualColor || DEFAULT_CHART_COLOR;
 
-  const kdeOptions = resolveKdeOptions(resolvedParams);
+  const kdeOptions = { ...resolveKdeOptions(resolvedParams), extent: xDomain };
   const series = buildDensitySeries(clean, valueColumn, colorField, colorColumnName, kdeOptions);
 
   const allPoints = series.flatMap((s) => s.points);
@@ -187,25 +212,33 @@ export function buildDensityOptions(params: DensityBuildParams): Plot.PlotOption
   const xMax = Math.max(...allPoints.map((p) => p.x));
   const yMax = Math.max(...allPoints.map((p) => p.y));
 
+  const yDomain: [number, number] = [0, yMax * 1.05];
+
   const plotOptions: Plot.PlotOptions = {
     x: {
       label: valueLabel,
       grid: true,
-      domain: [xMin, xMax],
+      domain: xDomain ?? [xMin, xMax],
     } as any,
     y: {
-      label: 'Density',
-      grid: true,
-      domain: [0, yMax * 1.05],
-      tickFormat: () => '',
+      ...densityAxis,
+      domain: yDomain,
     } as any,
     marks: buildSeriesMarks(
-      series,
+      xDomain ? series.map((s) => ({ ...s, points: extendToDomain(s.points, xDomain) })) : series,
       resolvedParams,
       fallbackColor,
       colorField?.flavour === 'discrete' ? colorColumnName : undefined,
     ),
   };
+
+  // Facet cells share the highest peak per field, unless Y is independent (harmonizeLineChartDomains).
+  attachLineDomainMetadata({ plotOptions, axis: 'y', column: valueColumn, domain: yDomain });
+
+  if (xDomain) {
+    // The curves cover the shared domain, so the Zoom facet dialog can't tell this cell's range from them.
+    (plotOptions as any).__cellDomains = { x: [xMin, xMax] };
+  }
 
   if (colorField) {
     const colorScale = buildPlotColorScaleOptions(colorField, colorInfo);

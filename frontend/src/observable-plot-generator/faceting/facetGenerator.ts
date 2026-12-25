@@ -435,6 +435,7 @@ function createDensityCellGenerator(
   ): CellResult => {
     const plots = densityFields.map((field, idx) => {
       const valueColumn = getResultColumnName(field);
+      const xDomain = _sharedDomains.numeric[valueColumn];
       return {
         id: `density-${field.columnName}`,
         title: getFieldDisplayName(field, context.fieldAliasLookup),
@@ -445,6 +446,7 @@ function createDensityCellGenerator(
           color: resolveContextColorChannel(context),
           densityParams: context.densityParams,
           colorScaleInfo: _sharedDomains.colorScale,
+          xDomain: xDomain && [Number(xDomain[0]), Number(xDomain[1])],
         }),
         position: { row: 0, col: idx },
       };

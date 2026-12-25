@@ -7,6 +7,8 @@
  * The zoom dialog is an isolated view of one cell, so:
  *   - continuous X/Y drop their domain and Plot autoscales from this cell's marks
  *     (including after stack transforms, which we must not recompute here)
+ *   - an axis whose marks span the shared domain (density curves) gets this
+ *     cell's own range (`__cellDomains`); the dialog cuts the marks there
  *   - band X/Y keep order but drop categories that do not appear in this cell
  *   - an axis with a fixed range (`axisRange`) keeps it
  *   - color is left untouched
@@ -103,9 +105,11 @@ function rescaleOneAxis(
   rows: any[],
   marks: any[] | undefined,
   keepDomain: boolean,
+  cellDomain: [number, number] | undefined,
 ): any {
   if (!axis || rows.length === 0) return axis;
   if (keepDomain) return axis;
+  if (cellDomain) return { ...axis, domain: cellDomain };
 
   if (isBandAxis(axis)) {
     return {
@@ -131,7 +135,7 @@ export function rescaleZoomPlotAxes(options: any): { x?: any; y?: any } {
   const keepDomain = (axis: AxisName) =>
     options?.__discreteAxes?.[axis] === true || getValueAxes(options)?.[axis]?.range !== undefined;
   return {
-    x: rescaleOneAxis(options?.x, 'x', rows, marks, keepDomain('x')),
-    y: rescaleOneAxis(options?.y, 'y', rows, marks, keepDomain('y')),
+    x: rescaleOneAxis(options?.x, 'x', rows, marks, keepDomain('x'), options?.__cellDomains?.x),
+    y: rescaleOneAxis(options?.y, 'y', rows, marks, keepDomain('y'), options?.__cellDomains?.y),
   };
 }
