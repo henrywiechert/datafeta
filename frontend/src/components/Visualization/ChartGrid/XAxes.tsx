@@ -14,6 +14,9 @@ import type { ViewportController } from './viewport/viewportController';
 import { AXIS_LIVE_UPDATE_INTERVAL_MS, liveAxisDomain, useLiveViewportVersion } from './viewport/useViewportPreview';
 import AxisViewportBar from './viewport/AxisViewportBar';
 import AxisZoomGutter from './viewport/AxisZoomGutter';
+import { useAxisRangePreview } from './hooks/useAxisRangePreview';
+import { previewDomain } from './utils/axisRangeDrag';
+import { getViewportAxes } from '../../../observable-plot-generator/viewport/chartViewport';
 import AxisRangeControl, { type AxisRangeChangeHandler } from './AxisRangeControl';
 
 // Approximate horizontal room per numeric tick label; keeps narrow/faceted
@@ -109,6 +112,7 @@ const XAxes: React.FC<XAxesProps> = ({
   onAxisRangeChange,
 }) => {
   useLiveViewportVersion(viewportController, AXIS_LIVE_UPDATE_INTERVAL_MS);
+  const [rangePreview, setRangePreview] = useAxisRangePreview(grid.cells);
   const [xLabelPopoverAnchor, setXLabelPopoverAnchor] = useState<HTMLElement | null>(null);
 
   const handleXLabelClick = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
@@ -138,7 +142,8 @@ const XAxes: React.FC<XAxesProps> = ({
           {Array.from({ length: columns }).map((_, c) => {
             const sample = getPlotGridCellAtCol(grid, c);
             const xLabel = (sample?.content.options as any)?.x?.label;
-            const xDomain = liveAxisDomain(sample?.content.options, 'x', viewportController);
+            const viewportColumn = getViewportAxes(sample?.content.options)?.x?.column;
+            const xDomain = previewDomain(liveAxisDomain(sample?.content.options, 'x', viewportController), sample?.content.options, 'x', rangePreview);
             const xType = (sample?.content.options as any)?.x?.type;
             const xPadding = (sample?.content.options as any)?.x?.padding;
             const xTicks = (sample?.content.options as any)?.x?.ticks;
@@ -177,7 +182,13 @@ const XAxes: React.FC<XAxesProps> = ({
                 }}
               >
                 <ObservablePlot options={{ ...buildXAxisOptions(xLabel, xDomain, dynamicXAxisPx, xType, xPadding, xTicks, effectiveXTickFormat, xTickSpacing), marks: [Plot.axisX({ tickRotate: xRotate as any, ...(xTicks !== undefined ? { ticks: xTicks } : {}), ...(xTickSpacing !== undefined ? { tickSpacing: xTickSpacing } : {}), ...(effectiveXTickFormat !== undefined ? { tickFormat: effectiveXTickFormat } : {}), ...(xType === 'band' ? { textOverflow: 'ellipsis', lineWidth: tickLineWidth } : {}) })] as any }} />
-                <AxisRangeControl options={sample?.content.options} axis="x" onChange={onAxisRangeChange} />
+                <AxisRangeControl
+                  options={sample?.content.options}
+                  axis="x"
+                  onChange={onAxisRangeChange}
+                  onPreview={setRangePreview}
+                  zoomed={viewportColumn !== undefined && viewportController?.get(viewportColumn) !== undefined}
+                />
                 <AxisViewportBar options={sample?.content.options} axis="x" controller={viewportController} />
               </AxisZoomGutter>
             );

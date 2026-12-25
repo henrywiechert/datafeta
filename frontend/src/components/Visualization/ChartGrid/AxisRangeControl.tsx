@@ -2,7 +2,8 @@
 /**
  * The part of an axis gutter that shows and edits the fixed range of a value
  * axis (`FieldOverrideState.axisRange`): a pin at each fixed end, and a button
- * over the scale that opens the popover.
+ * over the scale that opens the popover. With the mouse, the ends of the scale
+ * can also be dragged.
  *
  * Only axes a chart declares with `declareValueAxis` have it, so category and
  * date axes, shares and indexed lines stay as they are. Without `onChange`
@@ -17,6 +18,9 @@ import { getValueAxes, type ValueAxisInfo } from '../../../observable-plot-gener
 import { formatPercent } from '../../../utils/valueFormat';
 import { T } from '../../../theme/tokens';
 import AxisRangePopover from './AxisRangePopover';
+import DragCursorLayer from './DragCursorLayer';
+import { useAxisRangeDrag } from './hooks/useAxisRangeDrag';
+import { withDraggedEnd, type AxisEnd, type AxisRangePreview } from './utils/axisRangeDrag';
 
 /** Sets the range of the axis of a measure or a measure group; undefined makes it automatic. */
 export type AxisRangeChangeHandler = (fieldId: string, range: AxisRange | undefined) => void;
@@ -27,6 +31,9 @@ const PIN_SIZE_PX = 10;
 const PIN_INSET_PX = 7;
 /** Clear of the number at the end of the scale, which a fixed end usually has. */
 const PIN_END_OFFSET_PX = { x: 20, y: 12 };
+
+/** The part of the scale at each end that drags it; between them it only reacts to clicks. */
+const DRAG_ZONE = 'min(30%, 80px)';
 
 function describeRange({ min, max }: AxisRange, format: (value: number) => string): string {
   if (min === undefined) return `up to ${format(max!)}`;
@@ -45,12 +52,26 @@ interface AxisRangeControlProps {
   options: Plot.PlotOptions | undefined;
   axis: 'x' | 'y';
   onChange?: AxisRangeChangeHandler;
+  /** While an end is dragged, for the numbers of the scales; null when it is over. Needed for dragging. */
+  onPreview?: (preview: AxisRangePreview | null) => void;
+  /** The scale shows a zoomed part of the axis, so its ends are not those of the range. */
+  zoomed?: boolean;
 }
 
-const AxisRangeControl: React.FC<AxisRangeControlProps> = ({ options, axis, onChange }) => {
+const AxisRangeControl: React.FC<AxisRangeControlProps> = ({ options, axis, onChange, onPreview, zoomed }) => {
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
   const info = getValueAxes(options)?.[axis];
   const scale = (options as any)?.[axis];
+  const { drag, startDrag, takeDragClick } = useAxisRangeDrag({
+    axis,
+    domain: scale?.domain,
+    reverse: Boolean(scale?.reverse),
+    onPreview: (dragged) => onPreview?.(dragged && info ? { fieldId: info.fieldId, ...dragged } : null),
+    onCommit: (end, value) => {
+      if (!info || value === info.range?.[end]) onPreview?.(null);
+      else onChange?.(info.fieldId, withDraggedEnd(info.range, end, value));
+    },
+  });
   // Measures can be dates too (the latest order date); those have no range.
   if (!info || typeof scale?.domain?.[0] !== 'number') return null;
 
@@ -59,6 +80,8 @@ const AxisRangeControl: React.FC<AxisRangeControlProps> = ({ options, axis, onCh
   const fixed = range && `Fixed axis range: ${describeRange(range, percent ? formatPercent : String)}`;
 
   const handleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
+    const endsDrag = takeDragClick();
+    if (endsDrag && event.detail > 0) return;
     const rect = event.currentTarget.getBoundingClientRect();
     // A click made with the keyboard has no position.
     const pointer = event.detail > 0;
@@ -67,8 +90,11 @@ const AxisRangeControl: React.FC<AxisRangeControlProps> = ({ options, axis, onCh
       : { left: pointer ? event.clientX : rect.left + rect.width / 2, top: rect.top });
   };
 
+  const [min, max] = scale.domain as [number, number];
+  /** Whether an end is at the left or the bottom of the scale. */
+  const isAtStart = (end: AxisEnd) => (end === 'min') !== Boolean(scale.reverse);
   const pins = (['min', 'max'] as const).filter((end) => range?.[end] !== undefined).map((end) => {
-    const atStart = (end === 'min') !== Boolean(scale.reverse);
+    const atStart = isAtStart(end);
     return (
       <PushPinIcon
         key={end}
@@ -92,6 +118,12 @@ const AxisRangeControl: React.FC<AxisRangeControlProps> = ({ options, axis, onCh
       : null;
   }
 
+  // The axis of a single value has no width to stretch, and marks that start at zero keep that end.
+  const draggable = (['min', 'max'] as const).filter((end) =>
+    onPreview && !zoomed && min < max && !(info.keepsZero && (end === 'min' ? min : max) === 0));
+  const cursor = axis === 'x' ? 'ew-resize' : 'ns-resize';
+  const hint = `${draggable.length > 0 ? 'Drag an end of the scale or click' : 'Click'} to ${fixed ? 'change it' : 'set the axis range'}`;
+
   return (
     <>
       <ButtonBase
@@ -101,13 +133,49 @@ const AxisRangeControl: React.FC<AxisRangeControlProps> = ({ options, axis, onCh
           '&:hover': { backgroundColor: T.accentTintStrong },
           '&.Mui-focusVisible': { outline: `2px solid ${T.accentRing}`, outlineOffset: '-2px' },
         }}
-        title={fixed ? `${fixed}. Click to change it` : 'Click to set the axis range'}
+        title={fixed ? `${fixed}. ${hint}` : hint}
         aria-label={`Axis range${scale.label ? ` of ${scale.label}` : ''}`}
         aria-haspopup="dialog"
         onClick={handleClick}
       >
         {pins}
+        {draggable.map((end) => (
+          <span
+            key={end}
+            data-testid={`axis-range-drag-${axis}-${end}`}
+            onPointerDown={(e) => startDrag(e, end, e.currentTarget.parentElement!)}
+            style={{
+              position: 'absolute',
+              cursor,
+              ...(axis === 'y'
+                ? { left: 0, right: 0, height: DRAG_ZONE, [isAtStart(end) ? 'bottom' : 'top']: 0 }
+                : { top: 0, bottom: 0, width: DRAG_ZONE, [isAtStart(end) ? 'left' : 'right']: 0 }),
+            }}
+          />
+        ))}
       </ButtonBase>
+      {drag && (
+        <DragCursorLayer cursor={cursor}>
+          <div
+            style={{
+              position: 'absolute',
+              left: drag.clientX + 14,
+              top: drag.clientY,
+              transform: axis === 'x' ? 'translate(0, -150%)' : 'translate(0, -50%)',
+              padding: '3px 8px',
+              borderRadius: 999,
+              fontSize: 11,
+              fontWeight: 600,
+              whiteSpace: 'nowrap',
+              background: T.inverseSurface,
+              color: T.inverseText,
+              border: `1px solid ${T.inverseBorder}`,
+            }}
+          >
+            {`${drag.end === 'min' ? 'Min' : 'Max'} ${percent ? formatPercent(drag.value) : drag.value.toLocaleString('en-US', { maximumFractionDigits: 12 })}`}
+          </div>
+        </DragCursorLayer>
+      )}
       {position && (
         <AxisRangePopover
           axis={axis}

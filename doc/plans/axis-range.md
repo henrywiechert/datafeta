@@ -1,6 +1,6 @@
 # Axis range: fixed minimum and maximum for value axes
 
-**Status (Dec 25, 2026):** approved by the user. Steps 1 to 4 are committed: a range can be set at the axis. Step 5, the check in the running app, is done, except on a real tablet. Dragging (step 6) was only read in the code.
+**Status (Dec 25, 2026):** approved by the user. Steps 1 to 6 are committed: a range can be set in a popover at the axis or by dragging the scale. Still open: a check on a real tablet. Step 7 (documentation) is next.
 
 ## Problem
 
@@ -103,13 +103,14 @@ The scales are drawn by `YAxes` and `XAxes`, one `AxisZoomGutter` per grid row o
 
 **Width of the Y scale:** it is estimated from the labels of the two ends. With a fixed range those are often round and short (0 and 1, but 0.25 between), so the numbers between are measured too.
 
-**Dragging the scale:**
+**Dragging the scale** (`useAxisRangeDrag`, `utils/axisRangeDrag.ts`), with the mouse only:
 
-- Near the upper end it changes the maximum, near the lower end the minimum. The other end stays where it is. In between, the scale only reacts to clicks. A flipped axis (Rank) works the other way around.
-- Values snap to round numbers that suit the span of the axis.
-- During the drag only the tick labels follow. The chart is redrawn on release, which is one undo step. Escape cancels.
+- Near the upper end (30% of the scale, at most 80 px) it changes the maximum, near the lower end the minimum. The other end stays where it is. In between, the scale only reacts to clicks. A flipped axis (Rank) works the other way around.
+- The scale stretches: the number that was grabbed follows the pointer. Pulled towards the other end, the axis shows a larger range; pulled outwards, a smaller one.
+- Values snap to round numbers that suit the span of the axis, of which at most 50 fit on it.
+- During the drag only the tick labels follow, on all scales of the measure, and the new value is shown next to the pointer. The chart is redrawn on release, which is one undo step. Escape cancels.
 - A movement of a few pixels still counts as a click.
-- On an axis that keeps zero, only the end away from zero can be dragged.
+- On an axis that keeps zero, only the end away from zero can be dragged. The axis of a single value has no width and can't be dragged.
 - While the axis is zoomed, dragging is off, because the scale then shows the zoom and not the range. The popover still works.
 
 **Existing interactions in the same place:**
@@ -134,7 +135,7 @@ The scales are drawn by `YAxes` and `XAxes`, one `AxisZoomGutter` per grid row o
 3. **Drawing (done):** clipping in `PlotArea`, and the facet zoom dialog.
 4. **Popover and pin (done):** with the wiring from `ChartArea`. The feature is usable after this step.
 5. **Check in the running app (done, except tablet)** with a small CSV: faceted bars (vertical and horizontal), stacks, lines over a discrete field and a date axis, scatter plots, independent axes, Measure Values, percentages, Rank, pan and zoom, invalid input, reset, undo, the facet zoom dialog, read-only in a dashboard. Open: a real tablet, see Risks.
-6. **Dragging the scale**, with its own check in the app.
+6. **Dragging the scale (done)**, with its own check in the app: vertical and horizontal, both ends, facets, click without moving, Escape, undo.
 7. **Documentation:** a section after "Value Axis Start" in `docs/building-charts/chart-customization.md`, `ARCHITECTURE.md` § 7 and `ChartGrid.md`.
 
 ## Tests
@@ -158,7 +159,7 @@ The scales are drawn by `YAxes` and `XAxes`, one `AxisZoomGutter` per grid row o
 - **Values that are cut off are easy to miss.** Bars above the maximum look as if they ended there. The first version shows the real value only in the tooltip. A marker could follow if this turns out to be a problem.
 - **Ranges stay when the aggregation changes.** 0..100 set for an average also applies after switching to a sum. The pin shows it, and the popover resets it.
 - **Dragging shares its place with resizing and zooming.** This is why it is a step of its own: if it gets in the way, the popover works without it.
-- **On tablets the resize handles cover most of the Y scale.** They leave about 8 of 33 px. Taps pass through them (`GridResizeHandle`), checked in Chrome with simulated touches only, not on a device. Dragging the scale (step 6) can't work that way: there the handles have to become narrower, or the drag has to start in the middle.
+- **On tablets the resize handles cover most of the Y scale.** They leave about 8 of 33 px. Taps pass through them (`GridResizeHandle`), checked in Chrome with simulated touches only, not on a device. Dragging the scale can't work that way, so it is limited to the mouse; on a tablet the popover does the same.
 
 ## Later
 

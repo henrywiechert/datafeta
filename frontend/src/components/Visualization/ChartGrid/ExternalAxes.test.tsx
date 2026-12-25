@@ -92,6 +92,39 @@ describe('external axes: range of a value axis', () => {
   });
 });
 
+describe('external axes: while an end of a value axis is dragged', () => {
+  it('the numbers follow on all scales of the measure, until the new chart arrives', () => {
+    const cellAt = (row: number, fieldId: string, domain: number[]) => ({
+      id: `cell-${row}`,
+      position: { row, col: 0 },
+      content: { kind: 'plot', options: { y: { label: fieldId, domain }, __valueAxes: { y: { fieldId } } } },
+    });
+    const gridOf = (max: number) => ({ cells: [cellAt(0, 'temp', [0, max]), cellAt(1, 'temp', [50, max]), cellAt(2, 'load', [0, 7])] }) as unknown as GridResultModel;
+    const onAxisRangeChange = jest.fn();
+    const strip = (model: GridResultModel) => (
+      <YAxes grid={model} rows={3} dynamicYAxisPx={40} rowHeights={[100, 100, 100]} hasRowFacets={false} onAxisRangeChange={onAxisRangeChange} />
+    );
+    const shown = () => mockReceivedOptions.slice(-3).map((options) => options.y.domain);
+
+    const before = gridOf(100);
+    const { rerender } = render(strip(before));
+    const zone = screen.getAllByTestId('axis-range-drag-y-max')[0];
+    zone.parentElement!.getBoundingClientRect = () => ({ left: 0, top: 0, width: 40, height: 100 }) as DOMRect;
+    const down = new MouseEvent('pointerdown', { bubbles: true, button: 0, clientX: 5, clientY: 10 });
+    Object.defineProperty(down, 'pointerType', { value: 'mouse' });
+    fireEvent(zone, down);
+    fireEvent.pointerMove(document, { clientX: 5, clientY: 55 });
+    expect(shown()).toEqual([[0, 200], [50, 200], [0, 7]]);
+
+    fireEvent.pointerUp(document);
+    expect(onAxisRangeChange.mock.calls).toEqual([['temp', { max: 200 }]]);
+    expect(shown()).toEqual([[0, 200], [50, 200], [0, 7]]);
+
+    rerender(strip(gridOf(150)));
+    expect(shown()).toEqual([[0, 150], [50, 150], [0, 7]]);
+  });
+});
+
 describe('external axes: category ticks are cut to the gutter', () => {
   beforeEach(() => {
     mockReceivedOptions.length = 0;

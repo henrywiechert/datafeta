@@ -1,9 +1,8 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React, { useState, useCallback, useRef, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { RESIZE_HANDLE_WIDTH, RESIZE_HANDLE_COLOR, RESIZE_HANDLE_HOVER_COLOR } from '../../../config/chartLayoutConfig';
 import { useTabletUi } from '../../../hooks/useTabletUi';
-import { useFullscreenPortalTarget } from '../../../hooks/useFullscreenPortalTarget';
+import DragCursorLayer from './DragCursorLayer';
 
 const TABLET_RESIZE_HIT_PX = 24;
 
@@ -17,23 +16,6 @@ function clickBelowHandles(clientX: number, clientY: number): void {
   const below = document.elementsFromPoint(clientX, clientY).find((el) => !el.closest(`[${HANDLE_ATTRIBUTE}]`));
   below?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, detail: 1, clientX, clientY }));
 }
-
-/**
- * Carries the resize cursor and `user-select: none` for the length of a drag.
- * Both are inherited properties: set on <body> they restyle every node of a
- * large chart grid (~450 ms on press and again on release), whereas a fixed
- * layer over the viewport leaves the rest of the page untouched.
- */
-const DragCursorLayer: React.FC<{ cursor: string }> = ({ cursor }) => {
-  const portalTarget = useFullscreenPortalTarget();
-  return createPortal(
-    <div
-      data-testid="grid-resize-cursor-layer"
-      style={{ position: 'fixed', inset: 0, zIndex: 2147483647, cursor, userSelect: 'none' }}
-    />,
-    portalTarget,
-  );
-};
 
 interface GridResizeHandleProps {
   orientation: 'horizontal' | 'vertical';

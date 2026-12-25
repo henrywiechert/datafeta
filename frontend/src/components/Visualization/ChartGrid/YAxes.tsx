@@ -11,6 +11,9 @@ import type { ViewportController } from './viewport/viewportController';
 import { AXIS_LIVE_UPDATE_INTERVAL_MS, liveAxisDomain, useLiveViewportVersion } from './viewport/useViewportPreview';
 import AxisViewportBar from './viewport/AxisViewportBar';
 import AxisZoomGutter from './viewport/AxisZoomGutter';
+import { useAxisRangePreview } from './hooks/useAxisRangePreview';
+import { previewDomain } from './utils/axisRangeDrag';
+import { getViewportAxes } from '../../../observable-plot-generator/viewport/chartViewport';
 import AxisRangeControl, { type AxisRangeChangeHandler } from './AxisRangeControl';
 
 interface YAxesProps {
@@ -71,6 +74,7 @@ function buildYAxisOptions(
 
 const YAxes: React.FC<YAxesProps> = ({ grid, rows, dynamicYAxisPx, rowHeights, hasRowFacets, viewportController, yIndependent, onAxisRangeChange }) => {
   useLiveViewportVersion(viewportController, AXIS_LIVE_UPDATE_INTERVAL_MS);
+  const [rangePreview, setRangePreview] = useAxisRangePreview(grid.cells);
   const tickLineWidth = Math.max(3, Math.floor((dynamicYAxisPx - 8) / TEXT_PX_PER_CHAR));
   // Category ticks are cut to what the gutter holds (see XAxes).
   const fitCategoryTick = buildCategoryTickFormatter('y', undefined, dynamicYAxisPx);
@@ -80,7 +84,8 @@ const YAxes: React.FC<YAxesProps> = ({ grid, rows, dynamicYAxisPx, rowHeights, h
       {/* Left external y-axes gutter */}
       {Array.from({ length: rows }).map((_, r) => {
         const sample = getPlotGridCellAtRow(grid, r);
-        const yDomain = liveAxisDomain(sample?.content.options, 'y', viewportController);
+        const viewportColumn = getViewportAxes(sample?.content.options)?.y?.column;
+        const yDomain = previewDomain(liveAxisDomain(sample?.content.options, 'y', viewportController), sample?.content.options, 'y', rangePreview);
         const yType = (sample?.content.options as any)?.y?.type;
         const yPadding = (sample?.content.options as any)?.y?.padding;
         const yTicks = (sample?.content.options as any)?.y?.ticks;
@@ -109,7 +114,13 @@ const YAxes: React.FC<YAxesProps> = ({ grid, rows, dynamicYAxisPx, rowHeights, h
             }}
           >
             <ObservablePlot options={{ ...buildYAxisOptions(yDomain, dynamicYAxisPx, yType, yPadding, yTicks, effectiveYTickFormat, yReverse), height: trackHeightPx, marks: [Plot.axisY({ ...(yTicks !== undefined ? { ticks: yTicks } : {}), ...(effectiveYTickFormat !== undefined ? { tickFormat: effectiveYTickFormat } : {}), ...(yType === 'band' ? { textOverflow: 'ellipsis', lineWidth: tickLineWidth } : {}) })] as any }} />
-            <AxisRangeControl options={sample?.content.options} axis="y" onChange={onAxisRangeChange} />
+            <AxisRangeControl
+              options={sample?.content.options}
+              axis="y"
+              onChange={onAxisRangeChange}
+              onPreview={setRangePreview}
+              zoomed={viewportColumn !== undefined && viewportController?.get(viewportColumn) !== undefined}
+            />
             <AxisViewportBar options={sample?.content.options} axis="y" controller={viewportController} />
           </AxisZoomGutter>
         );

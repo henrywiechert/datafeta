@@ -153,3 +153,121 @@ describe('the axis range popover', () => {
     expect(screen.getByText(hint)).toBeInTheDocument();
   });
 });
+
+describe('dragging an end of the scale', () => {
+  const HEIGHT = 200;
+  /** jsdom has no PointerEvent, so the pointer's type is set on a plain event. */
+  const press = (end: 'min' | 'max', clientY: number, pointerType = 'mouse', axis = 'y') => {
+    const zone = screen.getByTestId(`axis-range-drag-${axis}-${end}`);
+    zone.parentElement!.getBoundingClientRect = () => ({ left: 0, right: 40, top: 0, bottom: HEIGHT, width: 40, height: HEIGHT }) as DOMRect;
+    const event = new MouseEvent('pointerdown', { bubbles: true, button: 0, clientX: 20, clientY });
+    Object.defineProperty(event, 'pointerType', { value: pointerType });
+    fireEvent(zone, event);
+  };
+  const move = (clientY: number) => fireEvent.pointerMove(document, { clientX: 20, clientY });
+  const zones = () => screen.queryAllByTestId(/^axis-range-drag/).map((zone) => zone.getAttribute('data-testid'));
+
+  function setup(info: Partial<ValueAxisInfo> = {}, scale: object = {}, props: object = {}) {
+    const onChange = jest.fn();
+    const onPreview = jest.fn();
+    render(<AxisRangeControl options={cell(info, { domain: [0, 100], ...scale })} axis="y" onChange={onChange} onPreview={onPreview} {...props} />);
+    return { onChange, onPreview };
+  }
+
+  it('previews the value while dragging and applies it on release', () => {
+    const { onChange, onPreview } = setup({ range: { min: 0 } });
+    press('max', 20);
+    move(60);
+    // The 90 was grabbed at a tenth from the top and is now at 70% of the height.
+    expect(onPreview).toHaveBeenLastCalledWith({ fieldId: 'score', end: 'max', value: 130 });
+    expect(screen.getByText('Max 130')).toBeInTheDocument();
+    move(60.1);
+    expect(onPreview).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.pointerUp(document);
+    expect(onChange.mock.calls).toEqual([['score', { min: 0, max: 130 }]]);
+    expect(screen.queryByText('Max 130')).toBeNull();
+    move(100);
+    expect(onPreview).toHaveBeenCalledTimes(1);
+  });
+
+  it('drags the minimum at the other end', () => {
+    const { onChange } = setup();
+    press('min', 180);
+    move(140);
+    fireEvent.pointerUp(document);
+    expect(onChange.mock.calls).toEqual([['score', { min: -30 }]]);
+  });
+
+  it('drags the maximum at the bottom of a flipped axis', () => {
+    const { onChange } = setup({}, { reverse: true });
+    expect(screen.getByTestId('axis-range-drag-y-max').style.bottom).toBe('0px');
+    press('max', 180);
+    move(140);
+    fireEvent.pointerUp(document);
+    expect(onChange.mock.calls).toEqual([['score', { max: 130 }]]);
+  });
+
+  it('still opens the popover when the mouse hardly moves, but not after a drag', () => {
+    setup();
+    const button = screen.getByRole('button');
+    press('max', 20);
+    move(60);
+    fireEvent.pointerUp(document);
+    fireEvent.click(button, { detail: 1 });
+    expect(screen.queryByLabelText('Min')).toBeNull();
+
+    press('max', 20);
+    move(22);
+    fireEvent.pointerUp(document);
+    fireEvent.click(button, { detail: 1 });
+    expect(minField()).toBeInTheDocument();
+  });
+
+  it('is cancelled with Escape', () => {
+    const { onChange, onPreview } = setup();
+    press('max', 20);
+    move(60);
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    fireEvent(document.body, escape);
+    expect(escape.defaultPrevented).toBe(true);
+    expect(onPreview).toHaveBeenLastCalledWith(null);
+    fireEvent.pointerUp(document);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('changes nothing when it ends where the range already is', () => {
+    const { onChange, onPreview } = setup({ range: { max: 100 } });
+    press('max', 20);
+    move(60);
+    move(20);
+    fireEvent.pointerUp(document);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onPreview).toHaveBeenLastCalledWith(null);
+  });
+
+  it.each(['touch', 'pen'])('leaves the scale to taps: %s', (pointerType) => {
+    const { onPreview } = setup();
+    press('max', 20, pointerType);
+    move(60);
+    expect(onPreview).not.toHaveBeenCalled();
+  });
+
+  it('is offered only where an end can move', () => {
+    const both = ['axis-range-drag-y-min', 'axis-range-drag-y-max'];
+    const view = (info: Partial<ValueAxisInfo>, domain: number[], props: object = {}) => {
+      const { unmount } = render(<AxisRangeControl options={cell(info, { domain })} axis="y" onChange={jest.fn()} onPreview={jest.fn()} {...props} />);
+      const found = zones();
+      unmount();
+      return found;
+    };
+    expect(view({}, [0, 100])).toEqual(both);
+    expect(view({ keepsZero: true }, [0, 100])).toEqual(['axis-range-drag-y-max']);
+    expect(view({ keepsZero: true }, [-100, 0])).toEqual(['axis-range-drag-y-min']);
+    expect(view({ keepsZero: true }, [-10, 100])).toEqual(both);
+    expect(view({}, [60, 60])).toEqual([]);
+    expect(view({}, [0, 100], { zoomed: true })).toEqual([]);
+    expect(view({}, [0, 100], { onChange: undefined })).toEqual([]);
+  });
+});

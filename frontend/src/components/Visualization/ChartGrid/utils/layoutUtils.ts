@@ -25,6 +25,7 @@ import {
 } from '../../../../contexts/VisualizationContext/types';
 import { UserChartType } from '../../../../types';
 import { formatFacetValue } from './facetLabelUtils';
+import { roundStep } from './axisRangeDrag';
 import { getUniformCellSizeConstraints } from './uniformCellSizing';
 import { getValueAxes } from '../../../../observable-plot-generator/domains/axisRange';
 import { isContinuousNumericDomain, numericTickFormatFor } from '../../../../observable-plot-generator/utils/numericTickFormat';
@@ -319,8 +320,7 @@ export function computeAutoFacetLeftValueWidths(
 function roundValuesIn([a, b]: [number, number]): number[] {
   const rough = Math.abs(b - a) / 20;
   if (!(rough > 0)) return [];
-  const magnitude = 10 ** Math.floor(Math.log10(rough));
-  const step = magnitude * ([1, 2, 5].find((m) => m * magnitude >= rough) ?? 10);
+  const step = roundStep(rough);
   const first = Math.ceil(Math.min(a, b) / step);
   const last = Math.floor(Math.max(a, b) / step);
   return Array.from({ length: last - first + 1 }, (_, i) => (first + i) * step);
