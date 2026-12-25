@@ -1,4 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
+import { parseDateTimeText } from '../../../datetime/datetimeDisplayFormat';
 import { cullRange } from '../../viewport/chartViewport';
 import type { ViewportRange } from '../../viewport/chartViewport';
 import type { LineBudget, LineOrientation, PreparedLineData, XKind } from './types';
@@ -29,8 +30,7 @@ export function inferXKind(sampleValues: any[]): XKind {
       if (!t) continue;
       // If it's a pure number string, treat as numeric.
       if (/^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(t)) return 'number';
-      const ts = Date.parse(t);
-      if (!Number.isNaN(ts)) return 'time';
+      if (parseDateTimeText(t)) return 'time';
     }
   }
   return 'other';
@@ -44,10 +44,7 @@ export function inferXKind(sampleValues: any[]): XKind {
 export function toXNumber(v: any, kind: XKind): number | null {
   if (kind === 'time') {
     if (v instanceof Date) return v.valueOf();
-    if (typeof v === 'string') {
-      const ts = Date.parse(v);
-      return Number.isNaN(ts) ? null : ts;
-    }
+    if (typeof v === 'string') return parseDateTimeText(v)?.getTime() ?? null;
     return null;
   }
   if (kind === 'number') {
@@ -63,8 +60,8 @@ export function toXNumber(v: any, kind: XKind): number | null {
   if (typeof v === 'number' && Number.isFinite(v)) return v;
   if (v instanceof Date) return v.valueOf();
   if (typeof v === 'string') {
-    const ts = Date.parse(v);
-    if (!Number.isNaN(ts)) return ts;
+    const date = parseDateTimeText(v);
+    if (date) return date.getTime();
     const num = Number.parseFloat(v);
     if (Number.isFinite(num)) return num;
   }
@@ -254,8 +251,8 @@ function toComparable(v: any): number | string | null {
   if (typeof v === 'string') {
     const num = Number.parseFloat(v);
     if (Number.isFinite(num)) return num;
-    const ts = Date.parse(v);
-    if (!Number.isNaN(ts)) return ts;
+    const date = parseDateTimeText(v);
+    if (date) return date.getTime();
     return v; // fallback lexical
   }
   return null;

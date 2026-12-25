@@ -7,7 +7,7 @@ import {
   getDateTimePartTooltip as getDateTimeTooltip
 } from '../datetime';
 import { dateTimeOutputName, resolveDateTime } from '../datetime/datetimeSemantics';
-import { epochToPreciseDate } from '../datetime/datetimeDisplayFormat';
+import { epochToPreciseDate, parseDateTimeText } from '../datetime/datetimeDisplayFormat';
 import { generateSyntheticFields } from './syntheticFields';
 
 
@@ -30,8 +30,8 @@ function epochToDate(value: any): Date | null {
     num = value;
   } else if (typeof value === 'string') {
     // If it parses as ISO date string, use that
-    const parsed = Date.parse(value);
-    if (!Number.isNaN(parsed)) return new Date(parsed);
+    const parsed = parseDateTimeText(value);
+    if (parsed) return parsed;
     // Otherwise try as numeric
     const n = Number(value);
     if (!Number.isFinite(n)) return null;

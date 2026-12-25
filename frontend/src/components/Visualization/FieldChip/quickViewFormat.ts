@@ -1,5 +1,6 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 /** Number and value formatting shared by the Quick View panel and its charts. */
+import { parseDateTimeText } from '../../../datetime/datetimeDisplayFormat';
 
 export const formatInteger = (value: number): string => value.toLocaleString();
 
@@ -83,11 +84,10 @@ export const formatDuration = (seconds: number | null | undefined): string => {
   return parts.join(' ');
 };
 
-/** Engines return 'YYYY-MM-DD HH:MM:SS', which Safari will not parse as-is. */
+/** Engines return 'YYYY-MM-DD HH:MM:SS' in UTC; Safari will not parse the space before a zone. */
 export const parseTimestamp = (value: string | null | undefined): Date | null => {
   if (!value) return null;
-  const parsed = new Date(value.trim().replace(' ', 'T'));
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
+  return parseDateTimeText(value.trim().replace(' ', 'T'));
 };
 
 /** How long ago a timestamp was, e.g. '3 days ago'. */

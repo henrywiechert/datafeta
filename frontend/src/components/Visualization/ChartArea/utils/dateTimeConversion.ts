@@ -8,7 +8,7 @@
  */
 
 import type { DateTimePart } from '../../../../types';
-import { epochToPreciseDate } from '../../../../datetime/datetimeDisplayFormat';
+import { epochToPreciseDate, parseDateTimeText } from '../../../../datetime/datetimeDisplayFormat';
 
 /** Convert an epoch-like number to a Date using magnitude heuristics (s/ms/µs/ns). */
 export const epochToDate = epochToPreciseDate;
@@ -36,8 +36,7 @@ export function toDatePartInteger(val: any, part: DateTimePart): any {
   } else if (typeof val === 'number' && Number.isFinite(val)) {
     d = epochToDate(val);
   } else if (typeof val === 'string') {
-    const parsed = Date.parse(val);
-    if (!isNaN(parsed)) d = new Date(parsed);
+    d = parseDateTimeText(val);
   }
 
   if (!d || isNaN(d.getTime())) return val;

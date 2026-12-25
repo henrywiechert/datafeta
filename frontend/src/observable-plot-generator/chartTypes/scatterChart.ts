@@ -19,6 +19,7 @@ import {
 import { formatDateAxisTick } from '../utils/dateFormatUtils';
 import { cullRange, declareViewportAxis, domainExtent, toViewportNumber, viewportDate } from '../viewport/chartViewport';
 import type { ChartViewport, ViewportRange } from '../viewport/chartViewport';
+import { parseDateTimeText } from '../../datetime/datetimeDisplayFormat';
 import { minMax } from '../utils/minMax';
 
 type ScatterResultBudget = {
@@ -198,7 +199,7 @@ export function scatterChart(
   const sampleValues = (column: string) => (Array.isArray(data) ? data.map(r => r?.[column]).filter(v => v !== null && v !== undefined) : []);
   const xSamples = sampleValues(xColumn);
   const ySamples = sampleValues(yColumn);
-  const isDateLike = (v: any) => v instanceof Date || (typeof v === 'string' && !Number.isNaN(Date.parse(v)));
+  const isDateLike = (v: any) => v instanceof Date || (typeof v === 'string' && parseDateTimeText(v) !== null);
   const xIsDate = xSamples.some(isDateLike);
   const yIsDate = ySamples.some(isDateLike);
   const isNumeric = (v: any) => typeof v === 'number' && Number.isFinite(v);
@@ -221,8 +222,8 @@ export function scatterChart(
         .map(d => {
           if (!xIsDate && !yIsDate) return d; // no normalization needed
           const copy: any = { ...d };
-          if (xIsDate && !(copy[xColumn] instanceof Date)) copy[xColumn] = new Date(copy[xColumn]);
-          if (yIsDate && !(copy[yColumn] instanceof Date)) copy[yColumn] = new Date(copy[yColumn]);
+          if (xIsDate && !(copy[xColumn] instanceof Date)) copy[xColumn] = parseDateTimeText(copy[xColumn]);
+          if (yIsDate && !(copy[yColumn] instanceof Date)) copy[yColumn] = parseDateTimeText(copy[yColumn]);
           return copy;
         })
     : [];

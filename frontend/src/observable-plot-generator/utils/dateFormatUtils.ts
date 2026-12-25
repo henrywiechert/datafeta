@@ -4,7 +4,7 @@
  * Provides concise, readable date labels instead of verbose Date.toString() output.
  */
 
-import { formatDateTimeDisplay } from '../../datetime/datetimeDisplayFormat';
+import { formatDateTimeDisplay, parseDateTimeText } from '../../datetime/datetimeDisplayFormat';
 
 /**
  * Format a date for axis tick labels.
@@ -25,6 +25,7 @@ function pad(n: number, width = 2): string {
 
 function toTickDate(value: unknown): Date | null {
   if (value === null || value === undefined) return null;
+  if (typeof value === 'string') return parseDateTimeText(value);
   const d = value instanceof Date ? value : new Date(value as any);
   return Number.isFinite(d.getTime()) ? d : null;
 }

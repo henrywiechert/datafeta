@@ -7,6 +7,7 @@ import { getFieldDisplayName, getResultColumnName } from '../../utils/fieldUtils
 import { computeBandPaddingFromSizeField } from './barCore';
 import { createTooltipFieldsGetter, formatTooltipValue, resolveFieldByColumn } from '../utils/tooltipUtils';
 import { Field, TooltipField } from '../../types';
+import { parseDateTimeText } from '../../datetime/datetimeDisplayFormat';
 
 const BOX_PLOT_COLOR_COLUMN = '__box_plot_color';
 const BOX_PLOT_COLOR_MIN_COLUMN = '__box_plot_color_min';
@@ -47,13 +48,7 @@ function parseContinuousValue(value: any): number | Date | null {
   if (value instanceof Date) {
     return value;
   }
-  if (typeof value === 'string') {
-    const parsed = Date.parse(value);
-    if (!Number.isNaN(parsed)) {
-      return new Date(parsed);
-    }
-  }
-  return null;
+  return typeof value === 'string' ? parseDateTimeText(value) : null;
 }
 
 function summaryColumnName(valueColumn: string, stat: SummaryStat): string {

@@ -4,6 +4,7 @@
  * and normalize values for band scales without heuristics scattered elsewhere.
  */
 import { formatDateTick } from '../observable-plot-generator/utils/dateFormatUtils';
+import { parseDateTimeText } from './datetimeDisplayFormat';
 
 const ISO_DATE_TIME_RE = /^\d{4}-\d{2}-\d{2}(T|\s)\d{2}:\d{2}/;
 
@@ -23,18 +24,14 @@ type NormalizeResult = {
 function isDateLike(value: any): boolean {
   if (value instanceof Date) return true;
   if (typeof value === 'string' && ISO_DATE_TIME_RE.test(value)) {
-    const d = new Date(value);
-    return !Number.isNaN(d.getTime());
+    return parseDateTimeText(value) !== null;
   }
   return false;
 }
 
 function toDate(value: any): Date | null {
   if (value instanceof Date) return value;
-  if (typeof value === 'string') {
-    const d = new Date(value);
-    return Number.isNaN(d.getTime()) ? null : d;
-  }
+  if (typeof value === 'string') return parseDateTimeText(value);
   return null;
 }
 

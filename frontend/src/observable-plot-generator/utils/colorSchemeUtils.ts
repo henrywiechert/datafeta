@@ -5,6 +5,7 @@
 
 import { DEFAULT_CATEGORICAL_SCHEME, DEFAULT_SEQUENTIAL_SCHEME, PREDEFINED_COLORS, getSchemeById } from '../../config/colorSchemes';
 import { CategoryColors, ColorChannel, Field, FieldOverrideState } from '../../types';
+import { parseDateTimeText } from '../../datetime/datetimeDisplayFormat';
 import { getResultColumnName, getFieldDisplayName } from '../../utils/fieldUtils';
 import { isMeasureNamesField, getMeasureMemberLabel } from '../../utils/syntheticFields';
 import { assignCategoryColors, categoryColorsApply } from './categoryColors';
@@ -53,10 +54,7 @@ function toNumeric(value: any): number | null {
     if (!Number.isNaN(numeric)) {
       return numeric;
     }
-    const parsedDate = Date.parse(value);
-    if (!Number.isNaN(parsedDate)) {
-      return parsedDate;
-    }
+    return parseDateTimeText(value)?.getTime() ?? null;
   }
   return null;
 }

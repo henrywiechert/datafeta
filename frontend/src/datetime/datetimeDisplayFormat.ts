@@ -156,6 +156,20 @@ export function epochToDate(num: number): Date | null {
   return epochToPreciseDate(num);
 }
 
+const DATE_TIME_WITHOUT_ZONE_RE = /^\s*(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)\s*$/;
+
+/**
+ * Datetime text -> Date, or null. Use this instead of `new Date(text)` or
+ * `Date.parse(text)`, which read ISO-like text without a time zone as the
+ * browser's local time: here it is UTC, as everywhere in the app. Text with a
+ * zone and date-only text (UTC by definition) keep their meaning.
+ */
+export function parseDateTimeText(text: string): Date | null {
+  const match = DATE_TIME_WITHOUT_ZONE_RE.exec(text);
+  const date = new Date(match ? `${match[1]}T${match[2]}Z` : text);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 /**
  * Resolve a raw value to a Date plus its microsecond fraction of the second.
  * Numbers/bigints use magnitude-based epoch heuristics; Date/string keep their
@@ -175,8 +189,7 @@ function resolveDateAndMicros(value: unknown): { date: Date; microsFraction: num
   if (value instanceof Date) {
     date = value;
   } else if (typeof value === 'string') {
-    const parsed = new Date(value);
-    if (!Number.isNaN(parsed.getTime())) date = parsed;
+    date = parseDateTimeText(value);
   }
 
   if (!date || !Number.isFinite(date.getTime())) return null;

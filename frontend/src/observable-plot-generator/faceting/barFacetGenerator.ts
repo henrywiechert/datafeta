@@ -17,6 +17,7 @@ import { formatDateAxisTick } from '../utils/dateFormatUtils';
 import { normalizeCategoryForChart } from '../../datetime/chartDateTimeNormalizer';
 import { warnIfNonUtc } from '../../datetime/utcWarnings';
 import { boxPlot } from '../chartTypes/boxPlot';
+import { parseDateTimeText } from '../../datetime/datetimeDisplayFormat';
 import { minMax } from '../utils/minMax';
 import { createAxisRangeLookup, createValueAxisStartLookup } from '../utils/fieldOverrides';
 import { SHARE_COLUMN } from '../utils/shareAxis';
@@ -612,7 +613,7 @@ function computeAxisDomainFromData(
   const isNumericOrDate = (v: any) =>
     (typeof v === 'number' && Number.isFinite(v)) ||
     v instanceof Date ||
-    (typeof v === 'string' && !Number.isNaN(Date.parse(v)));
+    (typeof v === 'string' && parseDateTimeText(v) !== null);
   
   const values = cellData
     .map((row: any) => row[dimCol])
@@ -625,7 +626,7 @@ function computeAxisDomainFromData(
     const nums = values as number[];
     return minMax(nums);
   } else {
-    const toDate = (v: any) => (v instanceof Date ? v : new Date(v));
+    const toDate = (v: any) => (v instanceof Date ? v : parseDateTimeText(v)!);
     const dates = values.map(toDate);
     const [minTs, maxTs] = minMax(dates.map((d: Date) => d.getTime()));
     return [new Date(minTs), new Date(maxTs)];

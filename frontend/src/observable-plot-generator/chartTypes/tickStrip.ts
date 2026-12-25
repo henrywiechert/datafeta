@@ -7,6 +7,7 @@ import { deriveColorScaleInfo, resolveContextColorChannel } from '../utils/color
 import { computeBandPaddingFromSizeField } from './barCore';
 import { Field } from '../../types';
 import { createTooltipFieldsGetter, resolveFieldByColumn } from '../utils/tooltipUtils';
+import { parseDateTimeText } from '../../datetime/datetimeDisplayFormat';
 import { minMax } from '../utils/minMax';
 
 type Domains = Record<string, [number, number] | [Date, Date] | any[]> | undefined;
@@ -276,7 +277,7 @@ export function tickStrip(
   const isNumericOrDate = (v: any) =>
     (typeof v === 'number' && Number.isFinite(v)) ||
     v instanceof Date ||
-    (typeof v === 'string' && !Number.isNaN(Date.parse(v)));
+    (typeof v === 'string' && parseDateTimeText(v) !== null);
   const hasValid = Array.isArray(data) && data.some((row) => isNumericOrDate(row[dimensionColumn]));
   if (!hasValid) {
     // Render empty axes so cell frame is consistent
@@ -328,7 +329,7 @@ export function tickStrip(
       return minMax(nums);
     }
     // Treat as dates
-    const toDate = (v: any) => (v instanceof Date ? v : new Date(v));
+    const toDate = (v: any) => (v instanceof Date ? v : parseDateTimeText(v)!);
     const dates = (values as any[]).map(toDate);
     const [minTs, maxTs] = minMax(dates.map((d) => d.getTime()));
     return [new Date(minTs), new Date(maxTs)] as [Date, Date];

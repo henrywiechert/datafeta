@@ -2,6 +2,7 @@
 import type { CategoryOrders } from '../../types';
 import { getResultColumnName } from '../../utils/fieldUtils';
 import { DOMAIN_PAD_RATIO } from '../../config/chartLayoutConfig';
+import { parseDateTimeText } from '../../datetime/datetimeDisplayFormat';
 import { resolveDateTime } from '../../datetime/datetimeSemantics';
 import { categoryOrderOf, sortedUniqueValues } from '../utils/categoryOrder';
 
@@ -21,9 +22,9 @@ function parseDateValue(value: any): number | null {
     const ts = value.getTime();
     return Number.isFinite(ts) ? ts : null;
   }
-  if (typeof value === 'string' || typeof value === 'number') {
-    const d = new Date(value);
-    const ts = d.getTime();
+  if (typeof value === 'string') return parseDateTimeText(value)?.getTime() ?? null;
+  if (typeof value === 'number') {
+    const ts = new Date(value).getTime();
     return Number.isFinite(ts) ? ts : null;
   }
   return null;
