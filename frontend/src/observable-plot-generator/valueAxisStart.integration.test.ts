@@ -2,6 +2,7 @@
 import { generatePlot } from './observablePlotGenerator';
 import { ChartGenerationContext } from './types';
 import { Field, FieldOverrideState } from '../types';
+import { getValueAxes } from './domains/axisRange';
 import { computeOverrideTargets } from './utils/fieldOverrides';
 
 jest.mock('@observablehq/plot', () => {
@@ -123,9 +124,26 @@ describe('value axis start per measure', () => {
     expect(plot.y.domain[0]).toBeGreaterThan(900);
   });
 
-  it('ignores an override the panel no longer lists', () => {
+  it('counts for the only measure too', () => {
     const [only] = barStarts(context([cat], [temp], { temp: { valueAxisStart: 'fit' } }));
-    expect(only).toEqual({ axis: 0, bars: undefined });
+    expect(only.axis).toBeGreaterThan(90);
+    expect(only.bars).toBe(only.axis);
+  });
+
+  it('is noted on the axes, for their menu', () => {
+    const axesOf = (ctx: ChartGenerationContext) => plotsOf(ctx).map((options) => {
+      const { fieldId, start, noRange, oneOfSeveral } = getValueAxes(options)!.y!;
+      return [fieldId, start, noRange, oneOfSeveral];
+    });
+    const overrides: Record<string, FieldOverrideState> = { temp: { valueAxisStart: 'fit' } };
+    for (const [x, y] of [[[cat], [temp, load]], [[cat], [site, temp, load]]]) {
+      expect(axesOf(context(x, y, overrides, { valueAxisStart: 'zero' })).slice(0, 2))
+        .toEqual([['temp', 'fit', undefined, true], ['load', 'zero', undefined, true]]);
+    }
+    expect(axesOf(context([ts], [temp], overrides, { globalChartType: 'line' }))).toEqual([['temp', 'fit', undefined, false]]);
+    // The index of a line has no range, but can start at zero.
+    expect(axesOf(context([ts], [temp], {}, { globalChartType: 'line', rebaseSeries: true, valueAxisStart: 'zero' })))
+      .toEqual([['temp', 'zero', true, false]]);
   });
 });
 

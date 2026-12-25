@@ -2,7 +2,7 @@
 import React from 'react';
 import { Box } from '@mui/material';
 import { SIZE_DEFAULTS_BY_CHART_TYPE, SIZE_DEFAULT_FALLBACK } from '../../../config/chartLayoutConfig';
-import { Field, FieldOverrideState, LineVariant, UserChartType, ValueAxisStart } from '../../../types';
+import { Field, FieldOverrideState, LineVariant, UserChartType } from '../../../types';
 import { T } from '../../../theme/tokens';
 import ColorPalettePopover from '../Color/ColorPalettePopover';
 import ChartTypeControl from './ChartTypeControl';
@@ -11,7 +11,6 @@ import LabelFieldControl from './LabelFieldControl';
 import LineFillControl from './LineFillControl';
 import LineStyleFieldControl from './LineStyleFieldControl';
 import SizeFieldControl from './SizeFieldControl';
-import { FieldValueAxisStartControl } from './ValueAxisStartControl';
 
 /** What the marks of a measure group look like: the sheet's settings, then the group's, then a member's. */
 export interface LayerLook {
@@ -48,8 +47,6 @@ interface MeasureLayerControlsProps {
   lineStyleField: Field | null;
   /** The fixed color; undefined where a color has no effect. */
   color?: string;
-  /** The sheet's value axis setting; undefined for members, which share one axis. */
-  sheetValueAxisStart?: ValueAxisStart;
   onUpdate: (patch: Partial<FieldOverrideState>) => void;
 }
 
@@ -64,7 +61,6 @@ const MeasureLayerControls: React.FC<MeasureLayerControlsProps> = ({
   sizeField,
   lineStyleField,
   color,
-  sheetValueAxisStart,
   onUpdate,
 }) => {
   const look = layerLookWith(base, override);
@@ -99,14 +95,6 @@ const MeasureLayerControls: React.FC<MeasureLayerControlsProps> = ({
               onOpacityChange={(areaFillOpacity) => onUpdate({ areaFillOpacity })}
             />
           )}
-        />
-      )}
-
-      {sheetValueAxisStart && (
-        <FieldValueAxisStartControl
-          value={override.valueAxisStart}
-          sheetValue={sheetValueAxisStart}
-          onChange={(valueAxisStart) => onUpdate({ valueAxisStart })}
         />
       )}
 

@@ -1,10 +1,11 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import * as Plot from '@observablehq/plot';
 import { BAR_STEP_PX, DEFAULT_CHART_COLOR, BAND_PADDING, MIN_BAND_TRACKS, MIN_SERIES_PANES, MIN_BAR_STEP_PX } from '../../config/chartLayoutConfig';
-import { AxisRange, Field } from '../../types';
+import { Field } from '../../types';
 import { LabelConfig } from '../types';
 import { getFieldColumnName } from '../helpers/fields';
 import { SharedDomains } from './facetDomains';
+import type { ValueAxisInfo } from '../domains/axisRange';
 import { declareCategoryAxis } from '../domains/categoryAxis';
 import { CellGenerator, CellResult, PositionedPlot } from './facetCoordinator';
 import { BarBuildParams, buildBarOptions, computeBandPaddingFromSizeField, createStackOrder, resolveMeasureAlias, SINGLE_CATEGORY_COLUMN } from '../chartTypes/barCore';
@@ -180,7 +181,7 @@ export function createBarCellGenerator(
             lineStyle: settings.lineStyle,
             percent: layers.length === 1 && cellContext.stackPercent,
           }),
-          axisRangeOf(valueField),
+          { range: axisRangeOf(valueField), start: valueAxisStartOf(valueField) },
         );
         const dotLabels = drawsDots && dotLabelMark({
           rows,
@@ -242,7 +243,7 @@ export function createBarCellGenerator(
               areaFillOpacity,
               zeroBaseline,
               markEncodingOf(markStyle),
-              axisRangeOf(f),
+              { range: axisRangeOf(f), start: valueAxisStartOf(f) },
             );
         title = resolveMeasureAlias(f);
       } else {
@@ -379,7 +380,7 @@ function buildMeasureBarOptions(
   areaFillOpacity?: number,
   zeroBaseline: boolean = true,
   markEncoding: MarkEncoding = {},
-  axisRange?: AxisRange,
+  valueAxis?: Pick<ValueAxisInfo, 'range' | 'start'>,
 ): Plot.PlotOptions {
   const measureName = resolveMeasureAlias(measureField);
   const valueDomain = (sharedDomains.measure as any)[measureName] || [0, 1];
@@ -409,7 +410,7 @@ function buildMeasureBarOptions(
     colorScale: sharedDomains.colorScale,
     bandPadding: dynamicPadding,
     zeroBaseline,
-    valueAxis: { fieldId: measureField.id, range: axisRange },
+    valueAxis: { fieldId: measureField.id, ...valueAxis },
     valueDomainOverride: useStackedDomain ? undefined : (valueDomain as [number, number]),
     tooltipFields: tooltipFields,
     // When there's no color field, use the global/manual bar color for fill

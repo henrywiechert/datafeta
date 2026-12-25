@@ -2,11 +2,12 @@
 /**
  * The part of an axis gutter that shows and edits the fixed range of a value
  * axis (`FieldOverrideState.axisRange`): a pin at each fixed end, and a button
- * over the scale that opens the popover. With the mouse, the ends of the scale
- * can also be dragged.
+ * over the scale that opens the popover, which also sets where the axis starts
+ * otherwise (`valueAxisStart`). With the mouse, the ends of the scale can also
+ * be dragged.
  *
  * Only axes a chart declares with `declareValueAxis` have it, so category and
- * date axes, shares and indexed lines stay as they are. Without `onChange`
+ * date axes and shares stay as they are; indexed lines have no range. Without `actions`
  * (dashboards) the pins are shown, but nothing can be edited.
  */
 import React, { useState } from 'react';
@@ -16,14 +17,12 @@ import PushPinIcon from '@mui/icons-material/PushPin';
 import type { AxisRange } from '../../../types';
 import { getValueAxes, type ValueAxisInfo } from '../../../observable-plot-generator/domains/axisRange';
 import { formatPercent } from '../../../utils/valueFormat';
+import type { ValueAxisActions } from '../../../utils/valueAxisActions';
 import { T } from '../../../theme/tokens';
 import AxisRangePopover from './AxisRangePopover';
 import DragCursorLayer, { DragValueTag } from './DragCursorLayer';
 import { useAxisRangeDrag } from './hooks/useAxisRangeDrag';
 import { withDraggedEnd, type AxisEnd, type AxisRangePreview } from './utils/axisRangeDrag';
-
-/** Sets the range of the axis of a measure or a measure group; undefined makes it automatic. */
-export type AxisRangeChangeHandler = (fieldId: string, range: AxisRange | undefined) => void;
 
 const COVER_GUTTER = { position: 'absolute', inset: 0 } as const;
 const PIN_SIZE_PX = 10;
@@ -51,14 +50,14 @@ interface AxisRangeControlProps {
   /** Options of a plot cell sharing this gutter's axis. */
   options: Plot.PlotOptions | undefined;
   axis: 'x' | 'y';
-  onChange?: AxisRangeChangeHandler;
+  actions?: ValueAxisActions;
   /** While an end is dragged, for the numbers of the scales; null when it is over. Needed for dragging. */
   onPreview?: (preview: AxisRangePreview | null) => void;
   /** The scale shows a zoomed part of the axis, so its ends are not those of the range. */
   zoomed?: boolean;
 }
 
-const AxisRangeControl: React.FC<AxisRangeControlProps> = ({ options, axis, onChange, onPreview, zoomed }) => {
+const AxisRangeControl: React.FC<AxisRangeControlProps> = ({ options, axis, actions, onPreview, zoomed }) => {
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
   const info = getValueAxes(options)?.[axis];
   const scale = (options as any)?.[axis];
@@ -69,13 +68,15 @@ const AxisRangeControl: React.FC<AxisRangeControlProps> = ({ options, axis, onCh
     onPreview: (dragged) => onPreview?.(dragged && info ? { fieldId: info.fieldId, ...dragged } : null),
     onCommit: (end, value) => {
       if (!info || value === info.range?.[end]) onPreview?.(null);
-      else onChange?.(info.fieldId, withDraggedEnd(info.range, end, value));
+      else actions?.onRangeChange(info.fieldId, withDraggedEnd(info.range, end, value));
     },
   });
   // Measures can be dates too (the latest order date); those have no range.
   if (!info || typeof scale?.domain?.[0] !== 'number') return null;
 
-  const { fieldId, range } = info;
+  const { fieldId, range, noRange, keepsZero } = info;
+  // Nothing to set: neither a range, nor another start than zero.
+  if (noRange && keepsZero) return null;
   const percent = scale.tickFormat === formatPercent;
   const fixed = range && `Fixed axis range: ${describeRange(range, percent ? formatPercent : String)}`;
 
@@ -112,7 +113,7 @@ const AxisRangeControl: React.FC<AxisRangeControlProps> = ({ options, axis, onCh
     );
   });
 
-  if (!onChange) {
+  if (!actions) {
     return pins.length > 0
       ? <div title={fixed} style={COVER_GUTTER}>{pins}</div>
       : null;
@@ -120,9 +121,9 @@ const AxisRangeControl: React.FC<AxisRangeControlProps> = ({ options, axis, onCh
 
   // The axis of a single value has no width to stretch, and marks that start at zero keep that end.
   const draggable = (['min', 'max'] as const).filter((end) =>
-    onPreview && !zoomed && min < max && !(info.keepsZero && (end === 'min' ? min : max) === 0));
+    onPreview && !noRange && !zoomed && min < max && !(keepsZero && (end === 'min' ? min : max) === 0));
   const cursor = axis === 'x' ? 'ew-resize' : 'ns-resize';
-  const hint = `${draggable.length > 0 ? 'Drag an end of the scale or click' : 'Click'} to ${fixed ? 'change it' : 'set the axis range'}`;
+  const hint = noRange ? 'Click to set where the axis starts' : `${draggable.length > 0 ? 'Drag an end of the scale or click' : 'Click'} to ${fixed ? 'change it' : 'set the axis range'}`;
 
   return (
     <>
@@ -134,7 +135,7 @@ const AxisRangeControl: React.FC<AxisRangeControlProps> = ({ options, axis, onCh
           '&.Mui-focusVisible': { outline: `2px solid ${T.accentRing}`, outlineOffset: '-2px' },
         }}
         title={fixed ? `${fixed}. ${hint}` : hint}
-        aria-label={`Axis range${scale.label ? ` of ${scale.label}` : ''}`}
+        aria-label={`Value axis${scale.label ? ` of ${scale.label}` : ''}`}
         aria-haspopup="dialog"
         onClick={handleClick}
       >
@@ -166,10 +167,17 @@ const AxisRangeControl: React.FC<AxisRangeControlProps> = ({ options, axis, onCh
           axis={axis}
           position={position}
           label={scale.label}
-          range={range}
           percent={percent}
-          hint={hintFor(info)}
-          onChange={(next) => onChange(fieldId, next)}
+          range={noRange ? undefined : {
+            value: range,
+            hint: hintFor(info),
+            onChange: (next) => actions.onRangeChange(fieldId, next),
+          }}
+          start={keepsZero ? undefined : {
+            value: info.start ?? 'auto',
+            onChange: (next) => actions.onStartChange(fieldId, next),
+            onApplyToAll: info.oneOfSeveral ? actions.onStartChangeForAll : undefined,
+          }}
           onClose={() => setPosition(null)}
         />
       )}

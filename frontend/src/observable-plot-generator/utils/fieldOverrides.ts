@@ -111,18 +111,15 @@ export type ValueAxisStartLookup = (field: Field) => ValueAxisStart;
 /**
  * Resolve where each measure's value axis starts: its own override first, then
  * the sheet setting. Domains and marks must both ask this lookup, otherwise
- * bars start somewhere else than their axis. Like every per-field override it
- * counts only for override targets, the fields the panel lists.
+ * bars start somewhere else than their axis. It is set at the axis itself, so
+ * it also counts for measures that are no override targets, like the range.
  */
 export function createValueAxisStartLookup(settings: {
   valueAxisStart?: ValueAxisStart;
   fieldOverrides?: Record<string, FieldOverrideState>;
-  fieldOverrideTargets?: FieldOverrideTarget[];
 }): ValueAxisStartLookup {
-  const { valueAxisStart = 'auto', fieldOverrides, fieldOverrideTargets } = settings;
-  const targetIds = new Set((fieldOverrideTargets ?? []).map((target) => target.fieldId));
-  return (field) =>
-    (targetIds.has(field.id) ? fieldOverrides?.[field.id]?.valueAxisStart : undefined) ?? valueAxisStart;
+  const { valueAxisStart = 'auto', fieldOverrides } = settings;
+  return (field) => fieldOverrides?.[field.id]?.valueAxisStart ?? valueAxisStart;
 }
 
 /** The fixed range of a field's value axis; undefined when both ends are automatic. */

@@ -22,7 +22,7 @@ import { CellSizeOverrides } from './hooks/useCellSizeOverrides';
 import PlotArea, { CellContextMenuHandler, CellZoomHandler, PlotBrushEvent } from './PlotArea';
 import XAxes from './XAxes';
 import YAxes from './YAxes';
-import type { AxisRangeChangeHandler } from './AxisRangeControl';
+import type { ValueAxisActions } from '../../../utils/valueAxisActions';
 import type { CategoryAxisActions } from '../../../utils/categoryAxisActions';
 import { TopFacetLabels, TopFacetHeaderTitle, LeftFacetLabels } from './FacetLabels';
 import GridResizeOverlay from './GridResizeOverlay';
@@ -72,8 +72,8 @@ interface MultiPlotGridProps {
   isGanttChart?: boolean;
   /** Pan/zoom configuration for plot cells. */
   viewport?: ViewportGridConfig;
-  /** Edits the fixed range of a value axis; without it (dashboards) ranges are only shown. */
-  onAxisRangeChange?: AxisRangeChangeHandler;
+  /** Edits the range and the start of a value axis; without it (dashboards) ranges are only shown. */
+  valueAxisActions?: ValueAxisActions;
   /** Filters by and orders the categories of axes and facets; without it (dashboards) neither is possible. */
   categoryAxisActions?: CategoryAxisActions;
   onCellContextMenu?: CellContextMenuHandler;
@@ -136,7 +136,7 @@ export const MultiPlotGrid: React.FC<MultiPlotGridProps> = ({
   onBrushEnd,
   isGanttChart,
   viewport,
-  onAxisRangeChange,
+  valueAxisActions,
   categoryAxisActions,
   onCellContextMenu,
   onCellZoom,
@@ -454,7 +454,7 @@ export const MultiPlotGrid: React.FC<MultiPlotGridProps> = ({
               renderScales={!hideExternalAxes}
               viewportController={viewport?.controller}
               xIndependent={viewport?.independentDomains?.x}
-              onAxisRangeChange={onAxisRangeChange}
+              valueAxisActions={valueAxisActions}
               categoryAxisActions={categoryAxisActions}
             />
           )}
@@ -659,7 +659,7 @@ export const MultiPlotGrid: React.FC<MultiPlotGridProps> = ({
               hasRowFacets={hasRowFacets}
               viewportController={viewport?.controller}
               yIndependent={viewport?.independentDomains?.y}
-              onAxisRangeChange={onAxisRangeChange}
+              valueAxisActions={valueAxisActions}
               categoryAxisActions={categoryAxisActions}
               categoryFontSize={axisLabelStyles.yAxis.categoryFontSize}
               onEditLabels={setYLabelPopoverAnchor}

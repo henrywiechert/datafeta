@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Box, Button, Popover, TextField, Typography } from '@mui/material';
 import type { AxisRange } from '../../../types';
 import { useFullscreenPortalTarget } from '../../../hooks/useFullscreenPortalTarget';
+import AxisStartFields, { type AxisStartFieldsProps } from './AxisStartFields';
 import { LABEL_POPOVER_PAPER_PROPS, LabelPopoverBody, LabelPopoverTitle } from './labelPopoverControls';
 
 type End = 'min' | 'max';
@@ -25,20 +26,23 @@ function parseEnd(text: string, percent: boolean): number | undefined {
   return percent ? scaled(value, 0.01) : value;
 }
 
-interface AxisRangeFieldsProps {
-  range: AxisRange | undefined;
-  /** The axis shows fractions as percentages. */
-  percent: boolean;
+interface RangeSetting {
+  value: AxisRange | undefined;
   hint?: string;
   /** Undefined makes both ends automatic. */
   onChange: (range: AxisRange | undefined) => void;
+}
+
+interface AxisRangeFieldsProps extends RangeSetting {
+  /** The axis shows fractions as percentages. */
+  percent: boolean;
 }
 
 /**
  * A value is applied on Enter or when the field loses focus, so that one entry
  * is one undo step. Escape drops what was typed since.
  */
-const AxisRangeFields: React.FC<AxisRangeFieldsProps> = ({ range, percent, hint, onChange }) => {
+const AxisRangeFields: React.FC<AxisRangeFieldsProps> = ({ value: range, percent, hint, onChange }) => {
   const [texts, setTexts] = useState(() => ({ min: toText(range?.min, percent), max: toText(range?.max, percent) }));
   const [errors, setErrors] = useState<Partial<Record<End, string>>>({});
   // The chart follows later than the entry, so `range` can't tell what was applied last.
@@ -134,17 +138,21 @@ const AxisRangeFields: React.FC<AxisRangeFieldsProps> = ({ range, percent, hint,
   );
 };
 
-interface AxisRangePopoverProps extends AxisRangeFieldsProps {
+interface AxisRangePopoverProps extends Pick<AxisRangeFieldsProps, 'percent'> {
   axis: 'x' | 'y';
   /** Where the scale was clicked; the popover opens next to it, over the plot. */
   position: { top: number; left: number };
-  /** The measure whose range it is. */
+  /** The measure whose axis it is. */
   label?: string;
+  /** Absent for an axis that can't have a range. */
+  range?: RangeSetting;
+  /** Absent for an axis that always starts at zero. */
+  start?: AxisStartFieldsProps;
   onClose: () => void;
 }
 
-/** Sets the fixed ends of a value axis. Mount it to open it. */
-const AxisRangePopover: React.FC<AxisRangePopoverProps> = ({ axis, position, label, onClose, ...fields }) => {
+/** Sets the fixed ends of a value axis, and where it starts otherwise. Mount it to open it. */
+const AxisRangePopover: React.FC<AxisRangePopoverProps> = ({ axis, position, label, percent, range, start, onClose }) => {
   const portalTarget = useFullscreenPortalTarget();
   return (
     <Popover
@@ -157,8 +165,9 @@ const AxisRangePopover: React.FC<AxisRangePopoverProps> = ({ axis, position, lab
       PaperProps={LABEL_POPOVER_PAPER_PROPS}
     >
       <LabelPopoverBody>
-        <LabelPopoverTitle title={fields.percent ? 'Axis range (%)' : 'Axis range'} scopeLabel={label} />
-        <AxisRangeFields {...fields} />
+        <LabelPopoverTitle title={percent ? 'Value axis (%)' : 'Value axis'} scopeLabel={label} />
+        {range && <AxisRangeFields {...range} percent={percent} />}
+        {start && <AxisStartFields {...start} />}
       </LabelPopoverBody>
     </Popover>
   );

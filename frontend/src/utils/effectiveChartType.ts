@@ -29,15 +29,6 @@ export function isEffectiveEventLayerChart(input: EffectiveChartTypeInput): bool
   return chartType === 'line' || chartType === 'scatter';
 }
 
-/**
- * True when the sheet renders as a bar, line or scatter chart: the charts whose
- * value axis can start at zero or be fitted to the data (see ValueAxisStart).
- */
-export function isEffectiveValueAxisChart(input: EffectiveChartTypeInput): boolean {
-  const chartType = resolveEffectiveChartType(input);
-  return chartType === 'bar' || chartType === 'line' || chartType === 'scatter';
-}
-
 /** True when the sheet renders as a map. The region field is offered and applied only then. */
 export function isEffectiveMapChart(input: EffectiveChartTypeInput): boolean {
   return resolveEffectiveChartType(input) === 'map';

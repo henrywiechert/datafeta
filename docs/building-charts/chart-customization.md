@@ -97,15 +97,15 @@ The order belongs to the field and the sheet: it also applies when the field mak
 
 ## Value Axis Start (Bar, Line and Scatter Charts)
 
-Bars start at zero, because a bar's length shows its value. Lines and points are fitted to the data, unless they are drawn over a discrete field: these start at zero like the bars, so the axis stays put when you switch a bar chart to a line or scatter chart. **Value axis** in the Properties panel, below the chart type, changes this for the sheet:
+Bars start at zero, because a bar's length shows its value. Lines and points are fitted to the data, unless they are drawn over a discrete field: these start at zero like the bars, so the axis stays put when you switch a bar chart to a line or scatter chart. To change this, click the numbers of the axis and choose under **Axis start**:
 
 - **Auto** — bars, areas, filled lines and charts over a discrete field start at zero; other lines and points are fitted to the data.
 - **From zero** — lines and points start at zero too.
 - **Fit to data** — bars are fitted to the data too, which shows small differences between large values. The bars then start at the edge of the axis, and a small zigzag at the foot of the axis marks that it does not start at zero: compare the bars by the axis values, not by their lengths.
 
-Stacked bars, areas and filled lines always start at zero: cut off, their segments and fills could not be compared. Values on both sides of zero are not affected either, as zero is inside the axis anyway. For 100% bars and areas the setting is hidden: their axis always shows the shares.
+Stacked bars, areas and filled lines always start at zero: cut off, their segments and fills could not be compared. **Axis start** is therefore missing in their dialog. It changes nothing for values on both sides of zero, as zero is inside the axis anyway. 100% bars and areas have no dialog, as their axis always shows the shares.
 
-With several measures on an axis, each measure can have its own setting: open the measure in the Properties panel and choose under **Value axis**. **Sheet** follows the setting of the sheet. Changing the sheet setting resets the measures to it. The same measure placed twice shares one axis range, so its bars are fitted only when both are set to fit. Measures combined in Measure Values share one axis and always follow the sheet.
+The choice belongs to the measure and applies in every facet. If the chart has several value axes, **Apply to all axes** sets the others too, and measures you add later. The same measure placed twice always starts in the same way. Measures combined in Measure Values share one axis and one setting.
 
 A narrow axis far from zero writes its tick labels out ("3,960" instead of "4K"), so neighbouring ticks stay different.
 
@@ -116,7 +116,7 @@ A narrow axis far from zero writes its tick labels out ("3,960" instead of "4K")
 The axis of a measure normally takes its range from the data. You can fix its minimum, its maximum or both, for example to show a score on 0 to 100 or to give two sheets the same axis:
 
 1. Click the numbers of the axis. A small dialog opens.
-2. Enter **Min**, **Max** or both, and press Enter. An empty field means automatic: that end keeps following the data and the **Value axis** setting. For a measure shown as a percentage, enter 50 for 50%.
+2. Enter **Min**, **Max** or both, and press Enter. An empty field means automatic: that end keeps following the data and the **Axis start** below. For a measure shown as a percentage, enter 50 for 50%.
 
 With a mouse you can also **drag an end of the axis**. The number you grab follows the pointer: pull it towards the other end to show a larger range, or outwards to show a smaller one. The values snap to round numbers, and Escape cancels.
 
@@ -127,9 +127,9 @@ A small pin marks each fixed end. **Reset to automatic** in the dialog removes b
 - **Stacked bars, areas and filled lines always include zero.** A minimum above zero has no effect on them.
 - **A range that leaves nothing to show is not applied**, for example a maximum below all values while the minimum is automatic. The dialog says so. It also tells you when all values lie outside the range and the chart is therefore empty, which can happen after you split the measure by another field.
 - **Zooming still works.** The fixed range is what the chart returns to when you reset the zoom. While the axis is zoomed, its ends cannot be dragged.
-- 100% bars and areas and lines indexed to 100 have no range, as their axis does not show the measure's own values. Dates and categories have none either.
+- 100% bars and areas and lines indexed to 100 have no range, as their axis does not show the measure's own values. For indexed lines you can still choose the axis start. Dates and categories have none either.
 
-On a dashboard the range and its pins are shown, but cannot be changed.
+On a dashboard the range and its pins are shown, but neither the range nor the start can be changed.
 
 ---
 

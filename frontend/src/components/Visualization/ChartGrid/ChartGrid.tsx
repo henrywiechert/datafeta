@@ -13,7 +13,7 @@ import { useRowHeightCalculation } from './hooks/useRowHeightCalculation';
 import { useContainerDimensions } from './hooks/useContainerDimensions';
 import { useScrollSync } from './hooks/useScrollSync';
 import type { ViewportGridConfig } from './viewport/viewportController';
-import type { AxisRangeChangeHandler } from './AxisRangeControl';
+import type { ValueAxisActions } from '../../../utils/valueAxisActions';
 import type { CategoryAxisActions } from '../../../utils/categoryAxisActions';
 import { CategorySelectionProvider } from './categorySelection';
 import { useViewportKeyboard } from './viewport/useViewportKeyboard';
@@ -63,8 +63,8 @@ interface ChartGridProps {
   gantt?: ChartGridGanttProps;
   /** Pan/zoom configuration. */
   viewport?: ChartGridViewportProps;
-  /** Edits the fixed range of a value axis; without it (dashboards) ranges are only shown. */
-  onAxisRangeChange?: AxisRangeChangeHandler;
+  /** Edits the range and the start of a value axis; without it (dashboards) ranges are only shown. */
+  valueAxisActions?: ValueAxisActions;
   /** Filters by categories selected on an axis; without it (dashboards) nothing can be selected. */
   categoryAxisActions?: CategoryAxisActions;
   /** Brush selection configuration. */
@@ -99,7 +99,7 @@ const ChartGrid: React.FC<ChartGridProps> = ({
   globalChartType,
   gantt,
   viewport,
-  onAxisRangeChange,
+  valueAxisActions,
   categoryAxisActions,
   brush,
   labelStyles,
@@ -265,7 +265,7 @@ const ChartGrid: React.FC<ChartGridProps> = ({
               onBrushEnd={onBrushEnd}
               isGanttChart={isGanttChart}
               viewport={viewport}
-              onAxisRangeChange={onAxisRangeChange}
+              valueAxisActions={valueAxisActions}
               categoryAxisActions={categoryAxisActions}
               onCellContextMenu={handleCellContextMenu}
               onCellZoom={isTablet ? handleCellZoom : undefined}
@@ -324,7 +324,7 @@ export default React.memo(ChartGrid, (prevProps, nextProps) => {
     prevProps.viewport?.controller === nextProps.viewport?.controller &&
     prevProps.viewport?.independentDomains?.x === nextProps.viewport?.independentDomains?.x &&
     prevProps.viewport?.independentDomains?.y === nextProps.viewport?.independentDomains?.y &&
-    prevProps.onAxisRangeChange === nextProps.onAxisRangeChange &&
+    prevProps.valueAxisActions === nextProps.valueAxisActions &&
     prevProps.categoryAxisActions === nextProps.categoryAxisActions &&
     prevProps.brush?.disabled === nextProps.brush?.disabled &&
     prevProps.brush?.onBrushEnd === nextProps.brush?.onBrushEnd &&

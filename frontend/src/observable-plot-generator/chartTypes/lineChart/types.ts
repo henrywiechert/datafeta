@@ -57,7 +57,7 @@ export interface LineBuildParams {
   /** The measure axis reaches zero (areas always do). */
   includeZero?: boolean;
   /** Whose values the measure axis shows, and their fixed range. */
-  valueAxis?: Pick<ValueAxisInfo, 'fieldId' | 'range'>;
+  valueAxis?: Pick<ValueAxisInfo, 'fieldId' | 'range' | 'start' | 'noRange'>;
   /** Dash pattern per line, from a discrete field or one fixed style. */
   lineStyle?: LineStyleEncoding;
   /** Pan/zoom window; only the entry for the independent column applies. */

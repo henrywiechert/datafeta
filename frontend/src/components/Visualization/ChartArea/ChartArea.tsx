@@ -5,9 +5,9 @@ import { useVisualizationContext } from '../../../contexts/VisualizationContext'
 import { useDataSource } from '../../../contexts/DataSourceContext';
 import { useBoundSheet } from '../../../hooks/useBoundSheet';
 import { useUndoRedo } from '../../../hooks/useUndoRedo';
-import { useRecordUndoPoint } from '../../../hooks/useRecordUndoPoint';
 import { useDebugView, useFullscreen } from './hooks';
 import { useChartControlsProps } from './hooks/useChartControlsProps';
+import { useValueAxisActions } from './hooks/useValueAxisActions';
 import { useChartPipeline } from './useChartPipeline';
 import { ChartRenderer, ChartControls, DebugPanel } from './components';
 import { useAppConfig } from '../../../contexts/AppConfigContext';
@@ -26,7 +26,6 @@ import {
 import FacetLimitDialog from '../FacetLimitDialog';
 import GeoScatterWarning from './components/GeoScatterWarning';
 import { useCellSizeOverrides } from '../ChartGrid/hooks/useCellSizeOverrides';
-import type { AxisRangeChangeHandler } from '../ChartGrid/AxisRangeControl';
 import type { SheetCellSizes } from '../../../types/sheet';
 
 /**
@@ -35,7 +34,7 @@ import type { SheetCellSizes } from '../../../types/sheet';
  * The chart itself (query, generation, interactions) comes from
  * `useChartPipeline`. ChartArea adds what only the editor has: the resizable
  * legend column with the shown filters, the per-sheet panel sizes, the
- * toolbar, editing axis ranges, the debug drawer, fullscreen and the
+ * toolbar, editing value axes, the debug drawer, fullscreen and the
  * facet-limit dialog.
  */
 interface ChartAreaProps {
@@ -113,11 +112,7 @@ const ChartArea: React.FC<ChartAreaProps> = ({
     yAxisFields,
   ]);
 
-  const recordUndoPoint = useRecordUndoPoint();
-  const handleAxisRangeChange = useCallback<AxisRangeChangeHandler>((fieldId, axisRange) => {
-    recordUndoPoint();
-    dispatch({ type: 'UPDATE_FIELD_OVERRIDE', payload: { fieldId, override: { axisRange } } });
-  }, [recordUndoPoint, dispatch]);
+  const valueAxisActions = useValueAxisActions();
 
   const storedCellSizes = sheet?.panelLayout?.cellSizes;
   const cellSizeStore = useMemo(
@@ -202,7 +197,7 @@ const ChartArea: React.FC<ChartAreaProps> = ({
                       <ChartRenderer
                         {...renderer}
                         cellSizeOverrides={cellSizeOverrides}
-                        onAxisRangeChange={handleAxisRangeChange}
+                        valueAxisActions={valueAxisActions}
                         categoryAxisActions={categoryAxisActions}
                       />
                     </div>

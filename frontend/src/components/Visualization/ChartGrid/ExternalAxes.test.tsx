@@ -81,14 +81,14 @@ describe('external axes: range of a value axis', () => {
 
   it.each(['x', 'y'] as const)('can be edited on %s once there is a handler', (axis) => {
     const { rerender } = render(axes[axis]({}));
-    expect(screen.queryByRole('button', { name: 'Axis range of temp' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Value axis of temp' })).toBeNull();
 
-    const onAxisRangeChange = jest.fn();
-    rerender(axes[axis]({ onAxisRangeChange }));
-    fireEvent.click(screen.getByRole('button', { name: 'Axis range of temp' }));
+    const valueAxisActions = { onRangeChange: jest.fn(), onStartChange: jest.fn(), onStartChangeForAll: jest.fn() };
+    rerender(axes[axis]({ valueAxisActions }));
+    fireEvent.click(screen.getByRole('button', { name: 'Value axis of temp' }));
     fireEvent.change(screen.getByLabelText('Max'), { target: { value: '100' } });
     fireEvent.blur(screen.getByLabelText('Max'));
-    expect(onAxisRangeChange).toHaveBeenCalledWith('temp', { max: 100 });
+    expect(valueAxisActions.onRangeChange).toHaveBeenCalledWith('temp', { max: 100 });
   });
 });
 
@@ -100,9 +100,9 @@ describe('external axes: while an end of a value axis is dragged', () => {
       content: { kind: 'plot', options: { y: { label: fieldId, domain }, __valueAxes: { y: { fieldId } } } },
     });
     const gridOf = (max: number) => ({ cells: [cellAt(0, 'temp', [0, max]), cellAt(1, 'temp', [50, max]), cellAt(2, 'load', [0, 7])] }) as unknown as GridResultModel;
-    const onAxisRangeChange = jest.fn();
+    const valueAxisActions = { onRangeChange: jest.fn(), onStartChange: jest.fn(), onStartChangeForAll: jest.fn() };
     const strip = (model: GridResultModel) => (
-      <YAxes grid={model} rows={3} dynamicYAxisPx={40} rowHeights={[100, 100, 100]} hasRowFacets={false} onAxisRangeChange={onAxisRangeChange} />
+      <YAxes grid={model} rows={3} dynamicYAxisPx={40} rowHeights={[100, 100, 100]} hasRowFacets={false} valueAxisActions={valueAxisActions} />
     );
     const shown = () => mockReceivedOptions.slice(-3).map((options) => options.y.domain);
 
@@ -117,7 +117,7 @@ describe('external axes: while an end of a value axis is dragged', () => {
     expect(shown()).toEqual([[0, 200], [50, 200], [0, 7]]);
 
     fireEvent.pointerUp(document);
-    expect(onAxisRangeChange.mock.calls).toEqual([['temp', { max: 200 }]]);
+    expect(valueAxisActions.onRangeChange.mock.calls).toEqual([['temp', { max: 200 }]]);
     expect(shown()).toEqual([[0, 200], [50, 200], [0, 7]]);
 
     rerender(strip(gridOf(150)));

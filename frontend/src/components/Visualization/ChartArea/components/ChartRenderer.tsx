@@ -8,7 +8,7 @@ import ChartGrid, {
   ChartGridLabelStyles,
 } from '../../ChartGrid/ChartGrid';
 import { HeatmapSizeToolbarState } from '../../ChartGrid/hooks/useHeatmapSizeToolbar';
-import type { AxisRangeChangeHandler } from '../../ChartGrid/AxisRangeControl';
+import type { ValueAxisActions } from '../../../../utils/valueAxisActions';
 import type { CategoryAxisActions } from '../../../../utils/categoryAxisActions';
 import { CellSizeOverrides } from '../../ChartGrid/hooks/useCellSizeOverrides';
 import TableRowsNotice from '../../Table/TableRowsNotice';
@@ -32,8 +32,8 @@ interface ChartRendererProps {
   gantt?: ChartGridGanttProps;
   /** Pan/zoom configuration. Forwarded to ChartGrid. */
   viewport?: ChartGridViewportProps;
-  /** Edits the fixed range of a value axis. Only the editor passes it. Forwarded to ChartGrid. */
-  onAxisRangeChange?: AxisRangeChangeHandler;
+  /** Edits the range and the start of a value axis. Only the editor passes it. Forwarded to ChartGrid. */
+  valueAxisActions?: ValueAxisActions;
   /** Filters by categories selected on an axis; without it (dashboards) nothing can be selected. */
   categoryAxisActions?: CategoryAxisActions;
   /** Brush selection configuration. Forwarded to ChartGrid. */
@@ -83,7 +83,7 @@ const ChartRenderer: React.FC<ChartRendererProps> = ({
   onPlotRenderComplete,
   gantt,
   viewport,
-  onAxisRangeChange,
+  valueAxisActions,
   categoryAxisActions,
   brush,
   showTableRows = false,
@@ -142,7 +142,7 @@ const ChartRenderer: React.FC<ChartRendererProps> = ({
         globalChartType={globalChartType}
         gantt={gantt}
         viewport={viewport}
-        onAxisRangeChange={onAxisRangeChange}
+        valueAxisActions={valueAxisActions}
         categoryAxisActions={categoryAxisActions}
         brush={brush}
         labelStyles={labelStyles}
@@ -164,7 +164,7 @@ const ChartRenderer: React.FC<ChartRendererProps> = ({
         />
       </Box>
     );
-  }, [tableRowsContent, grid, cellSizeOverrides, onPlotRenderComplete, gantt, viewport, onAxisRangeChange, categoryAxisActions, brush, tableRefactorPagerData, onHeatmapSizeToolbarChange, labelStyles, globalChartType]);
+  }, [tableRowsContent, grid, cellSizeOverrides, onPlotRenderComplete, gantt, viewport, valueAxisActions, categoryAxisActions, brush, tableRefactorPagerData, onHeatmapSizeToolbarChange, labelStyles, globalChartType]);
 
   return (
     <Box 

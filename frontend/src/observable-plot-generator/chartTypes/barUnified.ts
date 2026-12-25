@@ -137,7 +137,7 @@ export function barUnified(
       colorScale,
       bandPadding,
       zeroBaseline: !fitsData(measure),
-      valueAxis: { fieldId: measure.id, range: axisRangeOf(measure) },
+      valueAxis: { fieldId: measure.id, range: axisRangeOf(measure), start: valueAxisStartOf(measure) },
       valueDomainOverride: useStackedDomain ? undefined : sharedDomains[measureName],
       tooltipFields: tooltipFields,
       // When there's no color field, use the global manualColor as the bar fill

@@ -19,7 +19,6 @@ Overrides/
 ├── LineStyleFieldControl.tsx  # Line style config for DiscreteEncodingControl (line charts only)
 ├── RegionFieldControl.tsx     # Regions drop zone of the map (in MapParametersSection; map only)
 ├── EventFieldControl.tsx      # Events drop zone + layer settings popover (line and scatter charts only)
-├── ValueAxisStartControl.tsx  # Where the value axis starts: auto / from zero / fit to data (bar, line, scatter)
 ├── DiscreteEncodingControl.tsx # Discrete-only drop zone + manual value picker
 ├── LabelFieldControl.tsx      # Label fields drop zone + mode selector
 ├── TooltipFieldControl.tsx    # Tooltip fields drop zone
@@ -97,7 +96,6 @@ const effectiveSizeRange = override.sizeRange || sizeRange || [4, 20];
 | `clearSizeOverridesForAllFields` | Strips size overrides from all fields |
 | `clearLabelOverridesForAllFields` | Strips label overrides from all fields |
 | `clearChartTypeOverridesForAllFields` | Strips chart type overrides from all fields |
-| `clearValueAxisStartOverridesForAllFields` | Strips value axis overrides from all fields |
 | `resolveColorField` | Resolves override's colorField from ID |
 | `resolveSizeField` | Resolves override's sizeField from ID |
 
@@ -192,7 +190,6 @@ clearXOverridesForAll()        │
 | Change size | `SET_SIZE_FIELD` + clear all size overrides | `UPDATE_FIELD_OVERRIDE` |
 | Change labels | `SET_LABEL_FIELDS` + clear all label overrides | `UPDATE_FIELD_OVERRIDE` |
 | Change chart type | `SET_GLOBAL_CHART_TYPE` + clear all chartType overrides | `UPDATE_FIELD_OVERRIDE` |
-| Change value axis start | `SET_VALUE_AXIS_START` + clear all valueAxisStart overrides | `UPDATE_FIELD_OVERRIDE` (measures; not Measure Values members) |
 
 ---
 
@@ -216,10 +213,9 @@ interface FieldOverrideState {
   // Chart type
   chartType?: UserChartType;
 
-  // Value axis (unset: the sheet setting)
-  valueAxisStart?: ValueAxisStart;
-  // Fixed min/max; edited at the axis (ChartGrid/AxisRangeControl), not in this panel
-  axisRange?: AxisRange;
+  // Value axis; edited at the axis (ChartGrid/AxisRangeControl), not in this panel
+  valueAxisStart?: ValueAxisStart; // unset: the sheet setting
+  axisRange?: AxisRange; // fixed min/max
   
   // Color
   colorFieldId?: string | null;

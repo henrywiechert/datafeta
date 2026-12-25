@@ -432,7 +432,7 @@ describe('ChartArea', () => {
     dispatch.mockClear();
     mockRecordUndoPoint.mockClear();
 
-    mockRendererProps.mock.calls[mockRendererProps.mock.calls.length - 1][0].onAxisRangeChange('temp', { min: 0, max: 100 });
+    mockRendererProps.mock.calls[mockRendererProps.mock.calls.length - 1][0].valueAxisActions.onRangeChange('temp', { min: 0, max: 100 });
     expect(dispatch.mock.calls).toEqual([[
       { type: 'UPDATE_FIELD_OVERRIDE', payload: { fieldId: 'temp', override: { axisRange: { min: 0, max: 100 } } } },
     ]]);

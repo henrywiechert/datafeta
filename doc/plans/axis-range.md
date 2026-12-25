@@ -126,7 +126,7 @@ The scales are drawn by `YAxes` and `XAxes`, one `AxisZoomGutter` per grid row o
 
 **Facets:** the range belongs to the measure, so changing one scale changes all scales of that measure, also with independent axes.
 
-**Panel:** no control. Changing the sheet's "Value axis" setting keeps the ranges. Clearing a measure's row removes its range with its other settings.
+**Panel:** no control. Since Dec 25, 2026 the "Value axis" setting is not there either, but in the popover of the axis as **Axis start** (user); it is set per measure, and **Apply to all axes** sets it for the sheet. Changing it keeps the ranges. Clearing a measure's row removes its range with its other settings.
 
 ## Steps
 

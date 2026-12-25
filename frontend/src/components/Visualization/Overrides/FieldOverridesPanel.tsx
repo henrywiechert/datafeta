@@ -24,7 +24,6 @@ import SizeFieldControl from './SizeFieldControl';
 import ShapeFieldControl from './ShapeFieldControl';
 import LineStyleFieldControl from './LineStyleFieldControl';
 import EventFieldControl from './EventFieldControl';
-import ValueAxisStartControl, { FieldValueAxisStartControl } from './ValueAxisStartControl';
 import LabelFieldControl from './LabelFieldControl';
 import TooltipFieldControl from './TooltipFieldControl';
 import ChartTypeControl from './ChartTypeControl';
@@ -39,7 +38,7 @@ import StackModeControl from './StackModeControl';
 import { shouldShowLineColorModeControl, shouldShowSeriesLabelControl } from '../../../utils/lineColorEncoding';
 import { resolveColorChannel } from '../../../utils/colorChannel';
 import { canShowShares } from '../../../utils/stackShare';
-import { isEffectiveEventLayerChart, isEffectiveLineChart, isEffectiveValueAxisChart, resolveEffectiveChartType } from '../../../utils/effectiveChartType';
+import { isEffectiveEventLayerChart, isEffectiveLineChart, resolveEffectiveChartType } from '../../../utils/effectiveChartType';
 import { getMeasureMemberLabel, isMeasureNamesField, isSyntheticField } from '../../../utils/syntheticFields';
 import { T } from '../../../theme/tokens';
 
@@ -84,7 +83,6 @@ const FieldOverridesPanel: React.FC = () => {
     manualLineStyle,
     eventField,
     eventLayerParams,
-    valueAxisStart,
     measureGroup,
     categoryColorOrder,
   } = state;
@@ -110,7 +108,6 @@ const FieldOverridesPanel: React.FC = () => {
     clearSizeOverridesForAllFields,
     clearLabelOverridesForAllFields,
     clearChartTypeOverridesForAllFields,
-    clearValueAxisStartOverridesForAllFields,
     resolveColorField,
     resolveSizeField,
   } = useFieldOverrides({
@@ -174,7 +171,6 @@ const FieldOverridesPanel: React.FC = () => {
     lineStyleField,
   });
   const isEventLayerChart = isEffectiveEventLayerChart(effectiveChartTypeInput);
-  const isValueAxisChart = isEffectiveValueAxisChart(effectiveChartTypeInput);
   const showLineColorMode = shouldShowLineColorModeControl(
     colorField as Field | null,
     isLineChart,
@@ -218,11 +214,6 @@ const FieldOverridesPanel: React.FC = () => {
     const effectiveColorReversed = effectiveColor.reversed;
     const effectiveSizeRange: [number, number] = override.sizeRange || sizeRange || [4, 20];
     const effectiveManualSize = override.manualSize ?? manualSize ?? 10;
-    const hasOwnValueAxis = targetField.type === 'measure'
-      && isEffectiveValueAxisChart({
-        ...effectiveChartTypeInput,
-        globalChartType: override.chartType ?? globalChartType,
-      });
 
     return (
       <Box
@@ -254,14 +245,6 @@ const FieldOverridesPanel: React.FC = () => {
             />
           )}
         </Box>
-
-        {hasOwnValueAxis && (
-          <FieldValueAxisStartControl
-            value={override.valueAxisStart}
-            sheetValue={valueAxisStart}
-            onChange={(value) => handleUpdateOverride(targetField.id, { valueAxisStart: value })}
-          />
-        )}
 
         <ColorFieldControl
           field={resolvedColorField}
@@ -377,7 +360,6 @@ const FieldOverridesPanel: React.FC = () => {
         sizeField={sizeField as Field | null}
         lineStyleField={lineStyleField}
         color={role === 'member' && colorsMeasures ? override.manualColor ?? manualColor : undefined}
-        sheetValueAxisStart={role === 'measureGroup' ? valueAxisStart : undefined}
         onUpdate={(patch) => handleUpdateOverride(targetField.id, patch)}
       />
     );
@@ -449,18 +431,6 @@ const FieldOverridesPanel: React.FC = () => {
             percent={chartTypeParams.stack.percent}
             onChange={(percent) => {
               applyGlobalAction({ type: 'SET_STACK_PERCENT', payload: percent });
-            }}
-          />
-        )}
-
-        {isValueAxisChart && !(canStackShares && chartTypeParams.stack.percent) && (
-          <ValueAxisStartControl
-            value={valueAxisStart}
-            onChange={(value) => {
-              applyGlobalAction(
-                { type: 'SET_VALUE_AXIS_START', payload: value },
-                { clearOverrides: clearValueAxisStartOverridesForAllFields },
-              );
             }}
           />
         )}

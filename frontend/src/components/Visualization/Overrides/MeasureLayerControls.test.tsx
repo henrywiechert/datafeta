@@ -36,17 +36,15 @@ describe('MeasureLayerControls', () => {
     expect(onUpdate).toHaveBeenCalledWith({ chartType: 'bar' });
   });
 
-  test('shows line settings for lines only, and the color and value axis where they apply', () => {
+  test('shows line settings for lines only, and the color where it applies', () => {
     renderControls({ override: { chartType: 'bar' } });
     expect(screen.queryByText('Line style')).toBeNull();
     expect(screen.queryByText('Color')).toBeNull();
-    expect(screen.queryByText('Value axis')).toBeNull();
   });
 
   test('has them when given', () => {
-    renderControls({ color: '#123456', sheetValueAxisStart: 'auto' });
+    renderControls({ color: '#123456' });
     expect(screen.getByText('Line style')).toBeInTheDocument();
     expect(screen.getByText('Color')).toBeInTheDocument();
-    expect(screen.getByText('Value axis')).toBeInTheDocument();
   });
 });

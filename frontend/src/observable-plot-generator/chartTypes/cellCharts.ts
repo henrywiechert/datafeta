@@ -29,7 +29,9 @@ export type { Domains, ChartContext, ChartHandler, PairChartRequest } from './ce
 // ---------- Value Axes ------------------------------------------------------
 
 function valueAxisOf(measure: Field, ctx: ChartContext): ValueAxisInfo | undefined {
-  return ctx.axisRangeOf && { fieldId: measure.id, range: ctx.axisRangeOf(measure) };
+  const start = ctx.valueAxisStartOf?.(measure);
+  if (ctx.axisRangeOf) return { fieldId: measure.id, range: ctx.axisRangeOf(measure), start };
+  return start && { fieldId: measure.id, start, noRange: true };
 }
 
 /** Declare the axes of a scatter chart that show a measure. */

@@ -39,14 +39,13 @@ The group and its measures offer these settings:
 |---|---|
 | **Chart type** | Line, area, points, ticks or bars |
 | **Line style and fill** | For lines |
-| **Value axis** | Group only: all measures share one axis |
 | **Color** | Single measures only, while Color is empty or holds MeasureNames |
 | **Size** | Line width, point radius or bar width, depending on the chart type |
 | **Labels** | On, off, and font size. **On** also works while labels are off for the sheet |
 
 Fields for Color, Size or Label can only be set for the whole sheet, in the **ALL** row.
 
-To fix the minimum or maximum of the shared axis, click its numbers. See [Axis Range](chart-customization.md#axis-range-bar-line-and-scatter-charts).
+To fix the minimum or maximum of the shared axis, or to choose where it starts, click its numbers. See [Axis Range](chart-customization.md#axis-range-bar-line-and-scatter-charts).
 
 Measures with the same settings are drawn together, so bars still stack. Lines, ticks and points are drawn in front of bars.
 

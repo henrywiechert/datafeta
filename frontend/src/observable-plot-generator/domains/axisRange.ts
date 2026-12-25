@@ -8,7 +8,7 @@
  * once the whole grid exists, before a viewport is applied to it.
  */
 import type * as Plot from '@observablehq/plot';
-import { AxisRange } from '../../types';
+import { AxisRange, ValueAxisStart } from '../../types';
 import { axisBreakMark } from '../utils/axisBreak';
 import { flatMarks } from '../utils/plotMarks';
 import { getViewportAxes } from '../viewport/chartViewport';
@@ -18,6 +18,10 @@ export interface ValueAxisInfo {
   fieldId: string;
   /** Absent while both ends are automatic. */
   range?: AxisRange;
+  /** Where the axis starts without a range; `auto` when unset. */
+  start?: ValueAxisStart;
+  /** The axis can't have a range, as it does not show the measure's own values (indexed lines). */
+  noRange?: boolean;
   /**
    * The marks stack or fill to zero, so the axis always includes it. After
    * `applyAxisRanges` this counts for the measure's axis in every cell.
@@ -31,6 +35,8 @@ export interface ValueAxisInfo {
   ignored?: boolean;
   /** Set by `applyAxisRanges`: the range is applied, but all values of all cells are outside. */
   showsNothing?: boolean;
+  /** Set by `applyAxisRanges`: there are axes of other fields, too. */
+  oneOfSeveral?: boolean;
 }
 
 export type ValueAxes = Partial<Record<'x' | 'y', ValueAxisInfo>>;
@@ -114,9 +120,11 @@ export function clipsAxis(options: Plot.PlotOptions | undefined | null, axis: 'x
  * home view.
  */
 export function applyAxisRanges(plots: Array<{ options: Plot.PlotOptions }>): void {
+  const fieldIds = new Set<string>();
   const keepsZero = new Set<string>();
   for (const { options } of plots) {
     for (const info of Object.values(getValueAxes(options) ?? {})) {
+      if (info) fieldIds.add(info.fieldId);
       if (info?.keepsZero) keepsZero.add(info.fieldId);
     }
   }
@@ -155,6 +163,7 @@ export function applyAxisRanges(plots: Array<{ options: Plot.PlotOptions }>): vo
 
   for (const { options } of plots) {
     for (const info of Object.values(getValueAxes(options) ?? {})) {
+      if (info) info.oneOfSeveral = fieldIds.size > 1;
       if (info?.range) info.showsNothing = inView.get(info.fieldId) === false;
     }
   }

@@ -14,7 +14,8 @@ import AxisZoomGutter from './viewport/AxisZoomGutter';
 import { useAxisRangePreview } from './hooks/useAxisRangePreview';
 import { previewDomain } from './utils/axisRangeDrag';
 import { getViewportAxes } from '../../../observable-plot-generator/viewport/chartViewport';
-import AxisRangeControl, { type AxisRangeChangeHandler } from './AxisRangeControl';
+import type { ValueAxisActions } from '../../../utils/valueAxisActions';
+import AxisRangeControl from './AxisRangeControl';
 import CategoryAxisControl from './CategoryAxisControl';
 import type { CategoryAxisActions } from '../../../utils/categoryAxisActions';
 
@@ -28,8 +29,8 @@ interface YAxesProps {
   viewportController?: ViewportController;
   /** Y has independent per-facet domains, so the zoom wheel over the gutter cannot zoom it. */
   yIndependent?: boolean;
-  /** Edits the fixed range of a value axis; without it (dashboards) ranges are only shown. */
-  onAxisRangeChange?: AxisRangeChangeHandler;
+  /** Edits the range and the start of a value axis; without it (dashboards) ranges are only shown. */
+  valueAxisActions?: ValueAxisActions;
   /** Filters by categories selected on an axis; without it (dashboards) nothing can be selected. */
   categoryAxisActions?: CategoryAxisActions;
   /** Font size of category labels; missing: the default size. */
@@ -80,7 +81,7 @@ function buildYAxisOptions(
   } as any;
 }
 
-const YAxes: React.FC<YAxesProps> = ({ grid, rows, dynamicYAxisPx, rowHeights, hasRowFacets, viewportController, yIndependent, onAxisRangeChange, categoryAxisActions, categoryFontSize, onEditLabels }) => {
+const YAxes: React.FC<YAxesProps> = ({ grid, rows, dynamicYAxisPx, rowHeights, hasRowFacets, viewportController, yIndependent, valueAxisActions, categoryAxisActions, categoryFontSize, onEditLabels }) => {
   useLiveViewportVersion(viewportController, AXIS_LIVE_UPDATE_INTERVAL_MS);
   const [rangePreview, setRangePreview] = useAxisRangePreview(grid.cells);
 
@@ -123,7 +124,7 @@ const YAxes: React.FC<YAxesProps> = ({ grid, rows, dynamicYAxisPx, rowHeights, h
             <AxisRangeControl
               options={sample?.content.options}
               axis="y"
-              onChange={onAxisRangeChange}
+              actions={valueAxisActions}
               onPreview={setRangePreview}
               zoomed={viewportColumn !== undefined && viewportController?.get(viewportColumn) !== undefined}
             />
@@ -149,7 +150,7 @@ export default React.memo(YAxes, (prevProps, nextProps) => {
     prevProps.hasRowFacets !== nextProps.hasRowFacets ||
     prevProps.viewportController !== nextProps.viewportController ||
     prevProps.yIndependent !== nextProps.yIndependent ||
-    prevProps.onAxisRangeChange !== nextProps.onAxisRangeChange ||
+    prevProps.valueAxisActions !== nextProps.valueAxisActions ||
     prevProps.categoryAxisActions !== nextProps.categoryAxisActions ||
     prevProps.categoryFontSize !== nextProps.categoryFontSize ||
     prevProps.onEditLabels !== nextProps.onEditLabels

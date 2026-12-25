@@ -251,7 +251,7 @@ data) in the cells whose axis field is the layer's position field.
 ### 7. Domain Computation (`domains/`)
 Where a value axis starts is a sheet setting, `context.valueAxisStart`
 (`auto` | `zero` | `fit`, see `ValueAxisStart`), which a measure can override
-(`FieldOverrideState.valueAxisStart`). Never read either directly: ask
+(`FieldOverrideState.valueAxisStart`, set at the axis). Never read either directly: ask
 `createValueAxisStartLookup` (`utils/fieldOverrides.ts`), so that a measure's
 domain and its marks agree:
 - `fit`: `computeSharedMeasureDomains(..., fitsData)` fits one-signed measure
@@ -275,8 +275,9 @@ declareValueAxis
 
 - **Declare an axis** (`declareValueAxis`) whenever it shows a measure's own
   values, also without a range: the axis strips read it to offer the editor.
-  Axes of shares and indexed lines are not declared. `mergeLayers` combines the
-  declarations of its layers.
+  `start` tells it what is chosen now. Axes of shares are not declared; indexed
+  lines are with `noRange`, as only their start can be set. `mergeLayers`
+  combines the declarations of its layers.
 - **Keeping zero** counts per measure for the whole grid: if marks stack or fill
   in one cell, the axis keeps zero in all of them.
 - **Bars** always start at zero when there is a range (no `cutBarBaseline`) and

@@ -18,7 +18,8 @@ import AxisZoomGutter from './viewport/AxisZoomGutter';
 import { useAxisRangePreview } from './hooks/useAxisRangePreview';
 import { previewDomain } from './utils/axisRangeDrag';
 import { getViewportAxes } from '../../../observable-plot-generator/viewport/chartViewport';
-import AxisRangeControl, { type AxisRangeChangeHandler } from './AxisRangeControl';
+import type { ValueAxisActions } from '../../../utils/valueAxisActions';
+import AxisRangeControl from './AxisRangeControl';
 import CategoryAxisControl from './CategoryAxisControl';
 import type { CategoryAxisActions } from '../../../utils/categoryAxisActions';
 
@@ -47,8 +48,8 @@ interface XAxesProps {
   viewportController?: ViewportController;
   /** X has independent per-facet domains, so the zoom wheel over the gutter cannot zoom it. */
   xIndependent?: boolean;
-  /** Edits the fixed range of a value axis; without it (dashboards) ranges are only shown. */
-  onAxisRangeChange?: AxisRangeChangeHandler;
+  /** Edits the range and the start of a value axis; without it (dashboards) ranges are only shown. */
+  valueAxisActions?: ValueAxisActions;
   /** Filters by categories selected on an axis; without it (dashboards) nothing can be selected. */
   categoryAxisActions?: CategoryAxisActions;
 }
@@ -114,7 +115,7 @@ const XAxes: React.FC<XAxesProps> = ({
   renderScales = true,
   viewportController,
   xIndependent,
-  onAxisRangeChange,
+  valueAxisActions,
   categoryAxisActions,
 }) => {
   useLiveViewportVersion(viewportController, AXIS_LIVE_UPDATE_INTERVAL_MS);
@@ -187,7 +188,7 @@ const XAxes: React.FC<XAxesProps> = ({
                 <AxisRangeControl
                   options={sample?.content.options}
                   axis="x"
-                  onChange={onAxisRangeChange}
+                  actions={valueAxisActions}
                   onPreview={setRangePreview}
                   zoomed={viewportColumn !== undefined && viewportController?.get(viewportColumn) !== undefined}
                 />
@@ -258,7 +259,7 @@ export default React.memo(XAxes, (prevProps, nextProps) => {
     prevProps.renderScales === nextProps.renderScales &&
     prevProps.viewportController === nextProps.viewportController &&
     prevProps.xIndependent === nextProps.xIndependent &&
-    prevProps.onAxisRangeChange === nextProps.onAxisRangeChange &&
+    prevProps.valueAxisActions === nextProps.valueAxisActions &&
     prevProps.categoryAxisActions === nextProps.categoryAxisActions &&
     prevProps.grid.cells === nextProps.grid.cells &&
     prevProps.grid.headers === nextProps.grid.headers &&

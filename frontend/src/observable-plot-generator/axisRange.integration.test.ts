@@ -175,7 +175,8 @@ describe('fixed range of lines', () => {
   it('is not applied to lines indexed to 100', () => {
     const [indexed] = plotsOf([ts], [temp], { temp: { min: 0, max: 1000 } }, { globalChartType: 'line', rebaseSeries: true });
     expect(indexed.y.domain[1]).toBeLessThan(200);
-    expect(getValueAxes(indexed)).toBeUndefined();
+    expect(getValueAxes(indexed)?.y).toMatchObject({ fieldId: 'temp', noRange: true });
+    expect(getValueAxes(indexed)?.y?.range).toBeUndefined();
   });
 });
 
@@ -200,7 +201,7 @@ describe('fixed range of points', () => {
 
   it('declares measures only, also without a range', () => {
     const [points] = plotsOf([ts], [temp], {}, { globalChartType: 'scatter' });
-    expect(getValueAxes(points)).toEqual({ y: { fieldId: 'temp', range: undefined } });
+    expect(getValueAxes(points)).toEqual({ y: { fieldId: 'temp', range: undefined, start: 'auto', oneOfSeveral: false } });
   });
 });
 

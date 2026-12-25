@@ -52,7 +52,7 @@ export interface BarBuildParams {
    */
   zeroBaseline?: boolean;
   /** Whose values the measure axis shows, and their fixed range. */
-  valueAxis?: Pick<ValueAxisInfo, 'fieldId' | 'range'>;
+  valueAxis?: Pick<ValueAxisInfo, 'fieldId' | 'range' | 'start'>;
   valueDomainOverride?: [number, number];
   tooltipFields?: Field[];    // additional fields to show in tooltip
   /**

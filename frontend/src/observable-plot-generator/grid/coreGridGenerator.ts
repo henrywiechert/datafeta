@@ -131,7 +131,7 @@ export function generateCartesianPlots(config: CartesianPlotsConfig): CartesianP
     splitFields: [lineStyle?.field, ...(facetFields ?? [])],
   });
 
-  const valueAxisStartOf = createValueAxisStartLookup({ valueAxisStart, fieldOverrides, fieldOverrideTargets });
+  const valueAxisStartOf = createValueAxisStartLookup({ valueAxisStart, fieldOverrides });
   const axisRangeOf = createAxisRangeLookup({ fieldOverrides });
 
   const sheetSettings: MarkSettings = {

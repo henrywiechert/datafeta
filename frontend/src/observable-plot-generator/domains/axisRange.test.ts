@@ -60,7 +60,7 @@ describe('applyAxisRanges', () => {
     expect(undeclared.options.y).toEqual({ domain: [10, 20], nice: true });
     expect(automatic.options.y).toEqual({ domain: [10, 20], nice: true });
     expect(withoutDomain.options.y).toEqual({});
-    expect(getValueAxes(automatic.options)).toEqual({ y: { fieldId: 'a' } });
+    expect(getValueAxes(automatic.options)).toEqual({ y: { fieldId: 'a', oneOfSeveral: false } });
   });
 
   it('widens the axis of a single value, which has no width of its own', () => {
