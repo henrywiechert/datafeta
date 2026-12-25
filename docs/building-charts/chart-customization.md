@@ -31,7 +31,8 @@ Sheets saved before this setting existed stay on **Stable**.
 When a Measure is placed on the **Size** drop zone:
 
 - The **Size range** sliders in the Properties panel control the minimum and maximum mark size in pixels.
-- Useful for bubble charts and tick strips where you want to emphasize differences in magnitude.
+- Useful for bubble charts where you want to emphasize differences in magnitude.
+- [Distribution charts](chart-types.md#distribution-charts) ignore a Size field. Their slider sets the length of the ticks, the height of the boxes, or the largest size of the dots.
 
 ---
 

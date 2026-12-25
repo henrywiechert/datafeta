@@ -1,7 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { Field, QueryDescription, QueryOptimizationSettings, DistributionVariant, QueryResult, UserChartType, LineColorMode } from '../../../../types';
 import { classifyChartType, computePointBudget } from '../../../../services/chartTypeClassifier';
-import { isNeverSampled } from '../../../../utils/distributionUtils';
+import { drawnDistributionVariant, isNeverSampled, MAX_BEESWARM_DOTS } from '../../../../utils/distributionUtils';
 import { validateAndCleanData, remapCastExpressionColumns } from '../utils/dataValidation';
 import { EncodingFields, listEncodingFields } from '../../../../utils/encodingFields';
 
@@ -37,6 +37,10 @@ export function prepareBudgetedQuery(args: {
     ? { ...classification, isLineChart: false, isPointChart: false }
     : classification;
   const pointBudget = computePointBudget(effectiveClassification, queryDesc, colorField, optimizationSettings);
+  const dimensionsOn = (axis: 'x' | 'y') => (queryDesc.dimensions ?? []).filter((dimension) => dimension.axis === axis);
+  if (drawnDistributionVariant(dimensionsOn('x'), dimensionsOn('y'), globalChartType, distributionVariant) === 'beeswarm') {
+    pointBudget.maxPoints = Math.min(pointBudget.maxPoints, MAX_BEESWARM_DOTS);
+  }
 
   const shouldAttachBudget = effectiveClassification.isPointChart &&
     pointBudget.maxPoints !== Infinity &&

@@ -4,7 +4,7 @@
  * reserves 2 slots per preserved field for min/max rows, so a capped result can
  * come back with `max - 2*fields` .. `max` rows. The pill must still light up.
  */
-import { postProcessQueryResult, SamplingBudget } from './queryExecutorPlan';
+import { postProcessQueryResult, prepareBudgetedQuery, SamplingBudget } from './queryExecutorPlan';
 
 jest.mock('../utils/dataValidation', () => ({
   validateAndCleanData: (r: any) => ({ ...r }),
@@ -66,5 +66,50 @@ describe('postProcessQueryResult sampled detection', () => {
     };
     expect(run(4996, lineBudget)).toEqual({ limit: 5000, type: 'line' });
     expect(run(4995, lineBudget)).toBeUndefined();
+  });
+});
+
+describe('prepareBudgetedQuery limits the dots of a beeswarm', () => {
+  const limitOf = (args: Partial<Parameters<typeof prepareBudgetedQuery>[0]>) =>
+    prepareBudgetedQuery({
+      queryDesc: {
+        target_table: 't',
+        dimensions: [
+          { field: 'value', flavour: 'continuous', axis: 'x' },
+          { field: 'cat', flavour: 'discrete', axis: 'y' },
+        ],
+        measures: [],
+      } as any,
+      colorField: null,
+      distributionVariant: 'beeswarm',
+      ...args,
+    }).queryDescExec.result_budget?.max_rows;
+
+  it('to 10,000', () => {
+    expect(limitOf({})).toBe(10_000);
+    expect(limitOf({ globalChartType: 'tick' })).toBe(10_000);
+  });
+
+  // A single swarm has no second dimension, by which other charts of single rows are recognized.
+  const oneField = {
+    queryDesc: { target_table: 't', dimensions: [{ field: 'value', flavour: 'continuous', axis: 'x' }], measures: [] } as any,
+  };
+
+  it('to 10,000 without a category too', () => {
+    expect(limitOf(oneField)).toBe(10_000);
+  });
+
+  it.each(['tick-strip', 'box-plot', 'beeswarm'] as const)('and a density chart of one field is limited after a %s', (distributionVariant) => {
+    expect(limitOf({ ...oneField, distributionVariant, globalChartType: 'density' })).toBe(50_000);
+  });
+
+  it('unless the settings have a lower limit', () => {
+    const optimizationSettings = { maxPointsSingle: 4000, maxPointsFaceted: 4000 } as any;
+    expect(limitOf({ optimizationSettings })).toBe(4000);
+  });
+
+  it('but no other chart, although the variant is still selected', () => {
+    expect(limitOf({ distributionVariant: 'tick-strip' })).toBe(50_000);
+    expect(limitOf({ globalChartType: 'density' })).toBe(50_000);
   });
 });

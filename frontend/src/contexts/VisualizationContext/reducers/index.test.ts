@@ -1,5 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { SIZE_DEFAULTS_BY_CHART_TYPE } from '../../../config/chartLayoutConfig';
+import { BEESWARM_DOT_RADIUS, SIZE_DEFAULTS_BY_CHART_TYPE } from '../../../config/chartLayoutConfig';
 import type { Field } from '../../../types';
 import { initialState } from '../initialState';
 import type { VisualizationState } from '../types';
@@ -79,5 +79,33 @@ describe('default mark size of the automatically chosen chart type', () => {
 
     expect(state.yAxisFields).toEqual([]);
     expect(state.manualSize).toBe(CUSTOM_SIZE);
+  });
+});
+
+describe('mark size of the distribution variants', () => {
+  const value: Field = { id: 'value', columnName: 'value', type: 'dimension', flavour: 'continuous', dataType: 'float' };
+  const select = (state: VisualizationState, payload: 'tick-strip' | 'box-plot' | 'beeswarm') =>
+    visualizationReducer(state, { type: 'SET_DISTRIBUTION_VARIANT', payload });
+
+  it.each([null, 'tick'] as const)('is a radius for a beeswarm, a thickness for the others (chart type %s)', (globalChartType) => {
+    const beeswarm = select(start({ xAxisFields: [value], globalChartType }), 'beeswarm');
+    expect(beeswarm.manualSize).toBe(BEESWARM_DOT_RADIUS);
+
+    expect(select(beeswarm, 'box-plot').manualSize).toBe(SIZE_DEFAULTS_BY_CHART_TYPE.tick);
+  });
+
+  it('stays between variants that use it in the same way', () => {
+    expect(select(start({ xAxisFields: [value] }), 'box-plot').manualSize).toBe(CUSTOM_SIZE);
+  });
+
+  it('stays when the chart is no distribution', () => {
+    expect(select(start({ xAxisFields: [region], yAxisFields: [sales] }), 'beeswarm').manualSize).toBe(CUSTOM_SIZE);
+  });
+
+  it('is a radius when a drop makes the chart a beeswarm', () => {
+    const beeswarm = select(start({ xAxisFields: [region], yAxisFields: [sales] }), 'beeswarm');
+    const state = visualizationReducer(beeswarm, { type: 'SET_Y_AXIS_FIELDS', payload: [value] });
+
+    expect(state.manualSize).toBe(BEESWARM_DOT_RADIUS);
   });
 });

@@ -2,7 +2,7 @@
 import { Field, QueryDescription, Measure, OrderBy, Filter, FilterConfig, ColumnCasts, ColumnCastConfig, CdfField, BoxPlotField, VirtualTableDefinition, UserChartType, DistributionVariant } from '../types';
 import { getResultColumnName } from '../utils/fieldUtils';
 import { isCdfAllowed } from '../utils/cdfUtils';
-import { isDistributionShape } from '../utils/distributionUtils';
+import { drawnDistributionVariant } from '../utils/distributionUtils';
 import { findWindowCalcOrderByDimension, isWindowCalcAlias, planWindowCalc } from '../utils/windowCalcUtils';
 import {
   dateTimeOutputName,
@@ -606,7 +606,7 @@ export const buildBoxPlotQuery = ({
   virtualTable?: VirtualTableDefinition | null;
   virtualColumns?: import('../types').VirtualColumnDefinition[];
 }): QueryDescription | null => {
-  if (!selectedTable || !isDistributionShape(xAxisFields, yAxisFields)) {
+  if (!selectedTable || !drawnDistributionVariant(xAxisFields, yAxisFields, undefined, 'box-plot')) {
     return null;
   }
 
@@ -736,9 +736,8 @@ export const buildQuery = ({
   }
 
   if (
-    distributionVariant === 'box-plot' &&
     xAxisFields && yAxisFields &&
-    isDistributionShape(xAxisFields, yAxisFields)
+    drawnDistributionVariant(xAxisFields, yAxisFields, globalChartType, distributionVariant) === 'box-plot'
   ) {
     return buildBoxPlotQuery({
       xAxisFields,

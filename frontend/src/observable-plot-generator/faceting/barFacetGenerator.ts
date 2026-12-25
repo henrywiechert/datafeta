@@ -17,6 +17,7 @@ import { formatDateAxisTick } from '../utils/dateFormatUtils';
 import { normalizeCategoryForChart } from '../../datetime/chartDateTimeNormalizer';
 import { warnIfNonUtc } from '../../datetime/utcWarnings';
 import { boxPlot } from '../chartTypes/boxPlot';
+import { swarmDots } from '../utils/swarmDots';
 import { parseDateTimeText } from '../../datetime/datetimeDisplayFormat';
 import { minMax } from '../utils/minMax';
 import { createAxisRangeLookup, createValueAxisStartLookup } from '../utils/fieldOverrides';
@@ -274,7 +275,8 @@ export function createBarCellGenerator(
               manualColor,
               cellContext.tooltipFields,
               allFacetFields,
-              categoryField
+              categoryField,
+              cellContext.distributionVariant === 'beeswarm' ? { radius: manualSize } : undefined,
             );
         title = getResultColumnName(f);
       }
@@ -536,7 +538,9 @@ function buildTickStripOptions(
   manualColor: string | undefined,
   tooltipFields: Field[] | undefined,
   facetFields?: Field[],
-  categoryField?: Field | null
+  categoryField?: Field | null,
+  /** Draw a beeswarm instead of ticks. */
+  swarm?: { radius?: number },
 ): Plot.PlotOptions {
   const dimCol = getResultColumnName(dimensionField);
   const dimensionLabel = getFieldDisplayName(dimensionField);
@@ -556,12 +560,24 @@ function buildTickStripOptions(
   
   let options: Plot.PlotOptions;
   
-  // Create configurations for tick marks and hover dots
+  // Tick marks with hover dots, or the dots of a beeswarm. These use the whole
+  // band, as the size sets their radius and not the thickness of the ticks.
+  const category = categoryColumnName || (() => categories[0]);
+  const padding = swarm ? BAND_PADDING : bandPadding;
+  const marksOf = (tick: typeof Plot.tickX | typeof Plot.tickY, tickConfig: any, hoverDotConfig: any): Plot.Markish[] => swarm
+    ? [swarmDots(cellData, {
+        orientation: barOrientation === 'barX' ? 'x' : 'y',
+        value: dimCol,
+        category,
+        fill: tickStroke,
+        radius: swarm.radius,
+      })]
+    : [tick(cellData, tickConfig), Plot.dot(cellData, hoverDotConfig)];
   const isTimeDomain = axisDomain?.[0] instanceof Date;
 
   if (barOrientation === 'barX') {
-    const tickConfig = { x: dimCol, y: categoryColumnName || (() => categories[0]), stroke: tickStroke, strokeWidth: 1.5 };
-    const hoverDotConfig = { x: dimCol, y: categoryColumnName || (() => categories[0]), r: 6, fill: 'transparent', stroke: 'transparent', strokeWidth: 0 };
+    const tickConfig = { x: dimCol, y: category, stroke: tickStroke, strokeWidth: 1.5 };
+    const hoverDotConfig = { x: dimCol, y: category, r: 6, fill: 'transparent', stroke: 'transparent', strokeWidth: 0 };
     options = {
       x: axisDomain 
         ? {
@@ -573,12 +589,12 @@ function buildTickStripOptions(
             ...(isTimeDomain ? { type: 'utc' as any, tickFormat: formatDateAxisTick } : {}),
           } as any
         : { label: dimensionLabel, domainKey: dimCol, grid: true } as any,
-      y: { label: categoryLabel, type: 'band', domain: categories, padding: bandPadding } as any,
-      marks: [Plot.tickX(cellData, tickConfig), Plot.dot(cellData, hoverDotConfig)]
+      y: { label: categoryLabel, type: 'band', domain: categories, padding } as any,
+      marks: marksOf(Plot.tickX, tickConfig, hoverDotConfig)
     };
   } else {
-    const tickConfig = { y: dimCol, x: categoryColumnName || (() => categories[0]), stroke: tickStroke, strokeWidth: 1.5 };
-    const hoverDotConfig = { y: dimCol, x: categoryColumnName || (() => categories[0]), r: 6, fill: 'transparent', stroke: 'transparent', strokeWidth: 0 };
+    const tickConfig = { y: dimCol, x: category, stroke: tickStroke, strokeWidth: 1.5 };
+    const hoverDotConfig = { y: dimCol, x: category, r: 6, fill: 'transparent', stroke: 'transparent', strokeWidth: 0 };
     options = {
       y: axisDomain 
         ? {
@@ -590,8 +606,8 @@ function buildTickStripOptions(
             ...(isTimeDomain ? { type: 'utc' as any, tickFormat: formatDateAxisTick } : {}),
           } as any
         : { label: dimensionLabel, domainKey: dimCol, grid: true } as any,
-      x: { label: categoryLabel, type: 'band', domain: categories, padding: bandPadding } as any,
-      marks: [Plot.tickY(cellData, tickConfig), Plot.dot(cellData, hoverDotConfig)]
+      x: { label: categoryLabel, type: 'band', domain: categories, padding } as any,
+      marks: marksOf(Plot.tickY, tickConfig, hoverDotConfig)
     };
   }
   

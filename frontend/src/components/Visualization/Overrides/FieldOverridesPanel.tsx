@@ -12,8 +12,7 @@ import { computeOverrideTargets, FieldOverrideTarget } from '../../../observable
 import { sheetLineVariant } from '../../../observable-plot-generator/grid/cellChartType';
 import { detectDefaultUserChartType } from '../../../observable-plot-generator/helpers/chartTypeResolver';
 import {
-  SIZE_DEFAULTS_BY_CHART_TYPE,
-  SIZE_DEFAULT_FALLBACK,
+  defaultManualSize,
 } from '../../../config/chartLayoutConfig';
 import { DEFAULT_CATEGORICAL_SCHEME, DEFAULT_SEQUENTIAL_SCHEME, categoricalSchemes } from '../../../config/colorSchemes';
 import { useFieldOverrides } from './useFieldOverrides';
@@ -402,9 +401,7 @@ const FieldOverridesPanel: React.FC = () => {
               // Set chart-appropriate default size
               // When switching to auto-detect (chartType is null/undefined), use autoSelectedType
               const effectiveChartType = chartType ?? autoSelectedType;
-              const newDefaultSize = effectiveChartType 
-                ? (SIZE_DEFAULTS_BY_CHART_TYPE[effectiveChartType] ?? SIZE_DEFAULT_FALLBACK)
-                : SIZE_DEFAULT_FALLBACK;
+              const newDefaultSize = defaultManualSize(effectiveChartType, distributionVariant);
 
               applyGlobalActions(
                 [

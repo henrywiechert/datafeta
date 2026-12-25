@@ -37,7 +37,7 @@ frontend/src/
 │   │   ├── pieChart.ts           # Pie charts (SVG renderer)
 │   │   ├── scatterChart.ts       # Scatter plot charts
 │   │   ├── tableGrid.ts          # Table-refactor (text table) chart type
-│   │   └── tickStrip.ts          # Tick strip distribution charts
+│   │   └── tickStrip.ts          # Tick strip and beeswarm distribution charts
 │   │
 │   ├── domains/                   # Domain calculation
 │   │   ├── measureDomains.ts     # Shared measure domains for consistency

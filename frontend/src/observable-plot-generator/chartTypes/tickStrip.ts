@@ -9,6 +9,7 @@ import { Field } from '../../types';
 import { createTooltipFieldsGetter, resolveFieldByColumn } from '../utils/tooltipUtils';
 import { parseDateTimeText } from '../../datetime/datetimeDisplayFormat';
 import { minMax } from '../utils/minMax';
+import { swarmDots } from '../utils/swarmDots';
 
 type Domains = Record<string, [number, number] | [Date, Date] | any[]> | undefined;
 
@@ -132,8 +133,7 @@ function buildPlotOptions(
   axisDomain: [number, number] | [Date, Date] | undefined,
   bandPadding: number,
   thicknessScale: number,
-  tickConfig: any,
-  hoverDotConfig: any,
+  marks: Plot.Markish[],
   colorScale: any,
   colorField: Field | undefined,
   sizeField: Field | undefined,
@@ -156,7 +156,6 @@ function buildPlotOptions(
   // but we do apply a scaled category-axis size to mimic facet-resize behavior when desired.
   
   if (orientation === 'x') {
-    const markType = Plot.tickX;
     opts = {
       x: { 
         label: dimensionLabel, 
@@ -180,11 +179,10 @@ function buildPlotOptions(
             ...(categoryTickFormat ? { tickFormat: categoryTickFormat } : {}),
           },
       // Size handled by layout system, not here - enables resize handles
-      marks: [markType(data, tickConfig), Plot.dot(data, hoverDotConfig)],
+      marks,
     };
     opts.height = categoryAxisSize;
   } else {
-    const markType = Plot.tickY;
     opts = {
       y: { 
         label: dimensionLabel, 
@@ -208,7 +206,7 @@ function buildPlotOptions(
             ...(categoryTickFormat ? { tickFormat: categoryTickFormat } : {}),
           },
       // Size handled by layout system, not here - enables resize handles
-      marks: [markType(data, tickConfig), Plot.dot(data, hoverDotConfig)],
+      marks,
     };
     opts.width = categoryAxisSize;
   }
@@ -222,7 +220,8 @@ function buildPlotOptions(
 // ---------- Main Function ---------------------------------------------------------
 
 /**
- * Tick-strip chart for a single continuous dimension.
+ * Tick-strip chart for a single continuous dimension, or a beeswarm: the same
+ * axes with one dot per row instead of ticks.
  * Orientation rules:
  * - 'x': continuous dimension on X-axis → Plot.tickX
  * - 'y': continuous dimension on Y-axis → Plot.tickY
@@ -271,7 +270,11 @@ export function tickStrip(
   // This controls the "thickness" of tick marks along the category axis
   // For tick-strip, we IGNORE the sizeField and only use manualSize slider for thickness control
   // (sizeField semantics don't apply to tick marks - they're points, not sized by data)
-  const bandPadding = computeBandPaddingFromSizeField(data, undefined, { manualSize }) ?? BAND_PADDING;
+  // A beeswarm takes it as the radius of its dots instead and uses the whole band.
+  const isBeeswarm = context.distributionVariant === 'beeswarm';
+  const bandPadding = isBeeswarm
+    ? BAND_PADDING
+    : computeBandPaddingFromSizeField(data, undefined, { manualSize }) ?? BAND_PADDING;
 
   // Guard against invalid values; accept numbers or dates (Date objects or parseable strings)
   const isNumericOrDate = (v: any) =>
@@ -365,6 +368,16 @@ export function tickStrip(
   // Create hover dot configuration for better tooltip detection
   const hoverDotConfig = createHoverDotConfig(orientation, dimensionColumn, categoryDimensionColumn);
   
+  const marks: Plot.Markish[] = isBeeswarm
+    ? [swarmDots(data, {
+        orientation,
+        value: dimensionColumn,
+        category: categoryDimensionColumn || (() => ' '),
+        fill: strokeValue,
+        radius: manualSize,
+      })]
+    : [(orientation === 'x' ? Plot.tickX : Plot.tickY)(data, tickConfig), Plot.dot(data, hoverDotConfig)];
+
   const thicknessScale = bandThicknessScale ?? 1;
 
   // Build and return plot options
@@ -379,8 +392,7 @@ export function tickStrip(
     axisDomain,
     bandPadding,
     thicknessScale,
-    tickConfig,
-    hoverDotConfig,
+    marks,
     colorScale,
     colorField,
     sizeField,

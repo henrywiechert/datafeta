@@ -2,7 +2,7 @@
 import { getChartTypeDescriptor } from '../observable-plot-generator/chartTypeRegistry';
 import { isMeasureNamesField, isMeasureValuesField } from '../utils/syntheticFields';
 import { getQueryTypeFromFields } from '../queryBuilder/queryBuilder';
-import { isDistributionShape } from '../utils/distributionUtils';
+import { drawnDistributionVariant } from '../utils/distributionUtils';
 import { getResultColumnName } from '../utils/fieldUtils';
 import { listEncodingFields } from '../utils/encodingFields';
 import { Field } from '../types';
@@ -159,8 +159,9 @@ function deriveGrain(input: BuildViewSpecInput, queryFields: Field[]): ViewGrain
   }
 
   if (
-    input.distributionVariant === 'box-plot' &&
-    isDistributionShape(input.xAxisFields, input.yAxisFields)
+    drawnDistributionVariant(
+      input.xAxisFields, input.yAxisFields, input.globalChartType, input.distributionVariant,
+    ) === 'box-plot'
   ) {
     return 'boxPlotSummary';
   }

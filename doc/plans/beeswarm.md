@@ -1,6 +1,6 @@
 # Beeswarm: a third distribution chart, and duplicate rows in distributions
 
-**Status (Dec 25, 2026):** plan approved by the user. Step 1 is done (Dec 26). Whether tick strips should keep it is open again, see "Duplicate rows".
+**Status (Dec 25, 2026):** plan approved by the user. All steps are done (Dec 26).
 
 ## Problem
 
@@ -12,7 +12,7 @@
 Decided by the user (Dec 25, 2026):
 
 - A swarm that does not fit its band is **squeezed**, so dots may overlap. Bands do not become wider for it.
-- The fix for duplicate rows **includes tick strips**.
+- **Tick strips keep distinct rows** (Dec 26). They were part of step 1 at first, because this plan wrongly said that their reference lines were affected.
 
 Proposed with this plan and confirmed by the user (Dec 26, 2026):
 
@@ -22,7 +22,7 @@ Proposed with this plan and confirmed by the user (Dec 26, 2026):
 | Dot size | The Size slider sets the largest radius, 3 px by default. Dots shrink down to 1.5 px before the swarm is squeezed |
 | Size field | Ignored, as for tick strips |
 | Number of dots | At most 10,000 per chart (tick strips: 50,000). Lower limits in the settings still apply |
-| Large tables | Sampling keeps the smallest and largest value of each category, also for tick strips |
+| Large tables | Sampling keeps the smallest and largest value of each category, also in tick strips with over 50,000 different values |
 | Density chart | Gets the fix for duplicate rows too, as it uses the same kind of query |
 
 ## Duplicate rows
@@ -52,15 +52,13 @@ Effect on the charts, for tables over 5,000 rows with repeated values:
 
 ### Change
 
-- A query **without measures and with continuous dimensions on exactly one axis** keeps all rows: no DISTINCT hint and no rounding hints (`needsDuplicateRows` in `utils/distributionUtils.ts`). The box plot query uses the same check of the axes, `isDistributionShape`, which existed twice before.
-- **Gantt and pie are left out.** They are never sampled, so only DISTINCT limits their rows.
+- **Density charts and beeswarms** keep all rows: no DISTINCT hint and no rounding hints (`needsDuplicateRows` in `utils/distributionUtils.ts`).
+- **All other charts** keep distinct rows. In a tick strip, equal ticks cover each other. With all rows, tables over 50,000 rows would be sampled even if they have few different values.
 - The local path follows the hint of the query instead of always using DISTINCT.
-
-**Open:** tick strips gain nothing from this themselves. They get more rows, and are sampled on tables over 50,000 rows even if there are few different values. In return, switching between tick strip and beeswarm needs no new kind of query. The alternative is to keep DISTINCT for tick strips.
 
 ### Sampling
 
-Without DISTINCT, the limit applies to all rows instead of the different ones. A table with 1 million rows but 30,000 different values is drawn completely today and would be sampled to 50,000 rows afterwards. Rare values, and with them the ends of a strip, could disappear and change with each query.
+Without DISTINCT, the limit applies to all rows instead of the different ones, so more charts are sampled. Rare values, and with them the ends of a distribution, could disappear and change with each query.
 
 - **The ends stay.** The stratified sampling draws the row with the smallest and the one with the largest value of each category first, so they count towards the limit. Only one row each, as many equal smallest values would crowd out the others. With a discrete color, this applies per color instead of per category. Random sampling without a category became `preserve_extremes`. The server (`result_budget_applier.py`) and the local SQL (`localSqlBuilder.ts`) do the same. On 10 million rows in DuckDB, the query takes 3.4 s instead of 2.1 s.
 - **Rare values between the ends can still be missing** on tables over 50,000 rows. This is the price for the right density. The "S" pill shows that a chart is sampled. It missed samples with several categories, as their shares are rounded down (49,999 of 50,000 rows); it now compares with the full size that the rows carry (`total_cnt`).
@@ -74,26 +72,26 @@ Plot's dodge replaces the position on the category axis by one measured from the
 
 ### Own layout
 
-`utils/swarmLayout.ts` has pure functions without Plot. A mark around `Plot.dot` calls them in a `Plot.initializer`, where the pixel positions are known. It runs again on each redraw, so zooming and resizing lay the dots out anew.
+`layoutSwarm` in `observable-plot-generator/utils/swarmLayout.ts` works on pixel positions and knows nothing about Plot. The marks (`utils/swarmDots.ts`) call it in a `Plot.initializer`, where the pixel positions are known. It runs again on each redraw, so zooming and resizing lay the dots out anew.
 
-1. Sort the dots of each category by value, so the same rows always give the same picture.
-2. Estimate the width with binned stacking and choose the largest radius that fits, between 3 px (or the Size slider) and 1.5 px. The radius is the same for all categories.
-3. Lay out each category around the middle of its band, with the algorithm of Plot's dodge (`interval-tree-1d` is installed as a dependency of Plot and would become a direct one).
-4. If the widest swarm is wider than its band, scale all distances by one factor. The widths of the categories stay comparable.
+1. Put the dots of each category into a mixed order that is always the same for the same rows. In the order of their values, they formed slanted rows (noticed by the user, Dec 26).
+2. Try the radii from 3 px (or the Size slider) down to 1.5 px in steps of 0.5 px, and take the first one with which all categories fit. Stacking (see below) is narrower and very fast, so it rules out the radii that are far too large.
+3. Place each dot as close to the middle of its band as the dots before it allow. This is the rule of Plot's dodge. The placed dots are kept in steps along the value axis, so only the ones nearby have to be checked and its interval tree is not needed.
+4. If no radius fits, scale all distances by one factor. The widths of the categories stay comparable.
 
-Over 2,000 dots in a category, the chart uses binned stacking for all of them: dots are assigned to steps of one dot diameter and stacked from the middle outwards. It looks more regular, but takes almost no time.
+**Stacking.** The time does not depend on the number of dots, but on how many lie close together: 2,000 spread values take under 10 ms, 2,000 equal ones 160 ms. Above a limit (`MAX_CLOSE_PAIRS`), the dots are assigned to steps of one dot diameter and stacked from the middle outwards, in the same mixed order. In the order of their values, the stacks showed slanted rows too (noticed by the user in a chart without categories, which is denser). The result looks almost like the swarm: for 10,000 dots it takes 7 ms instead of 234 ms.
 
-Measured for normally distributed values along 700 px. A default band is 40 px (`BAR_STEP_PX`), 36 px without the padding:
+Measured along 700 px, normally distributed values unless noted, best of three runs:
 
-| Dots | Radius | Swarm | Width | Binned stacking | Width |
-|---|---|---|---|---|---|
-| 50 | 3 px | 1 ms | 27 px | 0.1 ms | 20 px |
-| 100 | 3 px | 1 ms | 44 px | < 0.1 ms | 34 px |
-| 500 | 3 px | 2 ms | 159 px | 0.1 ms | 118 px |
-| 1,000 | 1.5 px | 4 ms | 99 px | 0.1 ms | 91 px |
-| 2,000 | 3 px | 27 ms | 475 px | 0.1 ms | 412 px |
-| 5,000 | 3 px | 181 ms | 1,137 px | 0.2 ms | 972 px |
-| 10,000 | 1.5 px | 429 ms | 705 px | 0.4 ms | 611 px |
+| Dots | Band 36 px | Band 400 px |
+|---|---|---|
+| 100 | < 1 ms | < 1 ms |
+| 2,000 | under 10 ms | 10 ms |
+| 5 categories of 2,000 | 35 ms | 52 ms |
+| 2,000, only 11 different values | 15 ms | 15 ms |
+| 10,000 in one category, stacked | under 10 ms | under 10 ms |
+
+A default band is 40 px (`BAR_STEP_PX`), 36 px without the padding. About 60 dots with a radius of 3 px fit into it.
 
 **Known limit:** each cell of a facet grid is a plot of its own, so radius and squeezing are chosen per cell. Widths can be compared within a cell, but not between cells.
 
@@ -105,27 +103,31 @@ Measured for normally distributed values along 700 px. A default band is 40 px (
 
 ## Where the variant is used
 
-`DistributionVariant` gets the value `'beeswarm'`. Older versions of the app do not know it and draw a tick strip, as they only check for `'box-plot'`.
+`DistributionVariant` has the value `'beeswarm'`. Older versions of the app do not know it and draw a tick strip, as they only check for `'box-plot'`.
 
-A beeswarm keeps the cell types `tickX` / `tickY` and only draws other marks. Orientation, resizing, category axis, reference lines and limits then work as for tick strips.
+A beeswarm keeps the cell types `tickX` / `tickY` and only draws other marks. Orientation, resizing, band thickness and the category axis then work as for tick strips.
 
-| Place | Change |
+| Place | What it does |
 |---|---|
-| `tickStrip.ts` | Draws the swarm instead of ticks and hover dots. Reached from `chartRules.ts`, `barUnified.ts` and `cellCharts.ts` |
-| `barFacetGenerator.ts` | Has its own copy of the tick strip (`buildTickStripOptions`). Both copies call one shared function for the marks |
-| `cellCharts.ts` | `handleTickX` and `handleTickY` pass only a part of the context; the variant has to be added |
-| `chartTypeClassifier.ts` | Limit of 10,000 dots. `isTickStrip` is only true without a category, so the variant has to be checked for charts with categories too |
-| `ChartTypeControl.tsx` | Menu entry, icon, tooltip text |
-| `sheetConfigHash.ts`, saved configurations | Already contain the variant; to be covered by a test |
+| `swarmDots.ts` | The marks, used by both tick strip builders |
+| `tickStrip.ts` | Reached from `chartRules.ts`, `barUnified.ts` and `cellCharts.ts` |
+| `barFacetGenerator.ts` | Has its own copy of the tick strip (`buildTickStripOptions`) |
+| `queryExecutorPlan.ts` | Limit of 10,000 dots |
+| `defaultManualSize` in `chartLayoutConfig.ts` | The Size slider is a radius for a beeswarm and a thickness for the other two, so its value is reset when the variant changes between them |
+| `ChartTypeControl.tsx` | Menu entry and icon |
+
+**Which charts draw the variant.** The setting stays when the chart type changes, so a Gantt chart can still have `'box-plot'`. Before step 3, Gantt, heatmap, pie, map and density charts then sent the query of the box plot. `drawnDistributionVariant` in `utils/distributionUtils.ts` now answers this for the queries and the limit.
+
+**Known limit:** with a measure on Color, Label or Tooltip, the query is grouped, as in all charts. The swarm then has one dot per different value instead of one per row.
 
 ## Steps
 
 Each step is usable on its own and is committed by the user before the next one starts.
 
 1. **Duplicate rows (done):** hints, local path and sampling that keeps the ends. The effect: right density curves on tables over 5,000 rows.
-2. **Layout:** `swarmLayout.ts` with tests. Nothing visible yet.
-3. **Chart:** the variant, the shared marks, the limit and the menu entry.
-4. **Documentation:** `docs/building-charts/chart-types.md` (which has no section on box plots either), the generator's `ARCHITECTURE.md` and `CHART_TYPES.md`.
+2. **Layout (done):** `swarmLayout.ts` with tests. Nothing visible yet.
+3. **Chart (done):** the variant, the shared marks, the limit and the menu entry, and the right query after a box plot. Checked in the app with 3,000 and 30,000 rows, both orientations, facets, color and tooltips.
+4. **Documentation (done):** `docs/building-charts/chart-types.md` (with box plots, which had no section), `chart-customization.md`, `faceting.md`, `docs/reference/view-planner.md`, the generator's `ARCHITECTURE.md` and `CHART_TYPES.md`, `observable-plot.md` and `DUCKDB_WASM.md`.
 
 ## Tests
 
@@ -137,14 +139,13 @@ Each step is usable on its own and is committed by the user before the next one 
 
 ## Risks
 
-- **Step 1 changes existing charts.** Density curves change, because they were wrong. Tick strips on tables over 50,000 rows can become sampled where they were complete before.
+- **Step 1 changes existing charts.** Density curves change, because they were wrong. On tables over 50,000 rows they are computed from a sample.
 - **More rows are transferred** for tables between 5,000 and 50,000 rows, up to the limit that applies today.
-- **Redraws while zooming** repeat the layout. In the worst case (five categories of 2,000 dots) that is about 140 ms, estimated from the table above. If it is noticeable, the limit for binned stacking goes down.
+- **Redraws while zooming** repeat the layout. That took at most about 50 ms in the measurements, plus the time for drawing the dots.
 
 ## Later
 
 - A box or a median line per category over the swarm. Exact values need the query of the box plot in addition to the rows.
 - Radius and squeezing shared between the cells of a facet grid.
 - Dot size by a field.
-- Facets of a density chart: each cell has its own X range, but the axis below shows that of the first cell. Older bug, found while checking step 1.
 - Duplicate rows in scatter charts: drawing them twice adds nothing, but reference lines, density and hexbin overlays are computed from the returned rows.

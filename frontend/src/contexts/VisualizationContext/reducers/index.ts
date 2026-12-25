@@ -9,7 +9,7 @@ import { optimizationReducer } from './optimizationReducer';
 import { measureGroupReducer } from './measureGroupReducer';
 import { fieldValidationReducer } from './fieldValidationReducer';
 import { captionReducer } from './captionReducer';
-import { SIZE_DEFAULTS_BY_CHART_TYPE, SIZE_DEFAULT_FALLBACK } from '../../../config/chartLayoutConfig';
+import { defaultManualSize } from '../../../config/chartLayoutConfig';
 import { detectDefaultUserChartType } from '../../../observable-plot-generator/helpers/chartTypeResolver';
 
 /** The chart type chosen for the shelves while the user has picked none. */
@@ -35,8 +35,20 @@ function withAutoChartTypeMarkSize(previous: VisualizationState, next: Visualiza
   }
   const chartType = autoChartType(next);
   if (!chartType || chartType === autoChartType(previous)) return next;
-  const manualSize = SIZE_DEFAULTS_BY_CHART_TYPE[chartType] ?? SIZE_DEFAULT_FALLBACK;
+  const manualSize = defaultManualSize(chartType, next.chartTypeParams.distribution.variant);
   return next.manualSize === manualSize ? next : { ...next, manualSize };
+}
+
+/**
+ * A beeswarm uses the mark size as a radius, the other distribution charts as a
+ * thickness. When the variant changes from one to the other, the size becomes
+ * the default of the new one.
+ */
+function withDistributionMarkSize(previous: VisualizationState, next: VisualizationState): VisualizationState {
+  const chartType = next.globalChartType ?? autoChartType(next);
+  const manualSize = defaultManualSize(chartType, next.chartTypeParams.distribution.variant);
+  const before = defaultManualSize(chartType, previous.chartTypeParams.distribution.variant);
+  return manualSize === before ? next : { ...next, manualSize };
 }
 
 /**
@@ -45,6 +57,7 @@ function withAutoChartTypeMarkSize(previous: VisualizationState, next: Visualiza
  */
 export function visualizationReducer(state: VisualizationState, action: VisualizationAction): VisualizationState {
   const next = reduceByDomain(state, action);
+  if (action.type === 'SET_DISTRIBUTION_VARIANT') return withDistributionMarkSize(state, next);
   // Undo/redo brings back the mark size that belongs to the restored shelves.
   return action.type === 'RESTORE_UNDOABLE_STATE' ? next : withAutoChartTypeMarkSize(state, next);
 }

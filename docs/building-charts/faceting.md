@@ -21,8 +21,8 @@ of the discrete fields decides the nesting. Drop the facet field at the *start* 
 that it becomes the outer level.
 
 Each facet column of a bar chart (each facet row for horizontal bars) shows only the categories
-that have data in it, so facets with fewer categories take less space. The same applies to tick
-strips and box plots. The value axis stays shared.
+that have data in it, so facets with fewer categories take less space. The same applies to
+[distribution charts](chart-types.md#distribution-charts). The value axis stays shared.
 
 A facet or a category whose values are all empty (NULL) is not drawn at all. Zero counts as a
 value, and a sum or an average over no values is zero, so with those the facet stays. In a table

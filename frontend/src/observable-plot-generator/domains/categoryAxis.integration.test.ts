@@ -13,6 +13,7 @@ jest.mock('@observablehq/plot', () => {
   ];
   return {
     ...Object.fromEntries(marks.map((type) => [type, mark(type)])),
+    initializer: (config: any) => config,
     windowX: passthrough,
     windowY: passthrough,
     stackX: passthrough,
@@ -82,6 +83,7 @@ describe('charts declare their category axes', () => {
   it.each<[string, Partial<ChartGenerationContext>]>([
     ['tick strips', {}],
     ['box plots', { distributionVariant: 'box-plot' }],
+    ['beeswarms', { distributionVariant: 'beeswarm' }],
   ])('%s', (_name, extra) => {
     expect(categoryAxesOf([ts], [cat], { globalChartType: 'tick', ...extra })).toEqual([{ y: ['cat', ['a', 'b', null]] }]);
   });

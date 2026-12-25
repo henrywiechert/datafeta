@@ -86,6 +86,22 @@ const BoxPlotIcon: React.FC<SvgIconProps> = (props) => (
   </SvgIcon>
 );
 
+const BeeswarmIcon: React.FC<SvgIconProps> = (props) => (
+  <SvgIcon {...props} viewBox="0 0 24 24">
+    {/* One swarm, widest in the middle */}
+    {[
+      [2.5, 12], [6.5, 14.4], [7, 9.6], [11, 7.2], [11.5, 12], [11, 16.8],
+      [15.5, 9.6], [15.8, 14.4], [20.5, 12],
+    ].map(([cx, cy]) => <circle key={`${cx},${cy}`} cx={cx} cy={cy} r="2" fill="currentColor" />)}
+  </SvgIcon>
+);
+
+const DISTRIBUTION_VARIANTS: ReadonlyArray<{ value: DistributionVariant; label: string; Icon: React.FC<SvgIconProps> }> = [
+  { value: 'tick-strip', label: 'Tick-Strip', Icon: TickStripIcon },
+  { value: 'box-plot', label: 'Box-Plot', Icon: BoxPlotIcon },
+  { value: 'beeswarm', label: 'Beeswarm', Icon: BeeswarmIcon },
+];
+
 const AreaChartIcon: React.FC<SvgIconProps> = (props) => (
   <SvgIcon {...props} viewBox="0 0 24 24">
     <path
@@ -157,6 +173,9 @@ const ChartTypeControl: React.FC<ChartTypeControlProps> = ({
   const value = chartType === 'line' && lineVariant === 'stackedArea' ? 'area' : (chartType ?? 'auto');
   const isAuto = value === 'auto';
   const effectiveDistributionSelected = value === 'tick' || (isAuto && autoSelectedType === 'tick');
+
+  const DistributionIcon =
+    DISTRIBUTION_VARIANTS.find((variant) => variant.value === distributionVariant)?.Icon ?? TickStripIcon;
 
   const openDistributionMenu = (event: React.MouseEvent<HTMLElement>) => {
     event.preventDefault();
@@ -255,11 +274,9 @@ const ChartTypeControl: React.FC<ChartTypeControlProps> = ({
             </Tooltip>
           </ToggleButton>
           <ToggleButton value="tick" aria-label="distribution chart" sx={getAutoHighlightSx('tick')}>
-            <Tooltip title={<>Distribution<br/>Tick-Strip or Box-Plot for a continuous dimension</>} placement="top">
+            <Tooltip title={<>Distribution<br/>Tick-Strip, Box-Plot or Beeswarm for a continuous dimension</>} placement="top">
               <span style={{ display: 'inline-flex', alignItems: 'center', position: 'relative' }}>
-                {distributionVariant === 'box-plot'
-                  ? <BoxPlotIcon sx={{ fontSize: 16 }} />
-                  : <TickStripIcon sx={{ fontSize: 16 }} />}
+                <DistributionIcon sx={{ fontSize: 16 }} />
                 {onDistributionVariantChange && (
                   <span
                     onMouseDown={(event) => {
@@ -354,18 +371,15 @@ const ChartTypeControl: React.FC<ChartTypeControlProps> = ({
           transformOrigin={{ vertical: 'top', horizontal: 'center' }}
           MenuListProps={{ dense: true, 'aria-label': 'Distribution variants' }}
         >
-          <MenuItem
-            selected={distributionVariant === 'tick-strip'}
-            onClick={() => handleDistributionVariantSelect('tick-strip')}
-          >
-            Tick-Strip
-          </MenuItem>
-          <MenuItem
-            selected={distributionVariant === 'box-plot'}
-            onClick={() => handleDistributionVariantSelect('box-plot')}
-          >
-            Box-Plot
-          </MenuItem>
+          {DISTRIBUTION_VARIANTS.map(({ value: variant, label }) => (
+            <MenuItem
+              key={variant}
+              selected={distributionVariant === variant}
+              onClick={() => handleDistributionVariantSelect(variant)}
+            >
+              {label}
+            </MenuItem>
+          ))}
         </Menu>
       </Box>
     </Box>

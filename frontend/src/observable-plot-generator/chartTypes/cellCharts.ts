@@ -365,6 +365,7 @@ function handleTickX(data: any[], xf: Field, yf: Field, ctx: ChartContext): Plot
         color: ctx.color,
         sizeField: ctx.sizeField,
         sizeRange: ctx.sizeRange,
+        distributionVariant: ctx.distributionVariant,
         manualSize: ctx.manualSize
       },
       'x',
@@ -389,6 +390,7 @@ function handleTickX(data: any[], xf: Field, yf: Field, ctx: ChartContext): Plot
         color: ctx.color,
         sizeField: ctx.sizeField,
         sizeRange: ctx.sizeRange,
+        distributionVariant: ctx.distributionVariant,
         manualSize: ctx.manualSize
       },
       'y',
@@ -428,6 +430,7 @@ function handleTickY(data: any[], xf: Field, yf: Field, ctx: ChartContext): Plot
         color: ctx.color,
         sizeField: ctx.sizeField,
         sizeRange: ctx.sizeRange,
+        distributionVariant: ctx.distributionVariant,
         manualSize: ctx.manualSize,
         xTickFormat: ctx.xTickFormat,
         yTickFormat: ctx.yTickFormat,
@@ -454,6 +457,7 @@ function handleTickY(data: any[], xf: Field, yf: Field, ctx: ChartContext): Plot
         color: ctx.color,
         sizeField: ctx.sizeField,
         sizeRange: ctx.sizeRange,
+        distributionVariant: ctx.distributionVariant,
         manualSize: ctx.manualSize,
         xTickFormat: ctx.xTickFormat,
         yTickFormat: ctx.yTickFormat,

@@ -240,7 +240,7 @@ Each module generates `Plot.PlotOptions` for a specific chart type:
 - `barChart.ts` / `barUnified.ts`: Bar charts (single and multi-measure)
 - `lineChart.ts`: Line charts with optional color encoding
 - `scatterChart.ts`: Scatter plots with size/color encoding
-- `tickStrip.ts`: Distribution tick marks
+- `tickStrip.ts`: Distribution tick marks, or the dots of a beeswarm (`distributionVariant`)
 - `cellCharts.ts`: Dispatches to appropriate renderer by chart type
 
 ### 6b. Layers (`layers/`)
@@ -320,6 +320,8 @@ use `compareCategoryValues` directly.
 - **`colorSchemeUtils.ts`**: Color scale derivation
 - **`labelUtils.ts`**: Data label rendering
 - **`plotMarks.ts`**: Finished marks of any builder: flatten, change, cut along one axis
+- **`swarmDots.ts`**: The marks of a beeswarm. Lays the dots out in a Plot initializer, so with each draw and in final pixels
+- **`swarmLayout.ts`**: The layout itself, pure pixel arithmetic: radius, placement, squeezing, stacking of dense data
 - **`tooltipUtils.ts`**: Custom tooltip formatting
 - **`fieldOverrides.ts`**: Per-field override resolution
 

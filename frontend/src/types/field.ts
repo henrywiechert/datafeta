@@ -19,7 +19,7 @@ export type Flavour = 'discrete' | 'continuous';
 export type DataType = 'string' | 'integer' | 'float' | 'datetime';
 export type DateTimePart = 'year' | 'month' | 'week' | 'day' | 'weekday' | 'hour' | 'minute' | 'second' | 'millisecond' | 'microsecond' | 'nanosecond';
 export type DateTimeMode = 'distinct' | 'timeline';
-export type DistributionVariant = 'tick-strip' | 'box-plot';
+export type DistributionVariant = 'tick-strip' | 'box-plot' | 'beeswarm';
 export type PieVariant = 'pie';
 
 export type DragSource =

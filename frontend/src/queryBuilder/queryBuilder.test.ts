@@ -368,3 +368,23 @@ describe('buildQuery', () => {
     ]);
   });
 });
+describe('buildQuery asks for box plot summaries only when the chart draws them', () => {
+  const value = { id: 'v', columnName: 'v', type: 'dimension', flavour: 'continuous', dataType: 'integer', axis: 'x' } as any;
+  const cat = { id: 'c', columnName: 'c', type: 'dimension', flavour: 'discrete', dataType: 'string', axis: 'y' } as any;
+  const queryModeOf = (globalChartType: any) => buildQuery({
+    fields: [value, cat],
+    selectedTable: 't',
+    axes: { x: [value], y: [cat] },
+    globalChartType,
+    distributionVariant: 'box-plot',
+  })?.query_mode;
+
+  it.each([undefined, 'tick'])('chart type %s', (chartType) => {
+    expect(queryModeOf(chartType)).toBe('box_plot');
+  });
+
+  // The variant stays selected when the chart type changes.
+  it.each(['density', 'gantt', 'heatmap', 'pie', 'map'])('not for %s', (chartType) => {
+    expect(queryModeOf(chartType)).not.toBe('box_plot');
+  });
+});

@@ -202,6 +202,8 @@ FROM cached_table
 WHERE ...
 ```
 
+Density charts and beeswarms are the exception: they show how many rows share a value, so they keep duplicates (`needsDuplicateRows` in `utils/distributionUtils.ts`).
+
 **2. Adaptive Local Rounding**
 For scatter charts with continuous dimensions, precision is reduced locally:
 

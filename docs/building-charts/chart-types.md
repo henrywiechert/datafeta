@@ -81,13 +81,49 @@ stays small almost everywhere, so the few points from an error burst stand out a
 
 ---
 
-## Tick Strip
+## Distribution Charts
 
-**Best for:** distribution of a single measure without aggregation.
+**Best for:** how the values of a numeric or date field are spread, for example response times per server.
 
-- Place a Measure on one axis; leave the other axis empty or use a low-cardinality Dimension.
-- Each row in the data is drawn as an individual tick mark.
-- Useful for seeing the spread and outliers in raw data.
+- Turn the numeric field into a Dimension (right-click the field → **Dimension**) and place it on one axis.
+  Numeric dimensions are continuous, so the chart shows single rows instead of a total.
+- Leave the other axis empty, or place a discrete Dimension there to compare its values side by side.
+- There are three variants. The small arrow on the distribution button in **Field Overrides** switches
+  between them:
+
+| Variant | Shows | Good for |
+|---|---|---|
+| **Tick-Strip** | A line at each value | The range of the values, gaps and outliers |
+| **Box-Plot** | Five numbers: minimum, lower quartile, median, upper quartile, maximum | Comparing many categories, tables of any size |
+| **Beeswarm** | A dot for each row | The shape: where many rows are, and whether there is more than one peak |
+
+- **Band thickness** in the chart toolbar gives the categories more space.
+
+### Tick Strip
+
+- Equal values are drawn on top of each other, so a tick strip does not show how many rows have a value.
+- The **Size** slider sets the length of the ticks.
+
+### Box Plot
+
+- The box reaches from the lower to the upper quartile, with a line at the median. The lines on both sides end at the
+  smallest and the largest value; outliers are not drawn separately.
+- It is always computed from all rows, however large the table is.
+- The tooltip lists the five numbers and the number of rows.
+
+### Beeswarm
+
+- Dots with close values are placed side by side, so the swarm is wide where there are many rows.
+- Color works as in a scatter plot, and the tooltip shows the row of a dot.
+- The **Size** slider sets the largest size of the dots. They shrink if a category would not fit into its band. If that
+  is not enough, all categories are squeezed by the same factor and dots overlap. Their widths can still be compared.
+  More **band thickness** makes a dense swarm easier to read.
+- With facets, each cell chooses the size of its dots on its own. Compare widths within a cell, not between cells.
+- At most 10,000 dots are drawn. Larger tables are sampled, and the **S** next to the number of rows lights up. The sample
+  keeps the share of each category and its smallest and largest value. With a discrete Color field, this applies to each
+  color instead.
+- With a Measure on Color, Label or Tooltip, the rows are grouped: there is one dot for each different value instead of
+  one for each row.
 
 ---
 

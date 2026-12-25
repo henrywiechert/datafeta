@@ -49,7 +49,7 @@ This directory contains chart generators for Observable Plot. Each chart type is
 | `barChart.ts` | 13 | Thin wrapper around `barUnified` for API compatibility |
 | `scatterChart.ts` | 455 | Scatter plot generator with stratified sampling |
 | `lineChart.ts` | 732 | Line chart generator with bin-aggregation |
-| `tickStrip.ts` | 350 | Tick strip (1D distribution) generator |
+| `tickStrip.ts` | 350 | Tick strip and beeswarm (1D distribution) generator |
 | `boxPlot.ts` | 388 | Box plot generator with client-side summary statistics |
 | `cdfChart.ts` | 198 | CDF curve generator (pre-computed CDF columns) |
 | `ganttChart.ts` | 604 | Gantt/interval chart generator with intrinsic sizing |
@@ -162,7 +162,7 @@ Line chart generator with bin-aggregation for performance.
 
 ### tickStrip.ts
 
-1D distribution visualization (tick marks along one axis).
+1D distribution visualization: tick marks along one axis, or a beeswarm with one dot per row.
 
 **Key Export:**
 - `tickStrip()` — Generates tick strip PlotOptions
@@ -170,7 +170,15 @@ Line chart generator with bin-aggregation for performance.
 **Features:**
 - Works with continuous dimensions or measures
 - Optional category dimension for banded layout
-- Band padding controlled by size field or manual size
+- Band padding controlled by manual size (a size field is ignored)
+
+**Beeswarm** (`distributionVariant === 'beeswarm'`):
+- Same axes and cell types (`tickX` / `tickY`), only the marks differ: `swarmDots()` instead of ticks and hover dots
+- Manual size is the largest radius of the dots, so the bands use the default padding (see `defaultManualSize`)
+- Plot's own `dodgeX` / `dodgeY` cannot be used: they place dots relative to the frame, not to the bands of a scale
+- Radius and squeezing are chosen per plot, so per cell of a facet grid
+- `barFacetGenerator.ts` has a tick strip builder of its own (`buildTickStripOptions`), which uses the same marks
+- The query keeps duplicate rows and is limited to `MAX_BEESWARM_DOTS`; `utils/distributionUtils.ts` decides which charts draw a variant
 
 ---
 

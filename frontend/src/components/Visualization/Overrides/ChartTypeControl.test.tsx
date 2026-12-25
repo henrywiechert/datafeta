@@ -12,3 +12,22 @@ test('the area button has a tooltip', async () => {
 
   expect(await screen.findByRole('tooltip')).toHaveTextContent('Area Chart');
 });
+
+test('the distribution menu offers the beeswarm', async () => {
+  const onDistributionVariantChange = jest.fn();
+  render(
+    <ChartTypeControl
+      chartType="tick"
+      onChange={jest.fn()}
+      distributionVariant="box-plot"
+      onDistributionVariantChange={onDistributionVariantChange}
+    />
+  );
+
+  fireEvent.click(screen.getByTestId('ArrowDropDownIcon'));
+  const items = await screen.findAllByRole('menuitem');
+  expect(items.map((item) => item.textContent)).toEqual(['Tick-Strip', 'Box-Plot', 'Beeswarm']);
+
+  fireEvent.click(items[2]);
+  expect(onDistributionVariantChange).toHaveBeenCalledWith('beeswarm');
+});

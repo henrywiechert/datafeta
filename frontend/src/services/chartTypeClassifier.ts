@@ -110,14 +110,12 @@ export function classifyChartType(
   }
 
   // Distribution chart: exactly 1 continuous dimension, no measures.
-  // Box plots are built from the same raw row set and need the same
-  // result-budget / sampled indicator behavior as tick strips.
+  // All variants, and density charts, draw single rows and need a result budget.
   const isSingleContinuousDistribution =
     !hasMeasures &&
     dims.length === 1 &&
     (dims[0] as any)?.flavour === 'continuous';
   const isTickStrip = isSingleContinuousDistribution && distributionVariant === 'tick-strip';
-  const isBoxPlot = isSingleContinuousDistribution && distributionVariant === 'box-plot';
 
   // True scatter: continuous dimension on both x AND y axes.
   // Note: can still include measures (e.g. continuous color/size).
@@ -130,7 +128,7 @@ export function classifyChartType(
   const isRawPointChart = !hasMeasures && dims.length >= 2;
 
   // Any of the above means we're rendering individual points
-  const isPointChart = isTickStrip || isBoxPlot || isScatter || isRawPointChart;
+  const isPointChart = isSingleContinuousDistribution || isScatter || isRawPointChart;
 
   const hasDiscreteColor = lineColorSplitsSeries(colorField, lineColorMode);
 

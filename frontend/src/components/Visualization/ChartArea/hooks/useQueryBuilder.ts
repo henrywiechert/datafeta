@@ -221,7 +221,8 @@ export const useQueryBuilder = ({
         colorField,
         sizeField,
         userPreference: 'auto',
-        keepDuplicateRows: viewSpec.queryMode === 'raw' && needsDuplicateRows(plannedX, plannedY, globalChartType),
+        keepDuplicateRows: viewSpec.queryMode === 'raw' &&
+          needsDuplicateRows(plannedX, plannedY, globalChartType, distributionVariant),
         roundingSettings: optimizationSettings
           ? {
               enabled: optimizationSettings.enableRounding,
@@ -245,7 +246,7 @@ export const useQueryBuilder = ({
       console.error('❌ Failed to generate optimization hints:', error);
       return null;
     }
-  }, [viewSpec, colorField, sizeField, optimizationSettings, globalChartType]);
+  }, [viewSpec, colorField, sizeField, optimizationSettings, globalChartType, distributionVariant]);
 
   // Build the query description from the canonical view spec.
   const queryDescription = useMemo((): QueryDescription | null => {

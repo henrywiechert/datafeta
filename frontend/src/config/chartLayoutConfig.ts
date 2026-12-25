@@ -1,6 +1,6 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 // Central layout constants for chart grid and intrinsic sizing
-import type { UserChartType } from '../types';
+import type { DistributionVariant, UserChartType } from '../types';
 import { T } from '../theme/tokens';
 import {
   SPLIT_LINE_ACTIVE_CSS,
@@ -169,3 +169,15 @@ export const SIZE_DEFAULTS_BY_CHART_TYPE: Record<UserChartType, number> = {
 
 // Default for auto-detected or unknown chart types
 export const SIZE_DEFAULT_FALLBACK = 10;
+
+/** Dots of a beeswarm while there is enough space; they shrink to fit their band. */
+export const BEESWARM_DOT_RADIUS = 3;
+
+/** The default of manualSize: a radius for a beeswarm, a thickness for the other distribution charts. */
+export function defaultManualSize(
+  chartType: UserChartType | null | undefined,
+  distributionVariant: DistributionVariant,
+): number {
+  if (chartType === 'tick' && distributionVariant === 'beeswarm') return BEESWARM_DOT_RADIUS;
+  return (chartType && SIZE_DEFAULTS_BY_CHART_TYPE[chartType]) ?? SIZE_DEFAULT_FALLBACK;
+}
