@@ -50,8 +50,9 @@ describe('SizeLegendPanel', () => {
       />,
     );
 
-    expect(screen.getByText('1,000')).toBeInTheDocument();
-    expect(screen.getByText('5,000')).toBeInTheDocument();
+    // Labels follow the viewer's locale (1,000 or 1.000).
+    expect(screen.getByText((1000).toLocaleString())).toBeInTheDocument();
+    expect(screen.getByText((5000).toLocaleString())).toBeInTheDocument();
     const widths = Array.from(container.querySelectorAll('line')).map((l) => l.getAttribute('stroke-width'));
     expect(widths).toEqual(['2', '4', '6', '8', '10']);
   });
