@@ -5,7 +5,7 @@ import { swallowReleaseClick, trackMouseDrag } from '../utils/mouseDrag';
 
 /** The chart scrolls while the pointer is this close to an edge of its visible part. */
 const SCROLL_ZONE_PX = 40;
-const SCROLL_STEP_PX = 12;
+const SCROLL_PX_PER_SECOND = 720;
 
 /** Where a drag would drop: before the category at this index, or behind the last one. */
 export interface CategoryDragState {
@@ -51,6 +51,7 @@ export function useCategoryDrag(args: UseCategoryDragArgs) {
     let pointer: PointerEvent | null = null;
     let gap = 0;
     let frame = 0;
+    let lastFrame = 0;
 
     const update = () => {
       if (!pointer) return;
@@ -62,8 +63,11 @@ export function useCategoryDrag(args: UseCategoryDragArgs) {
         previous?.gap === gap && previous.clientX === clientX && previous.clientY === clientY ? previous : { gap, clientX, clientY });
     };
 
-    const scroll = () => {
+    const scroll = (now: number) => {
       frame = requestAnimationFrame(scroll);
+      // By time, as displays differ in their frames per second; without a jump after a pause.
+      const distance = lastFrame === 0 ? 0 : (Math.min(now - lastFrame, 50) / 1000) * SCROLL_PX_PER_SECOND;
+      lastFrame = now;
       if (!pointer || !scroller) return;
       const view = scroller.getBoundingClientRect();
       const scale = layer.getBoundingClientRect();
@@ -72,8 +76,8 @@ export function useCategoryDrag(args: UseCategoryDragArgs) {
         : [pointer.clientY, view.top, view.top + scroller.clientHeight, scale.top, scale.bottom];
       // Only as far as this scale goes, not on to the next facet.
       const step = at < viewStart + SCROLL_ZONE_PX && scaleStart < viewStart
-        ? -SCROLL_STEP_PX
-        : at > viewEnd - SCROLL_ZONE_PX && scaleEnd > viewEnd ? SCROLL_STEP_PX : 0;
+        ? -distance
+        : at > viewEnd - SCROLL_ZONE_PX && scaleEnd > viewEnd ? distance : 0;
       if (step === 0) return;
       if (axis === 'x') scroller.scrollLeft += step;
       else scroller.scrollTop += step;
@@ -83,7 +87,6 @@ export function useCategoryDrag(args: UseCategoryDragArgs) {
     const finish = () => {
       cancelAnimationFrame(frame);
       cancelRef.current = null;
-      if (pointer) swallowReleaseClick();
       setDrag(null);
     };
 
@@ -99,9 +102,14 @@ export function useCategoryDrag(args: UseCategoryDragArgs) {
       },
       onDrop: () => {
         finish();
+        swallowReleaseClick();
         latest.current.onDrop(gap);
       },
-      onCancel: finish,
+      onCancel: () => {
+        finish();
+        // The button is still down after Escape; its release is no click either.
+        if (pointer) document.addEventListener('pointerup', swallowReleaseClick, { once: true });
+      },
     });
   }, []);
 

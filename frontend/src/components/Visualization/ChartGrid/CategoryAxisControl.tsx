@@ -1,8 +1,9 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The part of an axis gutter that selects categories, to filter by them or to
- * change their order: one layer over the scale of a category axis, which finds the category from the
- * pointer position. The counterpart of `AxisRangeControl` for value axes.
+ * change their order: one layer over the scale of a category axis, which finds
+ * the category from the pointer position. The counterpart of `AxisRangeControl`
+ * for value axes.
  *
  * Only axes a chart declares with `declareCategoryAxis` have it. Without
  * `actions` (dashboards) nothing can be selected.
@@ -246,7 +247,12 @@ const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues
     };
   };
 
-  const dropsAt = drag && selection && actions.canMove(info, selection.values, { to: drag.gap }) ? drag.gap : null;
+  const gap = drag?.gap;
+  // Not with every movement of the pointer: it sorts the categories of the result.
+  const dropsAt = useMemo(
+    () => (gap !== undefined && selection && actions.canMove(info, selection.values, { to: gap }) ? gap : null),
+    [gap, selection, actions, info],
+  );
   const hasBands = hovered !== null || active !== null || selectedIndices.length > 0;
   const bands = hasBands ? readBands() : null;
   // A new chart can have fewer categories.

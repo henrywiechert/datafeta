@@ -80,6 +80,8 @@ Right-click a category on an axis to change the order of its field (on a tablet:
 - **Move left**, **Move right**, **Move to start**, **Move to end** (on the Y axis: up, down, top, bottom) — sets a manual order, for example Low, Medium, High. Select several categories to move them together. Not available for dates and for more than 1,000 categories.
 - **Manual order** — returns to your own order after another sorting.
 
+With the mouse, you can also drag a category along the axis; a line shows where it will land. If it is part of a selection, all selected categories move together. The chart scrolls when you reach its edge, and Escape cancels.
+
 The order belongs to the field and the sheet: it also applies when the field makes facets or table headers. Colors, the legend and the order of stacked segments do not change. Values that appear later come after the ones you have ordered.
 
 ---

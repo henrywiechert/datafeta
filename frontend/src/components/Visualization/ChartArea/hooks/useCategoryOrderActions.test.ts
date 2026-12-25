@@ -92,6 +92,17 @@ describe('useCategoryOrderActions', () => {
     expect(can(['a'], ['a'])).toEqual([]);
   });
 
+  it('moves to the place of a drop, but not back to where it was', () => {
+    const { actions, run, order } = setup();
+    const shown = axis(['a', 'b', 'c']);
+    expect([0, 1, 2, 3].map((to) => actions().canMove(shown, ['a'], { to }))).toEqual([false, false, true, true]);
+    run((current) => current.onMove(shown, ['a'], { to: 1 }));
+    expect(mockRecordUndoPoint).not.toHaveBeenCalled();
+    run((current) => current.onMove(shown, ['a'], { to: 2 }));
+    expect(order()).toEqual({ mode: 'manual', values: ['b', 'a', 'c'] });
+    expect(mockRecordUndoPoint).toHaveBeenCalledTimes(1);
+  });
+
   it('does not move dates, or too many categories', () => {
     const { actions } = setup();
     expect(actions().canMove(axis(['a', 'b'], { ...cat, dataType: 'datetime' }), ['a'], 'end')).toBe(false);

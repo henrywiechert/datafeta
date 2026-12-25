@@ -1,5 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { categoryBandsOf, categoryIndexAt, categorySlots, consecutiveRuns } from './categoryBands';
+import { categoryBandsOf, categoryGapAt, categoryGapPosition, categoryIndexAt, categorySlots, consecutiveRuns } from './categoryBands';
 
 /** A band scale as Plot draws it: `offset` px stay free at each end because of rounding. */
 const band = (domain: any[], step: number, bandwidth: number, offset: number, length: number) => ({
@@ -38,6 +38,20 @@ describe('categoryBandsOf', () => {
 
   it('does not trust a scale with other categories', () => {
     expect(categoryBandsOf(band(['a'], 10, 8, 0, 10), 2)).toEqual({ first: 0.25, step: 0.5, count: 2 });
+  });
+});
+
+describe('gaps between categories', () => {
+  it('finds the nearest one, also beyond the ends', () => {
+    const bands = { first: 0.125, step: 0.25, count: 4 };
+    expect([-1, 0.1, 0.15, 0.35, 0.4, 0.9, 2].map((at) => categoryGapAt(bands, at))).toEqual([0, 0, 1, 1, 2, 4, 4]);
+    expect([0, 1, 4].map((gap) => categoryGapPosition(bands, gap))).toEqual([0, 0.25, 1]);
+  });
+
+  it('counts from the bottom if the categories run upwards', () => {
+    const bands = { first: 0.875, step: -0.25, count: 4 };
+    expect([0, 0.3, 1].map((at) => categoryGapAt(bands, at))).toEqual([4, 3, 0]);
+    expect([0, 3, 4].map((gap) => categoryGapPosition(bands, gap))).toEqual([1, 0.25, 0]);
   });
 });
 

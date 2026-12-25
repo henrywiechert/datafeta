@@ -1,6 +1,6 @@
 # Category axis: select, format and order categories at the axis
 
-**Status (Dec 25, 2026):** plan approved by the user. Steps 1 to 4 are done and committed. Step 5 is written but has no tests yet and was not tried in the app; see the step. Taps on a real tablet (step 2) are still to be checked by the user.
+**Status (Dec 25, 2026):** plan approved by the user. Steps 1 to 5 are done. Next is step 6. Taps on a real tablet (step 2) are still to be checked by the user.
 
 ## Problem
 
@@ -177,7 +177,7 @@ The order is applied where the categories are collected:
 - A press on a category and a movement of a few pixels start the drag. Anything less is a click.
 - A dragged category that is part of the selection moves the whole selection as a block.
 - While dragging, a line in the scale shows where it will land. The chart is redrawn on release, which is one undo step. Escape cancels.
-- Near the edge of the visible area the chart scrolls.
+- Near the edge of the visible area the chart scrolls, but not beyond the scale the drag started on.
 - Not available for dates or above 1000 categories.
 
 ## Steps
@@ -188,7 +188,7 @@ Each step is usable on its own and is committed by the user before the next one 
 2. **Selection at the axis (done):** `declareCategoryAxis`, the control, and the menu with Keep only and Exclude. Includes tablets and the keyboard.
 3. **Font size (done):** setting, popover, width of the scale, cutting, measuring font.
 4. **Order (done):** setting, rules, all places in the table above, and the Sort and Move entries in the menu.
-5. **Dragging** on the axis (in progress, not committed): `hooks/useCategoryDrag.ts`, `utils/mouseDrag.ts` (also used by `useAxisRangeDrag` now), `categoryGapAt` and `categoryGapPosition` in `utils/categoryBands.ts`, `{ to: number }` as a `CategoryMove`, and the drop line and tag in `CategoryAxisControl.tsx`. Still to do: unit tests, all checks, and a check in the app (both axes, a block, Escape, scrolling at the edge, click without moving, dates, facets, an upward heatmap, and dragging the ends of a value scale, as its code was changed).
+5. **Dragging** on the axis (done): `hooks/useCategoryDrag.ts`, with `utils/mouseDrag.ts` shared with the drag of a value scale.
 6. **Facet headers:** the same menu on right-click (filter and order). A click still opens the style popover. On tablets, the popover gets a button that opens the menu.
 7. **Documentation:** `chart-customization.md`, `faceting.md` and `discrete-filters.md` in `docs/`, the generator's `ARCHITECTURE.md` § 7, and `ChartGrid.md`.
 

@@ -68,6 +68,22 @@ describe('moveCategories', () => {
     expect(after(['c'], 'forward', { shown })).toBe('abdec');
   });
 
+  it('moves before the category at a place on the scale', () => {
+    expect([0, 1, 2, 3, 4, 5].map((to) => after(['b'], { to })))
+      .toEqual(['bacde', 'abcde', 'abcde', 'acbde', 'acdbe', 'acdeb']);
+  });
+
+  it('drops a block, also between its own categories', () => {
+    expect([0, 2, 3, 5].map((to) => after(['b', 'd'], { to }))).toEqual(['bdace', 'abdce', 'acbde', 'acebd']);
+    expect(after(all, { to: 3 })).toBe('abcde');
+  });
+
+  it('drops next to a category of the scale, with others hidden in between', () => {
+    const shown = ['a', 'c', 'd'];
+    expect(after(['d'], { to: 1 }, { shown })).toBe('abdce');
+    expect(after(['a'], { to: 3 }, { shown })).toBe('bcdae');
+  });
+
   it('keeps categories hidden by a filter behind the one they followed', () => {
     const stored = ['x', 'a', 'y', 'z', 'b', 'c', 'd', 'e'];
     expect(after(['a'], 'end', { stored })).toBe('xbcdeayz');
