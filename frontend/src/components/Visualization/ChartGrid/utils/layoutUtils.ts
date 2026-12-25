@@ -25,9 +25,7 @@ import {
 } from '../../../../contexts/VisualizationContext/types';
 import { UserChartType } from '../../../../types';
 import { formatFacetValue } from './facetLabelUtils';
-import { roundStep } from './axisRangeDrag';
 import { getUniformCellSizeConstraints } from './uniformCellSizing';
-import { getValueAxes } from '../../../../observable-plot-generator/domains/axisRange';
 import { getCategoryAxes } from '../../../../observable-plot-generator/domains/categoryAxis';
 import { isContinuousNumericDomain, numericTickFormatFor } from '../../../../observable-plot-generator/utils/numericTickFormat';
 import type { CSSProperties } from 'react';
@@ -40,6 +38,8 @@ const MIN_Y_AXIS_GUTTER_PX = 28;
 // Beside a numeric tick label: the tick mark (6), its gap to the label (3) and
 // the 2 px the axis plot keeps free at the gutter's edge (see YAxes).
 const Y_AXIS_TICK_ALLOWANCE_PX = 11;
+/** The distance Plot aims for between the ticks of a Y axis (its default `tickSpacing`). */
+const Y_TICK_SPACING_PX = 35;
 const Y_AXIS_BAND_LINE_WIDTH_EM = 12;
 const X_AXIS_BAND_LINE_WIDTH_EM = 6.5;
 const APPROX_AXIS_FONT_PX = 10;
@@ -342,24 +342,29 @@ export function computeAutoFacetLeftValueWidths(
   });
 }
 
-/** Round numbers inside a domain, about as close together as the ticks of a tall axis. */
-function roundValuesIn([a, b]: [number, number]): number[] {
-  const rough = Math.abs(b - a) / 20;
+/** The round numbers inside a domain that Plot puts ticks at, on a Y axis of this height. */
+function yTickValues([a, b]: [number, number], heightPx: number): number[] {
+  const rough = (Math.abs(b - a) * Y_TICK_SPACING_PX) / Math.max(1, heightPx);
   if (!(rough > 0)) return [];
-  const step = roundStep(rough);
+  // The nearest round step, as in d3's `ticks`. It can be finer than the rough one.
+  const magnitude = 10 ** Math.floor(Math.log10(rough));
+  const size = rough / magnitude;
+  const step = magnitude * (size < Math.sqrt(2) ? 1 : size < Math.sqrt(10) ? 2 : size < Math.sqrt(50) ? 5 : 10);
   const first = Math.ceil(Math.min(a, b) / step);
   const last = Math.floor(Math.max(a, b) / step);
   return Array.from({ length: last - first + 1 }, (_, i) => (first + i) * step);
 }
 
 /**
- * Calculate dynamic Y-axis gutter width based on label content
+ * Calculate dynamic Y-axis gutter width based on label content. `rowHeights` are
+ * those the axes are drawn with: a taller axis has more ticks, with longer labels.
  */
 export function computeDynamicYAxisGutterPx(
   grid: GridResultModel | null,
   rows: number,
   overrideWidthPx: number | null,
   categoryFontSize: number = DEFAULT_CATEGORY_FONT_PX,
+  rowHeights: number[] = [],
 ): number {
   if (usesOnlyAxislessRenderers(grid)) return 0;
   if (overrideWidthPx !== null) return Math.max(MIN_Y_AXIS_GUTTER_PX, overrideWidthPx);
@@ -378,21 +383,24 @@ export function computeDynamicYAxisGutterPx(
       const longest = Math.min(estimateLongestTickPx(categories, categoryFontSize), Y_AXIS_BAND_LINE_WIDTH_EM * categoryFontSize);
       tickWidth = longest + 10; // padding
     } else if (Array.isArray(yDomain) && yDomain.length === 2) {
-      // Numeric/date axis: endpoints only (ticks are generated inside ObservablePlot).
-      // Numeric endpoints are sized with the same compact formatter the axis
-      // renders with, so the gutter matches the actual "2M"-style labels rather
-      // than the raw "2000000". An axis with its own format (percent) uses that.
+      // Numeric/date axis: the endpoints, and the ticks between them if it is numeric
+      // (ObservablePlot generates them). Numbers are sized with the same compact
+      // formatter the axis renders with, so the gutter matches the actual
+      // "2M"-style labels rather than the raw "2000000". An axis with its own
+      // format (percent) uses that.
       const [a, b] = yDomain;
       const formatTick = typeof yOpts.tickFormat === 'function' ? yOpts.tickFormat : numericTickFormatFor(yDomain);
-      const sizeEndpoint = (v: any): string =>
+      const labelOf = (v: any): string =>
         typeof v === 'number' && Number.isFinite(v) ? formatTick(v) : String(v);
-      // The ends of an automatic domain are rarely round, so their labels are the
-      // longest ones. Those of a fixed range usually are: 0 and 1, but 0.25 between.
-      const fixed = getValueAxes(sample?.content.options)?.y?.range && isContinuousNumericDomain(yDomain);
-      const labels = fixed
-        ? [a, b, ...roundValuesIn(yDomain as [number, number])].map(sizeEndpoint)
-        : [sizeEndpoint(a), sizeEndpoint(b)];
-      tickWidth = Math.max(...labels.map(estimateAxisNumberPx)) + Y_AXIS_TICK_ALLOWANCE_PX;
+      // The labels between the ends can be longer than theirs: "0" and "6K", but "5.5K".
+      let ticks: number[] = [];
+      if (isContinuousNumericDomain(yDomain)) {
+        // A rank axis brings its own ticks.
+        ticks = typeof yOpts.ticks?.range === 'function'
+          ? yOpts.ticks.range(a, b)
+          : yTickValues([a, b], rowHeights[r] ?? MIN_GRID_ROW_PX);
+      }
+      tickWidth = Math.max(...[a, b, ...ticks].map((v) => estimateAxisNumberPx(labelOf(v)))) + Y_AXIS_TICK_ALLOWANCE_PX;
     }
     const rowWidth = Math.max(MIN_Y_AXIS_GUTTER_PX, tickWidth);
     if (rowWidth > maxWidth) maxWidth = rowWidth;

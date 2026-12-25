@@ -1,6 +1,9 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 
+import * as Plot from '@observablehq/plot';
 import { GridLayoutModel, GridResultModel } from '../../../../observable-plot-generator/gridModel';
+import { RANK_TICKS } from '../../../../observable-plot-generator/utils/calcAxes';
+import { numericTickFormatFor } from '../../../../observable-plot-generator/utils/numericTickFormat';
 import {
   buildPlotGridSizingStyle,
   computeAutoFacetLeftHeaderWidth,
@@ -24,6 +27,11 @@ import {
   resolveFacetTopValueHeights,
   sumTrackSizes,
 } from './layoutUtils';
+
+// The real library, as the gutter has to fit the ticks it draws. Its UMD build, which
+// Jest can load, asks for d3 under this name.
+jest.mock('d3@7.9.2/dist/d3.min.js', () => jest.requireActual('../../../../../node_modules/d3/dist/d3.js'), { virtual: true });
+jest.mock('@observablehq/plot', () => jest.requireActual('../../../../../node_modules/@observablehq/plot/dist/plot.umd.js'));
 
 // Prevent jsdom from logging "Not implemented: HTMLCanvasElement.prototype.getContext".
 // The layout utilities already fall back to a character-count estimate when canvas
@@ -321,19 +329,54 @@ describe('layoutUtils', () => {
     expect(widthOf(888)).toBe(32);
   });
 
-  it('leaves room for the numbers between the round ends of a fixed range', () => {
-    const widthOf = (domain: number[], range?: object) => computeDynamicYAxisGutterPx(buildGrid({
-      cells: [{
-        id: 'r0',
-        position: { row: 0, col: 0 },
-        content: { kind: 'plot', options: { y: { domain }, __valueAxes: { y: { fieldId: 'm', range } } } },
-      } as any],
+  describe('leaves room for the ticks between the ends of a numeric Y-axis', () => {
+    const widthOf = (y: any, rowHeight: number, override: number | null = null) => computeDynamicYAxisGutterPx(buildGrid({
+      cells: [{ id: 'r0', position: { row: 0, col: 0 }, content: { kind: 'plot', options: { y } } } as any],
       layout: { type: 'grid', columns: 1, rows: 1, columnSizes: ['fr'], rowSizes: ['fr'] },
-    }), 1, null);
-    expect(widthOf([2000, 2600], { min: 2000, max: 2600 })).toBe(widthOf([2000, 2550]));
-    expect(widthOf([2000, 2600], { min: 2000, max: 2600 })).toBeGreaterThan(widthOf([2000, 2600]));
-    expect(widthOf([-1, 1], { min: -1, max: 1 })).toBeGreaterThan(widthOf([-1, 1]));
-    expect(widthOf([5, 5], { max: 5 })).toBe(widthOf([5, 5]));
+    }), 1, override, undefined, [rowHeight]);
+
+    it('when their labels are longer than those of the ends', () => {
+      // "0" and "6K", but "5.5K" between: 2 digits of 7 px, 2 other characters of 6 px, 11 px for the tick.
+      expect(widthOf({ domain: [0, 5994] }, 400)).toBe(37);
+      expect(widthOf({ domain: [-1, 1] }, 400)).toBe(37); // "-0.8"
+      expect(widthOf({ domain: [2000, 2600] }, 400)).toBe(44); // "2.55K"
+      expect(widthOf({ domain: [5, 5] }, 400)).toBe(28);
+    });
+
+    it('only as far as the row is tall enough to show them', () => {
+      expect(widthOf({ domain: [0, 5994] }, 120)).toBe(28); // "2K", "4K"
+      expect(widthOf({ domain: [0, 10] }, 400)).toBe(28); // "1", "2", ...
+      expect(widthOf({ domain: [0, 10] }, 800)).toBe(31); // "9.5"
+    });
+
+    it.each([120, 200, 400, 800, 1200])('for every label Plot draws in a row of %i px', (height) => {
+      const domains = [[0, 0.1], [0, 1], [-1, 1], [0, 11], [0, 5994], [2000, 2600], [0, 999_999], [0, 2_000_000], [-7300, 12_400]];
+      for (const domain of domains) {
+        // Drawn as in YAxes.
+        const svg = Plot.plot({
+          height, marginTop: 0, marginBottom: 0,
+          y: { domain },
+          marks: [Plot.axisY({ tickFormat: numericTickFormatFor(domain) as any })],
+        });
+        const labels = Array.from(svg.querySelectorAll('text'), (text) => text.textContent ?? '');
+        expect(labels.length).toBeGreaterThan(1);
+        const longest = Math.max(...labels.map((label) => {
+          const digits = label.replace(/\D/g, '').length;
+          return digits * 7 + (label.length - digits) * 6;
+        }));
+        expect(widthOf({ domain }, height)).toBeGreaterThanOrEqual(longest + 11);
+      }
+    });
+
+    it('with the ticks an axis brings along', () => {
+      // Ranks are whole numbers: no room for "1.2".
+      expect(widthOf({ domain: [1, 3], ticks: RANK_TICKS }, 400)).toBe(28);
+      expect(widthOf({ domain: [1, 2000], ticks: RANK_TICKS }, 400)).toBe(37); // "1.2K"
+    });
+
+    it('unless the user set the width', () => {
+      expect(widthOf({ domain: [0, 5994] }, 400, 30)).toBe(30);
+    });
   });
 
   it('caps the Y-axis gutter for long categorical ticks to the rendered band width', () => {
@@ -365,7 +408,7 @@ describe('layoutUtils', () => {
     expect(computeDynamicYAxisGutterPx(grid, 1, null)).toBe(130);
   });
 
-  it('sizes a numeric Y-axis gutter from compact SI endpoint labels', () => {
+  it('sizes a numeric Y-axis gutter from compact SI labels', () => {
     const grid = buildGrid({
       cells: [
         {
@@ -390,9 +433,8 @@ describe('layoutUtils', () => {
       },
     });
 
-    // Endpoints size as "0" / "2M" (compact) rather than the raw "2000000",
-    // so the gutter collapses to the minimum width.
-    expect(computeDynamicYAxisGutterPx(grid, 1, null)).toBe(28);
+    // "500K" (compact) is the longest label, rather than the raw "2000000".
+    expect(computeDynamicYAxisGutterPx(grid, 1, null)).toBe(38);
   });
 });
 

@@ -101,7 +101,7 @@ The scales are drawn by `YAxes` and `XAxes`, one `AxisZoomGutter` per grid row o
 
 **Pin:** a small icon near each fixed end of the scale. It is part of the scale's click area.
 
-**Width of the Y scale:** it is estimated from the labels of the two ends. With a fixed range those are often round and short (0 and 1, but 0.25 between), so the numbers between are measured too.
+**Width of the Y scale:** it is estimated from the labels of the two ends and of the ticks between them, which are often longer (0 and 1, but 0.25 between; 0 and 6K, but 5.5K). Which ticks there are depends on the row height.
 
 **Dragging the scale** (`useAxisRangeDrag`, `utils/axisRangeDrag.ts`), with the mouse only:
 

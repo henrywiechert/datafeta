@@ -230,7 +230,7 @@ export function useChartGridLayout(
       + yMeasureBandTotalPx;
 
     // Dynamic gutters
-    const dynamicYAxisPx = computeDynamicYAxisGutterPx(grid, rows, categoryTickStyles?.yWidthPx ?? null, yAxisLabelStyle?.categoryFontSize);
+    const dynamicYAxisPx = computeDynamicYAxisGutterPx(grid, rows, categoryTickStyles?.yWidthPx ?? null, yAxisLabelStyle?.categoryFontSize, actualRowHeights);
     const dynamicXAxisPx = computeDynamicXAxisGutterPx(
       grid,
       columns,
