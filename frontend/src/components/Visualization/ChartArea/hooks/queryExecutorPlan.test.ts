@@ -103,6 +103,15 @@ describe('prepareBudgetedQuery limits the dots of a beeswarm', () => {
     expect(limitOf({ ...oneField, distributionVariant, globalChartType: 'density' })).toBe(50_000);
   });
 
+  it('to the limit in the settings', () => {
+    const limitWith = (maxPointsBeeswarm: number) => limitOf({
+      optimizationSettings: { maxPointsSingle: 50_000, maxPointsFaceted: 50_000, maxPointsBeeswarm } as any,
+    });
+    expect(limitWith(2000)).toBe(2000);
+    expect(limitWith(30_000)).toBe(30_000);
+    expect(limitWith(80_000)).toBe(50_000);
+  });
+
   it('unless the settings have a lower limit', () => {
     const optimizationSettings = { maxPointsSingle: 4000, maxPointsFaceted: 4000 } as any;
     expect(limitOf({ optimizationSettings })).toBe(4000);

@@ -21,7 +21,7 @@ Proposed with this plan and confirmed by the user (Dec 26, 2026):
 | Place in the UI | Third entry, "Beeswarm", in the Distribution menu, next to Tick-Strip and Box-Plot. No new chart type |
 | Dot size | The Size slider sets the largest radius, 3 px by default. Dots shrink down to 1.5 px before the swarm is squeezed |
 | Size field | Ignored, as for tick strips |
-| Number of dots | At most 10,000 per chart (tick strips: 50,000). Lower limits in the settings still apply |
+| Number of dots | At most 10,000 per chart (tick strips: 50,000), adjustable in the query optimization settings since Dec 26. Lower limits in the settings still apply |
 | Large tables | Sampling keeps the smallest and largest value of each category, also in tick strips with over 50,000 different values |
 | Density chart | Gets the fix for duplicate rows too, as it uses the same kind of query |
 
@@ -112,7 +112,7 @@ A beeswarm keeps the cell types `tickX` / `tickY` and only draws other marks. Or
 | `swarmDots.ts` | The marks, used by both tick strip builders |
 | `tickStrip.ts` | Reached from `chartRules.ts`, `barUnified.ts` and `cellCharts.ts` |
 | `barFacetGenerator.ts` | Has its own copy of the tick strip (`buildTickStripOptions`) |
-| `queryExecutorPlan.ts` | Limit of 10,000 dots |
+| `queryExecutorPlan.ts` | Limit of the dots: `maxPointsBeeswarm` in the settings, 10,000 by default |
 | `defaultManualSize` in `chartLayoutConfig.ts` | The Size slider is a radius for a beeswarm and a thickness for the other two, so its value is reset when the variant changes between them |
 | `ChartTypeControl.tsx` | Menu entry and icon |
 

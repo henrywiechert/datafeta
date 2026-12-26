@@ -39,7 +39,7 @@ export function prepareBudgetedQuery(args: {
   const pointBudget = computePointBudget(effectiveClassification, queryDesc, colorField, optimizationSettings);
   const dimensionsOn = (axis: 'x' | 'y') => (queryDesc.dimensions ?? []).filter((dimension) => dimension.axis === axis);
   if (drawnDistributionVariant(dimensionsOn('x'), dimensionsOn('y'), globalChartType, distributionVariant) === 'beeswarm') {
-    pointBudget.maxPoints = Math.min(pointBudget.maxPoints, MAX_BEESWARM_DOTS);
+    pointBudget.maxPoints = Math.min(pointBudget.maxPoints, optimizationSettings?.maxPointsBeeswarm ?? MAX_BEESWARM_DOTS);
   }
 
   const shouldAttachBudget = effectiveClassification.isPointChart &&

@@ -119,9 +119,10 @@ stays small almost everywhere, so the few points from an error burst stand out a
   is not enough, all categories are squeezed by the same factor and dots overlap. Their widths can still be compared.
   More **band thickness** makes a dense swarm easier to read.
 - With facets, each cell chooses the size of its dots on its own. Compare widths within a cell, not between cells.
-- At most 10,000 dots are drawn. Larger tables are sampled, and the **S** next to the number of rows lights up. The sample
-  keeps the share of each category and its smallest and largest value. With a discrete Color field, this applies to each
-  color instead.
+- At most 10,000 dots are drawn. To change this, open the **Query optimization settings** in the chart toolbar and set
+  **Max points (beeswarm cap)**. The other point limits there apply too, so the lowest one counts.
+- Larger tables are sampled, and the **S** next to the number of rows lights up. The sample keeps the share of each
+  category and its smallest and largest value. With a discrete Color field, this applies to each color instead.
 - With a Measure on Color, Label or Tooltip, the rows are grouped: there is one dot for each different value instead of
   one for each row.
 

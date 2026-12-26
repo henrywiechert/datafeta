@@ -236,6 +236,7 @@ export interface QueryOptimizationSettings {
   maxPointsSingle: number;
   maxPointsFaceted: number;
   maxPointsWithDiscreteColor: number;
+  maxPointsBeeswarm: number;
   minPerStratumWithDiscreteColor: number;
   lineBudgetMaxRows: number;
   enableRounding: boolean;

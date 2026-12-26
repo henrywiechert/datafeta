@@ -8,6 +8,7 @@ import { DEFAULT_OVERLAYS } from '../../observable-plot-generator/overlays/types
 import { DEFAULT_EVENT_LAYER_PARAMS } from '../../observable-plot-generator/layers/types';
 import { DEFAULT_DENSITY_PARAMS, DEFAULT_MAP_PARAMS } from '../../types';
 import { createMeasureGroup } from '../../utils/syntheticFields';
+import { MAX_BEESWARM_DOTS } from '../../utils/distributionUtils';
 
 // Note: Metadata (databases, tables, selectedDatabase, selectedTable, availableFields,
 // isLoadingMetadata, metadataError) is now stored in DataSourceContext, not here.
@@ -74,6 +75,7 @@ export const initialState: VisualizationState = {
     maxPointsSingle: 50_000,
     maxPointsFaceted: 50_000,
     maxPointsWithDiscreteColor: 20_000,
+    maxPointsBeeswarm: MAX_BEESWARM_DOTS,
     minPerStratumWithDiscreteColor: 200,
     lineBudgetMaxRows: 50_000,
     enableRounding: false,

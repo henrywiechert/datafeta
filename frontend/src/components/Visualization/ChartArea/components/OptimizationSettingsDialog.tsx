@@ -169,6 +169,12 @@ export default function OptimizationSettingsDialog({
           onChange={(v) => updateNumberSetting('maxPointsWithDiscreteColor', v)}
         />
         <NumberRow
+          label="Max points (beeswarm cap)"
+          hint="Applied to beeswarm charts. Lower limits above still apply."
+          value={settings.maxPointsBeeswarm}
+          onChange={(v) => updateNumberSetting('maxPointsBeeswarm', v)}
+        />
+        <NumberRow
           label="Min per stratum (discrete color)"
           value={settings.minPerStratumWithDiscreteColor}
           onChange={(v) => updateNumberSetting('minPerStratumWithDiscreteColor', v)}

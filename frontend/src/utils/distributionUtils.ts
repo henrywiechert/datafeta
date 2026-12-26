@@ -4,7 +4,7 @@ import type { DistributionVariant, Field, UserChartType } from '../types';
 /** What the rules need of a field; the dimensions of a query, which have no type, will do. */
 type AxisField = Partial<Pick<Field, 'type' | 'flavour'>>;
 
-/** Dots a beeswarm draws at most: more take long to lay out and only cover each other. */
+/** Dots a beeswarm draws at most by default: more take long to lay out and only cover each other. */
 export const MAX_BEESWARM_DOTS = 10_000;
 
 /** Chart types with marks of their own for a distribution. The others draw the chosen variant. */
