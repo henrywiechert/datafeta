@@ -90,11 +90,11 @@ export function resolvePlotResizePolicy(
 ): PlotResizePolicy {
   const cellType = resolvePrimaryCellChartType(grid, fieldOverrides, globalChartType, distributionVariant);
 
-  if (cellType === 'barX' || cellType === 'tickX' || cellType === 'boxX') {
+  if (cellType === 'barX' || cellType === 'tickX' || cellType === 'boxX' || cellType === 'ganttX') {
     return { allowColumnResize: true, allowRowResize: false };
   }
 
-  if (cellType === 'barY' || cellType === 'tickY' || cellType === 'boxY') {
+  if (cellType === 'barY' || cellType === 'tickY' || cellType === 'boxY' || cellType === 'ganttY') {
     return { allowColumnResize: false, allowRowResize: true };
   }
 

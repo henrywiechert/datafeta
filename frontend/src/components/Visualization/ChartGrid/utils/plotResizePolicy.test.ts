@@ -70,6 +70,26 @@ describe('resolvePlotResizePolicy', () => {
     expect(policy).toEqual({ allowColumnResize: true, allowRowResize: false });
   });
 
+  it('disables row resizing for horizontal gantt charts', () => {
+    const policy = resolvePlotResizePolicy(
+      buildGrid(field('start', 'dimension', 'continuous'), field('task', 'dimension', 'discrete')),
+      {},
+      'gantt',
+    );
+
+    expect(policy).toEqual({ allowColumnResize: true, allowRowResize: false });
+  });
+
+  it('disables column resizing for vertical gantt charts', () => {
+    const policy = resolvePlotResizePolicy(
+      buildGrid(field('task', 'dimension', 'discrete'), field('start', 'dimension', 'continuous')),
+      {},
+      'gantt',
+    );
+
+    expect(policy).toEqual({ allowColumnResize: false, allowRowResize: true });
+  });
+
   it('respects per-field chart overrides when resolving resize direction', () => {
     const xField = field('duration', 'dimension', 'continuous');
     const yField = field('team', 'dimension', 'discrete');
