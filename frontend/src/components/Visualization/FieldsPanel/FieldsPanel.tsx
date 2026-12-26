@@ -6,12 +6,11 @@ import FieldsSearch from './FieldsSearch';
 import FieldCategory from './FieldCategory';
 import SectionHeader from '../Properties/SectionHeader';
 import VirtualColumnManager from '../../VirtualColumns/VirtualColumnManager';
-import BinConfigDialog, { FieldStats } from '../../VirtualColumns/BinConfigDialog';
+import BinConfigDialog from '../../VirtualColumns/BinConfigDialog';
 import { Field, VirtualColumnDefinition, VirtualTableDefinition } from '../../../types';
 import { useFieldsPanelDrag, RemoveFromZone } from '../../../hooks/useFieldsPanelDrag';
 import styles from './FieldsPanel.module.css';
 import { useSelectionStore } from '../../../stores/selectionStore';
-import { fetchFieldStats } from '../../../apiService';
 
 // Sorting the field lists calls the comparator O(n log n) times, and it re-runs
 // on every field edit (a datetime part/mode change reallocates availableFields).
@@ -41,6 +40,12 @@ interface FieldsPanelProps {
   onAddVirtualColumn?: (column: VirtualColumnDefinition) => void;
   onUpdateVirtualColumn?: (index: number, column: VirtualColumnDefinition) => void;
   onRemoveVirtualColumn?: (index: number) => void;
+}
+
+/** The field to bin, and the virtual column to edit unless the bins are new. */
+interface BinDialogState {
+  field: string;
+  index?: number;
 }
 
 const FIELDS_EXPANDED_KEY = 'fieldsPanel.fields.expanded';
@@ -80,11 +85,7 @@ const FieldsPanel: React.FC<FieldsPanelProps> = ({
   const collapsedLayout = !fieldsExpanded && collapseExited;
   
   // State for bin config dialog
-  const [binDialogOpen, setBinDialogOpen] = useState(false);
-  const [binDialogField, setBinDialogField] = useState<Field | null>(null);
-  const [binDialogStats, setBinDialogStats] = useState<FieldStats | null>(null);
-  const [binDialogError, setBinDialogError] = useState<string | null>(null);
-  const binStatsRequestRef = useRef<AbortController | null>(null);
+  const [binDialog, setBinDialog] = useState<BinDialogState | null>(null);
   
   // Get clearSelection action (stable reference, never causes re-render)
   const clearSelection = useSelectionStore((s: any) => s.clearSelection);
@@ -119,49 +120,22 @@ const FieldsPanel: React.FC<FieldsPanelProps> = ({
     }
   }, [clearSelection]);
 
-  // Handle "Create Bins..." menu action
-  const handleCreateBins = useCallback(async (field: Field) => {
-    setBinDialogField(field);
-    setBinDialogStats(null);
-    setBinDialogError(null);
-    setBinDialogOpen(true);
-    
-    // Fetch field statistics for the dialog. A request for an earlier field
-    // must not fill in the dialog of this one.
-    binStatsRequestRef.current?.abort();
-    const request = new AbortController();
-    binStatsRequestRef.current = request;
-    try {
-      const stats = await fetchFieldStats(
-        selectedTable,
-        field.columnName,
-        selectedDatabase || undefined,
-        virtualTable || undefined,
-        request.signal
-      );
-      if (!request.signal.aborted) setBinDialogStats(stats);
-    } catch (error) {
-      if (request.signal.aborted) return;
-      console.error('Failed to fetch field stats for binning:', error);
-      setBinDialogError(error instanceof Error ? error.message : String(error));
-    }
-  }, [selectedTable, selectedDatabase, virtualTable]);
+  const handleCreateBins = useCallback((field: Field) => setBinDialog({ field: field.columnName }), []);
 
-  const closeBinDialog = useCallback(() => {
-    binStatsRequestRef.current?.abort();
-    setBinDialogOpen(false);
-    setBinDialogField(null);
-    setBinDialogStats(null);
-    setBinDialogError(null);
-  }, []);
+  const handleEditBins = (index: number) => {
+    const field = virtualColumns[index].binConfig?.sourceField;
+    if (field) setBinDialog({ field, index });
+  };
 
-  // Handle saving binned field
-  const handleSaveBinnedField = useCallback((virtualColumn: VirtualColumnDefinition) => {
-    if (onAddVirtualColumn) {
-      onAddVirtualColumn(virtualColumn);
-    }
+  const closeBinDialog = () => setBinDialog(null);
+
+  const handleSaveBins = (column: VirtualColumnDefinition) => {
+    if (binDialog?.index === undefined) onAddVirtualColumn?.(column);
+    else onUpdateVirtualColumn?.(binDialog.index, column);
     closeBinDialog();
-  }, [onAddVirtualColumn, closeBinDialog]);
+  };
+
+  const editedBins = binDialog?.index === undefined ? null : virtualColumns[binDialog.index];
 
   const { compiledSearchRegex, regexError, normalizedSearchTerm } = useMemo(() => {
     const trimmedSearch = fieldsSearch.trim();
@@ -310,6 +284,7 @@ const FieldsPanel: React.FC<FieldsPanelProps> = ({
             onAdd={onAddVirtualColumn}
             onEdit={onUpdateVirtualColumn}
             onDelete={onRemoveVirtualColumn}
+            onEditBins={handleEditBins}
           />
         )}
         
@@ -332,17 +307,21 @@ const FieldsPanel: React.FC<FieldsPanelProps> = ({
       </div>
       
       {/* Bin Config Dialog */}
-      {binDialogField && (
+      {binDialog && (
         <BinConfigDialog
-          open={binDialogOpen}
-          sourceField={binDialogField.columnName}
-          fieldStats={binDialogStats}
-          statsError={binDialogError}
+          source={{
+            field: binDialog.field,
+            isInteger: availableFields.find((f) => f.columnName === binDialog.field)?.dataType === 'integer',
+            table: selectedTable,
+            database: selectedDatabase || undefined,
+            virtualTable: virtualTable || undefined,
+          }}
+          column={editedBins}
           existingNames={[
             ...availableFields.map(f => f.columnName),
             ...virtualColumns.map(vc => vc.name),
-          ]}
-          onSave={handleSaveBinnedField}
+          ].filter((name) => name !== editedBins?.name)}
+          onSave={handleSaveBins}
           onCancel={closeBinDialog}
         />
       )}

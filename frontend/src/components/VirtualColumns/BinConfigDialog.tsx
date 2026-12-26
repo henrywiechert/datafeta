@@ -1,333 +1,212 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Button,
-  TextField,
-  Box,
-  Typography,
   Alert,
-  Paper,
-  ToggleButton,
-  ToggleButtonGroup,
-  Divider,
+  Box,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Slider,
+  TextField,
+  Typography,
 } from '@mui/material';
-import ViewColumnIcon from '@mui/icons-material/ViewColumn';
 import { VirtualColumnDefinition } from '../../types';
 import {
-  generateBinFieldName,
-  suggestBinWidth,
-  binWidthFromCount,
-  calculateBinCount,
-  generateBinExamples,
+  BinCounts,
+  binIndexOf,
+  binStart,
   createBinnedFieldDefinition,
+  generateBinFieldName,
 } from '../../utils/binningUtils';
-
-/**
- * Statistics about the source field needed for binning suggestions.
- */
-export interface FieldStats {
-  min: number;
-  max: number;
-  rowCount: number;
-}
+import { ColumnChart } from '../Visualization/FieldChip/QuickViewCharts';
+import { formatCompact, formatInteger, formatNumber } from '../Visualization/FieldChip/quickViewFormat';
+import { BinSource, FieldStats, MAX_PREVIEW_BINS, useBinPreview } from './useBinPreview';
 
 interface BinConfigDialogProps {
-  open: boolean;
-  sourceField: string;
-  fieldStats: FieldStats | null;
-  /** Why there are no statistics. Bins can still be created with a width entered by hand. */
-  statsError?: string | null;
+  source: BinSource;
+  /** The bins to edit; new ones are created without it. */
+  column?: VirtualColumnDefinition | null;
   existingNames: string[];
   onSave: (column: VirtualColumnDefinition) => void;
   onCancel: () => void;
 }
 
-type BinMode = 'width' | 'count';
+const PREVIEW_WIDTH = 376;
+const PREVIEW_HEIGHT = 96;
 
-const BinConfigDialog: React.FC<BinConfigDialogProps> = ({
-  open,
-  sourceField,
-  fieldStats,
-  statsError,
-  existingNames,
-  onSave,
-  onCancel,
-}) => {
-  const [name, setName] = useState('');
-  const [selectedMode, setBinMode] = useState<BinMode>('width');
-  // A number of bins needs the range of the data
-  const binMode: BinMode = statsError ? 'width' : selectedMode;
-  const [binWidth, setBinWidth] = useState<number>(10);
-  const [binCount, setBinCount] = useState<number>(10);
-  const [errors, setErrors] = useState<{ name?: string; binValue?: string }>({});
+const labelSx = { fontSize: '0.75rem', color: 'text.secondary', width: 44, flexShrink: 0 } as const;
+const inputSx = {
+  '& .MuiInputBase-input': { fontSize: '0.8125rem', py: 0.25 },
+  '& .MuiFormHelperText-root': { fontSize: '0.7rem', mt: 0.25, mx: 0 },
+} as const;
 
-  // Calculate suggested bin width when dialog opens or field stats change
-  const suggestedWidth = useMemo(() => {
-    if (!fieldStats) return 10;
-    return suggestBinWidth(fieldStats.min, fieldStats.max, fieldStats.rowCount);
-  }, [fieldStats]);
+const BinPreview: React.FC<{ stats: FieldStats; width: number; counts: BinCounts }> = ({ stats, width, counts }) => {
+  const bins = useMemo(() => {
+    const first = binIndexOf(stats.min, width);
+    const length = binIndexOf(stats.max, width) - first + 1;
+    return Array.from({ length }, (_, i) => ({
+      start: binStart(first + i, width),
+      end: binStart(first + i + 1, width),
+      count: counts.get(first + i) ?? 0,
+    }));
+  }, [stats, width, counts]);
 
-  // Initialize form when dialog opens
-  useEffect(() => {
-    if (open) {
-      setName(generateBinFieldName(sourceField));
-      setBinMode('width');
-      setBinWidth(suggestedWidth);
-      setBinCount(10);
-      setErrors({});
-    }
-  }, [open, sourceField, suggestedWidth]);
+  return (
+    <ColumnChart
+      counts={bins.map((bin) => bin.count)}
+      titles={bins.map((bin) => `${formatNumber(bin.start)} – ${formatNumber(bin.end)}: ${formatInteger(bin.count)}`)}
+      leftLabel={formatCompact(bins[0].start)}
+      rightLabel={formatCompact(bins[bins.length - 1].end)}
+      width={PREVIEW_WIDTH}
+      height={PREVIEW_HEIGHT}
+    />
+  );
+};
 
-  // Calculate effective bin width based on mode
-  const effectiveBinWidth = useMemo(() => {
-    if (binMode === 'width') {
-      return binWidth;
-    }
-    if (!fieldStats) return binWidth;
-    return binWidthFromCount(fieldStats.min, fieldStats.max, binCount);
-  }, [binMode, binWidth, binCount, fieldStats]);
+/** Creates or edits the bins of a numeric field. Mount it to open it, so it always starts afresh. */
+const BinConfigDialog: React.FC<BinConfigDialogProps> = ({ source, column, existingNames, onSave, onCancel }) => {
+  const [name, setName] = useState(column?.name ?? generateBinFieldName(source.field));
+  // null follows the suggestion, so statistics that arrive late never replace what was typed
+  const [widthText, setWidthText] = useState<string | null>(
+    column?.binConfig ? String(column.binConfig.binWidth) : null
+  );
+  const { stats, width, suggestedWidth, steps, binCount, counts, error } = useBinPreview(
+    source,
+    widthText === null ? null : Number(widthText)
+  );
 
-  // Calculate effective bin count for display
-  const effectiveBinCount = useMemo(() => {
-    if (!fieldStats) return 0;
-    return calculateBinCount(fieldStats.min, fieldStats.max, effectiveBinWidth);
-  }, [fieldStats, effectiveBinWidth]);
-
-  // Generate example bin labels
-  const exampleBins = useMemo(() => {
-    if (!fieldStats) return [];
-    return generateBinExamples(fieldStats.min, effectiveBinWidth, 3);
-  }, [fieldStats, effectiveBinWidth]);
-
-  const validateForm = useCallback((): boolean => {
-    const newErrors: { name?: string; binValue?: string } = {};
-
-    // Validate name
-    if (!name.trim()) {
-      newErrors.name = 'Name is required';
-    } else if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name.replace(/[() ]/g, '_'))) {
-      // Allow parentheses and spaces in name, they'll be handled by backend
-    }
-    
-    // Check for duplicate names
-    if (existingNames.includes(name.trim())) {
-      newErrors.name = 'A field with this name already exists';
-    }
-
-    // Validate bin value
-    if (binMode === 'width' && binWidth <= 0) {
-      newErrors.binValue = 'Bin width must be greater than 0';
-    } else if (binMode === 'count' && binCount <= 0) {
-      newErrors.binValue = 'Bin count must be greater than 0';
-    }
-
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  }, [name, binMode, binWidth, binCount, existingNames]);
+  const nameError = !name.trim()
+    ? 'Name is required'
+    : existingNames.includes(name.trim())
+      ? 'A field with this name already exists'
+      : null;
+  const isRenamed = !!column && name.trim() !== column.name;
+  const sliderIndex = width !== null ? Math.max(0, steps.filter((step) => step <= width).length - 1) : 0;
 
   const handleSave = () => {
-    if (validateForm()) {
-      const virtualColumn = createBinnedFieldDefinition(
-        sourceField,
-        effectiveBinWidth,
-        name.trim()
-      );
-      onSave(virtualColumn);
-    }
-  };
-
-  const handleModeChange = (_event: React.MouseEvent<HTMLElement>, newMode: BinMode | null) => {
-    if (newMode !== null) {
-      setBinMode(newMode);
-    }
-  };
-
-  const handleNameChange = (value: string) => {
-    setName(value);
-    if (errors.name) {
-      setErrors(prev => ({ ...prev, name: undefined }));
-    }
-  };
-
-  const handleBinWidthChange = (value: string) => {
-    const num = parseFloat(value);
-    if (!isNaN(num)) {
-      setBinWidth(num);
-    }
-    if (errors.binValue) {
-      setErrors(prev => ({ ...prev, binValue: undefined }));
-    }
-  };
-
-  const handleBinCountChange = (value: string) => {
-    const num = parseInt(value, 10);
-    if (!isNaN(num)) {
-      setBinCount(num);
-    }
-    if (errors.binValue) {
-      setErrors(prev => ({ ...prev, binValue: undefined }));
-    }
-  };
-
-  // Format numbers for display
-  const formatNumber = (n: number): string => {
-    if (Number.isInteger(n)) return n.toLocaleString();
-    return n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+    if (width !== null && !nameError) onSave(createBinnedFieldDefinition(source.field, width, name.trim()));
   };
 
   return (
-    <Dialog open={open} onClose={onCancel} maxWidth="sm" fullWidth aria-labelledby="bin-config-title">
-      <DialogTitle id="bin-config-title">
+    <Dialog
+      open
+      onClose={onCancel}
+      aria-labelledby="bin-config-title"
+      maxWidth={false}
+      PaperProps={{ sx: { width: 400, maxWidth: 'calc(100vw - 32px)', borderRadius: 1 } }}
+    >
+      <DialogTitle
+        id="bin-config-title"
+        sx={{ px: 1.5, py: 1, fontSize: '0.875rem', fontWeight: 600, overflowWrap: 'anywhere' }}
+      >
+        {column ? 'Edit bins of' : 'Create bins of'} {source.field}
+      </DialogTitle>
+      <DialogContent
+        sx={{ display: 'flex', flexDirection: 'column', gap: 1, px: 1.5, pb: 1, '&.MuiDialogContent-root': { pt: 0.5 } }}
+      >
+        {error && (
+          <Alert severity="warning" sx={{ py: 0, fontSize: '0.75rem', overflowWrap: 'anywhere' }}>
+            You can still enter a bin width. No preview available: {error}
+          </Alert>
+        )}
+        {!error && (
+          <Box
+            sx={{
+              minHeight: PREVIEW_HEIGHT + 18,
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'center',
+              '& svg': { width: '100%' },
+            }}
+          >
+            {stats && width !== null && counts && binCount! <= MAX_PREVIEW_BINS ? (
+              <BinPreview stats={stats} width={width} counts={counts} />
+            ) : (
+              <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary', textAlign: 'center' }}>
+                {widthText !== null && width === null
+                  ? 'Enter a width greater than 0'
+                  : binCount !== null && binCount > MAX_PREVIEW_BINS
+                    ? 'Too many bins for a preview'
+                    : 'Loading preview...'}
+              </Typography>
+            )}
+          </Box>
+        )}
+
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <ViewColumnIcon />
-          <Typography variant="h6">
-            Create Bins: {sourceField}
+          <Typography component="label" htmlFor="bin-width" sx={labelSx}>Width</Typography>
+          <TextField
+            id="bin-width"
+            type="number"
+            variant="standard"
+            size="small"
+            value={widthText ?? suggestedWidth ?? ''}
+            onChange={(e) => setWidthText(e.target.value)}
+            error={widthText !== null && width === null}
+            inputProps={{ min: 0, step: 'any' }}
+            sx={{ ...inputSx, width: 96, flexShrink: 0 }}
+          />
+          <Slider
+            size="small"
+            min={0}
+            max={Math.max(1, steps.length - 1)}
+            step={1}
+            value={sliderIndex}
+            onChange={(_, index) => setWidthText(String(steps[index as number]))}
+            disabled={steps.length < 2}
+            track={false}
+            aria-label="Bin width"
+            getAriaValueText={(index) => String(steps[index] ?? '')}
+            sx={{ flex: 1, mx: 0.5 }}
+          />
+          <Typography sx={{ fontSize: '0.75rem', minWidth: 60, textAlign: 'right' }}>
+            {binCount !== null && `${formatInteger(binCount)} ${binCount === 1 ? 'bin' : 'bins'}`}
           </Typography>
         </Box>
-      </DialogTitle>
+        {suggestedWidth !== null && width !== suggestedWidth && (
+          <Button
+            size="small"
+            onClick={() => setWidthText(null)}
+            sx={{ alignSelf: 'flex-start', ml: '52px', p: 0, minWidth: 0, textTransform: 'none', fontSize: '0.7rem' }}
+          >
+            Use suggested width {formatNumber(suggestedWidth)}
+          </Button>
+        )}
 
-      <DialogContent dividers>
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-          {/* Field Name */}
+        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
+          <Typography component="label" htmlFor="bin-name" sx={{ ...labelSx, pt: 0.5 }}>Name</Typography>
           <TextField
-            label="Field Name"
-            value={name}
-            onChange={(e) => handleNameChange(e.target.value)}
-            error={!!errors.name}
-            helperText={errors.name || 'Name for the binned field'}
+            id="bin-name"
+            variant="standard"
+            size="small"
             fullWidth
-            required
-            autoFocus
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            error={!!nameError}
+            helperText={nameError ?? (isRenamed ? 'Charts keep the old name: replace the field there.' : undefined)}
+            sx={inputSx}
           />
-
-          {/* Bin Mode Toggle */}
-          <Box>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-              Define bins by:
-            </Typography>
-            <ToggleButtonGroup
-              value={binMode}
-              exclusive
-              onChange={handleModeChange}
-              fullWidth
-              size="small"
-            >
-              <ToggleButton value="width">
-                Bin Width
-              </ToggleButton>
-              <ToggleButton value="count" disabled={!!statsError}>
-                Number of Bins
-              </ToggleButton>
-            </ToggleButtonGroup>
-          </Box>
-
-          {/* Bin Width or Count Input */}
-          {binMode === 'width' ? (
-            <TextField
-              label="Bin Width"
-              type="number"
-              value={binWidth}
-              onChange={(e) => handleBinWidthChange(e.target.value)}
-              error={!!errors.binValue}
-              helperText={errors.binValue || (fieldStats ? `Suggested: ${formatNumber(suggestedWidth)}` : undefined)}
-              fullWidth
-              required
-              inputProps={{ min: 0, step: 'any' }}
-            />
-          ) : (
-            <TextField
-              label="Number of Bins"
-              type="number"
-              value={binCount}
-              onChange={(e) => handleBinCountChange(e.target.value)}
-              error={!!errors.binValue}
-              helperText={errors.binValue || `This will create bins of width ${formatNumber(effectiveBinWidth)}`}
-              fullWidth
-              required
-              inputProps={{ min: 1, step: 1 }}
-            />
-          )}
-
-          <Divider />
-
-          {/* Preview Section */}
-          <Paper sx={{ p: 2, bgcolor: 'background.default' }}>
-            <Typography variant="subtitle2" sx={{ mb: 1 }}>
-              Preview
-            </Typography>
-            
-            {fieldStats ? (
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                <Typography variant="body2" color="text.secondary">
-                  <strong>Data Range:</strong> {formatNumber(fieldStats.min)} – {formatNumber(fieldStats.max)}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  <strong>Row Count:</strong> {formatNumber(fieldStats.rowCount)}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  <strong>Result:</strong> {effectiveBinCount} bins of width {formatNumber(effectiveBinWidth)}
-                </Typography>
-                
-                {exampleBins.length > 0 && (
-                  <Box sx={{ mt: 1 }}>
-                    <Typography variant="caption" color="text.secondary">
-                      Example bins:
-                    </Typography>
-                    <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: 0.5 }}>
-                      {exampleBins.map((bin, idx) => (
-                        <Typography
-                          key={idx}
-                          variant="caption"
-                          sx={{
-                            fontFamily: 'monospace',
-                            bgcolor: 'action.hover',
-                            px: 1,
-                            py: 0.25,
-                            borderRadius: 0.5,
-                          }}
-                        >
-                          {formatNumber(bin)}–{formatNumber(bin + effectiveBinWidth)}
-                        </Typography>
-                      ))}
-                      <Typography variant="caption" color="text.secondary">...</Typography>
-                    </Box>
-                  </Box>
-                )}
-              </Box>
-            ) : statsError ? (
-              <Alert severity="warning" sx={{ py: 0.5, overflowWrap: 'anywhere' }}>
-                You can still enter a bin width. No statistics available: {statsError}
-              </Alert>
-            ) : (
-              <Alert severity="info" sx={{ py: 0.5 }}>
-                Loading field statistics...
-              </Alert>
-            )}
-          </Paper>
-
-          {/* Usage Hint */}
-          <Alert severity="info" sx={{ py: 0.5 }}>
-            <Typography variant="caption">
-              The binned field will appear as a discrete dimension. 
-              Drag it to an axis with COUNT measure to create a histogram.
-            </Typography>
-          </Alert>
         </Box>
-      </DialogContent>
 
-      <DialogActions>
-        <Button onClick={onCancel}>Cancel</Button>
-        <Button 
-          onClick={handleSave} 
-          variant="contained" 
-          color="primary"
-          disabled={!fieldStats && !statsError}
+        <Typography sx={{ fontSize: '0.7rem', color: 'text.secondary' }}>
+          {stats && `${formatInteger(stats.rowCount)} rows from ${formatNumber(stats.min)} to ${formatNumber(stats.max)}, filters not applied. `}
+          {column && 'Changes apply to all sheets that use these bins.'}
+        </Typography>
+      </DialogContent>
+      <DialogActions sx={{ px: 1.5, py: 0.75, gap: 0.5 }}>
+        <Button size="small" onClick={onCancel} sx={{ textTransform: 'none', fontSize: '0.75rem' }}>
+          Cancel
+        </Button>
+        <Button
+          size="small"
+          variant="outlined"
+          onClick={handleSave}
+          disabled={width === null || !!nameError}
+          sx={{ textTransform: 'none', fontSize: '0.75rem' }}
         >
-          Create
+          {column ? 'Save' : 'Create'}
         </Button>
       </DialogActions>
     </Dialog>

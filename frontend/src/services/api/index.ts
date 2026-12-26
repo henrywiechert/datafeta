@@ -105,4 +105,4 @@ export type { AppConfig } from './appConfigApi';
 export type { DemoDataset, DemoDatasetConnectResponse } from './demoApi';
 
 // Standalone utility exports
-export { fetchFieldStats } from './metadataApi';
+export { fetchFieldStats, fetchBinCounts } from './metadataApi';

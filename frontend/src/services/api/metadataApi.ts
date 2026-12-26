@@ -28,6 +28,7 @@ import {
 } from '../../types';
 import { fetchWithErrorHandling, API_BASE_URL, buildUrl } from './apiClient';
 import { deduplicateFilterValues } from '../../utils/filterValueKey';
+import { binIndexExpression } from '../../utils/binningUtils';
 import { dateTimeOutputName, resolveDateTime, toWireDateTime } from '../../datetime/datetimeSemantics';
 
 export const metadataApi = {
@@ -604,6 +605,9 @@ export const metadataApi = {
 
     // MIN and MAX are null if the field has no values, e.g. in a JOIN without matches
     if (result.rows.length > 0 && result.rows[0].min_value != null) {
+      if (result.rows[0].max_value == null) {
+        throw new Error('The field contains NaN, so its range is unknown');
+      }
       return {
         min: result.rows[0].min_value,
         max: result.rows[0].max_value,
@@ -614,6 +618,48 @@ export const metadataApi = {
     throw new Error(virtualTable?.mode === 'join'
       ? 'The joined rows have no values in this field. Check whether the join keys match'
       : 'The field has no values');
+  },
+
+  /**
+   * Count the rows of each bin, by the number of the bin (see binIndexExpression).
+   * With a JOIN or UNION these are its rows. Rows without a value are left out.
+   */
+  async getBinCounts(
+    table: string,
+    field: string,
+    binWidth: number,
+    database?: string,
+    virtualTable?: VirtualTableDefinition,
+    signal?: AbortSignal
+  ): Promise<Map<number, number>> {
+    const queryDesc = {
+      target_table: table,
+      target_database: database,
+      dimensions: [{ field: '__bin_index', flavour: 'discrete' }],
+      measures: [{ field, aggregation: 'count', alias: 'row_count' }],
+      virtual_columns: [{ name: '__bin_index', expression: binIndexExpression(field, binWidth) }],
+      ...(virtualTable && { virtual_table: virtualTable }),
+    };
+
+    const response = await fetchWithErrorHandling(`${API_BASE_URL}/query`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(queryDesc),
+    }, signal);
+
+    const result: QueryResult = await response.json();
+
+    if (result.error) {
+      throw new Error(result.error);
+    }
+
+    return new Map(
+      result.rows
+        .filter((row) => row.__bin_index != null && Number.isFinite(Number(row.__bin_index)))
+        .map((row) => [Number(row.__bin_index), Number(row.row_count)])
+    );
   },
 
   /**
@@ -647,4 +693,11 @@ export async function fetchFieldStats(
   signal?: AbortSignal
 ): Promise<{ min: number; max: number; rowCount: number }> {
   return metadataApi.getFieldStats(table, field, database, virtualTable, signal);
+}
+
+/** Rows per bin (used by the binning dialog); wraps metadataApi.getBinCounts. */
+export async function fetchBinCounts(
+  ...args: Parameters<typeof metadataApi.getBinCounts>
+): Promise<Map<number, number>> {
+  return metadataApi.getBinCounts(...args);
 }

@@ -40,6 +40,37 @@ export function generateBinFieldName(sourceField: string): string {
   return `${sanitized}_bin`;
 }
 
+/** mantissa * 10^exponent as the closest number: 2 * 10 ** -5 would be 0.000020000000000000002. */
+const scaled = (mantissa: number, exponent: number) => Number(`${mantissa}e${exponent}`);
+
+/** Decimals needed to write a number: 0.25 → 2, 1e-7 → 7. */
+function decimalsOf(value: number): number {
+  const [mantissa, exponent = '0'] = String(value).split('e');
+  return Math.max(0, (mantissa.split('.')[1]?.length ?? 0) - Number(exponent));
+}
+
+/**
+ * SQL for the number of the bin a value is in (0 for [0, width), 1 for the next one).
+ *
+ * A fractional width is not exact in binary, so 0.3 / 0.1 is 2.9999999999999996
+ * and 0.3 would be counted in the bin of 0.2. Rounding the quotient repairs that.
+ */
+export function binIndexExpression(sourceField: string, binWidth: number): string {
+  const quotient = `"${sourceField.replace(/"/g, '""')}" / ${binWidth}`;
+  return Number.isInteger(binWidth) ? `FLOOR(${quotient})` : `FLOOR(ROUND(${quotient}, 9))`;
+}
+
+/** The number of the bin a value is in, as `binIndexExpression` computes it. */
+export function binIndexOf(value: number, binWidth: number): number {
+  const quotient = value / binWidth;
+  return Math.floor(Number.isInteger(binWidth) ? quotient : Number(quotient.toFixed(9)));
+}
+
+/** Lower edge of a bin, without float noise (0.3, not 0.30000000000000004). */
+export function binStart(index: number, binWidth: number): number {
+  return Number((index * binWidth).toFixed(decimalsOf(binWidth)));
+}
+
 /**
  * Round a number to a "nice" value for human-readable bin widths.
  * Nice values follow the pattern: 1, 2, 5, 10, 20, 50, 100, 200, 500, etc.
@@ -64,81 +95,77 @@ export function roundToNiceNumber(value: number): number {
     niceFraction = 10;
   }
   
-  return niceFraction * Math.pow(10, exponent);
+  return scaled(niceFraction, exponent);
+}
+
+/** Rows per bin, by the number of the bin. Bins without rows are not in it. */
+export type BinCounts = ReadonlyMap<number, number>;
+
+/** Most bins a suggested width leads to. */
+const MAX_SUGGESTED_BINS = 100;
+
+/**
+ * Suggest a round bin width.
+ *
+ * The Freedman-Diaconis rule follows the spread of the middle half of the rows,
+ * so it shows detail in large tables, where Sturges' rule is far too coarse. For
+ * few rows it is the coarser one, so the rule with more bins wins. With an
+ * `iqr` of 0 (most rows are equal) it asks for infinitely many; the limits
+ * depend on the row count, as few rows cannot fill many bins.
+ */
+export function suggestBinWidth(min: number, max: number, rowCount: number, iqr?: number): number {
+  if (rowCount <= 0 || max <= min) return 1;
+  const range = max - min;
+  const sturges = Math.ceil(Math.log2(rowCount) + 1);
+  const freedmanDiaconis = iqr === undefined ? 0 : (range * Math.cbrt(rowCount)) / (2 * iqr);
+  const limit = Math.min(MAX_SUGGESTED_BINS, Math.max(sturges, Math.sqrt(rowCount)));
+  return roundToNiceNumber(range / Math.min(limit, Math.max(sturges, freedmanDiaconis)));
 }
 
 /**
- * Calculate a suggested bin width using Sturges' rule.
- * Sturges' rule: k = ceil(log2(n) + 1) where n is the number of observations.
- * 
- * @param min - Minimum value in the data
- * @param max - Maximum value in the data
- * @param rowCount - Number of rows/observations
- * @returns Suggested bin width (rounded to nice number)
+ * The width the rows are counted with once, for all coarser widths: a power of
+ * ten with 100 to 1,000 bins. The round widths above it are multiples of it, so
+ * their counts are sums (`mergeBins`). Integers are never split below 1.
  */
-export function suggestBinWidth(min: number, max: number, rowCount: number): number {
-  if (rowCount <= 0) return 1;
+export function finestBinWidth(min: number, max: number, isInteger: boolean): number {
   if (max <= min) return 1;
-  
-  // Sturges' rule for number of bins
-  const binCount = Math.ceil(Math.log2(rowCount) + 1);
-  
-  // Calculate raw bin width
-  const rawWidth = (max - min) / binCount;
-  
-  // Round to a nice number for readability
-  return roundToNiceNumber(rawWidth);
+  const width = scaled(1, Math.floor(Math.log10((max - min) / 100)));
+  return isInteger ? Math.max(1, width) : width;
 }
 
-/**
- * Calculate bin width from a desired number of bins.
- * 
- * @param min - Minimum value in the data
- * @param max - Maximum value in the data
- * @param binCount - Desired number of bins
- * @returns Bin width (rounded to nice number)
- */
-export function binWidthFromCount(min: number, max: number, binCount: number): number {
-  if (binCount <= 0) return 1;
-  if (max <= min) return 1;
-  
-  const rawWidth = (max - min) / binCount;
-  return roundToNiceNumber(rawWidth);
-}
-
-/**
- * Calculate the number of bins for a given bin width.
- * 
- * @param min - Minimum value in the data
- * @param max - Maximum value in the data
- * @param binWidth - Width of each bin
- * @returns Number of bins
- */
-export function calculateBinCount(min: number, max: number, binWidth: number): number {
-  if (binWidth <= 0) return 1;
-  if (max <= min) return 1;
-  
-  return Math.ceil((max - min) / binWidth);
-}
-
-/**
- * Generate example bin labels for preview.
- * 
- * @param min - Minimum value in the data
- * @param binWidth - Width of each bin
- * @param count - Number of example bins to generate (default 3)
- * @returns Array of bin boundary values
- */
-export function generateBinExamples(min: number, binWidth: number, count: number = 3): number[] {
-  // Start from the bin that contains the minimum value
-  const startBin = Math.floor(min / binWidth) * binWidth;
-  
-  const examples: number[] = [];
-  for (let i = 0; i < count; i++) {
-    examples.push(startBin + i * binWidth);
+/** The round widths (1, 2, 5, 10, ...) from `finest` up to the range of the data. */
+export function binWidthSteps(finest: number, range: number): number[] {
+  const steps: number[] = [];
+  for (let exponent = Math.round(Math.log10(finest)); ; exponent++) {
+    for (const mantissa of [1, 2, 5]) {
+      const width = scaled(mantissa, exponent);
+      if (!(width <= range)) return steps;
+      steps.push(width);
+    }
   }
-  
-  return examples;
+}
+
+/** The counts for a wider bin width, or null if it is not a multiple of the finer one. */
+export function mergeBins(counts: BinCounts, finest: number, binWidth: number): BinCounts | null {
+  const factor = Math.round(binWidth / finest);
+  if (factor < 1 || Math.abs(binWidth / finest - factor) > 1e-9 * factor) return null;
+  const merged = new Map<number, number>();
+  counts.forEach((count, index) => {
+    const target = Math.floor(index / factor);
+    merged.set(target, (merged.get(target) ?? 0) + count);
+  });
+  return merged;
+}
+
+/** Width of the middle half of the rows, to the precision of the bins. */
+export function interquartileRange(counts: BinCounts, binWidth: number): number {
+  const bins = Array.from(counts).sort(([a], [b]) => a - b);
+  const total = bins.reduce((sum, [, count]) => sum + count, 0);
+  const indexAt = (share: number) => {
+    let rows = 0;
+    return bins.find(([, count]) => (rows += count) >= total * share)?.[0] ?? 0;
+  };
+  return (indexAt(0.75) - indexAt(0.25)) * binWidth;
 }
 
 /**
@@ -146,7 +173,7 @@ export function generateBinExamples(min: number, binWidth: number, count: number
  * 
  * @param sourceField - The column name to bin
  * @param binWidth - The width of each bin
- * @param customName - Optional custom name (defaults to "sourceField (bin)")
+ * @param customName - Optional custom name (defaults to "sourceField_bin")
  * @returns VirtualColumnDefinition ready to be added to virtualColumns array
  */
 export function createBinnedFieldDefinition(
@@ -164,7 +191,9 @@ export function createBinnedFieldDefinition(
   
   return {
     name,
-    expression: generateBinExpression(sourceField, binWidth),
+    expression: Number.isInteger(binWidth)
+      ? generateBinExpression(sourceField, binWidth)
+      : `ROUND(${binIndexExpression(sourceField, binWidth)} * ${binWidth}, ${decimalsOf(binWidth)})`,
     // Don't set output_type - FLOOR() result is naturally numeric and avoids
     // ClickHouse CAST issues (NUMERIC requires precision/scale)
     description: `Bins of ${sourceField} with width ${binWidth}`,

@@ -47,3 +47,30 @@ describe('getFieldStats', () => {
     await expect(metadataApi.getFieldStats('orders', 'customers.age', undefined, join)).rejects.toThrow(/join keys/);
   });
 });
+
+describe('getBinCounts', () => {
+  const originalFetch = global.fetch;
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  it('returns the rows per bin and leaves out rows without a value', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        rows: [
+          { __bin_index: 3, row_count: 7 },
+          { __bin_index: '-1', row_count: '2' },
+          { __bin_index: null, row_count: 0 },
+        ],
+      }),
+    }) as any;
+
+    await expect(metadataApi.getBinCounts('orders', 'orders.amount', 0.1)).resolves.toEqual(new Map([[3, 7], [-1, 2]]));
+    const sent = JSON.parse((global.fetch as jest.Mock).mock.calls[0][1].body);
+    expect(sent.virtual_columns).toEqual([
+      { name: '__bin_index', expression: 'FLOOR(ROUND("orders.amount" / 0.1, 9))' },
+    ]);
+  });
+});

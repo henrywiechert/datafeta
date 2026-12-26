@@ -9,6 +9,7 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
 import { VirtualColumnDefinition } from '../../types';
+import { isBinnedField } from '../../utils/binningUtils';
 import VirtualColumnEditor from './VirtualColumnEditor';
 import styles from '../Visualization/FieldsPanel/FieldsPanel.module.css';
 
@@ -18,6 +19,8 @@ interface VirtualColumnManagerProps {
   onAdd: (column: VirtualColumnDefinition) => void;
   onEdit: (index: number, column: VirtualColumnDefinition) => void;
   onDelete: (index: number) => void;
+  /** Bins have a dialog of their own; the SQL editor would turn them into a plain column. */
+  onEditBins: (index: number) => void;
 }
 
 const VirtualColumnManager: React.FC<VirtualColumnManagerProps> = ({
@@ -26,6 +29,7 @@ const VirtualColumnManager: React.FC<VirtualColumnManagerProps> = ({
   onAdd,
   onEdit,
   onDelete,
+  onEditBins,
 }) => {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
@@ -38,6 +42,10 @@ const VirtualColumnManager: React.FC<VirtualColumnManagerProps> = ({
   };
 
   const handleEdit = (index: number) => {
+    if (isBinnedField(virtualColumns[index])) {
+      onEditBins(index);
+      return;
+    }
     setEditingIndex(index);
     setEditingColumn(virtualColumns[index]);
     setEditorOpen(true);

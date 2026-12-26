@@ -25,4 +25,5 @@ export {
   appConfigApi,
   demoApi,
   fetchFieldStats,
+  fetchBinCounts,
 } from './services/api';

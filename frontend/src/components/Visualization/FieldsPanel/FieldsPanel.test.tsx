@@ -3,7 +3,8 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import FieldsPanel from './FieldsPanel';
 import { Field, VirtualTableDefinition } from '../../../types';
-import { fetchFieldStats } from '../../../apiService';
+import { fetchBinCounts, fetchFieldStats } from '../../../apiService';
+import { createBinnedFieldDefinition } from '../../../utils/binningUtils';
 
 jest.mock('./FieldCategory', () => ({
   __esModule: true,
@@ -17,7 +18,7 @@ jest.mock('./FieldCategory', () => ({
   ),
 }));
 
-jest.mock('../../../apiService', () => ({ fetchFieldStats: jest.fn() }));
+jest.mock('../../../apiService', () => ({ fetchFieldStats: jest.fn(), fetchBinCounts: jest.fn() }));
 
 class ResizeObserverMock {
   observe() {}
@@ -99,6 +100,7 @@ describe('FieldsPanel "Create Bins..."', () => {
 
   beforeEach(() => {
     mockFetchFieldStats.mockReset();
+    (fetchBinCounts as jest.Mock).mockReset().mockResolvedValue(new Map([[2, 60], [6, 40]]));
     props.onAddVirtualColumn.mockReset();
     jest.spyOn(console, 'error').mockImplementation(() => {});
   });
@@ -124,25 +126,34 @@ describe('FieldsPanel "Create Bins..."', () => {
     rerender(panel(join));
     openFor('customers.age');
 
-    expect(await screen.findByText(/20 – 61/)).toBeInTheDocument();
+    expect(await screen.findByText(/100 rows from 20 to 61/)).toBeInTheDocument();
     expect(mockFetchFieldStats).toHaveBeenCalledWith('orders', 'customers.age', undefined, join, expect.any(AbortSignal));
-    expect(screen.getByRole('button', { name: 'Create' })).toBeEnabled();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Create' })).toBeEnabled());
+    expect(fetchBinCounts).toHaveBeenCalledWith('orders', 'customers.age', 0.1, undefined, join, expect.any(AbortSignal));
   });
 
-  it('shows why there are no statistics and creates bins with a width entered by hand', async () => {
-    mockFetchFieldStats.mockRejectedValue(new Error('The field has no values'));
-    renderPanel(props);
-    openFor('orders.amount');
+  it('edits bins in their own dialog instead of the SQL editor', async () => {
+    mockFetchFieldStats.mockResolvedValue({ min: 0, max: 100, rowCount: 100 });
+    const onUpdateVirtualColumn = jest.fn();
+    const other = { name: 'double', expression: 'amount * 2' };
+    renderPanel({
+      ...props,
+      virtualColumns: [other, createBinnedFieldDefinition('orders.amount', 20, 'amount_bins')],
+      onUpdateVirtualColumn,
+      onRemoveVirtualColumn: jest.fn(),
+    });
+    fireEvent.click(screen.getByText('amount_bins'));
 
-    expect(await screen.findByText(/The field has no values/)).toBeInTheDocument();
-    expect(screen.queryByText(/Loading field statistics/)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Number of Bins' })).toBeDisabled();
+    expect(screen.queryByText('Edit Virtual Column')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Width' }), { target: { value: '50' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-    fireEvent.change(screen.getByRole('spinbutton', { name: /Bin Width/ }), { target: { value: '25' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
-    expect(props.onAddVirtualColumn).toHaveBeenCalledWith(
-      expect.objectContaining({ expression: 'FLOOR("orders.amount" / 25) * 25' })
-    );
+    expect(onUpdateVirtualColumn).toHaveBeenCalledWith(1, createBinnedFieldDefinition('orders.amount', 50, 'amount_bins'));
+    expect(props.onAddVirtualColumn).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('double'));
+    expect(screen.getByText('Edit Virtual Column')).toBeInTheDocument();
   });
 
   it('ignores a late answer for a field whose dialog is closed', async () => {
@@ -157,7 +168,7 @@ describe('FieldsPanel "Create Bins..."', () => {
 
     await act(async () => answerFirst({ min: 1, max: 2, rowCount: 3 }));
 
-    expect(screen.getByText(/Loading field statistics/)).toBeInTheDocument();
+    expect(screen.getByText(/Loading preview/)).toBeInTheDocument();
     expect(mockFetchFieldStats.mock.calls[0][4].aborted).toBe(true);
   });
 });

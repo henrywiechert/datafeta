@@ -29,22 +29,25 @@ interface ColumnChartProps {
   rightLabel: string;
   /** Shade slots with no rows, so a gap reads as a hole rather than a flat run. */
   markEmpty?: boolean;
+  width?: number;
+  height?: number;
 }
 
-const ColumnChart: React.FC<ColumnChartProps> = ({
-  counts, titles, leftLabel, rightLabel, markEmpty,
+/** Also the preview of the binning dialog. */
+export const ColumnChart: React.FC<ColumnChartProps> = ({
+  counts, titles, leftLabel, rightLabel, markEmpty, width = CHART_WIDTH, height = BARS_HEIGHT,
 }) => {
   const peak = Math.max(...counts, 1);
-  const slot = CHART_WIDTH / counts.length;
+  const slot = width / counts.length;
   const barWidth = Math.max(1, slot - 1);
 
   return (
     <>
       <svg
         className={styles.chart}
-        width={CHART_WIDTH}
-        height={BARS_HEIGHT}
-        viewBox={`0 0 ${CHART_WIDTH} ${BARS_HEIGHT}`}
+        width={width}
+        height={height}
+        viewBox={`0 0 ${width} ${height}`}
         preserveAspectRatio="none"
         role="img"
       >
@@ -56,7 +59,7 @@ const ColumnChart: React.FC<ColumnChartProps> = ({
                 x={i * slot}
                 y={0}
                 width={barWidth}
-                height={BARS_HEIGHT}
+                height={height}
                 className={styles.emptySlot}
               >
                 <title>{titles[i]}</title>
@@ -64,14 +67,14 @@ const ColumnChart: React.FC<ColumnChartProps> = ({
             ) : null;
           }
           // Non-empty buckets keep a 1px stub so rare values stay visible.
-          const height = Math.max(1, (count / peak) * BARS_HEIGHT);
+          const barHeight = Math.max(1, (count / peak) * height);
           return (
             <rect
               key={i}
               x={i * slot}
-              y={BARS_HEIGHT - height}
+              y={height - barHeight}
               width={barWidth}
-              height={height}
+              height={barHeight}
               className={styles.bar}
             >
               <title>{titles[i]}</title>

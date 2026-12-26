@@ -155,7 +155,8 @@ The server-side approach enables complex expressions like `CASE WHEN`, window fu
 |------|---------|-------|
 | `VirtualColumnManager.tsx` | List view + add/edit/delete UI | 157 |
 | `VirtualColumnEditor.tsx` | Full editor dialog | 323 |
-| `BinConfigDialog.tsx` | Bin configuration dialog for histograms | ~280 |
+| `BinConfigDialog.tsx` | Creates and edits bins, with a live histogram | ~230 |
+| `useBinPreview.ts` | Statistics, suggested width and rows per bin for that dialog | ~150 |
 
 ## Type Definition
 
@@ -339,8 +340,8 @@ Binned fields are a special type of virtual column that groups continuous values
 │                                                                     │
 │  1. Right-click numeric field (e.g., "Revenue") in Fields Panel    │
 │  2. Select "Create Bins..." from context menu                      │
-│  3. Configure bin width in dialog (auto-suggested based on data)   │
-│  4. New discrete dimension "Revenue (bin)" appears in Fields Panel │
+│  3. Choose the bin width with a live preview (suggested from data) │
+│  4. New discrete dimension "Revenue_bin" appears in Fields Panel   │
 │  5. Drag to X-axis + add COUNT measure → histogram visualization   │
 └─────────────────────────────────────────────────────────────────────┘
 ```
@@ -356,7 +357,16 @@ FLOOR("Revenue" / 100) * 100
 -- Example: Revenue = 523 → bin = 500
 -- Example: Revenue = 99  → bin = 0
 -- Example: Revenue = 1234 → bin = 1200
+
+-- For a bin width of 0.1:
+ROUND(FLOOR(ROUND("Revenue" / 0.1, 9)) * 0.1, 1)
 ```
+
+A fractional width is not exact in binary: 0.3 / 0.1 is 2.9999999999999996, which put 0.3 into the bin of 0.2, and 3 * 0.1 is 0.30000000000000004. The inner `ROUND` repairs the bin, the outer one its value. Bins saved before Dec 26, 2026 keep the old expression until they are edited. The automatic bins of maps use the plain expression.
+
+### Editing
+
+A click on bins in the Virtual Columns list opens `BinConfigDialog`, not the SQL editor: saving there would drop `binConfig` and leave a plain text column.
 
 ### Type Definition
 
@@ -387,25 +397,24 @@ Binned fields are always classified as:
 
 This ensures proper chart type selection (bar chart instead of line chart).
 
-### Bin Width Suggestion
+### Preview and Suggested Width
 
-The range and row count come from the rows of the chart, including a JOIN or UNION. If they cannot be loaded, the dialog shows why and bins can still be created with a width entered by hand.
+The preview covers the rows of the chart, including a JOIN or UNION, but no filters. `useBinPreview` loads it with two queries:
 
-The dialog suggests a bin width using Sturges' rule:
+1. The range and row count (`fetchFieldStats`).
+2. The rows per bin (`fetchBinCounts`) with a fine width: a power of ten that gives 100 to 1,000 bins (`finestBinWidth`).
 
-```typescript
-// Sturges' rule: k = ceil(log2(n) + 1)
-const binCount = Math.ceil(Math.log2(rowCount) + 1);
-const rawWidth = (max - min) / binCount;
-const suggestedWidth = roundToNiceNumber(rawWidth);
-// Result: 1, 2, 5, 10, 20, 50, 100, etc.
-```
+The slider offers the round widths 1, 2, 5, 10, ... above the fine one. They are multiples of it, so their counts are sums (`mergeBins`) and need no query. Another width typed by hand gets a query of its own. Above 1,000 bins there is no preview.
+
+`suggestBinWidth` uses the Freedman-Diaconis rule or Sturges' rule, whichever gives more bins, with at most 100 bins (fewer for few rows). The spread it needs is read from the fine counts. The width follows the suggestion until the user sets one.
+
+If the statistics cannot be loaded, the dialog shows why, and bins can still be created with a width entered by hand.
 
 ### UI Components
 
 | Component | Purpose |
 |-----------|---------|
-| `BinConfigDialog.tsx` | Modal for configuring bin width/count |
+| `BinConfigDialog.tsx` | Modal for creating and editing bins |
 | Field context menu | "Create Bins..." option for numeric fields |
 | `binningUtils.ts` | Helper functions for bin expression generation |
 
@@ -414,7 +423,8 @@ const suggestedWidth = roundToNiceNumber(rawWidth);
 | File | Purpose |
 |------|---------|
 | `BinConfigDialog.tsx` | Bin configuration dialog |
-| `src/utils/binningUtils.ts` | Expression generation, auto-suggestion |
+| `useBinPreview.ts` | Loads the preview |
+| `src/utils/binningUtils.ts` | Expression generation, suggestion, adding up bins |
 | `FieldMenuItems.tsx` | Context menu integration |
 | `useVirtualColumns.ts` | Handles binConfig for field classification |
 
@@ -448,17 +458,3 @@ const suggestedWidth = roundToNiceNumber(rawWidth);
 
 // Result: Histogram showing distribution of Revenue values
 ```
-
-### Bin Mode Options
-
-The dialog supports two modes:
-- **Bin Width**: Directly specify the width of each bin (e.g., 100)
-- **Bin Count**: Specify number of bins, width is calculated
-
-### Preview Information
-
-The dialog shows:
-- Data range (min – max)
-- Row count
-- Resulting number of bins
-- Example bin labels (e.g., "0–100, 100–200, 200–300, ...")

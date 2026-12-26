@@ -6,9 +6,7 @@ Virtual columns let you create new fields derived from your existing data — wi
 
 ## Opening the Virtual Column Manager
 
-Click the **"+ Column"** button at the bottom of the Fields panel, or right-click any field and choose **Add Virtual Column**.
-
-The Virtual Column Manager dialog opens, listing any columns already defined.
+**Virtual Columns** at the top of the Fields panel lists the columns already defined. Click **+** next to it to add one.
 
 ---
 
@@ -42,10 +40,14 @@ Give the column a **name** and click **Save**. The column immediately appears in
 
 Binning groups a continuous numeric field into discrete buckets. This is useful for histograms and heatmaps.
 
-1. In the Virtual Column Manager, click **Add Binned Column**.
-2. Select the source numeric field.
-3. Set the **number of bins** (DataSlicer calculates equal-width bucket boundaries from the data range).
-4. The resulting Dimension contains values like `[0, 10)`, `[10, 20)`, etc.
+1. Right-click a numeric field in the Fields panel and choose **Create Bins...**.
+2. Choose the **width** of the bins with the slider, or type any other width. The preview shows how many rows fall into each bin. DataSlicer suggests a width that suits the data.
+3. Click **Create**. The bins appear in the Fields panel as a discrete Dimension, for example `revenue_bin`. Each value is the start of its bin: with a width of 10, the bin `20` holds the values from 20 up to, but not including, 30.
+
+For a histogram, place the bins on X and a Measure with the aggregation **count** on Y.
+
+- The preview includes joined and stacked tables, but no filters.
+- To change the width later, click the bins under **Virtual Columns**. The change applies to all sheets that use them.
 
 ---
 
@@ -73,4 +75,4 @@ The alias is saved with your snapshot configuration and does not affect the unde
 
 ## Editing and deleting virtual columns
 
-Open the Virtual Column Manager, click on any existing column to edit its expression, or click **Delete** to remove it.
+Click a column under **Virtual Columns** to edit it, or click the **×** that appears next to it to remove it.
