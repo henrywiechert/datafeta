@@ -1,11 +1,13 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React, { useCallback } from 'react';
-import { Typography, Box } from '@mui/material';
+import { Typography, Box, IconButton, Tooltip } from '@mui/material';
+import KeyboardTabIcon from '@mui/icons-material/KeyboardTab';
 import { List } from 'react-window';
 import FieldChip from '../FieldChip/index';
 import { Field } from '../../../types';
 import styles from './FieldsPanel.module.css';
 import { useTabletUi, TABLET_TOUCH_TARGET_PX } from '../../../hooks/useTabletUi';
+import { useFieldNameDisplayStore } from '../../../stores/fieldNameDisplayStore';
 
 interface FieldCategoryProps {
   title: string;
@@ -68,6 +70,31 @@ const FieldRow = ({
   );
 };
 
+// Both categories show the toggle, and both switch the same setting.
+const CategoryHeader: React.FC<{ title: string; count: number }> = ({ title, count }) => {
+  const showNameEnd = useFieldNameDisplayStore((s) => s.showNameEnd);
+  const toggleShowNameEnd = useFieldNameDisplayStore((s) => s.toggleShowNameEnd);
+  return (
+    <Box className={styles.categoryHeader}>
+      <Typography variant="subtitle2" className={styles.categoryTitle}>
+        {title} ({count})
+      </Typography>
+      <Tooltip title={showNameEnd ? 'Show the start of long names' : 'Show the end of long names'} placement="left">
+        <IconButton
+          size="small"
+          aria-label={`Show the end of long names (${title})`}
+          aria-pressed={showNameEnd}
+          className={showNameEnd ? styles.toggleActive : undefined}
+          onClick={toggleShowNameEnd}
+          sx={{ width: 20, height: 20, borderRadius: '4px', position: 'absolute', right: 0, top: 0 }}
+        >
+          <KeyboardTabIcon fontSize="inherit" />
+        </IconButton>
+      </Tooltip>
+    </Box>
+  );
+};
+
 const FieldCategory: React.FC<FieldCategoryProps> = ({ title, fields, onUpdate, onCreateBins }) => {
   const { isTablet } = useTabletUi();
   const itemHeight = isTablet ? TABLET_ITEM_HEIGHT : DESKTOP_ITEM_HEIGHT;
@@ -94,9 +121,7 @@ const FieldCategory: React.FC<FieldCategoryProps> = ({ title, fields, onUpdate, 
 
     return (
       <Box className={styles.fieldCategory}>
-        <Typography variant="subtitle2" className={styles.categoryTitle}>
-          {title} ({fields.length})
-        </Typography>
+        <CategoryHeader title={title} count={fields.length} />
         <Box className={styles.virtualListBox} style={{ height: contentHeight }}>
           <List
             defaultHeight={Math.min(contentHeight, 600)}
@@ -119,9 +144,7 @@ const FieldCategory: React.FC<FieldCategoryProps> = ({ title, fields, onUpdate, 
   // Standard rendering for small lists
   return (
     <Box className={styles.fieldCategory}>
-      <Typography variant="subtitle2" className={styles.categoryTitle}>
-        {title} ({fields.length})
-      </Typography>
+      <CategoryHeader title={title} count={fields.length} />
       <Box className={styles.fieldsContainer}>
         {fields.map(field => (
           <FieldChip

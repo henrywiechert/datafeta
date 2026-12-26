@@ -2,4 +2,5 @@
 export { useSelectionStore, type SelectedField, type SelectionStore } from './selectionStore';
 export { useIsFieldSelected, useSelectionCount, useSelectionAnchor } from './useFieldSelected';
 export { useTooltipPreferencesStore } from './tooltipPreferencesStore';
+export { useFieldNameDisplayStore } from './fieldNameDisplayStore';
 export { useSheetRenderCacheStore, sheetRenderCacheStore, type SheetCacheEntry } from './sheetRenderCacheStore';

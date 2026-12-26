@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import FieldCategory from './FieldCategory';
 import { Field } from '../../../types';
 import { useSelectionStore } from '../../../stores/selectionStore';
+import { SHOW_NAME_END_KEY, useFieldNameDisplayStore } from '../../../stores/fieldNameDisplayStore';
 
 jest.mock('../../../hooks/useFieldDisplayName', () => ({
   useFieldDisplayName: () => (field: { columnName: string }) => field.columnName,
@@ -48,5 +49,36 @@ describe('FieldCategory range selection', () => {
     fireEvent.mouseDown(chip('d'), { shiftKey: true });
 
     expect(selectedIds()).toEqual(['a', 'b', 'c', 'd']);
+  });
+});
+
+describe('FieldCategory name end toggle', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    act(() => useFieldNameDisplayStore.setState({ showNameEnd: false }));
+  });
+
+  it('cuts names at the start in both categories, and remembers the choice', () => {
+    render(
+      <>
+        <FieldCategory title="Dimensions" fields={[{ ...measure('t.region'), type: 'dimension' }]} onUpdate={jest.fn()} />
+        <FieldCategory title="Measures" fields={[{ ...measure('t.sales'), aggregation: 'sum' }]} onUpdate={jest.fn()} />
+      </>,
+    );
+    const toggles = screen.getAllByRole('button', { name: /show the end of long names/i });
+    expect(toggles).toHaveLength(2);
+    expect(screen.getByText(/t\.region/)).not.toHaveClass('nameEndText');
+
+    fireEvent.click(toggles[0]);
+
+    expect(screen.getByText(/t\.region/)).toHaveClass('nameEndText');
+    expect(screen.getByText(/t\.sales \(sum\)/)).toHaveClass('nameEndText');
+    toggles.forEach((toggle) => expect(toggle).toHaveAttribute('aria-pressed', 'true'));
+    expect(localStorage.getItem(SHOW_NAME_END_KEY)).toBe('true');
+
+    fireEvent.click(toggles[1]);
+
+    expect(screen.getByText(/t\.region/)).not.toHaveClass('nameEndText');
+    expect(localStorage.getItem(SHOW_NAME_END_KEY)).toBe('false');
   });
 });

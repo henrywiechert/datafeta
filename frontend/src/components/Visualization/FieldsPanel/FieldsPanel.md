@@ -349,6 +349,12 @@ handleDrop(e) {
 }
 ```
 
+### Showing the end of long names
+The toggle in each `FieldCategory` header switches one shared setting,
+`useFieldNameDisplayStore`, saved in localStorage. `FieldChipLabel` reads it
+directly, so it passes the memoized chip without a prop. It applies to
+`AVAILABLE_FIELDS` chips only; chips in drop zones still cut the end.
+
 ### Connection-Type Branching
 UI adapts based on `connectionType`:
 ```tsx
