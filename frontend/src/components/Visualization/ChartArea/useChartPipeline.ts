@@ -614,6 +614,7 @@ export function useChartPipeline(
     categoryAxisActions,
     renderer: {
       grid: gridWithTooltipAction,
+      renderingError,
       queryResult,
       xAxisFields,
       yAxisFields,

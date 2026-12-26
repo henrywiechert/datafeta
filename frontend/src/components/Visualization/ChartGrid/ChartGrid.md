@@ -223,7 +223,7 @@ The key innovation is separating scrolling concerns into three stacked layers:
 - `categoryAxisActions` — Filters by categories selected on an axis (`useFilterActions`) and changes their order (`useCategoryOrderActions`). Also only from `ChartArea`; without it nothing can be selected
 
 **Renders:**
-- `ObservablePlot` — The actual Observable Plot renderer (for plot cells)
+- `ObservablePlot` — The actual Observable Plot renderer (for plot cells). If drawing fails, it clears the cell, shows `ChartErrorMessage` and still reports the plot as complete; the next successful draw removes the message. An axis strip that fails stays empty
 - `PieSvgRenderer` — Custom SVG renderer for pie cells
 
 **Imports from:**

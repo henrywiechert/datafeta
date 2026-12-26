@@ -1,5 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import React, { useRef, useMemo } from 'react';
+import React, { useCallback, useRef, useMemo } from 'react';
 import { Box } from '@mui/material';
 import ChartGrid, {
   ChartGridGanttProps,
@@ -15,6 +15,8 @@ import TableRowsNotice from '../../Table/TableRowsNotice';
 import TableViewRowsLazy from '../../Table/TableViewRowsLazy';
 import TableRowsPagination from '../../Table/TableRowsPagination';
 import BarSortControl from './BarSortControl';
+import ChartErrorBoundary from '../../ChartErrorBoundary';
+import ChartErrorMessage from '../../ChartErrorMessage';
 import { GridResultModel } from '../../../../observable-plot-generator/gridModel';
 import type { TableCellFilterAction } from '../../Table/TableViewRows';
 import { TableRowsSortModel } from '../../../../types';
@@ -23,6 +25,8 @@ import { UserChartType } from '../../../../types';
 
 interface ChartRendererProps {
   grid: GridResultModel | null;
+  /** Why there is no grid, if generating it failed. */
+  renderingError?: string | null;
   cellSizeOverrides: CellSizeOverrides;
   queryResult: any;
   xAxisFields: any[];
@@ -77,6 +81,7 @@ interface ChartRendererProps {
 
 const ChartRenderer: React.FC<ChartRendererProps> = ({
   grid,
+  renderingError,
   cellSizeOverrides,
   xAxisFields,
   yAxisFields,
@@ -133,7 +138,7 @@ const ChartRenderer: React.FC<ChartRendererProps> = ({
   // Memoize chart/table content separately so table rows mode is unaffected by chart changes
   const content = useMemo(() => {
     if (tableRowsContent) return tableRowsContent;
-    const chartGridNode = (
+    const chartGridNode = renderingError && !grid ? <ChartErrorMessage detail={renderingError} /> : (
       <ChartGrid 
         grid={grid} 
         cellSizeOverrides={cellSizeOverrides}
@@ -164,7 +169,12 @@ const ChartRenderer: React.FC<ChartRendererProps> = ({
         />
       </Box>
     );
-  }, [tableRowsContent, grid, cellSizeOverrides, onPlotRenderComplete, gantt, viewport, valueAxisActions, categoryAxisActions, brush, tableRefactorPagerData, onHeatmapSizeToolbarChange, labelStyles, globalChartType]);
+  }, [tableRowsContent, grid, renderingError, cellSizeOverrides, onPlotRenderComplete, gantt, viewport, valueAxisActions, categoryAxisActions, brush, tableRefactorPagerData, onHeatmapSizeToolbarChange, labelStyles, globalChartType]);
+
+  // Crashed cells never report that they are drawn, and the loading state waits for them.
+  const reportCellsComplete = useCallback(() => {
+    grid?.cells.forEach((cell) => onPlotRenderComplete?.(cell.id));
+  }, [grid, onPlotRenderComplete]);
 
   return (
     <Box 
@@ -178,7 +188,7 @@ const ChartRenderer: React.FC<ChartRendererProps> = ({
         position: 'relative'
       }}
     >
-      {content}
+      <ChartErrorBoundary onErrorShown={reportCellsComplete}>{content}</ChartErrorBoundary>
       {!showTableRows && (
         <BarSortControl 
           xFields={xAxisFields} 

@@ -1,5 +1,7 @@
 # Frontend Architecture Review — Senior Staff Engineer
 
+> **This report is a snapshot and is not updated.** What has been fixed since, and what comes next, is in [next-steps.md](./next-steps.md). Four findings are fixed: the gantt resize, the sheet sync debounce, the date Y-axis gutter and the hidden plot errors.
+
 > Reviewed on 2026-12-26 with the `frontend-architecture-review` skill, against the working tree of `frontend/src` (including uncommitted changes). This is the merged report. The four sub-agent reports it was built from are saved unedited beside it and hold detail this file leaves out:
 >
 > - [agent-dependency-graph.md](./agent-dependency-graph.md): cycle tables, fan-in and fan-out top 20, folder import matrix, dead modules

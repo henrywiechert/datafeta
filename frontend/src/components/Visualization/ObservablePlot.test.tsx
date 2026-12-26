@@ -8,6 +8,7 @@ const mockPlotCalls: string[] = [];
 jest.mock('@observablehq/plot', () => ({
   plot: (opts: any) => {
     mockPlotCalls.push(opts.marker);
+    if (opts.marker === 'broken') throw new Error('Unknown scale type');
     return globalThis.document.createElement('div');
   },
 }));
@@ -124,3 +125,52 @@ describe('ObservablePlot frame-dependent options', () => {
   });
 });
 
+describe('ObservablePlot when drawing fails', () => {
+  const MESSAGE = 'This chart could not be drawn';
+  const broken = optionsFor('broken');
+
+  beforeEach(() => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    cleanup();
+    jest.restoreAllMocks();
+  });
+
+  test('replaces the old chart with a message until a draw succeeds', async () => {
+    let plot: Element | undefined;
+    const props = { plotId: 'p', onPlotReady: (el: Element) => { plot = el; } };
+    const { rerender, getByText, queryByText } = await renderMeasured(<ObservablePlot {...props} options={optionsFor('a')} />);
+    const first = plot!;
+    expect(first).toBeInTheDocument();
+
+    rerender(<ObservablePlot {...props} options={broken} />);
+    expect(first).not.toBeInTheDocument();
+    expect(getByText(MESSAGE).closest('[title]')).toHaveAttribute('title', 'Unknown scale type');
+
+    rerender(<ObservablePlot {...props} options={optionsFor('b')} />);
+    expect(queryByText(MESSAGE)).toBeNull();
+    expect(plot).toBeInTheDocument();
+  });
+
+  test('still reports the plot as complete', async () => {
+    const onRenderComplete = jest.fn();
+    await renderMeasured(<ObservablePlot options={broken} plotId="p" onRenderComplete={onRenderComplete} />);
+    expect(onRenderComplete).toHaveBeenCalledWith('p');
+  });
+
+  test('catches errors in the frame-dependent options of a map', async () => {
+    const onRenderComplete = jest.fn();
+    const forFrame = () => { throw new Error('No projection'); };
+    const { getByText } = await renderMeasured(
+      <ObservablePlot options={{ ...optionsFor('map'), __forFrame: forFrame } as any} plotId="p" onRenderComplete={onRenderComplete} />,
+    );
+    expect(getByText(MESSAGE)).toBeInTheDocument();
+    expect(onRenderComplete).toHaveBeenCalledWith('p');
+  });
+
+  test('leaves an axis strip, which has no plotId, empty', async () => {
+    const { queryByText } = await renderMeasured(<ObservablePlot options={broken} />);
+    expect(queryByText(MESSAGE)).toBeNull();
+  });
+});

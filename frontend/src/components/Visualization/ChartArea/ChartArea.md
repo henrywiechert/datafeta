@@ -30,7 +30,7 @@ ChartArea/
 │   ├── useDebugView       # Debug panel toggle/resize
 │   └── useFullscreen      # Fullscreen mode
 ├── components/            # Presentational components
-│   ├── ChartRenderer      # Chart grid or table view
+│   ├── ChartRenderer      # Chart grid or table view, inside a ChartErrorBoundary
 │   ├── ChartControls      # Toolbar (undo/redo, swap, fullscreen)
 │   ├── DebugPanel         # Query/spec inspection panel
 │   ├── BarSortControl     # Floating bar sort control

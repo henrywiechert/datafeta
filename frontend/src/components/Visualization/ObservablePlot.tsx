@@ -2,6 +2,7 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import ReactDOM from 'react-dom';
 import * as Plot from '@observablehq/plot';
+import ChartErrorMessage from './ChartErrorMessage';
 import { CustomTooltip } from './CustomTooltip/CustomTooltip';
 import { useChartTooltip } from '../../hooks/useChartTooltip';
 import { useFullscreenPortalTarget } from '../../hooks/useFullscreenPortalTarget';
@@ -35,7 +36,7 @@ interface ObservablePlotProps {
      */
     __forFrame?: (width: number, height: number) => Partial<Plot.PlotOptions> & FrameExtras;
   };
-  plotId?: string; // Unique ID for tracking rendering
+  plotId?: string; // Unique ID for tracking rendering. Axis strips have none, and show no error message.
   onRenderComplete?: (plotId: string) => void; // Callback when rendering is done
   onPlotReady?: (plot: SVGSVGElement | HTMLElement) => void;
   autoExpandPinnedComparison?: boolean;
@@ -78,6 +79,7 @@ const ObservablePlot: React.FC<ObservablePlotProps> = ({
   const crosshairSync = useContext(CrosshairSyncContext);
   // Bumped when assets an earlier draw lacked have loaded (__redrawWhen).
   const [assetsVersion, setAssetsVersion] = useState(0);
+  const [drawError, setDrawError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!containerRef.current || !layerRef.current) return;
@@ -110,24 +112,24 @@ const ObservablePlot: React.FC<ObservablePlotProps> = ({
       cleanupFunctionsRef.current.forEach(cleanup => cleanup());
       cleanupFunctionsRef.current = [];
       
-      const { __redrawWhen: redrawWhen, ...frameOptions } = options.__forFrame?.(finalWidth, finalHeight) ?? {};
-      redrawWhen?.then(
-        () => { if (!superseded) setAssetsVersion((version) => version + 1); },
-        (error) => console.error('ObservablePlot - Loading chart assets failed:', error),
-      );
-
-      // Create fresh options object with final dimensions
-      // CRITICAL: Spread options to ensure Observable Plot doesn't use cached results
-      const newOptions = {
-        ...options,
-        ...frameOptions,
-        width: finalWidth,
-        height: finalHeight,
-        // Avoid clipping of tooltips beyond the plot frame
-        style: { ...(options as any).style, overflow: 'visible' } as any,
-      } as Plot.PlotOptions;
-
       try {
+        const { __redrawWhen: redrawWhen, ...frameOptions } = options.__forFrame?.(finalWidth, finalHeight) ?? {};
+        redrawWhen?.then(
+          () => { if (!superseded) setAssetsVersion((version) => version + 1); },
+          (error) => console.error('ObservablePlot - Loading chart assets failed:', error),
+        );
+
+        // Create fresh options object with final dimensions
+        // CRITICAL: Spread options to ensure Observable Plot doesn't use cached results
+        const newOptions = {
+          ...options,
+          ...frameOptions,
+          width: finalWidth,
+          height: finalHeight,
+          // Avoid clipping of tooltips beyond the plot frame
+          style: { ...(options as any).style, overflow: 'visible' } as any,
+        } as Plot.PlotOptions;
+
         // Force Observable Plot to create fresh plot (no caching)
         const plot = Plot.plot(newOptions);
 
@@ -174,6 +176,8 @@ const ObservablePlot: React.FC<ObservablePlotProps> = ({
           cleanupFunctionsRef.current.push(attachCrosshairSync(plot, options.__crosshair, crosshairSync));
         }
 
+        setDrawError(null);
+
         // Notify that rendering is complete - use requestAnimationFrame to ensure DOM is updated
         if (plotId && onRenderComplete) {
           requestAnimationFrame(() => {
@@ -185,6 +189,9 @@ const ObservablePlot: React.FC<ObservablePlotProps> = ({
         }
       } catch (error) {
         console.error('ObservablePlot - Error creating plot:', error);
+        // The old chart, without its tooltips, would pass for the current one.
+        layerRef.current.replaceChildren();
+        setDrawError(error instanceof Error ? error.message : String(error));
         // Still notify completion even on error to prevent hanging
         if (plotId && onRenderComplete) {
           if (process.env.NODE_ENV === 'development') {
@@ -208,10 +215,13 @@ const ObservablePlot: React.FC<ObservablePlotProps> = ({
     };
   }, [options, dimensions, showTooltip, hideTooltip, updatePosition, pinTooltip, unpinTooltip, pinnedRef, onRenderComplete, plotId, onPlotReady, crosshairSync, referenceWidth, referenceHeight, behindFullscreen, assetsVersion]);
 
+  const showsError = drawError !== null && plotId !== undefined;
+
   return (
     <>
-      <div ref={containerRef} style={{ width: '100%', height: '100%' }}>
+      <div ref={containerRef} style={{ width: '100%', height: '100%', ...(showsError ? { position: 'relative' } : {}) }}>
         <div ref={layerRef} {...{ [PREVIEW_LAYER_ATTR]: '' }} style={{ width: '100%', height: '100%' }} />
+        {showsError && <div style={{ position: 'absolute', inset: 0 }}><ChartErrorMessage detail={drawError} /></div>}
       </div>
       {/* Render tooltip using portal - to fullscreen element if in fullscreen, otherwise to body */}
       {portalTarget && ReactDOM.createPortal(

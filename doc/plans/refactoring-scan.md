@@ -1,6 +1,8 @@
 # Refactoring scan: where the code should change before the next features
 
-**Status (Dec 24, 2026):** findings recorded at commit `15a399d9`; line numbers refer to that state. The defects D1 to D8 are fixed on branch `refactor`, one commit each, with a status line in each section. R1, R9 and the quick win of R7 are implemented and committed (`ce8e4a01`). The other refactorings are undecided.
+**Status (Dec 24, 2026):** findings recorded at commit `15a399d9`; line numbers refer to that state. The defects D1 to D8 are fixed, one commit each, with a status line in each section. R1, R9 and the quick win of R7 are implemented and committed (`ce8e4a01`). The other refactorings are undecided, except R2, which is next.
+
+**Update (Dec 26, 2026):** a frontend architecture review followed this scan. Its [next-steps.md](../reviews/2026-12-26-frontend-architecture/next-steps.md) is the current starting point: four small fixes are done, and R2 step 1 is next, once the user has approved a plan. The commit states below were checked on that day; everything from this scan that is marked done is on `master`.
 
 ## Resume here
 
@@ -12,7 +14,7 @@ The user decided three steps on Dec 24, 2026. State at the end of that day:
 | 1. Verification gap: D1 against ClickHouse | done, see the status lines in D1 |
 | 2. Arrow column lookup (quick win of R7) | done, committed (`ce8e4a01`) |
 | 2. R9, DuckDB WASM only in local mode | done, committed (`ce8e4a01`) |
-| 2. Why a field drop generates the chart three times | investigated; option A done, option B open, see the finding under R8 |
+| 2. Why a field drop generates the chart three times | investigated; option A done, committed (`d07da0a6`), option B open, see the finding under R8 |
 | 3. R1 | done, committed (`ce8e4a01`) |
 
 **Still to do**
@@ -21,8 +23,9 @@ The user decided three steps on Dec 24, 2026. State at the end of that day:
 2. **Decide on two things seen on the way**, both in `ChartArea/hooks/useQueryExecutor.ts`:
    - A remote query that fails is sent a second time. The default (remote) branch sits inside the `try` whose `catch` is the fallback for a failed local execution, so every backend error costs a second identical request (seen in the running app: two 400 responses for one refresh).
    - After Cancel the chart keeps the previous result while the shelves already show the new fields, for example a color legend with the single entry "NULL". It stays like that until the next query.
-3. **Defect found in the ClickHouse check, fixed, not committed:** a calculated column with an output type ("text" in the editor) failed on ClickHouse as soon as its expression was NULL for a row. The query cast with `CAST(... AS TEXT)`, a non-nullable `String` there: "Cannot convert NULL value to non-Nullable type" (code 349). The cast target now comes from the dialect (`SqlDialect.nullable_cast_type`); ClickHouse returns `Nullable(<type>)` with the type names that `cast_null_expr` already uses, DuckDB SQL is unchanged. Confirmed on the ClickHouse 23.7 server for the output types text, VARCHAR, datetime, DateTime64(6), DOUBLE and INTEGER: each query runs and returns the NULL row where the data has one.
-4. **Rows that are entirely NULL, done, not committed.** The frontend used to drop a result row whose columns were all NULL or empty text (`dataValidation.ts`, since Dec 2025, any data source). A single discrete field therefore lost its NULL value, and whether an empty "null" facet showed depended on the aggregation: SUM and AVG come back as 0 from the backend (`COALESCE(..., 0)`), MIN as NULL.
+   - Both are still open on Dec 26, 2026. The second request was confirmed by reading the code again; the behaviour after Cancel was not checked again.
+3. **Defect found in the ClickHouse check, fixed, committed (`4ef837ad`):** a calculated column with an output type ("text" in the editor) failed on ClickHouse as soon as its expression was NULL for a row. The query cast with `CAST(... AS TEXT)`, a non-nullable `String` there: "Cannot convert NULL value to non-Nullable type" (code 349). The cast target now comes from the dialect (`SqlDialect.nullable_cast_type`); ClickHouse returns `Nullable(<type>)` with the type names that `cast_null_expr` already uses, DuckDB SQL is unchanged. Confirmed on the ClickHouse 23.7 server for the output types text, VARCHAR, datetime, DateTime64(6), DOUBLE and INTEGER: each query runs and returns the NULL row where the data has one.
+4. **Rows that are entirely NULL, done, committed (`4ef837ad`).** The frontend used to drop a result row whose columns were all NULL or empty text (`dataValidation.ts`, since Dec 2025, any data source). A single discrete field therefore lost its NULL value, and whether an empty "null" facet showed depended on the aggregation: SUM and AVG come back as 0 from the backend (`COALESCE(..., 0)`), MIN as NULL.
    - Now the result keeps every row. Tables show the NULL group. Charts and legends get the result without fully empty rows (`withoutEmptyRows`, applied once in `useChartPipeline`), so nothing changes for them from that alone.
    - Facet rows/columns and bar categories are listed from the rows that put a mark on a value axis (`createValueToDrawTest` in `faceting/facetUtils.ts`): a bar needs its measure, a point both coordinates. A group whose values are all NULL gets no facet and no bar slot, also when its dimensions are not NULL; before, such a group left empty slots. The facet limit counts the same facets.
    - Unchanged: with SUM or AVG a group without values still shows (0 is a value). Whether those should be NULL is a backend question. A color that occurs only in hidden rows stays in the legend. Heatmaps and box plots list all rows.
@@ -222,6 +225,7 @@ This is the largest item and the one most planned features run into.
   1. `captureWorkbook(stores)` and `applyWorkbook(doc)` as a module taking objects, with a flush of pending sheet sync. The contexts stay as they are. Effort M, risk low to medium.
   2. One app-level owner of metadata loading next to `DataSourceProvider`, with awaitable commands (`selectTable` resolving to fields). Restore awaits it instead of using timers. Effort L, risk medium to high: it touches every connector's load path, `App.test.tsx` is 53 lines, and each connector needs a check in the running app.
 - **Performance:** none on render paths.
+- **Status (Dec 26, 2026): not started, needs an approved plan.** The flush of pending sheet sync exists since `f271a5fc` (`services/sheetSyncBus.ts`, `captureConfiguration` in `App.tsx`). Details and current line numbers are in section 5 of [next-steps.md](../reviews/2026-12-26-frontend-architecture/next-steps.md#5-metadata-loading-and-restore).
 - **Note:** step 1 alone already removes the hand-synced lists and gives export and autosave an entry point. Step 2 can wait for the first feature that needs "settled".
 
 ### R3. Backend session scope and a principal seam
@@ -284,7 +288,7 @@ This is the largest item and the one most planned features run into.
   2. When the drop changes the automatically chosen chart type, `Overrides/FieldOverridesPanel.tsx:197-212` sets the default mark size for the new type from an effect, one render later. That is a second state change and a second generation, again with the old result.
   3. The result arrives and the chart is generated a third time, the only one that is needed.
   - A drop that keeps the chart type (a field on Color) gives two generations, the first of them wasted.
-  - **Option A, done, not committed (Dec 24, 2026):** the default mark size is set in the root reducer (`contexts/VisualizationContext/reducers/index.ts`), in the same step as the action that changes the automatically chosen chart type; the effect in the panel is removed. Measured in the running app: table to bar and bar to scatter now take two generations instead of three, and the first of them already has the new size. Undo no longer resets the size to the type's default: it restores the size of the restored sheet (before, the effect overwrote it). The size is now also set when the Field Overrides panel is not mounted.
+  - **Option A, done, committed (`d07da0a6`, Dec 24, 2026):** the default mark size is set in the root reducer (`contexts/VisualizationContext/reducers/index.ts`), in the same step as the action that changes the automatically chosen chart type; the effect in the panel is removed. Measured in the running app: table to bar and bar to scatter now take two generations instead of three, and the first of them already has the new size. Undo no longer resets the size to the type's default: it restores the size of the restored sheet (before, the effect overwrote it). The size is now also set when the Field Overrides panel is not mounted.
   - **Seen while measuring, not changed:** the first time a field is used on Color, the chart is generated once more when the list of that field's values arrives (three generations instead of two). A field used before causes no extra generation.
   - **Option B:** skip generation while a query for the current shelves is pending. Removes generation 1 and the mismatched picture, also after Cancel. It needs a reliable "this result belongs to these shelves" signal, which does not exist; a wrong one leaves a chart that does not update. Effort M, risk medium; it belongs to R8.
 
@@ -362,7 +366,7 @@ Create React App is unmaintained, but it blocks nothing today: route-level lazy 
 
 ### L5. Small optional items
 
-- **No error boundary anywhere** (**read**, by grep). A failed chunk load or a render error blanks the whole app. Worth adding with dashboard tiles or a lazy 3D chunk; S.
+- **No error boundary anywhere** (**read**, by grep). A failed chunk load or a render error blanks the whole app. Worth adding with dashboard tiles or a lazy 3D chunk; S. **Partly done (Dec 26, 2026):** `ChartErrorBoundary` now covers the chart in the editor and in each dashboard tile. A failed chunk load of a page and errors outside the chart are still not caught.
 - **Debug UI is bundled into the sheet chunk** (about 1800 lines, gated only at runtime). Lazy-load on open; S, smaller chunk.
 - **localStorage persistence is written but never restored.** On page load the workspace reset clears the stored sheets before the load effect reads them (`App.tsx:231-243`, `contexts/SheetContext.tsx:418-436,513-518`, **re-read**). Every change still serializes all sheets. Remove it, or make it a deliberate "recover unsaved work" feature; S.
 - **Resolved chart type per cell.** `ChartGrid/utils/plotResizePolicy.ts:38-78` re-derives the chart type from state instead of reading the generator's decision. Stamp it into the cell metadata; S.

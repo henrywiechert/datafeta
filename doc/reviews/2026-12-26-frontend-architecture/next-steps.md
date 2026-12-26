@@ -1,10 +1,25 @@
 # Next steps after the frontend architecture review
 
-**Status (Dec 26, 2026):** items 1 to 3 done, items 4 and 5 open. Line numbers refer to commit `02c7f876`.
+**Status (Dec 26, 2026):** items 1 to 4 done, item 5 open. Line numbers in the original findings refer to commit `02c7f876`, before the fixes.
+
+## Resume here
+
+1. **Item 4 is finished but was not committed when this was written.** Check `git status`. The user reviews and commits; agents don't.
+2. **Next is item 5, step 1.** Nothing has been started. Write a plan and get the user's approval before changing code. What to know first is in [section 5](#5-metadata-loading-and-restore).
+3. **Small things left over from items 1 to 4.** None is scheduled; ask the user before picking one up:
+   - A gantt with a measure as the start field cuts off its last bar (section 1).
+   - Sheets saved with a resized gantt category axis need "Reset Facet Sizes" once (section 1).
+   - Not checked in the running app: saving to the server right after an edit, and the "unsaved changes" mark after loading a workbook (section 2).
+   - A date axis that shows only years gets about 35 px more room than it needs (section 3).
+   - Errors above `ChartRenderer`, in the panels or in the toolbar can still blank the app; a failed redraw while panning or zooming is only logged (section 4).
+
+Open decisions from the earlier scan are in [refactoring-scan.md](../../plans/refactoring-scan.md#resume-here).
+
+## About this file
 
 This file is the starting point for the implementation. It ranks the findings of [report.md](./report.md) after a second check and merges them with [refactoring-scan.md](../../plans/refactoring-scan.md) (Dec 24). Where it differs from `report.md`, this file is newer.
 
-The user confirmed the order: items 1 to 4 one at a time, item 5 only with an approved plan. Only items 1 to 3 were checked in the running app.
+The user confirmed the order: items 1 to 4 one at a time, item 5 only with an approved plan. Items 1 to 4 were checked in the running app.
 
 How far each claim was checked:
 
@@ -16,15 +31,15 @@ How far each claim was checked:
 
 ## Overview
 
-| # | Item | Checked | State |
-|---|---|---|---|
-| 1 | Gantt resize draws lanes against the wrong labels | reproduced in the app | **done** (option A) |
-| 2 | Sheet sync debounce does nothing | reproduced in a test | **done** |
-| 3 | Date Y-axis gutter far too wide | run | **done** |
-| 4 | Plot errors are hidden, no error boundary | re-read | open |
-| 5 | Metadata loading and workbook restore (R2 of the scan) | re-read | open, needs a plan first |
+| # | Item | Checked | State | Commit |
+|---|---|---|---|---|
+| 1 | Gantt resize draws lanes against the wrong labels | reproduced in the app | **done** (option A) | `7392518a` |
+| 2 | Sheet sync debounce does nothing | reproduced in a test | **done** | `f271a5fc` |
+| 3 | Date Y-axis gutter far too wide | run | **done** | `4b4d4d29` |
+| 4 | Plot errors are hidden, no error boundary | reproduced in a test | **done** | not yet, see above |
+| 5 | Metadata loading and workbook restore (R2 of the scan) | re-read | open, needs a plan first | |
 
-Items 1 to 4 are small and independent: one change each, with a test.
+Items 1 to 4 were small and independent: one change each, with a test.
 
 ## 1. Gantt resize
 
@@ -76,6 +91,18 @@ The original finding:
 
 ## 4. Hidden plot errors
 
+**Done (Dec 26, 2026).** A chart that fails now shows a small icon and "This chart could not be drawn", with the technical message on hover (`ChartErrorMessage`). This covers three cases:
+
+- **Drawing:** `ObservablePlot.tsx` clears the cell and still reports it as complete. This includes a map's size-dependent options, which were not caught before.
+- **Rendering in React:** a `ChartErrorBoundary` in `ChartRenderer`, so it covers the editor and each dashboard tile. It tries again with the next chart and ends the loading state.
+- **Generating:** `renderingError` was shown only in the debug view; the user saw "No chart data available."
+
+Tests are in `ObservablePlot.test.tsx` and `ChartRenderer.test.tsx`. Only the drawing case was checked in the app, with a simulated error.
+
+**Not covered:** errors in the hooks above `ChartRenderer` (`useChartPipeline`), the panels and the toolbar can still blank the app. A failed redraw while panning or zooming is still only logged, and the previous chart stays.
+
+The original finding:
+
 - **Problem:** `ObservablePlot.tsx:186-195` catches a failed draw, logs it and reports it as complete. The old chart stays on screen with its tooltips removed. There is no error boundary anywhere in `frontend/src`, so a React render error can blank the app.
 - **Fix:** clear the plot and show a short error in the cell; add one error boundary around the chart area. How the error looks is open.
 - **Keep:** the completion callback must still fire on an error, or the loading state waits for its 30 s timeout.
@@ -88,6 +115,17 @@ Described as R2 in [refactoring-scan.md](../../plans/refactoring-scan.md), in tw
 - `report.md` ranks this P3. It is ranked higher here because user management and export build on R2.
 
 Start with step 1 (`captureWorkbook` / `applyWorkbook`). It touches many files, so write a plan and ask the user before starting.
+
+**What item 2 already changed for step 1** (line numbers as of `4b4d4d29`):
+
+- The flush of pending sheet edits that step 1 asks for exists: `sheetSyncBus.flush()`. `captureConfiguration` (`App.tsx:287`) flushes and then reads the configuration. File export, both server saves, the snapshot gallery and the baseline after a restore use it. It can be the starting point of `captureWorkbook`.
+- The unsaved-changes check (`App.tsx:296`) must not flush, or every edit is written at once and the debounce is gone. It still has the hand-kept dependency list.
+- `restoreConfigurationState` (`App.tsx:628`) flushes before `LOAD_SHEETS`, so old edits cannot land in a loaded sheet with the same id. Keep that order. It then calls `setActiveSheet`, which flushes again; nothing is pending by then.
+- The 600 ms wait before the baseline (`App.tsx:758`) is still a fixed timer. The flush makes it independent of the 300 ms debounce, but not of the data source and metadata loading, which are step 2.
+
+**To check while planning (inferred, nobody ran it):** `VisualizationProvider` is keyed by sheet id. Loading a workbook whose active sheet has the same id as the open one, without leaving the page in between, may not remount it, so the old view could stay and be written back.
+
+**Tests are thin here:** `App.test.tsx` has one test and does not cover save or restore.
 
 ## Can wait
 
