@@ -279,11 +279,11 @@ VisualizationProvider remounts, initializes from activeSheet.visualizationState
 ```
 
 ### Visualization → Sheet (Sync)
-State changes sync back to sheet storage via `useVisualizationState` hook:
+State changes sync back to sheet storage via the `useSheetStateSync` hook:
 ```
 VisualizationContext state changes
     ↓
-useVisualizationState detects change
+useSheetStateSync detects change, waits for 300 ms without another
     ↓
 useBoundSheet().updateState({ ...snapshot })
     → SheetContext.updateSheetState(sheetId, snapshot)
@@ -293,6 +293,13 @@ Persisted to localStorage
 The sync is debounced and flushed on unmount. The flush writes to the
 provider's own `sheetId`, so on a sheet switch it lands in the sheet being left
 regardless of render order.
+
+Until the sync runs, `state.sheets` is behind the live sheet by a whole burst
+of edits. Code that reads or copies a stored sheet right after an edit calls
+`sheetSyncBus.flush()` (`services/sheetSyncBus.ts`) first. The `SheetContext`
+actions that duplicate a sheet or can remount a live one do this themselves,
+and so does `captureConfiguration` in `App.tsx` for every save. A new action
+of that kind needs the same call.
 
 ### UndoRedo ↔ Visualization
 ```

@@ -1,10 +1,10 @@
 # Next steps after the frontend architecture review
 
-**Status (Dec 26, 2026):** item 1 done, items 2 to 5 open. Line numbers refer to commit `02c7f876`.
+**Status (Dec 26, 2026):** items 1 and 2 done, items 3 to 5 open. Line numbers refer to commit `02c7f876`.
 
 This file is the starting point for the implementation. It ranks the findings of [report.md](./report.md) after a second check and merges them with [refactoring-scan.md](../../plans/refactoring-scan.md) (Dec 24). Where it differs from `report.md`, this file is newer.
 
-The user confirmed the order: items 1 to 4 one at a time, item 5 only with an approved plan. Only item 1 was checked in the running app.
+The user confirmed the order: items 1 to 4 one at a time, item 5 only with an approved plan. Only items 1 and 2 were checked in the running app.
 
 How far each claim was checked:
 
@@ -19,7 +19,7 @@ How far each claim was checked:
 | # | Item | Checked | State |
 |---|---|---|---|
 | 1 | Gantt resize draws lanes against the wrong labels | reproduced in the app | **done** (option A) |
-| 2 | Sheet sync debounce does nothing | re-read | open |
+| 2 | Sheet sync debounce does nothing | reproduced in a test | **done** |
 | 3 | Date Y-axis gutter far too wide | run | open |
 | 4 | Plot errors are hidden, no error boundary | re-read | open |
 | 5 | Metadata loading and workbook restore (R2 of the scan) | re-read | open, needs a plan first |
@@ -46,6 +46,14 @@ The original finding:
 - **Tests:** `plotResizePolicy.test.ts` has no gantt case. `ganttChart.test.ts` exists and does not assert the size.
 
 ## 2. Sheet sync debounce
+
+**Done (Dec 26, 2026).** A burst of edits now updates `state.sheets` once, 300 ms after the last edit. Because the stored sheets lag for the whole burst, `services/sheetSyncBus.ts` lets code write pending edits at once. Every save does this (`captureConfiguration` in `App.tsx`), and so do the `SheetContext` actions that duplicate a sheet or can remount a live one. The `isTestEnv` branch is gone, so tests run the real debounce. Tests are in `useSheetStateSync.test.tsx`.
+
+**Also fixed:** the last edit was lost when a sheet was duplicated, or a dashboard showing it was opened, within 300 ms.
+
+**Checked in the app:** export and duplicate right after an edit contain the edit; loading a file with an edit pending restores the saved state. Not checked there: saving to the server, and the "unsaved changes" mark after a load.
+
+The original finding:
 
 - **Problem:** in `frontend/src/hooks/useSheetStateSync.ts:44-50` the effect cleanup flushes the pending snapshot. The cleanup runs on every dependency change, not only on unmount, so the 300 ms debounce merges nothing. Every persisted change rebuilds `state.sheets` and re-runs the unsaved-changes check in `App.tsx:286`.
 - **Fix:** the cleanup only clears the timer; a separate unmount-only effect flushes.

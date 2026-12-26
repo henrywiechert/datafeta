@@ -31,7 +31,7 @@ Custom React hooks for state management, data operations, and UI interactions.
 | Hook | Purpose | Used By |
 |------|---------|---------|
 | `useVisualizationState` | Facade composing field, metadata, and filter hooks | `VisualizationPage` |
-| `useSheetStateSync` | Debounced sync of the provider's state into its stored sheet (flushed on unmount) | `useVisualizationState`, `SheetView` |
+| `useSheetStateSync` | Debounced sync of the provider's state into its stored sheet (flushed on unmount and through `services/sheetSyncBus`) | `useVisualizationState`, `SheetView` |
 | `useInitialQuery` | One `FORCE_QUERY_REFRESH` per mount for a sheet restored with axis fields, once table, fields and connection are there | `useMetadataOperations`, `SheetView` |
 | `useBoundSheet` | The provider's stored sheet and updaters bound to its `sheetId` | `useSheetStateSync`, `ChartArea`, `useChartPipeline`, `useQueryExecution`, `VisualizationPage` |
 | `useDragDrop` | Drag-drop operations with undo/redo integration | `VisualizationPage` |

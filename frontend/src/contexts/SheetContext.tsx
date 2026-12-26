@@ -6,6 +6,7 @@ import { initialState as initialVisualizationState } from './VisualizationContex
 import { buildSheetSnapshot } from './VisualizationContext/sheetSnapshot';
 import { createMeasureGroup } from '../utils/syntheticFields';
 import { refreshRelativeDateTimeFilters } from '../services/relativeDateTimeFilters';
+import { sheetSyncBus } from '../services/sheetSyncBus';
 import { applyLayoutOp, clearSheet, createEmptyTile, isDashboard, sanitizeLayout } from '../utils/dashboardLayout';
 
 const STORAGE_KEY = 'data-slicer-sheets';
@@ -471,7 +472,9 @@ export function SheetProvider({ children }: { children: React.ReactNode }) {
 
   const activeSheet = state.sheets.find(s => s.id === state.activeSheetId);
 
-  // Helper functions for easier usage
+  // Helper functions for easier usage.
+  // Actions that copy a stored sheet, or can mount one that is live elsewhere,
+  // flush the live sheets first; otherwise they would use a stale copy.
   const addSheet = useCallback(() => {
     dispatch({ type: 'ADD_SHEET' });
   }, []);
@@ -485,6 +488,7 @@ export function SheetProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setActiveSheet = useCallback((id: string) => {
+    sheetSyncBus.flush();
     dispatch({ type: 'SET_ACTIVE_SHEET', payload: id });
   }, []);
 
@@ -503,6 +507,7 @@ export function SheetProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const duplicateSheet = useCallback((id: string) => {
+    sheetSyncBus.flush();
     dispatch({ type: 'DUPLICATE_SHEET', payload: id });
   }, []);
 
@@ -532,6 +537,7 @@ export function SheetProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const removeDashboard = useCallback((id: string) => {
+    sheetSyncBus.flush();
     dispatch({ type: 'REMOVE_DASHBOARD', payload: id });
   }, []);
 
@@ -540,10 +546,12 @@ export function SheetProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setActiveDashboard = useCallback((id: string) => {
+    sheetSyncBus.flush();
     dispatch({ type: 'SET_ACTIVE_DASHBOARD', payload: id });
   }, []);
 
   const updateDashboardLayout = useCallback((id: string, op: DashboardLayoutOp) => {
+    sheetSyncBus.flush();
     dispatch({ type: 'UPDATE_DASHBOARD_LAYOUT', payload: { id, op } });
   }, []);
 

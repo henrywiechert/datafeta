@@ -1,5 +1,6 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React, { lazy, Suspense, useState, useEffect } from 'react';
+import { flushSync } from 'react-dom';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Tabs, Tab, Box, IconButton, Tooltip, Menu, MenuItem, Dialog, DialogTitle, DialogContent, DialogActions, TextField, Button, Typography, Snackbar, Alert, type Theme } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
@@ -32,6 +33,7 @@ import { useCurrentSnapshot, CurrentSnapshotIdentity } from './hooks/useCurrentS
 import { rewriteUnionTablesForDatabase } from './utils/schemaValidation';
 import { resolveSnapshotDatabaseOverride } from './utils/snapshotDatabaseOverride';
 import { schemaCheckBus } from './services/schemaCheckBus';
+import { sheetSyncBus } from './services/sheetSyncBus';
 import { useAppConfig } from './contexts/AppConfigContext';
 import { useTabletUi } from './hooks/useTabletUi';
 import TabletRotateOverlay from './components/TabletRotateOverlay';
@@ -280,9 +282,16 @@ function AppContent() {
     getConfigRef.current = getCurrentConfiguration;
   });
 
+  // The configuration including edits the live sheets have not synced yet.
+  // flushSync also runs the effect above, so the ref is current afterwards.
+  const captureConfiguration = (): SavedConfiguration => {
+    flushSync(() => sheetSyncBus.flush());
+    return getConfigRef.current();
+  };
+
   // Re-check for unsaved edits whenever anything the configuration captures
-  // changes. state.sheets only changes once per 300ms debounce, so this is
-  // event-driven rather than polling.
+  // changes. A burst of sheet edits reaches state.sheets once, 300ms after the
+  // last one (useSheetStateSync), so this is event-driven rather than polling.
   useEffect(() => {
     currentSnapshot.recomputeDirty(getConfigRef.current());
   // REASON: deps mirror the values getCurrentConfiguration reads; the function
@@ -314,7 +323,7 @@ function AppContent() {
     try {
       // Note: measureGroupFields is now per-sheet (stored in each sheet's visualizationState)
       // so it's automatically saved via state.sheets
-      const config = getCurrentConfiguration();
+      const config = captureConfiguration();
       await saveConfigFile(withShapeSets(config));
     } catch (error) {
       console.error('Failed to save configuration:', error);
@@ -344,7 +353,7 @@ function AppContent() {
   const saveSnapshotInPlace = async () => {
     if (!currentSnapshot.current) throw new Error('No snapshot is open');
     // Saved with its own map shapes; the unsaved-changes baseline stays without them.
-    const config = getCurrentConfiguration();
+    const config = captureConfiguration();
     const meta = await apiService.overwriteSnapshot(currentSnapshot.current.id, withShapeSets(config));
     currentSnapshot.adopt(meta);
     currentSnapshot.markSaved(config);
@@ -353,7 +362,7 @@ function AppContent() {
 
   // Always creates a new snapshot, then continues working against that one.
   const handleSaveAs = async (name: string, folder: string) => {
-    const config = getCurrentConfiguration();
+    const config = captureConfiguration();
     const meta = await apiService.saveSnapshot(name, withShapeSets(config), folder || undefined);
     currentSnapshot.adopt(meta);
     currentSnapshot.markSaved(config);
@@ -624,7 +633,9 @@ function AppContent() {
       if (options?.requestSchemaCheck) {
         schemaCheckBus.requestAfterLoad();
       }
-      // Restore sheets
+      // Restore sheets. Flush first: a sync still pending could otherwise write
+      // the old state into a loaded sheet with the same id.
+      sheetSyncBus.flush();
       sheetDispatch({ type: 'LOAD_SHEETS', payload: config.sheets });
       
       // Restore active sheet if specified
@@ -740,10 +751,10 @@ function AppContent() {
 
       // Capture the dirty baseline only once the restored state has settled.
       // Visualization state reaches state.sheets via a 300ms debounce (see
-      // useVisualizationState), so measuring now would read the *previous*
+      // useSheetStateSync), so measuring now would read the *previous*
       // config and show a freshly loaded snapshot as already modified.
       window.setTimeout(() => {
-        currentSnapshot.markSaved(getConfigRef.current());
+        currentSnapshot.markSaved(captureConfiguration());
       }, 600);
     } catch (error) {
       console.error('Failed to restore configuration state:', error);
@@ -1038,7 +1049,7 @@ function AppContent() {
         open={showSnapshotGallery}
         onClose={() => setShowSnapshotGallery(false)}
         onLoad={handleLoadFromGallery}
-        getCurrentConfiguration={() => withShapeSets(getCurrentConfiguration())}
+        getCurrentConfiguration={() => withShapeSets(captureConfiguration())}
         onSaveAsNew={handleSaveAs}
         currentSnapshotId={currentSnapshot.current?.id}
         readOnly={!appConfig.snapshots.writable}
