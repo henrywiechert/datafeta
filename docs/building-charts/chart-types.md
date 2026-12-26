@@ -130,9 +130,10 @@ stays small almost everywhere, so the few points from an error burst stand out a
 
 ## Cell Chart (Heatmap)
 
-**Best for:** showing a value at the intersection of two categorical dimensions.
+**Best for:** showing a value at the intersection of two categorical dimensions, or along a single one.
 
 - Place a Dimension on X and a Dimension on Y.
+- With a discrete Dimension on only one of them, the cells form a single row or column.
 - Add a Measure to **Color** — the cell is filled with a colour gradient.
 
 ---
