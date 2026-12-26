@@ -1,11 +1,23 @@
 # Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 """Raw access to an uploaded JSON file, shared by the JSON handler modules."""
+import os
+
 import duckdb
 
 _JSON_SNIFF_BYTES = 4096
-# maximum_object_size for DuckDB's JSON readers: the upload ceiling (1 GB), so
-# large single-object files don't hit DuckDB's 16 MB default.
-MAX_OBJECT_BYTES = 1073741824
+# Bounds of maximum_object_size for DuckDB's JSON readers: DuckDB's 16 MB default
+# and the upload ceiling (1 GB).
+_MIN_OBJECT_BYTES = 16 * 1024 * 1024
+_MAX_OBJECT_BYTES = 1024 * 1024 * 1024
+
+
+def max_object_bytes(path: str) -> int:
+    """maximum_object_size for reading ``path``: no object is larger than its file.
+
+    DuckDB sizes its read buffers by this limit, so always asking for the upload
+    ceiling runs out of memory on small machines, even for tiny files.
+    """
+    return min(max(os.path.getsize(path), _MIN_OBJECT_BYTES), _MAX_OBJECT_BYTES)
 
 
 def sniff(path: str) -> str:
@@ -20,7 +32,7 @@ def objects_sql(path: str, json_format: str) -> str:
     escaped_path = path.replace("'", "''")
     return (
         f"read_json_objects('{escaped_path}', format='{json_format}', "
-        f"maximum_object_size={MAX_OBJECT_BYTES})"
+        f"maximum_object_size={max_object_bytes(path)})"
     )
 
 
