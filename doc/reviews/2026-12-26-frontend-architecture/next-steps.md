@@ -1,10 +1,10 @@
 # Next steps after the frontend architecture review
 
-**Status (Dec 26, 2026):** items 1 and 2 done, items 3 to 5 open. Line numbers refer to commit `02c7f876`.
+**Status (Dec 26, 2026):** items 1 to 3 done, items 4 and 5 open. Line numbers refer to commit `02c7f876`.
 
 This file is the starting point for the implementation. It ranks the findings of [report.md](./report.md) after a second check and merges them with [refactoring-scan.md](../../plans/refactoring-scan.md) (Dec 24). Where it differs from `report.md`, this file is newer.
 
-The user confirmed the order: items 1 to 4 one at a time, item 5 only with an approved plan. Only items 1 and 2 were checked in the running app.
+The user confirmed the order: items 1 to 4 one at a time, item 5 only with an approved plan. Only items 1 to 3 were checked in the running app.
 
 How far each claim was checked:
 
@@ -20,7 +20,7 @@ How far each claim was checked:
 |---|---|---|---|
 | 1 | Gantt resize draws lanes against the wrong labels | reproduced in the app | **done** (option A) |
 | 2 | Sheet sync debounce does nothing | reproduced in a test | **done** |
-| 3 | Date Y-axis gutter far too wide | run | open |
+| 3 | Date Y-axis gutter far too wide | run | **done** |
 | 4 | Plot errors are hidden, no error boundary | re-read | open |
 | 5 | Metadata loading and workbook restore (R2 of the scan) | re-read | open, needs a plan first |
 
@@ -64,6 +64,10 @@ The original finding:
   - Restore takes its "unsaved changes" baseline after a fixed 600 ms that relies on this 300 ms debounce (see R2 in the scan).
 
 ## 3. Date Y-axis gutter
+
+**Done (Dec 26, 2026).** The gutter now fits the widest line of a date label: `YYYY-MM-DD`, or `HH:mm:ss.SSS` when the ticks are less than a second apart. This differs from the fix below: the axis puts date and time on separate lines, so the full date and time in one line would still be too wide. Box charts have no `tickFormat` and are covered too. Tests are in `layoutUtils.test.ts` and compare the width with the labels the real Plot draws.
+
+The original finding:
 
 - **Problem:** `layoutUtils.ts:393-394` sizes any non-number with `String(value)`. For a `Date` that is the full text with time zone. Run outside the app, with estimated text widths: 423 px for a date axis, 38 px for a numeric one.
 - **Date domains on Y exist** in line, scatter, tick strip and box charts with a time field on Y. The first three set `tickFormat: formatDateAxisTick`.

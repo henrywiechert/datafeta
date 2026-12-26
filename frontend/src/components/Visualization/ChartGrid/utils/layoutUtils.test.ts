@@ -3,6 +3,7 @@
 import * as Plot from '@observablehq/plot';
 import { GridLayoutModel, GridResultModel } from '../../../../observable-plot-generator/gridModel';
 import { RANK_TICKS } from '../../../../observable-plot-generator/utils/calcAxes';
+import { formatDateAxisTick } from '../../../../observable-plot-generator/utils/dateFormatUtils';
 import { numericTickFormatFor } from '../../../../observable-plot-generator/utils/numericTickFormat';
 import {
   buildPlotGridSizingStyle,
@@ -376,6 +377,57 @@ describe('layoutUtils', () => {
 
     it('unless the user set the width', () => {
       expect(widthOf({ domain: [0, 5994] }, 400, 30)).toBe(30);
+    });
+  });
+
+  describe('sizes a date Y-axis', () => {
+    const START = Date.UTC(2026, 0, 16, 12, 27, 30, 250);
+    const SECOND = 1000;
+    const DAY = 86_400 * SECOND;
+    const domainOf = (span: number, start = START) => [new Date(start), new Date(start + span)];
+    const widthOf = (y: any, rowHeight: number) => computeDynamicYAxisGutterPx(buildGrid({
+      cells: [{ id: 'r0', position: { row: 0, col: 0 }, content: { kind: 'plot', options: { y } } } as any],
+      layout: { type: 'grid', columns: 1, rows: 1, columnSizes: ['fr'], rowSizes: ['fr'] },
+    }), 1, null, undefined, [rowHeight]);
+
+    it('by its longest line, not by the full text of the date', () => {
+      // "2026-01-16": 8 digits of 7 px, 2 other characters of 6 px, 11 px for the tick.
+      expect(widthOf({ type: 'utc', domain: domainOf(30 * DAY), tickFormat: formatDateAxisTick }, 400)).toBe(79);
+      expect(widthOf({ domain: domainOf(30 * DAY) }, 400)).toBe(79);
+      // "12:27:30.500"
+      expect(widthOf({ type: 'utc', domain: domainOf(2 * SECOND), tickFormat: formatDateAxisTick }, 400)).toBe(92);
+    });
+
+    // Without a format of its own (box plots), the axis has Plot's labels.
+    it.each([
+      ['the date format', formatDateAxisTick],
+      ["Plot's own format", undefined],
+    ])('wide enough for every label Plot draws with %s', (_name, tickFormat) => {
+      const spans = [0.01, 1, 5, 12, 60, 3600, 5 * 3600].map((s) => s * SECOND)
+        .concat([1, 2.5, 7, 20, 75, 200, 400, 630, 1500, 20_000].map((d) => d * DAY));
+      for (const height of [120, 200, 400, 800, 1200]) {
+        for (const span of spans) {
+          for (const start of [START, Date.UTC(2026, 0, 1), Date.UTC(2025, 5, 30, 23, 59, 58)]) {
+            const domain = domainOf(span, start);
+            // Drawn as in YAxes.
+            const svg = Plot.plot({
+              height, marginTop: 0, marginBottom: 0,
+              y: { type: 'utc', domain },
+              marks: [Plot.axisY(tickFormat ? { tickFormat: tickFormat as any } : {})],
+            });
+            const lines = Array.from(svg.querySelectorAll('text'))
+              .flatMap((text) => (text.children.length > 0 ? Array.from(text.children) : [text]))
+              .map((line) => line.textContent ?? '');
+            expect(lines.length).toBeGreaterThan(0);
+            const longest = Math.max(...lines.map((line) => {
+              const digits = line.replace(/\D/g, '').length;
+              return digits * 7 + (line.length - digits) * 6;
+            }));
+            const needed = { height, span, start, lines, px: longest + 11 };
+            expect({ ...needed, fits: widthOf({ type: 'utc', domain, tickFormat }, height) >= needed.px }).toEqual({ ...needed, fits: true });
+          }
+        }
+      }
     });
   });
 

@@ -342,9 +342,24 @@ export function computeAutoFacetLeftValueWidths(
   });
 }
 
+/** The distance Plot aims for between two ticks, in units of the domain, on a Y axis of this height. */
+function roughYTickStep(a: number, b: number, heightPx: number): number {
+  return (Math.abs(b - a) * Y_TICK_SPACING_PX) / Math.max(1, heightPx);
+}
+
+/**
+ * Pixel width of the labels of a date axis. They put the time and the date on
+ * separate lines (formatDateAxisTick, and Plot's own format), so the widest line
+ * is a full date, or a time with milliseconds once the ticks are that close.
+ */
+function estimateDateTickPx([a, b]: any[], heightPx: number): number {
+  const step = roughYTickStep(new Date(a).getTime(), new Date(b).getTime(), heightPx);
+  return estimateAxisNumberPx(step < 1000 ? '00:00:00.000' : '0000-00-00');
+}
+
 /** The round numbers inside a domain that Plot puts ticks at, on a Y axis of this height. */
 function yTickValues([a, b]: [number, number], heightPx: number): number[] {
-  const rough = (Math.abs(b - a) * Y_TICK_SPACING_PX) / Math.max(1, heightPx);
+  const rough = roughYTickStep(a, b, heightPx);
   if (!(rough > 0)) return [];
   // The nearest round step, as in d3's `ticks`. It can be finer than the rough one.
   const magnitude = 10 ** Math.floor(Math.log10(rough));
@@ -382,8 +397,10 @@ export function computeDynamicYAxisGutterPx(
       // render until labels disappear.
       const longest = Math.min(estimateLongestTickPx(categories, categoryFontSize), Y_AXIS_BAND_LINE_WIDTH_EM * categoryFontSize);
       tickWidth = longest + 10; // padding
+    } else if (Array.isArray(yDomain) && yDomain.length === 2 && (yOpts.type === 'utc' || yDomain[0] instanceof Date)) {
+      tickWidth = estimateDateTickPx(yDomain, rowHeights[r] ?? MIN_GRID_ROW_PX) + Y_AXIS_TICK_ALLOWANCE_PX;
     } else if (Array.isArray(yDomain) && yDomain.length === 2) {
-      // Numeric/date axis: the endpoints, and the ticks between them if it is numeric
+      // Numeric axis: the endpoints, and the ticks between them
       // (ObservablePlot generates them). Numbers are sized with the same compact
       // formatter the axis renders with, so the gutter matches the actual
       // "2M"-style labels rather than the raw "2000000". An axis with its own
