@@ -38,7 +38,7 @@ from .base import (
 from .json_flatten import build_json_select_parts
 from .json_records import RecordType, record_types
 from .json_sections import Section, document_sections, entry_select_sql
-from .json_source import MAX_OBJECT_BYTES, is_single_object, sniff
+from .json_source import is_single_object, max_object_bytes, sniff
 from .parquet_handler import ParquetFileHandler
 
 logger = logging.getLogger(__name__)
@@ -274,7 +274,7 @@ class JsonFileHandler(BaseFileHandler):
             f"format='{self._format}', "
             f"sample_size={sample_size}, "
             f"map_inference_threshold={int(map_inference_threshold)}, "
-            f"maximum_object_size={MAX_OBJECT_BYTES})"
+            f"maximum_object_size={max_object_bytes(file_path)})"
         )
 
     def validate(self, path: str) -> None:
