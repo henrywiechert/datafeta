@@ -14,7 +14,7 @@ connection types and squeezed the collapsed hint. The relationships button is
 the only way into that dialog; single join keys are edited in place instead,
 with `JoinKeyPopover` (see "JOIN Mode").
 
-The module fills **two cards** of the Fields well, not one. `CompactMetadataSelector` is mounted by `VisualizationPage` as the Data Source card, and `FieldsPanel` is the Fields card below it — so `FieldsPanel` does not render the selector and is not passed any of the metadata, JOIN/UNION or partition props. They are siblings separated by the canvas gap; see `src/theme/THEMING.md`, "The card layout".
+The module fills **two cards** of the Fields well, not one. `CompactMetadataSelector` is mounted by `VisualizationPage` as the Data Source card, and `FieldsPanel` is the Fields card below it — so `FieldsPanel` does not render the selector and is not passed any of the metadata, JOIN/UNION or partition props. The one exception is `virtualTable`: "Create Bins..." needs it, as the range of a field has to be read from the joined or unioned rows. They are siblings separated by the canvas gap; see `src/theme/THEMING.md`, "The card layout".
 
 ## Module Structure
 
@@ -310,7 +310,7 @@ makes this visible rather than changing it:
 
 ### Component Memoization
 `FieldsPanel` uses `React.memo` with custom comparison:
-- Compares data props (fields, tables, databases)
+- Compares data props (fields, tables, databases, `virtualTable`)
 - **Skips callback comparison** - callbacks are stable via refs pattern
 - Prevents re-renders when only chart state changes
 

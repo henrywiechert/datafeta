@@ -770,6 +770,7 @@ const VisualizationPageContent = ({ fileMenu }: VisualizationPageProps) => {
                                     onRemoveFromZone={handleRemoveFromZone}
                                     selectedDatabase={selectedDatabase}
                                     selectedTable={selectedTable}
+                                    virtualTable={virtualTable}
                                     virtualColumns={virtualColumns}
                                     onAddVirtualColumn={handleAddVirtualColumn}
                                     onUpdateVirtualColumn={handleUpdateVirtualColumn}

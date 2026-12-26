@@ -39,6 +39,8 @@ interface BinConfigDialogProps {
   open: boolean;
   sourceField: string;
   fieldStats: FieldStats | null;
+  /** Why there are no statistics. Bins can still be created with a width entered by hand. */
+  statsError?: string | null;
   existingNames: string[];
   onSave: (column: VirtualColumnDefinition) => void;
   onCancel: () => void;
@@ -50,12 +52,15 @@ const BinConfigDialog: React.FC<BinConfigDialogProps> = ({
   open,
   sourceField,
   fieldStats,
+  statsError,
   existingNames,
   onSave,
   onCancel,
 }) => {
   const [name, setName] = useState('');
-  const [binMode, setBinMode] = useState<BinMode>('width');
+  const [selectedMode, setBinMode] = useState<BinMode>('width');
+  // A number of bins needs the range of the data
+  const binMode: BinMode = statsError ? 'width' : selectedMode;
   const [binWidth, setBinWidth] = useState<number>(10);
   const [binCount, setBinCount] = useState<number>(10);
   const [errors, setErrors] = useState<{ name?: string; binValue?: string }>({});
@@ -214,7 +219,7 @@ const BinConfigDialog: React.FC<BinConfigDialogProps> = ({
               <ToggleButton value="width">
                 Bin Width
               </ToggleButton>
-              <ToggleButton value="count">
+              <ToggleButton value="count" disabled={!!statsError}>
                 Number of Bins
               </ToggleButton>
             </ToggleButtonGroup>
@@ -228,7 +233,7 @@ const BinConfigDialog: React.FC<BinConfigDialogProps> = ({
               value={binWidth}
               onChange={(e) => handleBinWidthChange(e.target.value)}
               error={!!errors.binValue}
-              helperText={errors.binValue || `Suggested: ${formatNumber(suggestedWidth)}`}
+              helperText={errors.binValue || (fieldStats ? `Suggested: ${formatNumber(suggestedWidth)}` : undefined)}
               fullWidth
               required
               inputProps={{ min: 0, step: 'any' }}
@@ -293,6 +298,10 @@ const BinConfigDialog: React.FC<BinConfigDialogProps> = ({
                   </Box>
                 )}
               </Box>
+            ) : statsError ? (
+              <Alert severity="warning" sx={{ py: 0.5, overflowWrap: 'anywhere' }}>
+                You can still enter a bin width. No statistics available: {statsError}
+              </Alert>
             ) : (
               <Alert severity="info" sx={{ py: 0.5 }}>
                 Loading field statistics...
@@ -316,7 +325,7 @@ const BinConfigDialog: React.FC<BinConfigDialogProps> = ({
           onClick={handleSave} 
           variant="contained" 
           color="primary"
-          disabled={!fieldStats}
+          disabled={!fieldStats && !statsError}
         >
           Create
         </Button>

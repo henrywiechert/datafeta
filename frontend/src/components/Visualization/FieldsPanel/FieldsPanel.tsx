@@ -7,7 +7,7 @@ import FieldCategory from './FieldCategory';
 import SectionHeader from '../Properties/SectionHeader';
 import VirtualColumnManager from '../../VirtualColumns/VirtualColumnManager';
 import BinConfigDialog, { FieldStats } from '../../VirtualColumns/BinConfigDialog';
-import { Field, VirtualColumnDefinition } from '../../../types';
+import { Field, VirtualColumnDefinition, VirtualTableDefinition } from '../../../types';
 import { useFieldsPanelDrag, RemoveFromZone } from '../../../hooks/useFieldsPanelDrag';
 import styles from './FieldsPanel.module.css';
 import { useSelectionStore } from '../../../stores/selectionStore';
@@ -34,6 +34,8 @@ interface FieldsPanelProps {
    */
   selectedDatabase: string;
   selectedTable: string;
+  /** The JOIN or UNION the statistics have to cover, if there is one. */
+  virtualTable?: VirtualTableDefinition | null;
   // Virtual columns props
   virtualColumns?: VirtualColumnDefinition[];
   onAddVirtualColumn?: (column: VirtualColumnDefinition) => void;
@@ -51,6 +53,7 @@ const FieldsPanel: React.FC<FieldsPanelProps> = ({
   onRemoveFromZone,
   selectedDatabase,
   selectedTable,
+  virtualTable,
   // Virtual columns props
   virtualColumns = [],
   onAddVirtualColumn,
@@ -80,6 +83,8 @@ const FieldsPanel: React.FC<FieldsPanelProps> = ({
   const [binDialogOpen, setBinDialogOpen] = useState(false);
   const [binDialogField, setBinDialogField] = useState<Field | null>(null);
   const [binDialogStats, setBinDialogStats] = useState<FieldStats | null>(null);
+  const [binDialogError, setBinDialogError] = useState<string | null>(null);
+  const binStatsRequestRef = useRef<AbortController | null>(null);
   
   // Get clearSelection action (stable reference, never causes re-render)
   const clearSelection = useSelectionStore((s: any) => s.clearSelection);
@@ -118,38 +123,45 @@ const FieldsPanel: React.FC<FieldsPanelProps> = ({
   const handleCreateBins = useCallback(async (field: Field) => {
     setBinDialogField(field);
     setBinDialogStats(null);
+    setBinDialogError(null);
     setBinDialogOpen(true);
     
-    // Fetch field statistics for the dialog
+    // Fetch field statistics for the dialog. A request for an earlier field
+    // must not fill in the dialog of this one.
+    binStatsRequestRef.current?.abort();
+    const request = new AbortController();
+    binStatsRequestRef.current = request;
     try {
       const stats = await fetchFieldStats(
         selectedTable,
         field.columnName,
-        selectedDatabase || undefined
+        selectedDatabase || undefined,
+        virtualTable || undefined,
+        request.signal
       );
-      setBinDialogStats(stats);
+      if (!request.signal.aborted) setBinDialogStats(stats);
     } catch (error) {
+      if (request.signal.aborted) return;
       console.error('Failed to fetch field stats for binning:', error);
-      // Dialog will show loading state; user can still manually enter bin width
+      setBinDialogError(error instanceof Error ? error.message : String(error));
     }
-  }, [selectedTable, selectedDatabase]);
+  }, [selectedTable, selectedDatabase, virtualTable]);
+
+  const closeBinDialog = useCallback(() => {
+    binStatsRequestRef.current?.abort();
+    setBinDialogOpen(false);
+    setBinDialogField(null);
+    setBinDialogStats(null);
+    setBinDialogError(null);
+  }, []);
 
   // Handle saving binned field
   const handleSaveBinnedField = useCallback((virtualColumn: VirtualColumnDefinition) => {
     if (onAddVirtualColumn) {
       onAddVirtualColumn(virtualColumn);
     }
-    setBinDialogOpen(false);
-    setBinDialogField(null);
-    setBinDialogStats(null);
-  }, [onAddVirtualColumn]);
-
-  // Handle canceling bin dialog
-  const handleCancelBinDialog = useCallback(() => {
-    setBinDialogOpen(false);
-    setBinDialogField(null);
-    setBinDialogStats(null);
-  }, []);
+    closeBinDialog();
+  }, [onAddVirtualColumn, closeBinDialog]);
 
   const { compiledSearchRegex, regexError, normalizedSearchTerm } = useMemo(() => {
     const trimmedSearch = fieldsSearch.trim();
@@ -325,12 +337,13 @@ const FieldsPanel: React.FC<FieldsPanelProps> = ({
           open={binDialogOpen}
           sourceField={binDialogField.columnName}
           fieldStats={binDialogStats}
+          statsError={binDialogError}
           existingNames={[
             ...availableFields.map(f => f.columnName),
             ...virtualColumns.map(vc => vc.name),
           ]}
           onSave={handleSaveBinnedField}
-          onCancel={handleCancelBinDialog}
+          onCancel={closeBinDialog}
         />
       )}
     </div>
@@ -348,6 +361,7 @@ export default React.memo(FieldsPanel, (prevProps, nextProps) => {
     prevProps.fieldsSearch === nextProps.fieldsSearch &&
     prevProps.selectedDatabase === nextProps.selectedDatabase &&
     prevProps.selectedTable === nextProps.selectedTable &&
+    prevProps.virtualTable === nextProps.virtualTable &&
     prevProps.virtualColumns === nextProps.virtualColumns
     // Callbacks NOT compared - they are now stable (see useDragDrop.ts, useFieldOperations.ts)
     // The metadata/JOIN/UNION/partition props moved out with the Data Source

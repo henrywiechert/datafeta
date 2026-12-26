@@ -389,6 +389,8 @@ This ensures proper chart type selection (bar chart instead of line chart).
 
 ### Bin Width Suggestion
 
+The range and row count come from the rows of the chart, including a JOIN or UNION. If they cannot be loaded, the dialog shows why and bins can still be created with a width entered by hand.
+
 The dialog suggests a bin width using Sturges' rule:
 
 ```typescript

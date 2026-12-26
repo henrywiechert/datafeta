@@ -562,12 +562,14 @@ export const metadataApi = {
   },
 
   /**
-   * Get field statistics (min, max, row count) for binning
+   * Get field statistics (min, max, row count) for binning.
+   * With a JOIN or UNION they cover its rows, which are the ones a chart bins.
    */
   async getFieldStats(
     table: string,
     field: string,
     database?: string,
+    virtualTable?: VirtualTableDefinition,
     signal?: AbortSignal
   ): Promise<{ min: number; max: number; rowCount: number }> {
     // Build a query to get min, max, and count values
@@ -581,6 +583,10 @@ export const metadataApi = {
         { field, aggregation: 'count' as const, alias: 'row_count' },
       ],
     };
+
+    if (virtualTable) {
+      queryDesc.virtual_table = virtualTable;
+    }
 
     const response = await fetchWithErrorHandling(`${API_BASE_URL}/query`, {
       method: 'POST',
@@ -596,8 +602,8 @@ export const metadataApi = {
       throw new Error(result.error);
     }
 
-    // Extract values from the result
-    if (result.rows.length > 0) {
+    // MIN and MAX are null if the field has no values, e.g. in a JOIN without matches
+    if (result.rows.length > 0 && result.rows[0].min_value != null) {
       return {
         min: result.rows[0].min_value,
         max: result.rows[0].max_value,
@@ -605,7 +611,9 @@ export const metadataApi = {
       };
     }
 
-    throw new Error('No data available for field statistics');
+    throw new Error(virtualTable?.mode === 'join'
+      ? 'The joined rows have no values in this field. Check whether the join keys match'
+      : 'The field has no values');
   },
 
   /**
@@ -635,7 +643,8 @@ export async function fetchFieldStats(
   table: string,
   field: string,
   database?: string,
+  virtualTable?: VirtualTableDefinition,
   signal?: AbortSignal
 ): Promise<{ min: number; max: number; rowCount: number }> {
-  return metadataApi.getFieldStats(table, field, database, signal);
+  return metadataApi.getFieldStats(table, field, database, virtualTable, signal);
 }
