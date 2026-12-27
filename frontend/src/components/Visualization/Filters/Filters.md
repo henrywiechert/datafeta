@@ -267,11 +267,14 @@ The module supports a **two-tier filter system** managed by `filterTierManager`:
 
 ## Filter Type Detection
 
-`FilterControl`'s `getFilterType()` determines which control to render:
+`resolveFilterType()` (`utils/filterType.ts`) determines which control to render and which metadata to load:
 
 ```
 field.dataType === 'datetime' && field.dateTimePart
   → 'discrete' (datetime parts like "month" become categorical)
+
+field.dataType === 'datetime' && field.flavour === 'discrete' && the config is a discrete one
+  → 'discrete' ("Keep only" / "Exclude" on whole dates in the chart)
 
 field.dataType === 'datetime'
   → 'datetime' (full datetime range picker)
@@ -282,6 +285,11 @@ field.flavour === 'discrete'
 else
   → 'continuous' (slider/range)
 ```
+
+The same date is written in different ways: the chart picks `Date` objects, a saved sheet holds
+`2025-01-02T00:00:00.000Z`, the value list has `2025-01-02` or `2025-01-02T00:00:00`. Compare values of
+such a filter with `dateFilterValueKey` or bring them into the list's form with `asListedDates`
+(`utils/filterValueKey.ts`). It has no pattern mode, as databases cannot match dates with `LIKE`.
 
 An aggregated measure gets min/max inputs, applied as HAVING. HAVING runs before table
 calculations, so a measure with a `windowCalc` gets a note instead, and

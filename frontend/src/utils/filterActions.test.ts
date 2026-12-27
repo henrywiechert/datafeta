@@ -317,3 +317,27 @@ describe('applyCategoryFilterAction', () => {
     }));
   });
 });
+
+describe('whole dates, which a filter may hold as text', () => {
+  const day = makeField('day', { dataType: 'datetime', flavour: 'discrete' });
+  const picked = (date: string) => new Date(`${date}T00:00:00Z`);
+  const config = (extra: Partial<DiscreteFilterConfig>): DiscreteFilterConfig =>
+    ({ fieldId: day.id, columnName: 'day', type: 'discrete', selectedValues: [], ...extra });
+
+  it('takes a picked date out of a selection made in the panel', () => {
+    const existing = config({ selectedValues: ['2025-01-01', '2025-01-02'] });
+    expect(buildCategoryFilterConfig(day, 'exclude', [picked('2025-01-02')], existing)?.selectedValues).toEqual(['2025-01-01']);
+    expect(buildCategoryFilterConfig(day, 'exclude', [picked('2025-01-01'), picked('2025-01-02')], existing)).toBeNull();
+  });
+
+  it('does not list an excluded date twice', () => {
+    const existing = config({ selectionMode: 'exclude', excludedValues: ['2025-01-02T00:00:00.000Z'] });
+    expect(buildCategoryFilterConfig(day, 'exclude', [picked('2025-01-02')], existing)?.excludedValues)
+      .toEqual(['2025-01-02T00:00:00.000Z']);
+  });
+
+  it('keeps each date once, although every row has its own Date', () => {
+    const rows = [picked('2025-01-01'), picked('2025-01-01'), picked('2025-01-02')];
+    expect(buildCategoryFilterConfig(day, 'keep', rows)?.selectedValues).toEqual([rows[0], rows[2]]);
+  });
+});

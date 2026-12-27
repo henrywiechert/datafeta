@@ -19,6 +19,8 @@ import {
 import { VisualizationAction } from '../contexts/VisualizationContext';
 import { getResultColumnName } from './fieldUtils';
 import { categoryValueKey } from '../observable-plot-generator/utils/categoryColors';
+import { filtersWholeDates } from './filterType';
+import { dateFilterValueKey } from './filterValueKey';
 
 // Re-export for convenience so callers don't need an extra import
 export type Dispatch = React.Dispatch<VisualizationAction>;
@@ -185,18 +187,18 @@ function passesEverything(config: DiscreteFilterConfig): boolean {
 }
 
 /** `values` followed by those of `added` it does not contain yet; undefined counts as NULL. */
-function unionValues(values: any[], added: any[]): any[] {
+function unionValues(values: any[], added: any[], keyOf = categoryValueKey): any[] {
   const byKey = new Map<string, any>();
   for (const value of [...values, ...added]) {
-    const key = categoryValueKey(value);
+    const key = keyOf(value);
     if (!byKey.has(key)) byKey.set(key, value ?? null);
   }
   return Array.from(byKey.values());
 }
 
-function withoutValues(values: any[], removed: any[]): any[] {
-  const removedKeys = new Set(removed.map(categoryValueKey));
-  return values.filter((value) => !removedKeys.has(categoryValueKey(value)));
+function withoutValues(values: any[], removed: any[], keyOf = categoryValueKey): any[] {
+  const removedKeys = new Set(removed.map(keyOf));
+  return values.filter((value) => !removedKeys.has(keyOf(value)));
 }
 
 /**
@@ -213,12 +215,14 @@ function withoutValues(values: any[], removed: any[]): any[] {
  * builders read an empty selection as "no filter", which would bring all values back.
  */
 export function buildCategoryFilterConfig(
-  target: Pick<Field, 'id' | 'columnName' | 'dateTimePart' | 'dateTimeMode'>,
+  target: Pick<Field, 'id' | 'columnName' | 'dateTimePart' | 'dateTimeMode'> & Partial<Pick<Field, 'dataType'>>,
   action: CategoryFilterAction,
   values: any[],
   existing?: DiscreteFilterConfig,
   visibleValues?: any[],
 ): DiscreteFilterConfig | null {
+  // `existing` may hold dates as text, from the filter panel or a saved sheet.
+  const keyOf = filtersWholeDates(target) ? dateFilterValueKey : categoryValueKey;
   const base = {
     fieldId: target.id,
     columnName: target.columnName,
@@ -231,18 +235,18 @@ export function buildCategoryFilterConfig(
   const selection = (selectedValues: any[]): DiscreteFilterConfig | null =>
     selectedValues.length > 0 ? { ...base, selectedValues } : null;
 
-  if (action === 'keep') return selection(values);
+  if (action === 'keep') return selection(unionValues(values, [], keyOf));
 
   const restricts = existing !== undefined && !passesEverything(existing);
   if (restricts && existing.matchMode === 'pattern') {
-    if (visibleValues) return selection(withoutValues(visibleValues, values));
+    if (visibleValues) return selection(withoutValues(visibleValues, values, keyOf));
   } else if (restricts && existing.selectionMode !== 'exclude' && existing.selectedValues.length > 0) {
-    const remaining = selection(withoutValues(existing.selectedValues, values));
+    const remaining = selection(withoutValues(existing.selectedValues, values, keyOf));
     return remaining && {
       ...remaining,
       // The filter panel stores the unticked values too, for a shorter NOT IN query.
       excludedValues: existing.excludedValues?.length
-        ? unionValues(existing.excludedValues, values)
+        ? unionValues(existing.excludedValues, values, keyOf)
         : undefined,
       totalAvailableCount: existing.totalAvailableCount,
     };
@@ -252,7 +256,7 @@ export function buildCategoryFilterConfig(
   return {
     ...base,
     selectedValues: [],
-    excludedValues: unionValues(alreadyExcluded, values),
+    excludedValues: unionValues(alreadyExcluded, values, keyOf),
     selectionMode: 'exclude',
   };
 }

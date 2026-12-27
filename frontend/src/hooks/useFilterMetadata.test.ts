@@ -14,6 +14,7 @@ jest.mock('../apiService', () => ({
   apiService: {
     getDistinctValuesCount: jest.fn(),
     getDistinctValues: jest.fn(),
+    getDateTimeRange: jest.fn(),
   },
 }));
 
@@ -332,5 +333,60 @@ describe('reconciling a discrete config to a changed value universe', () => {
 
     await waitFor(() => expect(lastDiscreteMetadata()).toBeDefined());
     expect(lastConfigFor('SET_AND_APPLY_FILTER_CONFIGURATION_SILENT')).toBeUndefined();
+  });
+});
+
+/** "Keep only" and "Exclude" on whole dates in the chart make a list of a field that otherwise gets a range. */
+describe('a list of whole dates', () => {
+  const dateField: Field = { ...field, dataType: 'datetime' };
+  const dates = ['2025-01-01T08:00:00', '2025-01-02T08:00:00', '2025-01-03T08:00:00'];
+  const getDateTimeRange = (apiService as any).getDateTimeRange as jest.Mock;
+  const listOf = (config: object): any => ({
+    [field.id]: { fieldId: field.id, columnName: field.columnName, type: 'discrete', selectedValues: [], ...config },
+  });
+  const excluded = listOf({ excludedValues: [new Date('2025-01-02T08:00:00Z')], selectionMode: 'exclude' });
+  const written = () => dispatch.mock.calls.map(([action]) => action.type).filter((type) => type !== 'SET_FILTER_METADATA');
+
+  beforeEach(() => {
+    mockApi.getDistinctValuesCount.mockResolvedValue(dates.length);
+    mockApi.getDistinctValues.mockResolvedValue(dates);
+    getDateTimeRange.mockResolvedValue({ min: dates[0], max: dates[2] });
+  });
+
+  test('stays as it is and gets its values, not a range', async () => {
+    renderWithProps({ ...baseProps({}, excluded), filterFields: [dateField] });
+
+    await waitFor(() => expect(lastDiscreteMetadata()?.availableValues).toEqual(dates));
+    expect(getDateTimeRange).not.toHaveBeenCalled();
+    expect(written()).toEqual([]);
+  });
+
+  test('replaces the range of the same field', async () => {
+    const range = { [field.id]: { fieldId: field.id, columnName: field.columnName, type: 'datetime', startDate: null, endDate: null } };
+    const props = { ...baseProps({}, range), filterFields: [dateField] };
+    const { rerender } = renderWithProps(props);
+    await waitFor(() => expect(getDateTimeRange).toHaveBeenCalledTimes(1));
+    expect(mockApi.getDistinctValues).not.toHaveBeenCalled();
+
+    const rangeMetadata: any = { [field.id]: { fieldId: field.id, columnName: field.columnName, type: 'datetime', loading: false, min: '', max: '' } };
+    rerender({ ...props, filterMetadata: rangeMetadata, filterConfigurations: excluded });
+    await waitFor(() => expect(mockApi.getDistinctValues).toHaveBeenCalled());
+  });
+
+  test('gives way to a range when the field is made continuous', async () => {
+    renderWithProps({ ...baseProps({}, excluded), filterFields: [{ ...dateField, flavour: 'continuous' }] });
+    await waitFor(() => expect(lastConfigFor('SET_FILTER_CONFIGURATION')).toMatchObject({ type: 'datetime' }));
+  });
+
+  test('a change of the tables keeps the dates that are still there', async () => {
+    const kept = listOf({ selectedValues: [new Date('2025-01-02T08:00:00Z'), new Date('2024-12-31T08:00:00Z')] });
+    const props = { ...baseProps(settledMetadata(), kept), filterFields: [dateField] };
+    const { rerender } = renderWithProps(props);
+    await settleColdStart();
+
+    rerender({ ...props, unionTables: [{ database: 'other', table_name: 'sales' }] });
+    await waitFor(() => expect(lastConfigFor('SET_AND_APPLY_FILTER_CONFIGURATION_SILENT')).toMatchObject({
+      selectedValues: ['2025-01-02T08:00:00'],
+    }));
   });
 });

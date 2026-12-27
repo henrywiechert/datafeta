@@ -1,4 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
+import { parseDateTimeText } from '../datetime/datetimeDisplayFormat';
 
 export const filterValueKey = (value: unknown): string => {
   if (value === null || value === undefined) return '__NULL__';
@@ -14,6 +15,24 @@ export const filterValueKey = (value: unknown): string => {
   }
 
   return stringValue;
+};
+
+const STARTS_WITH_DATE_RE = /^\d{4}-\d{2}-\d{2}/;
+
+/**
+ * Key of a value of a filter on whole dates. The chart picks Dates, a saved
+ * sheet holds them as "…T00:00:00.000Z", and the value list has "2025-01-02" or
+ * "2025-01-02T00:00:00": the same moment gets the same key.
+ */
+export const dateFilterValueKey = (value: unknown): string => {
+  const date = typeof value === 'string' && STARTS_WITH_DATE_RE.test(value) ? parseDateTimeText(value) : value;
+  return date instanceof Date && !Number.isNaN(date.getTime()) ? String(date.getTime()) : filterValueKey(value);
+};
+
+/** Dates of a filter as its value list writes them; those not in the list stay as they are. */
+export const asListedDates = (values: any[], listed: any[]): any[] => {
+  const listedByKey = new Map(listed.map((value) => [dateFilterValueKey(value), value]));
+  return values.map((value) => listedByKey.get(dateFilterValueKey(value)) ?? value);
 };
 
 export const deduplicateFilterValues = <T>(values: T[]): T[] => {

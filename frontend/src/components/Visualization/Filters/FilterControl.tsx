@@ -18,6 +18,8 @@ import { T } from '../../../theme/tokens';
 import { getResultColumnName } from '../../../utils/fieldUtils';
 import { getWindowCalcSpec, isWindowCalcAlias } from '../../../utils/windowCalcUtils';
 import { resolveValueListMode } from '../../../utils/cascadingFilters';
+import { filtersWholeDates, resolveFilterType } from '../../../utils/filterType';
+import { asListedDates } from '../../../utils/filterValueKey';
 import type { FilterValueListFetchOptions } from '../../../hooks/useFilterMetadata';
 
 interface BaseFilterControlProps {
@@ -83,12 +85,15 @@ const FilterControl: React.FC<FilterControlProps> = (props) => {
     : 'include';
   const discreteExcludedValues = filterConfig?.type === 'discrete' ? filterConfig.excludedValues : undefined;
   // The ticked values: the selection when including, the exclusion list when excluding.
-  const discreteCheckedValues = useMemo<any[]>(
-    () => (filterConfig?.type === 'discrete'
-      ? (discreteSelectionMode === 'exclude' ? discreteExcludedValues ?? [] : filterConfig.selectedValues)
-      : []),
-    [filterConfig, discreteSelectionMode, discreteExcludedValues],
-  );
+  const wholeDates = filtersWholeDates(field);
+  const discreteCheckedValues = useMemo<any[]>(() => {
+    if (filterConfig?.type !== 'discrete') return [];
+    const checked = discreteSelectionMode === 'exclude' ? discreteExcludedValues ?? [] : filterConfig.selectedValues;
+    // Dates picked in the chart are written differently in the list.
+    return wholeDates && filterMetadata?.type === 'discrete'
+      ? asListedDates(checked, filterMetadata.availableValues)
+      : checked;
+  }, [filterConfig, discreteSelectionMode, discreteExcludedValues, wholeDates, filterMetadata]);
 
   // Memoize these handlers to keep callbacks stable for child components (CheckboxItem memoization)
   const emitDiscreteSelection = useCallback((values: any[], selectionMode: DiscreteSelectionMode) => {
@@ -275,25 +280,7 @@ const FilterControl: React.FC<FilterControlProps> = (props) => {
     });
   }, [field.id, field.columnName, field.dateTimePart, field.dateTimeMode, onConfigChange, filterConfig?.isZoomFilter]);
 
-  // Determine filter type based on field characteristics
-  const getFilterType = (): 'discrete' | 'continuous' | 'datetime' | 'measure' => {
-    // Measure fields (aggregated) → HAVING filter
-    if (field.type === 'measure' && field.aggregation) {
-      return 'measure';
-    }
-    // Datetime parts with discrete flavour or distinct mode → discrete filter (checkbox list)
-    if (field.dataType === 'datetime' && field.dateTimePart &&
-        (field.dateTimeMode === 'distinct' || field.flavour === 'discrete')) {
-      return 'discrete';
-    }
-    // Full datetime OR continuous timeline parts → datetime range filter
-    if (field.dataType === 'datetime') {
-      return 'datetime';
-    }
-    return field.flavour === 'discrete' ? 'discrete' : 'continuous';
-  };
-
-  const filterType = getFilterType();
+  const filterType = resolveFilterType(field, filterConfig);
 
   // Measure filters don't need metadata (no API fetch)
   if (filterType === 'measure') {
@@ -399,7 +386,8 @@ const FilterControl: React.FC<FilterControlProps> = (props) => {
         selectionMode={discreteSelectionMode}
         onSelectionModeChange={handleSelectionModeChange}
         onChange={handleDiscreteChange}
-        onPatternChange={handleDiscretePatternChange}
+        // Databases cannot compare a date with a LIKE pattern.
+        onPatternChange={wholeDates ? undefined : handleDiscretePatternChange}
         onValueListModeChange={props.onValueListModeChange}
         onRefetchValues={props.onRefetchValues}
       />

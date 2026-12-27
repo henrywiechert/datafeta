@@ -81,7 +81,7 @@ Facet headers are selected in the same way, except with the keyboard.
 
 ## Pattern mode (SQL LIKE)
 
-Every discrete filter has a **Pattern mode** switch next to **Respect other filters**. Turning it on
+Every discrete filter, except one that lists whole dates, has a **Pattern mode** switch next to **Respect other filters**. Turning it on
 replaces the checkbox list with a single SQL `LIKE` pattern:
 
 | Control | Effect |
