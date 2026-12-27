@@ -1,5 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { Field, QueryDescription, QueryOptimizationSettings, DistributionVariant, QueryResult, UserChartType, LineColorMode } from '../../../../types';
+import { Field, OptimizationHints, QueryDescription, QueryOptimizationSettings, DistributionVariant, QueryResult, UserChartType, LineColorMode } from '../../../../types';
 import { classifyChartType, computePointBudget } from '../../../../services/chartTypeClassifier';
 import { drawnDistributionVariant, isNeverSampled, MAX_BEESWARM_DOTS } from '../../../../utils/distributionUtils';
 import { validateAndCleanData, remapCastExpressionColumns } from '../utils/dataValidation';
@@ -127,10 +127,13 @@ export function postProcessQueryResult(args: {
   result: QueryResult;
   fieldsForRemapping: Field[];
   samplingBudget: SamplingBudget | null;
+  /** The hints the query was sent with. */
+  optimizationHints?: OptimizationHints | null;
 }): QueryResult {
-  const { result, fieldsForRemapping, samplingBudget } = args;
+  const { result, fieldsForRemapping, samplingBudget, optimizationHints } = args;
   const remappedResult = remapCastExpressionColumns(result, fieldsForRemapping);
   const cleanedResult = validateAndCleanData(remappedResult);
+  if (optimizationHints?.enable_global_distinct === false) cleanedResult.keepsDuplicateRows = true;
 
   if (samplingBudget) {
     const { maxPoints, shouldAttachBudget, lineBudgetMaxRows, pointReservedRows = 0, lineReservedRows = 0, stratified } = samplingBudget;

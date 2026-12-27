@@ -150,6 +150,8 @@ export interface QueryResult {
   label_fields?: string[];
   /** Present when the result was capped by a sampling budget */
   sampled?: SamplingInfo;
+  /** Rows that occur several times were asked for as often as they occur, not once. */
+  keepsDuplicateRows?: boolean;
 }
 
 // --- Optimization Types --- //

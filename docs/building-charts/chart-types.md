@@ -73,6 +73,12 @@ DataSlicer automatically selects the most appropriate chart type based on the fi
   axis each row becomes a point.
 - Add a Dimension to **Color** to distinguish groups.
 - Add a Measure to **Size** to create a bubble chart.
+- On larger tables, rows with the same position are loaded only once, as their points cover each other. If you switch on
+  an overlay that counts rows (**Linear Regression**, **Density**, **Hexbin**, or **Reference Lines** such as the mean),
+  DataSlicer loads all rows, so its numbers are right.
+- Above 50,000 rows (20,000 with a discrete Color field), such an overlay is computed from a random sample, and the **S**
+  next to the number of rows lights up. Rare points can then be missing in the chart; they come back when you switch the
+  overlay off. The limits are in the **Query optimization settings** in the chart toolbar.
 
 <video src="../../assets/snippets/scatter-plot.webm" poster="../../assets/snippets/scatter-plot.png" controls loop muted playsinline width="100%"></video>
 

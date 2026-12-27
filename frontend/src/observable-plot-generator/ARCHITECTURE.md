@@ -252,6 +252,15 @@ facet value belongs to every cell); `applyEventLayer()` is called in
 `coreGridGenerator` after the overlays and draws rules (or bands under the
 data) in the cells whose axis field is the layer's position field.
 
+### 6c. Overlays (`overlays/`)
+Marks computed from the rows of the chart: regression, density, reference lines
+and others. Raw queries return equal rows once on large tables, which is wrong
+for overlays that summarise rows. `countsRows()` in `types.ts` names those;
+register a new one there. While one is drawn, `useQueryBuilder` asks for all
+rows (`overlaysNeedAllRows`), and a change of that runs the query again without a
+`queryVersion` bump. Until the rows arrive (`QueryResult.keepsDuplicateRows`),
+`useChartPipeline` leaves these overlays out instead of drawing wrong numbers.
+
 ### 7. Domain Computation (`domains/`)
 Where a value axis starts is a sheet setting, `context.valueAxisStart`
 (`auto` | `zero` | `fit`, see `ValueAxisStart`), which a measure can override

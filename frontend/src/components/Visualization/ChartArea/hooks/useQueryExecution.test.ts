@@ -12,6 +12,9 @@ import { useQueryExecution } from './useQueryExecution';
 
 const mockExecuteQuery = jest.fn();
 const mockQueryInProgressRef = { current: false };
+const mockBuilt: { queryDescription: object | null; overlaysNeedAllRows: boolean } = {
+  queryDescription: null, overlaysNeedAllRows: false,
+};
 const mockDataSource: { availableFields: Field[] } = { availableFields: [] };
 
 jest.mock('../../../../contexts/VisualizationContext', () => ({ useVisualizationContext: jest.fn() }));
@@ -24,7 +27,7 @@ jest.mock('../../../../services/duckdbService', () => ({
 }));
 jest.mock('./useQueryBuilder', () => ({
   useQueryBuilder: () => ({
-    queryDescription: null, optimizationHints: null, viewSpec: null, queryPending: false, mapRegionKey: '',
+    ...mockBuilt, optimizationHints: null, viewSpec: null, queryPending: false, mapRegionKey: '',
   }),
 }));
 jest.mock('./useQueryExecutor', () => ({
@@ -169,5 +172,45 @@ describe('useQueryExecution: starting DuckDB WASM', () => {
     const { rerender } = mount(true);
     rerender({ forceRemote: false });
     expect(mockDuckdbService.initialize).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('useQueryExecution: overlays that need all rows', () => {
+  const settle = (result: ReturnType<typeof setup>, overlaysNeedAllRows: boolean) => {
+    mockBuilt.overlaysNeedAllRows = overlaysNeedAllRows;
+    // Any state change renders the hook again; this one does not bump queryVersion.
+    act(() => result.current.dispatch({ type: 'SET_INDEPENDENT_DOMAIN', payload: { axis: 'x', independent: overlaysNeedAllRows } }));
+  };
+
+  beforeEach(() => {
+    mockExecuteQuery.mockReset();
+    mockBuilt.queryDescription = {};
+  });
+  afterEach(() => {
+    mockBuilt.queryDescription = null;
+    mockBuilt.overlaysNeedAllRows = false;
+  });
+
+  it('runs the query again once when they are needed, and once when they are not any more', () => {
+    const result = setup();
+    settle(result, true);
+    expect(mockExecuteQuery).toHaveBeenCalledTimes(1);
+    act(() => result.current.dispatch({ type: 'SET_INDEPENDENT_DOMAIN', payload: { axis: 'y', independent: true } }));
+    expect(mockExecuteQuery).toHaveBeenCalledTimes(1);
+    settle(result, false);
+    expect(mockExecuteQuery).toHaveBeenCalledTimes(2);
+  });
+
+  it('runs one query when the fields change with them', () => {
+    const result = setup();
+    mockBuilt.overlaysNeedAllRows = true;
+    act(() => result.current.dispatch({ type: 'SET_X_AXIS_FIELDS', payload: [measures[0]] }));
+    expect(mockExecuteQuery).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not query on its own when a sheet with such an overlay is opened', () => {
+    mockBuilt.overlaysNeedAllRows = true;
+    setup();
+    expect(mockExecuteQuery).not.toHaveBeenCalled();
   });
 });

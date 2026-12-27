@@ -57,6 +57,8 @@ export interface UseQueryExecutionReturn {
   viewSpec: ViewSpec | null;
   /** Last query decision from the decision engine */
   lastQueryDecision: QueryDecision | null;
+  /** An overlay needs the rows that occur several times. */
+  overlaysNeedAllRows: boolean;
 }
 
 /**
@@ -193,7 +195,7 @@ export const useQueryExecution = ({
   }, []); // Only run once on mount
 
   // Build query description and optimization hints
-  const { queryDescription, optimizationHints, viewSpec, queryPending, mapRegionKey } = useQueryBuilder({
+  const { queryDescription, optimizationHints, viewSpec, queryPending, mapRegionKey, overlaysNeedAllRows } = useQueryBuilder({
     selectedTable,
     selectedDatabase,
     xAxisFields,
@@ -215,6 +217,9 @@ export const useQueryExecution = ({
     optimizationSettings,
     globalChartType: vizState.globalChartType ?? undefined,
     distributionVariant: vizState.chartTypeParams.distribution.variant,
+    lineVariant: vizState.chartTypeParams.line.variant,
+    lineColorMode: vizState.chartTypeParams.line.colorMode,
+    overlays: vizState.overlays,
     mapParams: vizState.chartTypeParams.map,
     viewportController,
   });
@@ -232,6 +237,8 @@ export const useQueryExecution = ({
   // A map's bins can change without a queryVersion bump (zooming past a width
   // step, or out of the queried region): that also runs the query.
   const lastExecutedMapRegionKeyRef = useRef<string>(mapRegionKey);
+  // So can an overlay that needs every row, or stops needing them.
+  const lastExecutedAllRowsRef = useRef<boolean>(overlaysNeedAllRows);
 
   // Get query executor
   const { executeQuery, lastQueryDecision, queryInProgressRef } = useQueryExecutor({
@@ -289,15 +296,18 @@ export const useQueryExecution = ({
       return;
     }
 
-    // Only execute when queryVersion advances, or a zoomed map's bins changed
+    // Only execute when queryVersion advances, a zoomed map's bins changed, or
+    // overlays need other rows
     const previousVersion = lastExecutedVersionRef.current;
     const mapRegionChanged = lastExecutedMapRegionKeyRef.current !== mapRegionKey;
-    if (previousVersion === queryVersion && !mapRegionChanged) {
+    const neededRowsChanged = lastExecutedAllRowsRef.current !== overlaysNeedAllRows;
+    if (previousVersion === queryVersion && !mapRegionChanged && !neededRowsChanged) {
       return;
     }
     // Update refs BEFORE async call to prevent double execution in Strict Mode
     lastExecutedVersionRef.current = queryVersion;
     lastExecutedMapRegionKeyRef.current = mapRegionKey;
+    lastExecutedAllRowsRef.current = overlaysNeedAllRows;
 
     if (needsUnpivot) {
       // Tableau semantics: dropping MeasureValues with an empty group pulls in all measures.
@@ -322,7 +332,7 @@ export const useQueryExecution = ({
     }
     // REASON: queryVersion is the canonical trigger; other listed deps are read for branching only. Adding executeQuery / dispatch / vizState would cause execution storms.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [queryVersion, connectionDetails, queryDescription, xAxisFields, yAxisFields, querySettledTick, queryPending, mapRegionKey]);
+  }, [queryVersion, connectionDetails, queryDescription, xAxisFields, yAxisFields, querySettledTick, queryPending, mapRegionKey, overlaysNeedAllRows]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -337,5 +347,6 @@ export const useQueryExecution = ({
     optimizationHints,
     viewSpec,
     lastQueryDecision,
+    overlaysNeedAllRows,
   };
 };

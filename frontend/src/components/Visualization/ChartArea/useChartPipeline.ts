@@ -35,6 +35,7 @@ import { useCategoryOrderActions } from './hooks/useCategoryOrderActions';
 import { encodingFieldsFromChannels } from '../../../utils/encodingFields';
 import { filtersToHashKey } from '../../../utils/sheetConfigHash';
 import { buildEffectiveFilterConfigurations } from '../../../utils/effectiveFilters';
+import { countsRows } from '../../../observable-plot-generator/overlays/types';
 import { isTablePresentation } from '../../../observable-plot-generator/chartTypes/chartTypePresentation';
 import { detectDefaultUserChartType } from '../../../observable-plot-generator/helpers/chartTypeResolver';
 import { stacksLineSeries } from '../../../utils/lineColorEncoding';
@@ -185,7 +186,7 @@ export function useChartPipeline(
     globalChartType,
   });
 
-  const { queryDescription, optimizationHints, viewSpec, lastQueryDecision } = useQueryExecution({
+  const { queryDescription, optimizationHints, viewSpec, lastQueryDecision, overlaysNeedAllRows } = useQueryExecution({
     selectedTable,
     selectedDatabase,
     xAxisFields,
@@ -210,6 +211,13 @@ export function useChartPipeline(
     virtualTable,
     virtualColumns,
   });
+
+  // Until all rows arrive, an overlay that needs them would show wrong numbers.
+  const waitsForAllRows = overlaysNeedAllRows && !queryResult?.keepsDuplicateRows;
+  const drawnOverlays = useMemo(
+    () => (waitsForAllRows ? overlays.filter((overlay) => !countsRows(overlay)) : overlays),
+    [waitsForAllRows, overlays],
+  );
 
   // Chart type actually rendered: user pick, or auto-default from the planner
   // axes (viewSpec.axes) so query and render share one field source.
@@ -308,7 +316,7 @@ export function useChartPipeline(
       measureValuesSourceFields,
       viewportController,
       rebaseSeries,
-      overlays,
+      overlays: drawnOverlays,
       densityParams: chartTypeParams?.density,
       mapParams: chartTypeParams?.map,
       viewSpec: chartViewSpec,

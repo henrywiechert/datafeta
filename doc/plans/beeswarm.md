@@ -48,7 +48,7 @@ Effect on the charts, for tables over 5,000 rows with repeated values:
 | Tick strip | None: the ticks look the same. The first version of this plan said that their reference lines are wrong, but they have none: overlays are only offered where both axes are continuous |
 | Density | The curve ignored how often a value occurs. Right after step 1, checked in the app |
 | Box plot | Not affected, the server computes it from all rows |
-| Scatter, and tick strips with two continuous axes | Their reference lines are computed from the returned rows, so they are wrong. Not part of this plan, see "Later" |
+| Scatter, and tick strips with two continuous axes | Their reference lines are computed from the returned rows, so they were wrong. Not part of this plan, fixed Dec 27, 2026, see "Later" |
 
 ### Change
 
@@ -148,4 +148,4 @@ Each step is usable on its own and is committed by the user before the next one 
 - A box or a median line per category over the swarm. Exact values need the query of the box plot in addition to the rows.
 - Radius and squeezing shared between the cells of a facet grid.
 - Dot size by a field.
-- Duplicate rows in scatter charts: drawing them twice adds nothing, but reference lines, density and hexbin overlays are computed from the returned rows.
+- ~~Duplicate rows in scatter charts~~ (done Dec 27, 2026): the query keeps all rows while an overlay needs them, see "Overlays" in the generator's `ARCHITECTURE.md`.

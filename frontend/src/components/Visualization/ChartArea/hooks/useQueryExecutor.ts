@@ -363,6 +363,7 @@ export const useQueryExecutor = ({
             result,
             fieldsForRemapping,
             samplingBudget,
+            optimizationHints: queryDesc?.optimization_hints,
           });
 
           dispatch({ type: 'SET_QUERY_RESULT', payload: cleanedResult });
