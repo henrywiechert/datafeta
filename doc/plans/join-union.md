@@ -1,0 +1,140 @@
+# Combining JOIN and UNION
+
+**Status:** design discussion only, nothing implemented and no decision to build it
+**Last updated:** 2026-12-27
+
+## Question
+
+DataSlicer supports joins and unions, but not both in one selection. Is that a
+SQL limitation or our design?
+
+## Answer: our design
+
+SQL allows either order:
+
+```sql
+-- join inside each branch
+SELECT ... FROM db_a.orders o LEFT JOIN db_a.customers c ON ...
+UNION ALL
+SELECT ... FROM db_b.orders o LEFT JOIN db_b.customers c ON ...
+
+-- union first, then join
+SELECT ... FROM (SELECT * FROM a UNION ALL SELECT * FROM b) u
+LEFT JOIN customers c ON ...
+```
+
+What rules it out today:
+
+- `VirtualTableDefinition.mode` is `'join' | 'union'`, although it carries both
+  `joined_tables` and `union_tables`.
+- `UnionQueryBuilder` (`backend/services/query_components/union/union_query_builder.py`)
+  sets `virtual_table = None` on each branch, so branches are single-table.
+- Join mode names fields `table.column`, union mode plain `column`. Union column
+  alignment, NULL filling and filter scoping work on the plain names.
+- It is enforced on purpose: commit `28173d2f` added the confirm dialog on the
+  first union and the greyed-out join rows. See
+  [docs/advanced/joins.md](../../docs/advanced/joins.md).
+
+## Proposal: join inside each branch
+
+Joins are defined once, on the primary table, and applied to every union source.
+The use case is one schema per tenant or region: each database joins its own
+`orders` to its own `customers`, then the results are stacked. This also avoids
+matching one tenant's `customer_id` against another tenant's customer, which
+"union, then join" can do unless the source is part of the join key.
+
+First version: joins stay active only when all union members have the primary's
+table name. Otherwise keep today's behaviour (joins greyed out).
+
+### Missing keys or tables
+
+Key columns do **not** have to exist in every source. Rows are always kept.
+
+| In a union source | Result for its rows |
+|---|---|
+| Both key columns and the joined table exist | Normal left join |
+| `orders` has no `customer_id` | `customers.*` is NULL |
+| No `customers` table, or it lacks the key | `customers.*` is NULL |
+| An earlier join in the chain failed (`customers` for `regions`) | `regions.*` is NULL too |
+
+Keys must exist in the primary and joined table when the join is defined, as
+today. Other sources are matched by name; a differently named column counts as
+missing.
+
+### GUI
+
+```
+Selected Tables
+  P  prod_us.orders
+  J  └ customers      on customer_id
+  J     └ regions     on region_id · via customers
+
+  U  prod_eu.orders          joins 2/2
+  U  prod_ap.orders          joins 1/2  ⚠
+```
+
+- Join rows stay active and the link icon stays enabled after adding a union.
+- Union rows do not repeat the joined tables. The badge says how many joins that
+  source can satisfy; hover (or expand) shows what is missing.
+- No join icon on union rows: joins do not differ per source.
+- Drop the "adding a union deactivates your joins" confirmation for the
+  supported case.
+- Field names stay `table.column`, without a database prefix, next to
+  `_source_database` and `_source_table`. Adding a union no longer renames
+  fields or invalidates the chart.
+- Add union (and ⊞, add database) adds only the primary's counterparts; joined
+  tables follow automatically.
+- With joins defined, a union table with another name is disabled in the picker,
+  with a tooltip giving the reason. This applies to adding it in the supported
+  case; how to treat existing mixed selections is the fallback above.
+- Rewrite "Joins and unions don't combine" in `docs/advanced/joins.md`.
+
+### Implementation work
+
+A medium-sized feature that starts with a refactor:
+
+1. Field naming: `prod_us.orders` and `prod_eu.orders` both expose `orders.amount`.
+2. Branches keep the joins and resolve them in their own database.
+3. NULL columns for joins a source cannot satisfy.
+4. Column discovery, NULL filling and filter scoping across several tables per
+   branch.
+5. Filter value lists, field stats and the frontend's handling of `mode`.
+
+## What SQL can do that the proposal cannot
+
+| Case | Example |
+|---|---|
+| Different joins per branch | `prod_us` joins `customers`, `prod_eu` joins `clients` |
+| One shared dimension from one database | all `orders` against `master.customers` |
+| Union only on the joined side | `orders` against `customers_2025 ∪ customers_2026` |
+| Differently named primary tables with joins | `orders_2025 ∪ orders_2026` |
+| Differently named columns | `customer_id` here, `cust_id` there |
+
+The shared dimension is the most likely one to matter. It could be a switch on
+the join row ("from each source" / "always from `prod_us`") and needs both
+databases reachable in one query, as on a single ClickHouse server. The name
+mismatches would need a mapping UI; wait for a real need. A database view covers
+the rest.
+
+### Limits of the join model that exist regardless
+
+- The UI creates left joins only (the backend also accepts inner, right, full).
+- The same table cannot usefully be joined twice (billing and shipping customer):
+  `table_context_builder.py` keys tables by `table_name`. Read from the code,
+  not tried.
+- Join conditions are key pairs, so no range conditions such as
+  `date BETWEEN valid_from AND valid_to`.
+
+## Comparison: Tableau
+
+Tableau cannot union tables from different databases
+([Union Your Data](https://help.tableau.com/current/pro/desktop/en-us/union.htm)),
+and a join in its physical layer applies to the union result, not to each branch.
+The example above needs Custom SQL with the joins repeated per branch (or Tableau
+Prep, or a database view).
+
+## Open decisions
+
+- Build it at all?
+- Is the "identically named primary tables" limit acceptable for a first version?
+- Is the shared-dimension switch needed in the first version?
