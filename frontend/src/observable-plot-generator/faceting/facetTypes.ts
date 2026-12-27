@@ -81,6 +81,11 @@ export interface FacetCoordinatorConfig {
    * keeps only the `sharedCategoryDomain` values that occur in its rows.
    */
   compactCategoryAxis?: 'x' | 'y';
+  /**
+   * The categories are bins without a gap (see `fillEmptyBins`): a facet keeps
+   * all of them between its first and last one.
+   */
+  completeBins?: boolean;
   /** Rows sharing a cell and category stack into one mark (bars); measure domains use stack totals */
   stacked?: boolean;
   /** Which measure domains are fitted to the data instead of starting at zero (see ValueAxisStart) */

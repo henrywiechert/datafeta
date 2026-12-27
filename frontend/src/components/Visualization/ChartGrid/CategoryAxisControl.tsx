@@ -15,6 +15,8 @@ import { getCategoryAxes, type CategoryAxisInfo } from '../../../observable-plot
 import { categoryValueKey } from '../../../observable-plot-generator/utils/categoryColors';
 import type { CategoryAxisActions } from '../../../utils/categoryAxisActions';
 import { getFieldDisplayName, getResultColumnName } from '../../../utils/fieldUtils';
+import { formatBin } from '../../../utils/binningUtils';
+import type { Field } from '../../../types';
 import { useTabletUi } from '../../../hooks/useTabletUi';
 import { T } from '../../../theme/tokens';
 import {
@@ -45,8 +47,10 @@ const ARROW_STEPS = {
 } as const;
 
 /** The full name of a category; the scale often has room for a part of it only. */
-function categoryLabel(value: any): string {
+function categoryLabel(value: any, field: Field): string {
   if (value === null || value === undefined) return 'NULL';
+  const bin = field.binWidth !== undefined ? formatBin(value, field.binWidth) : null;
+  if (bin !== null) return bin;
   return value instanceof Date ? value.toLocaleString() : String(value);
 }
 
@@ -217,7 +221,7 @@ const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues
         aria-multiselectable
         aria-label={`Categories of ${getFieldDisplayName(field)}`}
         aria-activedescendant={activeIndex !== null ? optionId : undefined}
-        title={hovered !== null && hovered < values.length ? categoryLabel(shownValues[hovered]) : undefined}
+        title={hovered !== null && hovered < values.length ? categoryLabel(shownValues[hovered], field) : undefined}
         onPointerDown={handlePointerDown}
         onClick={handleClick}
         onContextMenu={handleContextMenu}
@@ -262,7 +266,7 @@ const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues
             id={optionId}
             role="option"
             aria-selected={selectedIndices.includes(activeIndex)}
-            aria-label={categoryLabel(shownValues[activeIndex])}
+            aria-label={categoryLabel(shownValues[activeIndex], field)}
             aria-posinset={activeIndex + 1}
             aria-setsize={values.length}
             style={bandStyle(bands, activeIndex)}
@@ -285,7 +289,7 @@ const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues
         drag={drag}
         labelOf={(value) => {
           const key = categoryValueKey(value);
-          return categoryLabel(shownValues[values.findIndex((candidate) => categoryValueKey(candidate) === key)] ?? value);
+          return categoryLabel(shownValues[values.findIndex((candidate) => categoryValueKey(candidate) === key)] ?? value, field);
         }}
         onEditLabels={onEditLabels && (({ left, top }) =>
           onEditLabels({ getBoundingClientRect: () => new DOMRect(left, top, 0, 0) }))}

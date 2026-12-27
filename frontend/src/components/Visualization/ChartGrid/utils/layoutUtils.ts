@@ -23,10 +23,11 @@ import {
   XAxisLabelStyle,
   YAxisLabelStyle,
 } from '../../../../contexts/VisualizationContext/types';
-import { UserChartType } from '../../../../types';
+import { Field, UserChartType } from '../../../../types';
 import { formatFacetValue } from './facetLabelUtils';
 import { getUniformCellSizeConstraints } from './uniformCellSizing';
 import { getCategoryAxes } from '../../../../observable-plot-generator/domains/categoryAxis';
+import { formatBin } from '../../../../utils/binningUtils';
 import { isContinuousNumericDomain, numericTickFormatFor } from '../../../../observable-plot-generator/utils/numericTickFormat';
 import type { CSSProperties } from 'react';
 
@@ -94,13 +95,17 @@ function estimateLongestTickPx(domain: any[], fontSize: number): number {
 }
 
 /**
- * The raw values behind the category labels of an axis, or undefined for other
- * axes. Sized heatmap cells have a numeric scale; their categories are declared.
+ * The category labels of an axis before they are cut: its raw values, or ranges
+ * for bins. Undefined for other axes. Sized heatmap cells have a numeric scale;
+ * their categories are declared.
  */
-function categoryLabelsOf(options: any, axis: 'x' | 'y'): any[] | undefined {
+export function categoryLabelsOf(options: any, axis: 'x' | 'y'): any[] | undefined {
   if (!isCategoricalAxis(options, axis)) return undefined;
   const { type, domain } = options[axis];
-  return type === 'band' && Array.isArray(domain) ? domain : getCategoryAxes(options)?.[axis]?.values;
+  const declared = getCategoryAxes(options)?.[axis];
+  const values = type === 'band' && Array.isArray(domain) ? domain : declared?.values;
+  const binWidth = declared?.field.binWidth;
+  return binWidth === undefined ? values : values?.map((value) => formatBin(value, binWidth) ?? value);
 }
 
 /** Whether the ticks of an axis are categories, whatever its scale is (see `__discreteAxes` in heatmapChart). */
@@ -130,7 +135,8 @@ function estimateAxisNumberPx(text: string): number {
   return Math.ceil(digits * TABULAR_DIGIT_WIDTH_EM * APPROX_AXIS_FONT_PX) + estimateTextPx(text.replace(/\d/g, ''));
 }
 
-function estimateTextPxForFont(text: string, fontSize: number): number {
+/** Pixel width of category text at a font size. */
+export function estimateTextPxForFont(text: string, fontSize: number): number {
   if (!text) return 0;
   const measured = measureTextPx(text, fontSize);
   if (measured !== null) return measured;
@@ -152,11 +158,11 @@ const ZOOM_BAND_Y_PADDING_PX = 12;
  * reserved text width so Plot ellipses overflow with "…" instead of hard-clipping.
  */
 export function computeZoomBandYAxis(
-  domain: unknown[] | undefined,
+  labels: unknown[] | undefined,
   fontSizePx: number = ZOOM_BAND_Y_FONT_PX,
 ): { marginPx: number; lineWidthEm: number } {
-  const longest = Array.isArray(domain)
-    ? domain.reduce<number>(
+  const longest = Array.isArray(labels)
+    ? labels.reduce<number>(
         (max, value) => Math.max(max, estimateTextPxForFont(String(value ?? ''), fontSizePx)),
         0,
       )
@@ -194,6 +200,26 @@ export function computeZoomBandXAxis(
   const bandWidthPx = Math.max(24, usablePx / count);
   const lineWidthEm = Math.max(ZOOM_BAND_X_MIN_LINE_WIDTH_EM, bandWidthPx / fontSizePx);
   return { marginBottomPx: ZOOM_BAND_X_MARGIN_BOTTOM_PX, lineWidthEm };
+}
+
+const ZOOM_ROTATED_FONT_PX = 10;
+
+/** Axis options for upright labels in Zoom if they do not fit next to each other, otherwise undefined. */
+export function computeZoomRotatedLabels(
+  labels: unknown[] = [],
+): { tickRotate: number; fontSize: number; marginBottom: number; lineWidth: number } | undefined {
+  const longestPx = (fontSize: number) =>
+    Math.max(0, ...labels.map((label) => estimateTextPxForFont(String(label ?? ''), fontSize)));
+  const bandWidthPx = (ZOOM_BAND_X_ASSUMED_PLOT_WIDTH_PX - ZOOM_BAND_X_SIDE_GUTTER_PX) / Math.max(1, labels.length);
+  if (longestPx(ZOOM_BAND_X_FONT_PX) <= bandWidthPx) return undefined;
+  const lengthPx = longestPx(ZOOM_ROTATED_FONT_PX);
+  return {
+    tickRotate: -90,
+    fontSize: ZOOM_ROTATED_FONT_PX,
+    // Below the labels there is the name of the axis.
+    marginBottom: lengthPx + 40,
+    lineWidth: Math.ceil(lengthPx / ZOOM_ROTATED_FONT_PX) + 1,
+  };
 }
 
 function shouldUseTableHorizontalFacetValues(style: FacetLeftValuesLabelStyle): boolean {
@@ -313,14 +339,14 @@ export function computeAutoFacetTopHeaderHeight(
 }
 
 export function computeAutoFacetTopValueHeights(
-  levels: Array<{ values: any[] }>,
+  levels: Array<{ values: any[]; field?: Field }>,
   style: FacetTopValuesLabelStyle,
   fallbackSize: number,
 ): number[] {
   return levels.map((level, depthIndex) => {
     const orientation = style.orientationByDepth?.[depthIndex] ?? style.orientation;
     const longest = level.values.reduce((maxHeight, value) => {
-      const label = formatFacetValue(value);
+      const label = formatFacetValue(value, level.field);
       return Math.max(maxHeight, estimateTopTrackHeightPx(label, style.fontSize, orientation));
     }, 0);
     return Math.max(fallbackSize, longest || 0);
@@ -328,14 +354,14 @@ export function computeAutoFacetTopValueHeights(
 }
 
 export function computeAutoFacetLeftValueWidths(
-  levels: Array<{ values: any[] }>,
+  levels: Array<{ values: any[]; field?: Field }>,
   style: FacetLeftValuesLabelStyle,
   fallbackSize: number,
 ): number[] {
   return levels.map((level, depthIndex) => {
     const orientation = style.orientationByDepth?.[depthIndex] ?? style.orientation;
     const longest = level.values.reduce((maxWidth, value) => {
-      const label = formatFacetValue(value);
+      const label = formatFacetValue(value, level.field);
       return Math.max(maxWidth, estimateLeftTrackWidthPx(label, style.fontSize, orientation));
     }, 0);
     return Math.max(fallbackSize, longest || 0);

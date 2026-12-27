@@ -1,6 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import type { Feature, MultiPoint } from 'geojson';
 import { Field, MapViewBounds, VirtualColumnDefinition } from '../types';
+import { binWidthOf } from './binningUtils';
 
 const LON_NAME = /\b(long|lon|lng|longitude)\b/i;
 const LAT_NAME = /\b(lat|latitude)\b/i;
@@ -49,15 +50,6 @@ export function isNumericGeoField(field: Field): boolean {
   return field.dataType === 'integer' || field.dataType === 'float';
 }
 
-/** Bin width of a binned virtual column (its values are bin lower edges), or null. */
-export function mapBinWidth(field: Field, virtualColumns?: VirtualColumnDefinition[]): number | null {
-  const column = virtualColumns?.find(
-    (vc) => vc.name === field.columnName || vc.binConfig?.name === field.columnName,
-  );
-  const width = column?.binConfig?.binWidth;
-  return width !== undefined && Number.isFinite(width) && width > 0 ? width : null;
-}
-
 /**
  * Innermost lon/lat dimension on each shelf (Tableau-style): continuous, or a
  * binned virtual column (a discrete dimension, drawn at its bin centres).
@@ -70,7 +62,7 @@ export function pickMapAxisFields(
   const isGeoAxisField = (f: Field) =>
     f.type === 'dimension' &&
     isNumericGeoField(f) &&
-    (f.flavour === 'continuous' || mapBinWidth(f, virtualColumns) !== null);
+    (f.flavour === 'continuous' || binWidthOf(f, virtualColumns) !== null);
   const lonField = [...xFields].reverse().find(isGeoAxisField);
   const latField = [...yFields].reverse().find(isGeoAxisField);
   if (!lonField || !latField) return null;

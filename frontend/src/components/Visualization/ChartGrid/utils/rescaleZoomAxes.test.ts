@@ -1,4 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
+import { declareCategoryAxis } from '../../../../observable-plot-generator/domains/categoryAxis';
 import { rescaleZoomPlotAxes } from './rescaleZoomAxes';
 
 function options(overrides: Record<string, unknown> = {}) {
@@ -131,5 +132,28 @@ describe('rescaleZoomPlotAxes', () => {
     }));
     expect(x).toEqual({ label: 'v', domain: [5, 105] });
     expect(y.domain).toBeUndefined();
+  });
+});
+
+describe('histograms', () => {
+  const zoomed = (domain: number[], starts: number[]) => {
+    const options: any = {
+      x: { type: 'band', domain },
+      __customTooltip: { data: starts.map((start) => ({ bin: start })) },
+      marks: [{ channels: { x: { value: 'bin' } } }],
+    };
+    declareCategoryAxis(options, 'x', {
+      id: 'bin', columnName: 'bin', type: 'dimension', flavour: 'discrete', dataType: 'float', binWidth: 10,
+    }, domain);
+    return rescaleZoomPlotAxes(options).x.domain;
+  };
+
+  it('keep the empty bins between those of the cell', () => {
+    expect(zoomed([0, 10, 20, 30, 40, 50], [10, 40])).toEqual([10, 20, 30, 40]);
+    expect(zoomed([50, 40, 30, 20, 10, 0], [10, 40])).toEqual([40, 30, 20, 10]);
+  });
+
+  it('sorted by value they are ordinary categories', () => {
+    expect(zoomed([30, 0, 20, 10], [30, 10])).toEqual([30, 10]);
   });
 });

@@ -1,6 +1,6 @@
 # Bins and histograms
 
-**Status (Dec 26, 2026):** proposals approved by the user. Step 1 is done, not committed.
+**Status (Dec 27, 2026):** proposals approved by the user. Step 1 is committed, step 2 is done, not committed.
 
 ## Problem
 
@@ -29,7 +29,7 @@ Proposed and approved with it:
 Each step is usable on its own and is committed by the user before the next one starts.
 
 1. **Dialog (done):** one dialog for creating and editing, live histogram, better suggestion, tidy values and right bins for fractional widths, user manual. How it works: `frontend/src/components/VirtualColumns/VIRTUAL_COLUMNS.md`.
-2. **Histogram in the chart:** show bins without rows, label bins as ranges, draw the bars without gaps. Needs a limit for the number of filled bins.
+2. **Histogram in the chart (done):** bins without rows, range labels, narrower bars with many bins. Bars without gaps were built and taken out again (user, Dec 27, 2026): the size sets the thickness as in any other bar chart. Up to 500 bins are filled, more only if at least half of them have rows; otherwise a note says how many are missing. How it works: `frontend/src/components/VirtualColumns/VIRTUAL_COLUMNS.md`.
 3. **"Show as histogram" in the field menu:** creates bins with the suggested width, puts them on X and the count on Y.
 
 ## Known limits
@@ -37,3 +37,5 @@ Each step is usable on its own and is committed by the user before the next one 
 - Bins of calculated columns are not possible: the backend does not allow a virtual column to refer to another one.
 - Renaming bins does not rename them in charts, as for all virtual columns. The dialog says so.
 - A field that contains NaN has no known range, so there is no preview, only a width entered by hand.
+- Legends, filters and the data table show the start of a bin, not its range.
+- Heatmaps over bins do not show empty bins.

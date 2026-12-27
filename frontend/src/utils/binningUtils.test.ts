@@ -4,7 +4,9 @@ import {
   binStart,
   binWidthSteps,
   createBinnedFieldDefinition,
+  createBinWidthMarker,
   finestBinWidth,
+  formatBin,
   interquartileRange,
   mergeBins,
   roundToNiceNumber,
@@ -96,4 +98,31 @@ describe('counting once for all widths', () => {
     expect(interquartileRange(new Map([[0, 25], [10, 50], [30, 25]]), 2)).toBe(20);
     expect(interquartileRange(new Map([[3, 1], [1, 98], [90, 1]]), 5)).toBe(0);
   });
+});
+
+describe('formatBin', () => {
+  test('writes a bin as its range', () => {
+    expect(formatBin(20, 10)).toBe('20–30');
+    expect(formatBin('20', 10)).toBe('20–30');
+    expect(formatBin(-20, 10)).toBe('-20 – -10');
+    expect(formatBin(0.1 * 3, 0.1)).toBe('0.3–0.4');
+  });
+
+  test('leaves other values to the caller', () => {
+    for (const value of [null, undefined, '', 'x', 25, new Date(0)]) expect(formatBin(value, 10)).toBeNull();
+  });
+});
+
+test('createBinWidthMarker marks bins only, and drops an outdated width', () => {
+  const mark = createBinWidthMarker([createBinnedFieldDefinition('price', 10)]);
+  const field = (columnName: string, extra = {}) =>
+    ({ id: columnName, columnName, type: 'dimension', flavour: 'discrete', dataType: 'float', ...extra }) as any;
+  const site = field('site');
+
+  expect(mark(field('price_bin')).binWidth).toBe(10);
+  expect(mark(field('price_bin', { binWidth: 5 })).binWidth).toBe(10);
+  expect(mark(site)).toBe(site);
+  expect(mark(field('site', { binWidth: 5 })).binWidth).toBeUndefined();
+  expect(mark(field('price_bin', { type: 'measure', aggregation: 'max' })).binWidth).toBeUndefined();
+  expect(mark(null)).toBeNull();
 });

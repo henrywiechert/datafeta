@@ -9,13 +9,16 @@
  *     (including after stack transforms, which we must not recompute here)
  *   - an axis whose marks span the shared domain (density curves) gets this
  *     cell's own range (`__cellDomains`); the dialog cuts the marks there
- *   - band X/Y keep order but drop categories that do not appear in this cell
+ *   - band X/Y keep order but drop categories that do not appear in this cell; a
+ *     histogram keeps the empty bins between the first and the last one
  *   - an axis with a fixed range (`axisRange`) keeps it
  *   - color is left untouched
  *   - heatmap size-encoded axes (`__discreteAxes`) keep their index domain
  */
 
 import { getValueAxes } from '../../../../observable-plot-generator/domains/axisRange';
+import { getCategoryAxes } from '../../../../observable-plot-generator/domains/categoryAxis';
+import { binsBetweenObserved, fillEmptyBins } from '../../../../observable-plot-generator/utils/binCategories';
 
 type AxisName = 'x' | 'y';
 
@@ -88,10 +91,18 @@ function presentKeys(rows: any[], column: string | undefined, domain: unknown[])
   return present;
 }
 
-function filterBandDomain(domain: unknown[], rows: any[], column: string | undefined): unknown[] {
+function filterBandDomain(
+  domain: unknown[],
+  rows: any[],
+  column: string | undefined,
+  binWidth: number | undefined,
+): unknown[] {
   const present = presentKeys(rows, column, domain);
   const filtered = domain.filter((value) => present.has(domainValueKey(value)));
-  return filtered.length > 0 ? filtered : domain;
+  if (filtered.length === 0) return domain;
+  return binWidth !== undefined && fillEmptyBins(domain, binWidth).complete
+    ? binsBetweenObserved(domain, filtered, binWidth)
+    : filtered;
 }
 
 function omitDomain(axis: any): any {
@@ -106,6 +117,7 @@ function rescaleOneAxis(
   marks: any[] | undefined,
   keepDomain: boolean,
   cellDomain: [number, number] | undefined,
+  binWidth: number | undefined,
 ): any {
   if (!axis || rows.length === 0) return axis;
   if (keepDomain) return axis;
@@ -114,7 +126,7 @@ function rescaleOneAxis(
   if (isBandAxis(axis)) {
     return {
       ...axis,
-      domain: filterBandDomain(axis.domain, rows, channelColumn(marks, axisName)),
+      domain: filterBandDomain(axis.domain, rows, channelColumn(marks, axisName), binWidth),
     };
   }
 
@@ -134,8 +146,14 @@ export function rescaleZoomPlotAxes(options: any): { x?: any; y?: any } {
   const marks = options?.marks;
   const keepDomain = (axis: AxisName) =>
     options?.__discreteAxes?.[axis] === true || getValueAxes(options)?.[axis]?.range !== undefined;
-  return {
-    x: rescaleOneAxis(options?.x, 'x', rows, marks, keepDomain('x'), options?.__cellDomains?.x),
-    y: rescaleOneAxis(options?.y, 'y', rows, marks, keepDomain('y'), options?.__cellDomains?.y),
-  };
+  const rescaled = (axis: AxisName) => rescaleOneAxis(
+    options?.[axis],
+    axis,
+    rows,
+    marks,
+    keepDomain(axis),
+    options?.__cellDomains?.[axis],
+    getCategoryAxes(options)?.[axis]?.field.binWidth,
+  );
+  return { x: rescaled('x'), y: rescaled('y') };
 }
