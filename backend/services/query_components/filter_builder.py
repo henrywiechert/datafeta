@@ -45,6 +45,16 @@ OPERATOR_MAP: Dict[str, Callable[[Any, Any], Criterion]] = {
 }
 
 
+_DATE_WITH_TIME = re.compile(r'\d{4}-\d{2}-\d{2}[T ]')
+
+
+def lists_dates_with_time(definition: Any) -> bool:
+    """True for an IN list of timestamps, which a Date column cannot be compared with."""
+    return isinstance(definition.value, list) and any(
+        isinstance(entry, str) and _DATE_WITH_TIME.match(entry) for entry in definition.value
+    )
+
+
 class FilterBuilder:
     """Encapsulates filter translation, null-guard injection, and regex sampling hooks."""
 
@@ -88,6 +98,8 @@ class FilterBuilder:
 
             field = self._resolve_field_definition(definition, resolver=resolver)
             value = definition.value
+            if self._filters_whole_date(definition, resolver):
+                value = self._dates_without_time(value)
 
             if definition.operator in {"is null", "is not null"}:
                 criteria.append(operator_func(field, None))
@@ -213,9 +225,32 @@ class FilterBuilder:
         *,
         resolver: FieldTermResolver,
     ) -> Any:
+        if self._filters_whole_date(definition, resolver):
+            # Converted like in the SELECT, the column could not use its primary
+            # key or partitions.
+            return resolver.resolve_column(definition.field)
         return resolver.resolve(
             definition.field, definition.date_part, definition.date_mode
         )
+
+    @staticmethod
+    def _filters_whole_date(definition: Any, resolver: FieldTermResolver) -> bool:
+        """True for a filter on a ClickHouse Date column itself, not on a part of it."""
+        return not definition.date_part and resolver.is_clickhouse_date(definition.field)
+
+    @staticmethod
+    def _dates_without_time(value: Any) -> Any:
+        """Cut the time off the values of an IN list.
+
+        Clients get a Date column as timestamps and send them back, but ClickHouse
+        cannot read '2024-01-18T00:00:00' as a Date.
+        """
+        if not isinstance(value, list):
+            return value
+        return [
+            entry[:10] if isinstance(entry, str) and _DATE_WITH_TIME.match(entry) else entry
+            for entry in value
+        ]
 
     def _handle_membership_filter(
         self,
