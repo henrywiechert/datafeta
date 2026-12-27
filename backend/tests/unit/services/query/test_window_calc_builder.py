@@ -3,9 +3,11 @@
 
 from typing import get_args
 
+import duckdb
 import pytest
 
 from backend.dialects import ClickHouseDialect, DuckDbDialect
+from backend.models.data_source import UnionTableDefinition, VirtualTableDefinition
 from backend.models.query import Dimension, Measure, OrderBy, QueryDescription, WindowCalc
 from backend.services.query_components.window_calc_builder import (
     WINDOW_CALC_BUILDERS,
@@ -543,3 +545,52 @@ def test_first_only_execution_keeps_earliest_value_of_first_day(qs: QueryService
         ("b", 7),     # first day of 'b' is 2026-01-02
         ("b", None),
     ]
+
+
+# ---------------------------------------------------------------------------
+# Union
+# ---------------------------------------------------------------------------
+
+def _union_desc(function: str) -> QueryDescription:
+    return _desc(
+        target_table="t1",
+        dimensions=[
+            Dimension(field="day", flavour="discrete"),
+            Dimension(field="_source_table", flavour="discrete"),
+        ],
+        measures=[_diff_measure(alias="m", partition_by=["_source_table"], function=function)],
+        virtual_table=VirtualTableDefinition(
+            primary_table="t1", mode="union",
+            union_tables=[UnionTableDefinition(table_name="t2")],
+        ),
+    )
+
+
+@pytest.mark.parametrize("db_type", ["duckdb", "clickhouse"])
+def test_union_applies_the_calculation_once(qs, db_type):
+    """Regression: it also ran in every branch, so a difference was the
+    difference of differences."""
+    assert _translate(qs, _union_desc("difference"), db_type).count("OVER (") == 1
+
+
+@pytest.mark.parametrize("function,t1,t2", [
+    # Values per day: t1 has 1, 3, 6 and t2 has 10, 40.
+    ("difference", [None, 2, 3], [None, 30]),
+    ("percent_difference", [None, 2, 1], [None, 3]),
+    ("running_sum", [1, 4, 10], [10, 50]),
+    ("first_only", [1, None, None], [10, None]),
+    ("rank", [3, 2, 1], [2, 1]),
+    ("percent_of_total", [0.1, 0.3, 0.6], [0.2, 0.8]),
+])
+def test_union_calculation_results(qs, function, t1, t2):
+    connection = duckdb.connect()
+    connection.execute("CREATE TABLE t1 AS SELECT * FROM (VALUES (1, 1), (2, 3), (3, 6)) v(day, weight)")
+    connection.execute("CREATE TABLE t2 AS SELECT * FROM (VALUES (1, 10), (2, 40)) v(day, weight)")
+    sql = _translate(qs, _union_desc(function))
+
+    rows = connection.execute(
+        f'SELECT _source_table, "m" FROM ({sql}) ORDER BY _source_table, "day"'
+    ).fetchall()
+
+    assert [value for table, value in rows if table == "t1"] == pytest.approx(t1)
+    assert [value for table, value in rows if table == "t2"] == pytest.approx(t2)
