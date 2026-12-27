@@ -1,6 +1,7 @@
 # Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 """Unit tests for DateTimeService."""
 
+import pytest
 from pypika import Table
 
 from backend.services.datetime_service import DateTimeService
@@ -323,3 +324,32 @@ class TestDateTimeStringSourceParsing:
         assert DateTimeService.resolve_source_type("datetime", None) is None
 
 
+class TestClickHouseDateSource:
+    """ClickHouse rejects toTimeZone(Date), so a Date column has to become a
+    DateTime64 before any date part is taken from it."""
+
+    @pytest.mark.parametrize("source_type", [
+        "Date", "Date32", "Nullable(Date)", "LowCardinality(Nullable(Date))",
+    ])
+    @pytest.mark.parametrize("mode", ["timeline", "distinct"])
+    def test_every_part_converts_the_date_first(self, source_type, mode):
+        for part in DateTimeService.get_supported_parts():
+            sql = DateTimeService.get_datetime_part_expression(
+                Table("sales").day, part, mode, "clickhouse", source_type=source_type
+            ).get_sql(quote_char="`")
+            assert "toTimeZone(toDateTime64(`day`,0,'UTC'),'UTC')" in sql, part
+
+    @pytest.mark.parametrize("source_type", [
+        "DateTime", "DateTime64(3, 'UTC')", "Nullable(DateTime)", "Array(Date)", None,
+    ])
+    def test_other_types_are_not_converted(self, source_type):
+        sql = DateTimeService.get_datetime_part_expression(
+            Table("sales").day, "month", "distinct", "clickhouse", source_type=source_type
+        ).get_sql(quote_char="`")
+        assert sql == "toMonth(toTimeZone(`day`,'UTC'))"
+
+    def test_duckdb_date_is_unchanged(self):
+        sql = DateTimeService.get_datetime_part_expression(
+            Table("sales").day, "month", "timeline", "duckdb", source_type="DATE"
+        ).get_sql(quote_char='"')
+        assert "toDateTime64" not in sql

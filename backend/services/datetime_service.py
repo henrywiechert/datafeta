@@ -8,6 +8,7 @@ This module provides centralized datetime functionality including:
 - Support for ClickHouse, DuckDB, PostgreSQL, and other SQL databases
 """
 
+import re
 from typing import TYPE_CHECKING, Any, Dict, Callable, Optional, Union
 from pypika.terms import Function
 
@@ -57,6 +58,10 @@ class DateTimeService:
     # timezone/date_trunc functions.
     _NUMERIC_TYPE_TOKENS = ('INT', 'DOUBLE', 'FLOAT', 'REAL', 'DECIMAL', 'NUMERIC')
 
+    # ClickHouse Date / Date32, also inside Nullable(...) / LowCardinality(...).
+    # Neither DateTime nor containers such as Array(Date).
+    _CLICKHOUSE_DATE_TYPE = re.compile(r'(?:(?:Nullable|LowCardinality)\()*Date(?:32)?\)*')
+
     @staticmethod
     def resolve_source_type(
         field_name: str,
@@ -94,6 +99,11 @@ class DateTimeService:
         return any(token in upper for token in DateTimeService._NUMERIC_TYPE_TOKENS)
 
     @staticmethod
+    def is_clickhouse_date_type(source_type: Optional[str]) -> bool:
+        """Return True when the ClickHouse column holds dates without a time."""
+        return bool(source_type and DateTimeService._CLICKHOUSE_DATE_TYPE.fullmatch(source_type))
+
+    @staticmethod
     def _parse_string_to_datetime(field_term: Any, normalized_db_type: str) -> Any:
         """
         Parse a text column into a real datetime so datetime functions can be applied.
@@ -128,9 +138,9 @@ class DateTimeService:
         return Function('toTimeZone', field_term, 'UTC')
 
     @staticmethod
-    def _to_datetime64_utc_clickhouse(expr: Any) -> Any:
+    def to_datetime64_utc_clickhouse(expr: Any) -> Any:
         """
-        Wrap a Date-typed truncation result as DateTime64(0, 'UTC').
+        Convert a Date-typed column or truncation result to DateTime64(0, 'UTC').
 
         ClickHouse toStartOfYear/toStartOfMonth return the Date type. The Arrow
         output format serializes Date as raw UInt16 days-since-epoch, which the
@@ -172,17 +182,17 @@ class DateTimeService:
     
     # TIMELINE MODE: Truncate to preserve timeline (e.g., "2024-01-15 14:00:00")
     # Note: year/month/week truncations return the ClickHouse Date type and must be
-    # wrapped to DateTime64 (see _to_datetime64_utc_clickhouse). The other parts
+    # wrapped to DateTime64 (see to_datetime64_utc_clickhouse). The other parts
     # already return DateTime/DateTime64.
     CLICKHOUSE_TIMELINE_MAP: Dict[str, Callable[[Any], Any]] = {
-        'year': lambda f: DateTimeService._to_datetime64_utc_clickhouse(
+        'year': lambda f: DateTimeService.to_datetime64_utc_clickhouse(
             Function('toStartOfYear', DateTimeService._to_utc_clickhouse(f))
         ),
-        'month': lambda f: DateTimeService._to_datetime64_utc_clickhouse(
+        'month': lambda f: DateTimeService.to_datetime64_utc_clickhouse(
             Function('toStartOfMonth', DateTimeService._to_utc_clickhouse(f))
         ),
         # toMonday returns Date (Monday of ISO week); wrap like year/month for Arrow.
-        'week': lambda f: DateTimeService._to_datetime64_utc_clickhouse(
+        'week': lambda f: DateTimeService.to_datetime64_utc_clickhouse(
             Function('toMonday', DateTimeService._to_utc_clickhouse(f))
         ),
         'day': lambda f: Function('toStartOfDay', DateTimeService._to_utc_clickhouse(f)),
@@ -254,6 +264,9 @@ class DateTimeService:
             field_term = cls._parse_string_to_datetime(field_term, normalized)
         elif cls._is_numeric_source_type(source_type):
             field_term = cls._parse_epoch_to_datetime(field_term, normalized)
+        elif date_part and normalized == 'clickhouse' and cls.is_clickhouse_date_type(source_type):
+            # toTimeZone and the part functions below reject Date.
+            field_term = cls.to_datetime64_utc_clickhouse(field_term)
 
         # "Full DateTime": a datetime field with a mode but no specific part is the
         # parsed timestamp itself (no extraction/truncation). Returning it here also

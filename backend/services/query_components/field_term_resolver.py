@@ -14,7 +14,7 @@ from typing import Any, Callable, Dict, Optional
 
 from pypika.terms import Field
 
-from backend.dialects import get_dialect
+from backend.dialects import engine_name, get_dialect
 from backend.services.datetime_service import DateTimeService
 from backend.services.query_components.cast_field_applier import apply_cast_if_configured
 from backend.services.query_components.terms import CastField, TableQualifiedField
@@ -94,6 +94,9 @@ class FieldTermResolver:
         if not date_mode:
             return term
         column = self._qualify_column(term)
+        if not date_part and self.is_clickhouse_date(field_name):
+            # Arrow would hand a plain Date to the client as a day number.
+            return DateTimeService.to_datetime64_utc_clickhouse(column)
         expr = DateTimeService.get_datetime_part_expression(
             column,
             date_part,
@@ -103,6 +106,18 @@ class FieldTermResolver:
         )
         # A passthrough ("Full DateTime" on a native timestamp) wraps nothing.
         return term if expr is column else expr
+
+    def is_clickhouse_date(self, field_name: str) -> bool:
+        """True for a ClickHouse column that holds dates without a time."""
+        return engine_name(self._dialect) == 'clickhouse' and (
+            DateTimeService.is_clickhouse_date_type(
+                DateTimeService.resolve_source_type(field_name, self._column_types)
+            )
+        )
+
+    def resolve_column(self, field_name: str) -> Any:
+        """The column itself, even where a SELECT alias has the same name."""
+        return self._qualify_column(self.resolve_base(field_name))
 
     def resolve(
         self,
