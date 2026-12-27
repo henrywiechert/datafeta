@@ -3,12 +3,14 @@
 
 from unittest.mock import MagicMock
 
+import pytest
+
 from backend.connectors.base import Column
-from backend.models.query import Dimension, Filter, Measure, QueryDescription
+from backend.models.query import Dimension, Filter, Measure, QueryDescription, WindowCalc
 from backend.services.query_service import QueryService
 
 
-def _sql(dimension=None, filters=(), data_type="Date", db_type="clickhouse"):
+def _sql(dimension=None, filters=(), data_type="Date", db_type="clickhouse", measure=None, **kwargs):
     connector = MagicMock()
     connector.list_columns.return_value = [
         Column(name="day", data_type=data_type),
@@ -18,8 +20,9 @@ def _sql(dimension=None, filters=(), data_type="Date", db_type="clickhouse"):
         target_table="sales",
         target_database="shop",
         dimensions=[dimension or Dimension(field="region", flavour="discrete")],
-        measures=[Measure(field="*", aggregation="count", alias="n")],
+        measures=[measure or Measure(field="*", aggregation="count", alias="n")],
         filters=list(filters),
+        **kwargs,
     )
     sql, _ = QueryService().translate_to_sql(
         description, table_name="sales", db_type=db_type,
@@ -83,3 +86,48 @@ def test_date_part_filter_converts_the_date():
     ])
 
     assert "toMonth(toTimeZone(toDateTime64(`sales`.`day`,0,'UTC'),'UTC')) IN (3,4)" in sql
+
+
+@pytest.mark.parametrize("aggregation,expected", [
+    ("min", "MIN(`day`)"),
+    ("max", "MAX(`day`)"),
+    ("arg_max", "argMax(`day`,`region`)"),
+    ("arg_min", "argMin(`day`,`region`)"),
+])
+@pytest.mark.parametrize("date_mode", [None, "timeline"])
+def test_date_measure_is_returned_as_a_timestamp(aggregation, expected, date_mode):
+    """Regression: the day number of the Date was shown as a time on 1970-01-01.
+
+    The conversion is outside the aggregate: inside, ClickHouse has to read all
+    rows instead of taking MIN and MAX of a partition key from its metadata."""
+    sql = _sql(measure=Measure(
+        field="day", aggregation=aggregation, alias="m", date_mode=date_mode,
+        aggregation_arg="region" if aggregation.startswith("arg_") else None,
+    ))
+
+    assert f"toDateTime64({expected},0,'UTC') `m`" in sql
+
+
+def test_other_measures_are_not_converted():
+    count = Measure(field="day", aggregation="count_distinct", alias="m")
+    largest = Measure(field="day", aggregation="max", alias="m")
+
+    assert "toDateTime64" not in _sql(measure=count)
+    assert "toDateTime64" not in _sql(measure=largest, data_type="DateTime")
+    assert "toDateTime64" not in _sql(measure=largest, data_type="Int32")
+    assert "toDateTime64" not in _sql(measure=largest, data_type="DATE", db_type="duckdb")
+    assert "toDateTime64" not in _sql(
+        measure=largest, column_casts={"day": {"cast_type": "VARCHAR"}}
+    )
+
+
+def test_table_calculations_compute_with_days():
+    def sql(function):
+        return _sql(measure=Measure(
+            field="day", aggregation="max", alias="m",
+            window_calc=WindowCalc(function=function, order_by_field="region"),
+        ))
+
+    assert "toDateTime64" not in sql("difference")
+    # Only hides values, so what is left has to be a timestamp.
+    assert "toDateTime64(MAX(`day`),0,'UTC') `m`" in sql("first_only")

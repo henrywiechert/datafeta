@@ -6,7 +6,8 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 from pypika import Criterion, Order, Query, Table
 
-from backend.dialects import quote_identifier
+from backend.dialects import engine_name, quote_identifier
+from backend.dialects.aggregations import VALUE_AGGREGATIONS
 from backend.exceptions import QueryGenerationError
 from backend.models.query import Dimension, Filter, Measure, OrderBy, QueryDescription
 from backend.services.query_components.contexts import (
@@ -98,6 +99,13 @@ class QueryService:
             if measure.date_part or measure.date_mode:
                 return True
         return False
+
+    @staticmethod
+    def _measures_need_source_types(query_desc: QueryDescription, db_type: str) -> bool:
+        """Whether a measure may return a ClickHouse Date, which needs a conversion."""
+        return engine_name(db_type) == 'clickhouse' and any(
+            measure.aggregation in VALUE_AGGREGATIONS for measure in query_desc.measures or []
+        )
 
     def _get_column_types(
         self,
@@ -829,10 +837,12 @@ class QueryService:
         use_category_dedup = optimization_ctx.use_category_dedup
 
         # Physical column types are needed only when a datetime part is requested, so
-        # string columns overridden to DateTime can be parsed before datetime functions.
+        # string columns overridden to DateTime can be parsed before datetime functions,
+        # and for measures that may return a ClickHouse Date.
         column_types = (
             self._get_column_types(connector, table_name, query_desc.target_database, query_desc)
             if self._query_needs_source_types(query_desc)
+            or self._measures_need_source_types(query_desc, db_type)
             else None
         )
 

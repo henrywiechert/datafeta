@@ -62,6 +62,17 @@ class DateTimeService:
     # Neither DateTime nor containers such as Array(Date).
     _CLICKHOUSE_DATE_TYPE = re.compile(r'(?:(?:Nullable|LowCardinality)\()*Date(?:32)?\)*')
 
+    # DateTime (whole seconds), also inside Nullable(...) / LowCardinality(...).
+    _CLICKHOUSE_DATETIME_TYPE = re.compile(
+        r'(?:(?:Nullable|LowCardinality)\()*DateTime(?:\([^)]*\))?\)*'
+    )
+    # Parts whose ClickHouse functions accept DateTime64 only.  The distinct
+    # second (toSecond) accepts both.
+    _CLICKHOUSE_DATETIME64_PARTS = {
+        'timeline': {'second', 'millisecond', 'microsecond', 'nanosecond'},
+        'distinct': {'millisecond', 'microsecond', 'nanosecond'},
+    }
+
     @staticmethod
     def resolve_source_type(
         field_name: str,
@@ -103,6 +114,19 @@ class DateTimeService:
         """Return True when the ClickHouse column holds dates without a time."""
         return bool(source_type and DateTimeService._CLICKHOUSE_DATE_TYPE.fullmatch(source_type))
 
+    @classmethod
+    def _needs_clickhouse_datetime64(
+        cls, source_type: Optional[str], date_part: str, date_mode: str
+    ) -> bool:
+        """Return True when the column has to become a DateTime64 to take this part."""
+        if cls.is_clickhouse_date_type(source_type):
+            return True
+        return bool(
+            source_type
+            and cls._CLICKHOUSE_DATETIME_TYPE.fullmatch(source_type)
+            and date_part in cls._CLICKHOUSE_DATETIME64_PARTS.get(date_mode, ())
+        )
+
     @staticmethod
     def _parse_string_to_datetime(field_term: Any, normalized_db_type: str) -> Any:
         """
@@ -140,7 +164,7 @@ class DateTimeService:
     @staticmethod
     def to_datetime64_utc_clickhouse(expr: Any) -> Any:
         """
-        Convert a Date-typed column or truncation result to DateTime64(0, 'UTC').
+        Convert a Date or DateTime term to DateTime64(0, 'UTC').
 
         ClickHouse toStartOfYear/toStartOfMonth return the Date type. The Arrow
         output format serializes Date as raw UInt16 days-since-epoch, which the
@@ -264,8 +288,10 @@ class DateTimeService:
             field_term = cls._parse_string_to_datetime(field_term, normalized)
         elif cls._is_numeric_source_type(source_type):
             field_term = cls._parse_epoch_to_datetime(field_term, normalized)
-        elif date_part and normalized == 'clickhouse' and cls.is_clickhouse_date_type(source_type):
-            # toTimeZone and the part functions below reject Date.
+        elif date_part and normalized == 'clickhouse' and cls._needs_clickhouse_datetime64(
+            source_type, date_part, date_mode
+        ):
+            # toTimeZone rejects Date, and the sub-minute functions reject DateTime.
             field_term = cls.to_datetime64_utc_clickhouse(field_term)
 
         # "Full DateTime": a datetime field with a mode but no specific part is the

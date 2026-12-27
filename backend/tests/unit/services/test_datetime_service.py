@@ -353,3 +353,34 @@ class TestClickHouseDateSource:
             Table("sales").day, "month", "timeline", "duckdb", source_type="DATE"
         ).get_sql(quote_char='"')
         assert "toDateTime64" not in sql
+
+
+class TestClickHouseDateTimeSource:
+    """toStartOfSecond and the finer functions accept DateTime64 only, and a plain
+    DateTime column holds whole seconds."""
+
+    @staticmethod
+    def _sql(part, mode, source_type):
+        return DateTimeService.get_datetime_part_expression(
+            Table("events").ts, part, mode, "clickhouse", source_type=source_type
+        ).get_sql(quote_char="`")
+
+    @pytest.mark.parametrize("source_type", [
+        "DateTime", "DateTime('Europe/Berlin')", "Nullable(DateTime)",
+        "LowCardinality(Nullable(DateTime('UTC')))",
+    ])
+    @pytest.mark.parametrize("part,mode", [
+        ("second", "timeline"), ("millisecond", "timeline"),
+        ("microsecond", "timeline"), ("nanosecond", "timeline"),
+        ("millisecond", "distinct"), ("microsecond", "distinct"), ("nanosecond", "distinct"),
+    ])
+    def test_fine_parts_convert_the_column(self, source_type, part, mode):
+        assert "toTimeZone(toDateTime64(`ts`,0,'UTC'),'UTC')" in self._sql(part, mode, source_type)
+
+    def test_other_parts_and_types_are_unchanged(self):
+        assert self._sql("second", "distinct", "DateTime") == "toSecond(toTimeZone(`ts`,'UTC'))"
+        assert self._sql("minute", "timeline", "DateTime") == "toStartOfMinute(toTimeZone(`ts`,'UTC'))"
+        for source_type in ("DateTime64(3)", "Nullable(DateTime64(9, 'UTC'))", None):
+            assert self._sql("second", "timeline", source_type) == (
+                "toStartOfSecond(toTimeZone(`ts`,'UTC'))"
+            )
