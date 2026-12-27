@@ -471,10 +471,33 @@ class QueryService:
             combined = _Crit.all(criteria)
             filter_fragment = f"WHERE {combined.get_sql(quote_char=quote_char)}"
 
-        # Build FROM clause (handles JOINs if present)
         from_clause = f"FROM {quote_identifier(query_desc.target_table, quote_char)}"
         if query_desc.target_database:
             from_clause = f"FROM {quote_identifier(query_desc.target_database, quote_char)}.{quote_identifier(query_desc.target_table, quote_char)}"
+
+        # build_cdf_sql reads every field as one column of the source. With JOINs
+        # the fields are named `table.column`, so give it a source that has them.
+        if len(table_context.table_map) > 1:
+            field_parser = FieldReferenceParser(
+                table_map=table_context.table_map,
+                default_table=table_context.default_table,
+                vc_builder=vc_builder,
+            )
+            field_names = dict.fromkeys([
+                *(query_desc.cdf_partition_fields or []),
+                *(cdf.field for cdf in query_desc.cdf_fields),
+            ])
+            columns = ", ".join(
+                f"{field_parser.parse(name).get_sql(quote_char=quote_char, with_namespace=True)} "
+                f"AS {quote_identifier(name, quote_char)}"
+                for name in field_names
+            )
+            source = f"SELECT {columns} {self._build_specialized_from_clause(table_context.query, quote_char)}"
+            if criteria:
+                # Qualified, as several of the tables can have a column of that name.
+                source = f"{source} WHERE {combined.get_sql(quote_char=quote_char, with_namespace=True)}"
+            from_clause = f"FROM ({source}) AS cdf_source"
+            filter_fragment = ""
 
         sql = build_cdf_sql(
             query_desc,
@@ -511,6 +534,9 @@ class QueryService:
         """Build a grouped box-plot summary query."""
         table_context = self._build_table_context(query_desc, db_type, table_name)
         t = table_context.primary_table
+        # With JOINs several tables can have a column of the same name, so the
+        # columns are written as `table`.`column`.
+        qualify = len(table_context.table_map) > 1
 
         vc_builder = None
         if query_desc.virtual_columns:
@@ -548,7 +574,7 @@ class QueryService:
         if criteria:
             from pypika import Criterion as _Crit
             combined = _Crit.all(criteria)
-            filter_fragment = f"WHERE {combined.get_sql(quote_char=quote_char)}"
+            filter_fragment = f"WHERE {combined.get_sql(quote_char=quote_char, with_namespace=qualify)}"
 
         from_clause = self._build_specialized_from_clause(table_context.query, quote_char)
 
@@ -567,14 +593,16 @@ class QueryService:
             alias = dim.field
             if dim.date_part and dim.date_mode:
                 alias = f"{dim.field}_{dim.date_part}_{dim.date_mode}"
-            group_fields.append((field_term.get_sql(quote_char=quote_char), alias))
+            group_fields.append((field_term.get_sql(quote_char=quote_char, with_namespace=qualify), alias))
 
         value_fields: list[tuple[str, str]] = []
         for box_field in query_desc.box_plot_fields or []:
             field_term = resolver.resolve(
                 box_field.field, box_field.date_part, box_field.date_mode
             )
-            value_fields.append((field_term.get_sql(quote_char=quote_char), box_field.alias))
+            value_fields.append(
+                (field_term.get_sql(quote_char=quote_char, with_namespace=qualify), box_field.alias)
+            )
 
         color_field_sql = None
         if query_desc.box_plot_color_field:
@@ -584,7 +612,7 @@ class QueryService:
                 color_term,
                 query_desc.column_casts,
             )
-            color_field_sql = color_term.get_sql(quote_char=quote_char)
+            color_field_sql = color_term.get_sql(quote_char=quote_char, with_namespace=qualify)
 
         sql = build_box_plot_sql(
             query_desc,

@@ -3,7 +3,11 @@
 
 import pytest
 
-from backend.models.data_source import UnionTableDefinition, VirtualTableDefinition
+from backend.models.data_source import (
+    TableJoinDefinition,
+    UnionTableDefinition,
+    VirtualTableDefinition,
+)
 from backend.models.query import BoxPlotField, Dimension, Filter, QueryDescription
 from backend.services.query_components.box_plot_query_builder import (
     BOX_PLOT_COLOR_DISTINCT_COUNT_COLUMN,
@@ -161,3 +165,34 @@ class TestBoxPlotUnion:
         assert "quantileExactInclusiveIf(0.5)" in sql
         assert "'db_alpha' AS `_source_database`" in sql
         assert "'db_beta' AS `_source_database`" in sql
+
+
+def test_box_plot_with_join_names_the_table_of_each_column(query_service):
+    """`id` exists in both tables; unqualified, the engine reads the primary table's."""
+    desc = QueryDescription(
+        target_table="orders",
+        query_mode="box_plot",
+        box_plot_fields=[BoxPlotField(field="customers.id", alias="v")],
+        dimensions=[Dimension(field="customers.region", flavour="discrete")],
+        box_plot_color_field="customers.tier",
+        filters=[Filter(field="customers.id", operator=">", value=0)],
+        virtual_table=VirtualTableDefinition(
+            primary_table="orders",
+            joined_tables=[
+                TableJoinDefinition(
+                    table_name="customers",
+                    join_type="LEFT",
+                    on_conditions=["orders.customer_id = customers.id"],
+                )
+            ],
+        ),
+    )
+
+    sql, _ = query_service.translate_to_sql(desc, "orders", db_type="clickhouse")
+
+    assert "SELECT `customers`.`region` AS `customers.region`" in sql
+    assert "minIf(`customers`.`id`, isFinite(`customers`.`id`)) AS `v__min`" in sql
+    assert "WHERE `customers`.`id`>0" in sql
+    assert "GROUP BY `customers`.`region`" in sql
+    assert "`customers`.`tier`" in sql
+    assert "(`id`" not in sql and "(`tier`" not in sql

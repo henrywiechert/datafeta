@@ -1,8 +1,16 @@
 # Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 from unittest.mock import MagicMock
 
-from backend.models.data_source import VirtualColumnDefinition, VirtualTableDefinition, UnionTableDefinition
-from backend.models.query import Dimension, Filter, Measure, QueryDescription
+import pytest
+
+from backend.exceptions import QueryGenerationError
+from backend.models.data_source import (
+    TableJoinDefinition,
+    UnionTableDefinition,
+    VirtualColumnDefinition,
+    VirtualTableDefinition,
+)
+from backend.models.query import BoxPlotField, Dimension, Filter, Measure, QueryDescription
 from backend.connectors.base import Column
 from backend.services.query_service import QueryService
 
@@ -538,3 +546,146 @@ def test_null_filter_on_field_missing_from_primary_table_dimension_only():
     assert "`ulPuschReceiveRespPsData`" not in query_sql
     # Secondary table's datetime expression is present
     assert "utc_second_timeline" in query_sql
+
+
+# ── JOINs inside a UNION: every database joins its own tables ────────────────
+
+_TENANT_COLUMNS = {
+    "orders": {"id": "Int64", "customer_id": "Int64", "amount": "Float64"},
+    "customers": {"id": "Int64", "segment": "String", "tier": "String"},
+}
+
+
+def _tenant_connector(overrides=None):
+    """Two databases with the same tables; `overrides` replaces single tables."""
+    schemas = {
+        (database, table): columns
+        for database in ("prod_us", "prod_eu")
+        for table, columns in _TENANT_COLUMNS.items()
+    }
+    schemas.update(overrides or {})
+    connector = MagicMock()
+    connector.list_columns.side_effect = lambda database, table: [
+        Column(name=name, data_type=data_type) for name, data_type in schemas[(database, table)].items()
+    ]
+    return connector
+
+
+def _join_union_sql(connector=None, union_table="orders", **query) -> str:
+    query_description = QueryDescription(
+        target_table="orders",
+        target_database="prod_us",
+        virtual_table=VirtualTableDefinition(
+            primary_table="orders",
+            mode="union",
+            joined_tables=[
+                TableJoinDefinition(
+                    table_name="customers",
+                    join_type="LEFT",
+                    on_conditions=["orders.customer_id = customers.id"],
+                )
+            ],
+            union_tables=[UnionTableDefinition(table_name=union_table, database="prod_eu")],
+        ),
+        **query,
+    )
+    sql, _ = QueryService().translate_to_sql(
+        query_description,
+        table_name="orders",
+        db_type="clickhouse",
+        with_optimization=False,
+        connector=connector or _tenant_connector(),
+    )
+    return sql
+
+
+def _branches(sql: str) -> list:
+    return sql.split("UNION ALL")
+
+
+_JOIN = "FROM `{db}`.`orders` LEFT JOIN `{db}`.`customers` ON `orders`.`customer_id`=`customers`.`id`"
+
+
+def test_union_with_joins_repeats_the_joins_in_each_database():
+    sql = _join_union_sql(
+        dimensions=[Dimension(field="customers.segment", flavour="discrete")],
+        measures=[Measure(field="orders.amount", aggregation="sum", alias="total")],
+    )
+
+    us, eu = _branches(sql)
+    assert _JOIN.format(db="prod_us") in us
+    assert _JOIN.format(db="prod_eu") in eu
+    assert "prod_us" not in eu
+    for branch in (us, eu):
+        assert "`customers`.`segment` AS `customers.segment`" in branch
+        assert "GROUP BY `customers`.`segment`" in branch
+    assert "'prod_eu' AS `_source_database`" in eu
+
+
+def test_union_with_joins_fills_a_column_one_database_lacks_with_null():
+    connector = _tenant_connector({
+        ("prod_us", "customers"): {"id": "Int64", "segment": "String"},
+        ("prod_eu", "customers"): {"id": "Int64", "tier": "String"},
+    })
+
+    sql = _join_union_sql(
+        connector,
+        dimensions=[
+            Dimension(field="customers.segment", flavour="discrete"),
+            Dimension(field="customers.tier", flavour="discrete"),
+        ],
+        measures=[Measure(field="*", aggregation="count", alias="n")],
+    )
+
+    us, eu = _branches(sql)
+    assert "`customers`.`segment` AS `customers.segment`" in us
+    assert "CAST(NULL AS Nullable(String)) AS `customers.tier`" in us
+    assert "CAST(NULL AS Nullable(String)) AS `customers.segment`" in eu
+    assert "`customers`.`tier` AS `customers.tier`" in eu
+    assert _JOIN.format(db="prod_eu") in eu
+
+
+def test_union_with_joins_filters_a_joined_field_in_each_database():
+    sql = _join_union_sql(
+        measures=[Measure(field="*", aggregation="count", alias="n")],
+        dimensions=[Dimension(field="_source_database", flavour="discrete")],
+        filters=[Filter(field="customers.segment", operator="=", value="retail")],
+    )
+
+    for branch in _branches(sql):
+        assert "WHERE `customers`.`segment`='retail'" in branch
+
+
+def test_union_with_joins_reads_filter_values_from_the_table_of_each_database():
+    sql = _join_union_sql(
+        dimensions=[Dimension(field="customers.segment", flavour="discrete")],
+        fetch_filter_values=True,
+    )
+
+    us, eu = _branches(sql)
+    assert sql.startswith("SELECT DISTINCT `customers.segment` FROM")
+    assert "FROM `prod_us`.`customers`" in us
+    assert "FROM `prod_eu`.`customers`" in eu
+    assert "JOIN" not in sql
+
+
+def test_union_with_joins_box_plot_keeps_the_joins():
+    sql = _join_union_sql(
+        query_mode="box_plot",
+        box_plot_fields=[BoxPlotField(field="orders.amount", alias="orders.amount")],
+        dimensions=[Dimension(field="customers.segment", flavour="discrete")],
+    )
+
+    us, eu = _branches(sql)
+    assert _JOIN.format(db="prod_us") in us
+    assert _JOIN.format(db="prod_eu") in eu
+    assert "GROUP BY `customers`.`segment`" in eu
+
+
+def test_union_with_joins_rejects_a_union_table_with_another_name():
+    with pytest.raises(QueryGenerationError, match="orders_2025"):
+        _join_union_sql(
+            connector=MagicMock(),
+            union_table="orders_2025",
+            measures=[Measure(field="*", aggregation="count", alias="n")],
+        )

@@ -160,6 +160,9 @@ class QueryExecutionService:
             )
             return sql_query, extended_metadata
             
+        except AppException:
+            # Already worded for the user, e.g. why a union cannot be queried.
+            raise
         except ValueError as e:
             raise QueryGenerationError(f"Query generation error: {e}")
         except Exception as e:

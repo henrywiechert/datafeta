@@ -1,6 +1,6 @@
 # Combining JOIN and UNION
 
-**Status:** to be built, starting with the small first version below. Step 1 is done, steps 2 to 5 are open.
+**Status:** to be built, starting with the small first version below. Steps 1 and 2 are done, steps 3 to 5 are open.
 **Last updated:** 2026-12-27
 
 ## First version
@@ -27,14 +27,20 @@ today's union rules, see findings 1 and 2.
 ### Steps
 
 1. **Unmatched rows (done):** ClickHouse now returns NULL for them, see finding 4.
-2. **Backend:** union branches keep their joins, with fields named `table.column`, for
-   normal, CDF and box plot queries. CDF comes with a fix: its query leaves out the join
-   today, so a CDF of a joined field fails on ClickHouse even without a union.
-3. **Filter values and field statistics** from all databases. For joined fields they
-   read only the primary one today.
+2. **Backend queries (done):** a virtual table with `mode: 'union'` can also carry
+   `joined_tables`. Every union source then repeats the joins in its own database, with
+   fields named `table.column`, for normal, CDF and box plot queries
+   (`UnionQueryBuilder`). A union table with another name than the primary table is
+   rejected. Nothing in the interface sends such a request yet. Two fixes came with it,
+   for joins without a union too: a CDF left out the join and failed, and a box plot
+   read a column from the primary table when both tables had a column of that name.
+3. **Field statistics and distinct counts** from all databases. For joined fields they
+   read only the primary one today. Filter value lists already read the joined table of
+   each database since step 2.
 4. **Interface:** joins stay active when a database is added, no confirmation in this
    case, the check for missing tables and keys, and saved files keep joins together with
-   unions. Today a file saved while a union is active loses its joins (read from the
+   unions. The merged-columns request has to accept joined and union tables together and
+   return the virtual table of step 2. Today a file saved while a union is active loses its joins (read from the
    code, not tried).
 5. **User manual:** rewrite "Joins and unions don't combine".
 
@@ -191,6 +197,10 @@ the rest.
   not tried.
 - Join conditions are key pairs, so no range conditions such as
   `date BETWEEN valid_from AND valid_to`.
+
+A limit of unions, found while testing step 2: "value at maximum/minimum" (`arg_max`,
+`arg_min`) of a text field is empty in any ClickHouse union, because union measures are
+cast to numbers.
 
 ## Comparison: Tableau
 

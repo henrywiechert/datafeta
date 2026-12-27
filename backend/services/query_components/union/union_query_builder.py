@@ -9,6 +9,8 @@ from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 from backend.dialects.aggregations import union_reaggregation
 from backend.dialects import quote_identifier
 from backend.dialects.base import SqlDialect
+from backend.exceptions import QueryGenerationError
+from backend.models.data_source import TableJoinDefinition, VirtualTableDefinition
 from backend.models.query import Dimension, Filter, Measure, QueryDescription
 
 from backend.services.query_components.result_budget_applier import apply_result_budget
@@ -86,6 +88,36 @@ class UnionQueryBuilder:
         except Exception as e:
             self._logger.warning(f"Could not fetch columns for {database}.{table_name}: {e}. Assuming all fields exist.")
             return {}
+
+    def _get_branch_columns(
+        self, database: str, table_name: str, joined_tables: List[TableJoinDefinition]
+    ) -> Dict[str, str]:
+        """Columns one branch can supply (name → data type).
+
+        With JOINs these are the columns of all its tables, named `table.column`
+        as the fields are.  Empty means "no column info available".
+        """
+        if not joined_tables:
+            return self._get_table_columns(database, table_name)
+
+        columns: Dict[str, str] = {}
+        for name in [table_name, *(join.table_name for join in joined_tables)]:
+            table_columns = self._get_table_columns(database, name)
+            if not table_columns:
+                return {}
+            columns.update({f"{name}.{column}": data_type for column, data_type in table_columns.items()})
+        return columns
+
+    @staticmethod
+    def _branch_virtual_table(
+        virtual_table: VirtualTableDefinition, table_name: str
+    ) -> Optional[VirtualTableDefinition]:
+        """The JOINs a branch repeats in its own database, or None for a plain table."""
+        if not virtual_table.joined_tables:
+            return None
+        return virtual_table.model_copy(
+            update={"primary_table": table_name, "mode": "join", "union_tables": []}
+        )
 
     def _scope_filters_for_branch(
         self,
@@ -342,7 +374,7 @@ class UnionQueryBuilder:
 
             single_desc.target_table = table_name
             single_desc.target_database = database
-            single_desc.virtual_table = None
+            single_desc.virtual_table = self._branch_virtual_table(query_desc.virtual_table, table_name)
             single_desc.result_budget = None
             single_desc.filters = [
                 f for f in single_desc.filters
@@ -368,7 +400,7 @@ class UnionQueryBuilder:
                 single_desc,
                 database,
                 table_name,
-                self._get_table_columns(database, table_name),
+                self._get_branch_columns(database, table_name, query_desc.virtual_table.joined_tables),
                 vc_source_map,
             ):
                 continue
@@ -469,7 +501,7 @@ class UnionQueryBuilder:
 
             single_desc.target_table = table_name
             single_desc.target_database = database
-            single_desc.virtual_table = None
+            single_desc.virtual_table = self._branch_virtual_table(query_desc.virtual_table, table_name)
             single_desc.result_budget = None
             single_desc.filters = [
                 f for f in single_desc.filters
@@ -491,7 +523,7 @@ class UnionQueryBuilder:
                 single_desc,
                 database,
                 table_name,
-                self._get_table_columns(database, table_name),
+                self._get_branch_columns(database, table_name, query_desc.virtual_table.joined_tables),
                 vc_source_map,
             ):
                 continue
@@ -595,7 +627,6 @@ class UnionQueryBuilder:
                 if union_reaggregation(m.aggregation) is None
             ]
             if unmergeable:
-                from backend.exceptions import QueryGenerationError
                 names = sorted({aggregation for aggregation, _ in unmergeable})
                 aliases = [alias for _, alias in unmergeable]
                 raise QueryGenerationError(
@@ -611,6 +642,17 @@ class UnionQueryBuilder:
         table_refs = self._parse_table_references(query_desc)
         self._logger.info("Building UNION ALL query for tables: %s", 
                          [f"{db}.{tbl}" if db else tbl for db, tbl in table_refs])
+
+        # Every branch repeats the JOINs in its own database, and their keys name
+        # the primary table, so each branch has to be that table.
+        if virtual_table.joined_tables:
+            primary_name = table_refs[0][1]
+            other_tables = sorted({table for _db, table in table_refs if table != primary_name})
+            if other_tables:
+                raise QueryGenerationError(
+                    f"Joins can only be combined with unions of the table {primary_name} "
+                    f"from other databases, not with: {', '.join(other_tables)}"
+                )
 
         # CDF queries use their own SELECT construction (quantile breakpoints);
         # the standard dimension/measure alignment does not apply.
@@ -638,7 +680,7 @@ class UnionQueryBuilder:
 
         # Fetch column information for all tables (name → data_type)
         table_columns_map: Dict[Tuple[str, str], Dict[str, str]] = {
-            (db, table): self._get_table_columns(db, table) 
+            (db, table): self._get_branch_columns(db, table, virtual_table.joined_tables)
             for db, table in table_refs
         }
         
@@ -697,7 +739,7 @@ class UnionQueryBuilder:
                 single_table_desc = query_desc.copy(deep=True)
             single_table_desc.target_table = table_name
             single_table_desc.target_database = database
-            single_table_desc.virtual_table = None
+            single_table_desc.virtual_table = self._branch_virtual_table(virtual_table, table_name)
             # Don't apply result_budget to sub-queries - it will be applied to the final UNION SQL
             single_table_desc.result_budget = None
             # Window calcs are applied once over the merged union result (in

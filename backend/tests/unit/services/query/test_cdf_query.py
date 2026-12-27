@@ -12,7 +12,11 @@ from backend.models.query import (
     Filter,
     QueryDescription,
 )
-from backend.models.data_source import UnionTableDefinition, VirtualTableDefinition
+from backend.models.data_source import (
+    TableJoinDefinition,
+    UnionTableDefinition,
+    VirtualTableDefinition,
+)
 from backend.services.query_service import QueryService
 from backend.services.query_components.cdf_query_builder import (
     build_cdf_sql,
@@ -518,3 +522,55 @@ class TestCdfUnionDuckDb:
         assert "quantile_cont" in sql
         assert '"_source_database"' in sql
         assert '"_source_table"' in sql
+
+
+# ── JOINs ────────────────────────────────────────────────────────────────────
+
+_CUSTOMERS_JOIN = TableJoinDefinition(
+    table_name="customers",
+    join_type="LEFT",
+    on_conditions=["orders.customer_id = customers.id"],
+)
+
+
+def _joined_cdf_desc(**virtual_table) -> QueryDescription:
+    return QueryDescription(
+        target_table="orders",
+        target_database="prod_us",
+        query_mode="cdf",
+        cdf_fields=[CdfField(field="customers.score", alias="score__cdf")],
+        cdf_partition_fields=["orders.status"],
+        filters=[Filter(field="customers.segment", operator="=", value="retail")],
+        virtual_table=VirtualTableDefinition(
+            primary_table="orders", joined_tables=[_CUSTOMERS_JOIN], **virtual_table
+        ),
+    )
+
+
+@pytest.mark.parametrize("db_type, q", [("clickhouse", "`"), ("duckdb", '"')])
+def test_cdf_reads_the_fields_of_joined_tables(query_service, db_type, q):
+    sql, _ = query_service.translate_to_sql(_joined_cdf_desc(), "orders", db_type=db_type)
+
+    end = sql.index("AS cdf_source")
+    source = sql[sql.rindex("FROM (SELECT", 0, end):end]
+    assert f"{q}customers{q}.{q}score{q} AS {q}customers.score{q}" in source
+    assert f"{q}orders{q}.{q}status{q} AS {q}orders.status{q}" in source
+    assert "LEFT JOIN" in source
+    # The filter names a joined table, so it has to sit next to the JOIN.
+    assert f"WHERE {q}customers{q}.{q}segment{q}='retail'" in source
+    assert sql.count("'retail'") == 1
+    assert f"GROUP BY {q}orders.status{q}" in sql
+
+
+def test_cdf_union_with_joins_repeats_the_joins_in_each_database(query_service):
+    desc = _joined_cdf_desc(
+        mode="union",
+        union_tables=[UnionTableDefinition(table_name="orders", database="prod_eu")],
+    )
+
+    sql, _ = query_service.translate_to_sql(desc, "orders", db_type="clickhouse")
+
+    us, eu = sql.split("UNION ALL")
+    assert "FROM `prod_us`.`orders` LEFT JOIN `prod_us`.`customers`" in us
+    assert "FROM `prod_eu`.`orders` LEFT JOIN `prod_eu`.`customers`" in eu
+    assert "prod_us" not in eu
