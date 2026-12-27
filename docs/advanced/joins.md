@@ -16,6 +16,9 @@ A join merges tables **horizontally** — matching rows of your primary table wi
 
 Joins are always **left joins**: every row of the primary table is kept, and the joined table's columns are empty where no row matches. Hover the **J** badge to see this.
 
+!!! note "ClickHouse users with read-only access"
+    If your ClickHouse user is not allowed to change settings (`readonly = 1`), the server fills these columns with `0`, an empty text or 1970-01-01 instead, and averages and minimums include those values. Ask your administrator to set `join_use_nulls = 1` for the user.
+
 Fields of the joined tables now appear in the Fields panel, named `table.column` — the primary table's columns get the prefix too.
 
 ### Defining relationships yourself

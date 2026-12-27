@@ -1,7 +1,45 @@
 # Combining JOIN and UNION
 
-**Status:** design discussion only, nothing implemented and no decision to build it
+**Status:** to be built, starting with the small first version below. Step 1 is done, steps 2 to 5 are open.
 **Last updated:** 2026-12-27
+
+## First version
+
+The use case (from the user, 2026-12-27): two ClickHouse databases with the same
+tables. Select a table in the first one, join another table on common columns, then
+add the second database. Both databases, each with its own joined tables, are in the
+analysis and can be told apart by `_source_database`.
+
+```sql
+SELECT ..., 'db1' AS _source_database FROM db1.a LEFT JOIN db1.b ON <keys>
+UNION ALL
+SELECT ..., 'db2' AS _source_database FROM db2.a LEFT JOIN db2.b ON <keys>
+```
+
+It is the [proposal](#proposal-join-inside-each-branch) with one simplification: every
+added database must have the joined tables and their key columns. If something is
+missing, the database is not added and the message names it. Not included: "joins 1/2"
+badges, NULL columns for missing joined tables, and the shared-dimension switch.
+
+Columns other than the keys may still differ between the databases. They follow
+today's union rules, see findings 1 and 2.
+
+### Steps
+
+1. **Unmatched rows (done):** ClickHouse now returns NULL for them, see finding 4.
+2. **Backend:** union branches keep their joins, with fields named `table.column`, for
+   normal, CDF and box plot queries. CDF comes with a fix: its query leaves out the join
+   today, so a CDF of a joined field fails on ClickHouse even without a union.
+3. **Filter values and field statistics** from all databases. For joined fields they
+   read only the primary one today.
+4. **Interface:** joins stay active when a database is added, no confirmation in this
+   case, the check for missing tables and keys, and saved files keep joins together with
+   unions. Today a file saved while a union is active loses its joins (read from the
+   code, not tried).
+5. **User manual:** rewrite "Joins and unions don't combine".
+
+Until then: a view with the same name in each database that contains the join, and a
+union of the two views.
 
 ## Question
 
@@ -105,7 +143,7 @@ A medium-sized feature that starts with a refactor:
 ### Findings from the code check
 
 Checked against the code on 2026-12-27. Points 1 to 3 were confirmed by generating
-the SQL of plain unions; nothing was run on a ClickHouse server.
+the SQL of plain unions, point 4 on ClickHouse 23.7.
 
 1. **Sources can drop out of the result.** `UnionQueryBuilder` skips a source that
    has none of the table-specific fields in the chart, or none of its measures. A
@@ -118,11 +156,13 @@ the SQL of plain unions; nothing was run on a ClickHouse server.
 3. **A missing table makes the query fail.** `_get_table_columns` returns an empty
    result when the lookup fails, and empty means "assume all columns exist". The
    "joins 1/2" badge and the NULL columns need a separate "table missing" state.
-4. **Unmatched rows are probably not NULL on ClickHouse.** Its default,
-   `join_use_nulls = 0`, fills them with `0` or an empty string unless the column is
-   Nullable, and we never set it. A normal left join and a missing table would then
-   look different. This would affect today's joins too, e.g. averages that are too
-   low. To check: one left join with unmatched rows.
+4. **Unmatched rows were not NULL on ClickHouse (fixed).** Its default,
+   `join_use_nulls = 0`, fills them with `0`, an empty string or 1970-01-01 unless the
+   column is Nullable. This made averages and minimums of joined fields wrong. The
+   connector now sets `join_use_nulls` and `cast_keep_nullable`; without the second one,
+   casts of joined fields (`INT(...)`, changed column types) would fail on the NULLs. A
+   user with `readonly = 1` cannot change settings and keeps the old behaviour, with a
+   warning in the log.
 5. **The first version is for ClickHouse only.** It needs the same table name in
    several databases, and the other connections offer at most one. It also excludes
    unions of differently named tables, such as `dlFdSchedData` and `ulFdSchedData`.
@@ -162,9 +202,5 @@ Prep, or a database view).
 
 ## Open decisions
 
-- Build it at all? Suggestion: only for a real case with one schema per tenant or
-  region that needs joins.
-- Is the "identically named primary tables" limit acceptable for a first version?
-- Is the shared-dimension switch needed in the first version?
 - Should a source without the joined table keep its rows in charts and under filters
   on that table (findings 1 and 2)?
