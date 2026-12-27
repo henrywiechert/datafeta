@@ -48,7 +48,9 @@ table name. Otherwise keep today's behaviour (joins greyed out).
 
 ### Missing keys or tables
 
-Key columns do **not** have to exist in every source. Rows are always kept.
+Key columns do **not** have to exist in every source. Rows should always be
+kept; today's union rules do not do that, see
+[Findings from the code check](#findings-from-the-code-check).
 
 | In a union source | Result for its rows |
 |---|---|
@@ -100,6 +102,31 @@ A medium-sized feature that starts with a refactor:
    branch.
 5. Filter value lists, field stats and the frontend's handling of `mode`.
 
+### Findings from the code check
+
+Checked against the code on 2026-12-27. Points 1 to 3 were confirmed by generating
+the SQL of plain unions; nothing was run on a ClickHouse server.
+
+1. **Sources can drop out of the result.** `UnionQueryBuilder` skips a source that
+   has none of the table-specific fields in the chart, or none of its measures. A
+   count by `customers.segment` would lose all `orders` of a source without
+   `customers`, instead of showing them as NULL.
+2. **Filters keep them instead.** A filter on a column a source lacks is ignored for
+   that source (`filter_scoping.py`; only filters that exclude NULLs drop it).
+   `customers.segment = 'retail'` would keep every order of a source without
+   `customers`.
+3. **A missing table makes the query fail.** `_get_table_columns` returns an empty
+   result when the lookup fails, and empty means "assume all columns exist". The
+   "joins 1/2" badge and the NULL columns need a separate "table missing" state.
+4. **Unmatched rows are probably not NULL on ClickHouse.** Its default,
+   `join_use_nulls = 0`, fills them with `0` or an empty string unless the column is
+   Nullable, and we never set it. A normal left join and a missing table would then
+   look different. This would affect today's joins too, e.g. averages that are too
+   low. To check: one left join with unmatched rows.
+5. **The first version is for ClickHouse only.** It needs the same table name in
+   several databases, and the other connections offer at most one. It also excludes
+   unions of differently named tables, such as `dlFdSchedData` and `ulFdSchedData`.
+
 ## What SQL can do that the proposal cannot
 
 | Case | Example |
@@ -135,6 +162,9 @@ Prep, or a database view).
 
 ## Open decisions
 
-- Build it at all?
+- Build it at all? Suggestion: only for a real case with one schema per tenant or
+  region that needs joins.
 - Is the "identically named primary tables" limit acceptable for a first version?
 - Is the shared-dimension switch needed in the first version?
+- Should a source without the joined table keep its rows in charts and under filters
+  on that table (findings 1 and 2)?
