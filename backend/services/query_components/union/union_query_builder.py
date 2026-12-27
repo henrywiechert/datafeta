@@ -21,6 +21,7 @@ from backend.services.query_components.union.source_filter_builder import (
     build_source_filter_where_clauses,
     build_source_only_query,
 )
+from backend.services.query_components.union.measure_casts import clickhouse_measure_casts
 from backend.services.query_components.union.null_column_builder import (
     build_null_column,
     build_null_only_query,
@@ -656,6 +657,13 @@ class UnionQueryBuilder:
         # Build ordered field lists
         all_dimension_fields, all_measure_fields = self._build_field_lists(query_desc)
 
+        measure_casts = {
+            field_key: clickhouse_measure_casts(
+                measure, table_columns_map.values(), query_desc.virtual_columns, query_desc.column_casts
+            )
+            for field_key, measure in all_measure_fields
+        } if dialect.name == 'clickhouse' else {}
+
         fields_by_table = {
             ref: self._split_fields_for_table(
                 all_dimension_fields, all_measure_fields, table_columns_map.get(ref, {}), vc_source_map
@@ -751,6 +759,7 @@ class UnionQueryBuilder:
                     database, table_name, missing_dimension_keys, missing_measure_keys, dialect,
                     virtual_columns=query_desc.virtual_columns,
                     column_types=merged_column_types,
+                    measure_casts=measure_casts,
                     logger=self._logger,
                 )
             else:
@@ -773,6 +782,7 @@ class UnionQueryBuilder:
                     vc_source_map=vc_source_map,
                     can_compute_virtual_column_fn=can_compute_virtual_column,
                     column_types=merged_column_types,
+                    measure_casts=measure_casts,
                     logger=self._logger,
                 )
 
