@@ -290,17 +290,25 @@ Tables box.
 - The **J** badge tooltip says the join is a LEFT join (the backend always
   builds `LEFT`).
 
-**JOIN and UNION do not combine.** `fetchMergedColumns` takes the UNION branch
-as soon as `unionTables` is non-empty and passes no joined tables, so joins are
-dropped from the merged columns — and the primary's columns lose their
+**JOIN and UNION combine in one case only** (`joinsApplyToUnion` in
+`utils/schemaValidation.ts`): every union table is the primary table of another
+database. `fetchMergedColumns` then sends the joined tables along with the union
+tables, and the backend repeats the joins in each database; fields keep their
+`table.` prefix, so the chart stays valid. Before such a union is added,
+`onCheckJoinedUnion` asks the backend whether the new databases have the joined
+tables and their keys. If not, nothing is added and a notice names what is
+missing.
+
+With any other union table, `fetchMergedColumns` passes no joined tables, so
+joins are dropped from the merged columns — and the primary's columns lose their
 `table.` prefix, which invalidates fields placed in JOIN mode. The state keeps
-`joinedTables` untouched, so removing the unions brings the joins back. The UI
+`joinedTables` untouched, so removing those unions brings the joins back. The UI
 makes this visible rather than changing it:
 
-- While `unionTables` is non-empty, `SelectedTablesList` disables the join
+- While such a union table is selected, `SelectedTablesList` disables the join
   button (its tooltip says why) and renders **J** rows inactive (dashed badge,
   greyed name, no key line, tooltip naming the way back).
-- Adding the *first* union while joins exist goes through
+- Adding a union that turns the joins off goes through
   `confirmJoinsInactive` in `CompactMetadataSelector`, which every union entry
   point uses: the picker's add, add-database, add-everywhere, add-by-pattern
   and the file-style Union picker. Once unions exist it adds straight away —

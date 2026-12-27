@@ -229,7 +229,7 @@ describe('SelectedTablesList — joined tables', () => {
     await flushStats();
 
     expect(isInactive()).toBe(true);
-    expect(screen.getByLabelText(/^Inactive join .* Remove the union tables to restore it\.$/))
+    expect(screen.getByLabelText(/^Inactive join .* Remove those union tables to restore it\.$/))
       .toBeInTheDocument();
   });
 
@@ -279,6 +279,23 @@ describe('SelectedTablesList — joined tables', () => {
     await flushStats();
 
     expect(screen.queryByText('on customer_id')).not.toBeInTheDocument();
+  });
+
+  // Each database repeats the joins with its own tables.
+  it('keeps joins active when every union table is the primary table of another database', async () => {
+    renderList({
+      unionTables: [{ database: 'prod_eu', table_name: 'orders' }],
+      joinedTables: ['customers'],
+      joinDefinitions,
+      onRemoveJoinedTable: jest.fn(),
+      onEditJoin: jest.fn(),
+    });
+    await flushStats();
+
+    expect(isInactive()).toBe(false);
+    expect(screen.getByLabelText(/^Left join .* Each database joins its own tables\.$/)).toBeInTheDocument();
+    expect(screen.getByText('on customer_id')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit join key for customers' })).toBeInTheDocument();
   });
 
 });

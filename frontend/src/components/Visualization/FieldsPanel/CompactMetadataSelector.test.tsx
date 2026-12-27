@@ -421,7 +421,7 @@ describe('CompactMetadataSelector', () => {
       });
 
       expect(joinButton()).toBeDisabled();
-      expect(screen.getByLabelText(/Joins are inactive while tables are unioned/)).toBeInTheDocument();
+      expect(screen.getByLabelText(/Joins are inactive while other tables are unioned/)).toBeInTheDocument();
     });
 
     it('offers no join button for sources without joins', () => {
@@ -653,21 +653,50 @@ describe('CompactMetadataSelector — database mirror', () => {
     expect(screen.queryByRole('button', { name: ADD_DB_LABEL })).not.toBeInTheDocument();
   });
 
-  it('asks before the first union makes the joins inactive, then adds on confirm', () => {
+  // The same table of another database keeps the joins: that database repeats them.
+  it('adds the primary table of another database without asking, once its joined tables are checked', async () => {
+    const onCheckJoinedUnion = jest.fn().mockResolvedValue(undefined);
     const { onAddUnionTables } = renderMirrorSelector({
       joinedTables: ['customers', 'products'],
       unionTables: [],
+      onCheckJoinedUnion,
     });
 
     mirrorFromProdEu();
 
+    await waitFor(() => expect(onAddUnionTables).toHaveBeenCalledTimes(1));
+    expect(onAddUnionTables).toHaveBeenCalledWith([{ database: 'prod_eu', table_name: 'orders' }]);
+    expect(onCheckJoinedUnion).toHaveBeenCalledWith([{ database: 'prod_eu', table_name: 'orders' }]);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('adds nothing and says why when the other database lacks the joined tables', async () => {
+    const reason = 'The joins cannot be repeated in every database: prod_eu has no table customers';
+    const { onAddUnionTables } = renderMirrorSelector({
+      joinedTables: ['customers'],
+      unionTables: [],
+      onCheckJoinedUnion: jest.fn().mockRejectedValue(new Error(reason)),
+    });
+
+    mirrorFromProdEu();
+
+    const notice = await screen.findByText('Not added: prod_eu has no table customers');
+    expect(notice.closest('[role="status"]')).toHaveAttribute('title', reason);
+    expect(onAddUnionTables).not.toHaveBeenCalled();
+  });
+
+  it('asks before a union of another table makes the joins inactive, then adds on confirm', () => {
+    const { onAddUnionTables } = renderMirrorSelector({
+      joinedTables: ['customers', 'products'],
+      unionTables: [{ database: 'prod_eu', table_name: 'orders' }],
+    });
+
+    fireEvent.mouseDown(screen.getByPlaceholderText('Search table'));
+    fireEvent.click(screen.getByRole('option', { name: 'events' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add table' }));
+
     expect(screen.getByText(/The 2 joined tables \(customers, products\) stay/)).toBeInTheDocument();
     expect(onAddUnionTables).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Add union' }));
-
-    expect(onAddUnionTables).toHaveBeenCalledTimes(1);
-    expect(onAddUnionTables).toHaveBeenCalledWith([{ database: 'prod_eu', table_name: 'orders' }]);
   });
 
   // The joins are already inactive, so there is nothing left to warn about.

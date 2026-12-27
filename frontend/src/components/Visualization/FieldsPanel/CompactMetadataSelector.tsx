@@ -8,7 +8,12 @@ import UploadFileIcon from '@mui/icons-material/UploadFile';
 import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
 import DatasetIcon from '@mui/icons-material/Dataset';
 import { Database, Table, Field, TableJoinDefinition } from '../../../types';
-import { DatabaseMirrorPlan, TableFanoutPlan, UnionTableRef } from '../../../utils/schemaValidation';
+import {
+  DatabaseMirrorPlan,
+  TableFanoutPlan,
+  UnionTableRef,
+  joinsApplyToUnion,
+} from '../../../utils/schemaValidation';
 import RelationshipIcon from '../../icons/RelationshipIcon';
 import JoinTableSelector from './JoinTableSelector';
 import { RelationshipEditorHost } from './RelationshipEditor';
@@ -157,6 +162,11 @@ interface CompactMetadataSelectorProps {
   unionTables?: Array<{database: string, table_name: string}>;
   onAddUnionTable?: (database: string, tableName: string) => void;
   onRemoveUnionTable?: (database: string, tableName: string) => void;
+  /**
+   * Rejects, naming what is missing, when a database of these union tables lacks
+   * the joined tables or their keys. Asked before a union that keeps the joins.
+   */
+  onCheckJoinedUnion?: (unionTables: UnionTableRef[]) => Promise<void>;
   /** Batched: bulk adds must not dispatch once per table. */
   onAddUnionTables?: (tables: UnionTableRef[]) => void;
   onRemoveUnionTables?: (tables: UnionTableRef[]) => void;
@@ -198,6 +208,7 @@ const CompactMetadataSelector: React.FC<CompactMetadataSelectorProps> = ({
   onAddUnionTable,
   onRemoveUnionTable,
   onAddUnionTables,
+  onCheckJoinedUnion,
   onRemoveUnionTables,
   tablesCache = {},
   onLoadTablesForDatabase,
@@ -266,14 +277,30 @@ const CompactMetadataSelector: React.FC<CompactMetadataSelectorProps> = ({
   const [pendingConfirm, setPendingConfirm] = React.useState<PendingConfirm | null>(null);
 
   /**
-   * The first union switches the merged-columns fetch to UNION mode, which
-   * drops the joins and un-prefixes every column (JOIN mode names them
+   * Joins stay active when the primary table of another database is added:
+   * every database then repeats them, so it needs the joined tables and keys.
+   *
+   * Any other union table switches the merged-columns fetch to plain UNION mode,
+   * which drops the joins and un-prefixes every column (JOIN mode names them
    * `table.column`), so fields already placed stop resolving. Ask first.
    */
   const confirmJoinsInactive = React.useCallback(
-    (addUnion: () => void) => {
-      if (joinedTables.length === 0 || unionTables.length > 0) {
+    (added: UnionTableRef[], addUnion: () => void) => {
+      if (joinedTables.length === 0 || !joinsApplyToUnion(selectedTable, unionTables)) {
         addUnion();
+        return;
+      }
+      if (joinsApplyToUnion(selectedTable, added)) {
+        (onCheckJoinedUnion?.([...unionTables, ...added]) ?? Promise.resolve()).then(
+          addUnion,
+          (err: Error) =>
+            setSkipNotice({
+              key: Date.now(),
+              // The message ends with what is missing where; the chip leads with that.
+              label: `Not added: ${err.message.split(': ').pop()}`,
+              detail: err.message,
+            }),
+        );
         return;
       }
       const names = [...joinedTables].sort((a, b) => a.localeCompare(b)).join(', ');
@@ -282,13 +309,13 @@ const CompactMetadataSelector: React.FC<CompactMetadataSelectorProps> = ({
         : `The ${joinedTables.length} joined tables (${names}) stay`;
       setPendingConfirm({
         title: 'Add as union?',
-        detail: `Joins can't be combined with unions. ${joined} listed but inactive until the union tables are removed, and fields currently on the chart become invalid.`,
+        detail: `Joins can only be combined with unions of ${selectedTable} from other databases. ${joined} listed but inactive until the other union tables are removed, and fields currently on the chart become invalid.`,
         confirmLabel: 'Add union',
         confirmColor: 'warning',
         onConfirm: addUnion,
       });
     },
-    [joinedTables, unionTables.length]
+    [joinedTables, unionTables, selectedTable, onCheckJoinedUnion]
   );
 
   const handleAddTable = React.useCallback(
@@ -301,7 +328,10 @@ const CompactMetadataSelector: React.FC<CompactMetadataSelectorProps> = ({
       }
       // Subsequent adds are UNION secondaries.
       if (onAddUnionTable) {
-        confirmJoinsInactive(() => onAddUnionTable(payload.database, payload.table));
+        confirmJoinsInactive(
+          [{ database: payload.database, table_name: payload.table }],
+          () => onAddUnionTable(payload.database, payload.table),
+        );
       }
     },
     [selectedTable, onAddUnionTable, onDatabaseSelect, onTableSelect, confirmJoinsInactive]
@@ -320,7 +350,7 @@ const CompactMetadataSelector: React.FC<CompactMetadataSelectorProps> = ({
       }
 
       if (secondaries.length === 0) return;
-      confirmJoinsInactive(() => {
+      confirmJoinsInactive(secondaries, () => {
         // One dispatch for the whole match set — see the ADD_UNION_TABLES note in
         // the DataSource reducer.
         if (onAddUnionTables) {
@@ -345,7 +375,7 @@ const CompactMetadataSelector: React.FC<CompactMetadataSelectorProps> = ({
   const handleAddDatabase = React.useCallback(
     (database: string, plan: DatabaseMirrorPlan) => {
       if (plan.toAdd.length === 0) return;
-      confirmJoinsInactive(() => {
+      confirmJoinsInactive(plan.toAdd, () => {
         onAddUnionTables?.(plan.toAdd);
 
         const parts: string[] = [];
@@ -375,7 +405,7 @@ const CompactMetadataSelector: React.FC<CompactMetadataSelectorProps> = ({
   const handleAddTableEverywhere = React.useCallback(
     (table: string, plan: TableFanoutPlan) => {
       if (plan.toAdd.length === 0) return;
-      confirmJoinsInactive(() => {
+      confirmJoinsInactive(plan.toAdd, () => {
         onAddUnionTables?.(plan.toAdd);
 
         const parts: string[] = [];
@@ -453,7 +483,9 @@ const CompactMetadataSelector: React.FC<CompactMetadataSelectorProps> = ({
 
   const handleCsvAdd = React.useCallback(() => {
     if (!csvStagedTable) return;
-    if (onAddUnionTable) confirmJoinsInactive(() => onAddUnionTable('', csvStagedTable));
+    if (onAddUnionTable) {
+      confirmJoinsInactive([{ database: '', table_name: csvStagedTable }], () => onAddUnionTable('', csvStagedTable));
+    }
     setCsvStagedTable('');
   }, [csvStagedTable, onAddUnionTable, confirmJoinsInactive]);
 

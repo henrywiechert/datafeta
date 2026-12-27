@@ -346,4 +346,38 @@ describe('useMetadataOperations — axis chips with no table selected', () => {
     await waitFor(() => expect(mockApi.listDatabases).toHaveBeenCalled());
     expect(validateCalls()).toHaveLength(0);
   });
+
+  describe('merged columns of a union while tables are joined', () => {
+    const mountJoined = (unionTable: { database: string; table_name: string }) => {
+      mockApi.getMergedColumns.mockResolvedValue({
+        columns: [{ name: 'orders.id', data_type: 'Int64', table_name: 'orders' }],
+        virtual_table: { primary_table: 'orders', mode: 'union', joined_tables: [], union_tables: [] },
+      } as any);
+      mountWith(
+        { selectedTable: 'orders', joinedTables: ['customers'], unionTables: [unionTable] },
+        [],
+      );
+    };
+
+    // Every database repeats the joins, so the request carries them.
+    it('asks for the joins too when the union is the primary table of another database', async () => {
+      const unionTable = { database: 'archive', table_name: 'orders' };
+      mountJoined(unionTable);
+
+      await waitFor(() => expect(mockApi.getMergedColumns).toHaveBeenCalled());
+      expect(mockApi.getMergedColumns).toHaveBeenCalledWith(
+        'analytics', 'orders', ['customers'], [unionTable], false, null,
+      );
+    });
+
+    it('leaves the joins out when another table is unioned', async () => {
+      const unionTable = { database: 'analytics', table_name: 'orders_2025' };
+      mountJoined(unionTable);
+
+      await waitFor(() => expect(mockApi.getMergedColumns).toHaveBeenCalled());
+      expect(mockApi.getMergedColumns).toHaveBeenCalledWith(
+        'analytics', 'orders', undefined, [unionTable], false, undefined,
+      );
+    });
+  });
 });

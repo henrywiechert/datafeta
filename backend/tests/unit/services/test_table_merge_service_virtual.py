@@ -7,6 +7,7 @@ from backend.exceptions import InvalidInputError
 from backend.services.table_merge_service import TableMergeService
 from backend.models.data_source import (
     Column,
+    ForeignKeyRelationship,
     VirtualTableDefinition,
     MergedColumnsResponse,
     TableJoinDefinition,
@@ -264,3 +265,90 @@ class TestTableMergeServiceVirtual:
                 primary_table='data',
                 union_tables=oversized_union,
             )
+
+
+class TestJoinsInsideUnion:
+    """Joined and union tables together: every database repeats the joins."""
+
+    RELATIONSHIPS = [
+        ForeignKeyRelationship(
+            from_table="orders",
+            from_columns=["customer_id"],
+            to_table="customers",
+            to_columns=["id"],
+            relationship_type="many_to_one",
+        )
+    ]
+
+    def _merged(self, schemas, union_tables=None):
+        connector = Mock()
+        connector.source_columns.return_value = []
+
+        def list_columns(database, table):
+            if (database, table) not in schemas:
+                raise RuntimeError("no such table")
+            return [Column(name=name, data_type="String") for name in schemas[(database, table)]]
+
+        connector.list_columns.side_effect = list_columns
+        return TableMergeService(connector).get_merged_columns_with_virtual(
+            database="prod_us",
+            primary_table="orders",
+            joined_tables=["customers"],
+            union_tables=union_tables or [{"database": "prod_eu", "table_name": "orders"}],
+            auto_detect=False,
+            custom_relationships=self.RELATIONSHIPS,
+        )
+
+    def test_columns_are_named_by_table_and_merged_across_databases(self):
+        result = self._merged({
+            ("prod_us", "orders"): ["id", "customer_id"],
+            ("prod_us", "customers"): ["id", "segment"],
+            ("prod_eu", "orders"): ["id", "customer_id", "vat"],
+            ("prod_eu", "customers"): ["id", "tier"],
+        })
+
+        assert [col.name for col in result.columns] == [
+            "orders.id", "orders.customer_id", "customers.id", "customers.segment",
+            "orders.vat", "customers.tier", "_source_database", "_source_table",
+        ]
+        assert {col.table_name for col in result.columns[:6]} == {"orders", "customers"}
+        virtual_table = result.virtual_table
+        assert virtual_table.mode == "union"
+        assert [ut.database for ut in virtual_table.union_tables] == ["prod_eu"]
+        assert [join.table_name for join in virtual_table.joined_tables] == ["customers"]
+        assert virtual_table.joined_tables[0].on_conditions == ["orders.customer_id = customers.id"]
+
+    def test_database_without_the_joined_table_or_a_key_is_named(self):
+        with pytest.raises(InvalidInputError) as exc_info:
+            self._merged(
+                {
+                    ("prod_us", "orders"): ["id", "customer_id"],
+                    ("prod_us", "customers"): ["id"],
+                    ("prod_eu", "orders"): ["id"],
+                    ("prod_ap", "orders"): ["id", "customer_id"],
+                    ("prod_ap", "customers"): ["id"],
+                },
+                union_tables=[
+                    {"database": "prod_eu", "table_name": "orders"},
+                    {"database": "prod_ap", "table_name": "orders"},
+                ],
+            )
+
+        detail = str(exc_info.value.detail)
+        assert "prod_eu.orders has no column customer_id" in detail
+        assert "prod_eu has no table customers" in detail
+        assert "prod_ap" not in detail
+
+    def test_union_table_with_another_name_ignores_the_joins(self):
+        result = self._merged(
+            {
+                ("prod_us", "orders"): ["id", "customer_id"],
+                ("prod_us", "orders_2025"): ["id"],
+            },
+            union_tables=[{"database": "prod_us", "table_name": "orders_2025"}],
+        )
+
+        assert result.virtual_table.joined_tables == []
+        assert [col.name for col in result.columns] == [
+            "id", "customer_id", "_source_database", "_source_table",
+        ]

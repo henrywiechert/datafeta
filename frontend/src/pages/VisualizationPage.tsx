@@ -435,6 +435,18 @@ const VisualizationPageContent = ({ fileMenu }: VisualizationPageProps) => {
         removeUnionTableBase(database, tableName);
     }, [removeUnionTableBase]);
 
+    // Before a union that keeps the joins: the backend rejects it, naming what is
+    // missing, when a database lacks the joined tables or their keys.
+    const { customRelationships } = dataSourceContext.dataSource;
+    const checkJoinedUnion = React.useCallback(
+        async (nextUnionTables: Array<{ database: string; table_name: string }>) => {
+            await apiService.getMergedColumns(
+                selectedDatabase, selectedTable, joinedTables, nextUnionTables, false, customRelationships,
+            );
+        },
+        [selectedDatabase, selectedTable, joinedTables, customRelationships],
+    );
+
     const { state: sheetState } = useSheetContext();
     const [schemaCheckResult, setSchemaCheckResult] = React.useState<SchemaCheckResult | null>(null);
     const [schemaCheckOpen, setSchemaCheckOpen] = React.useState(false);
@@ -742,6 +754,7 @@ const VisualizationPageContent = ({ fileMenu }: VisualizationPageProps) => {
                                         onAddUnionTable={addUnionTable}
                                         onRemoveUnionTable={removeUnionTable}
                                         onAddUnionTables={addUnionTables}
+                                        onCheckJoinedUnion={checkJoinedUnion}
                                         onRemoveUnionTables={removeUnionTables}
                                         tablesCache={tablesCache}
                                         onLoadTablesForDatabase={handleLoadTablesForDatabase}

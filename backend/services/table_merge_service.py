@@ -225,6 +225,9 @@ class TableMergeService:
         """
         all_columns = []
         
+        if virtual_table.mode == 'union' and virtual_table.joined_tables:
+            return self._get_joined_union_columns(database, virtual_table)
+
         # UNION mode: Flexible schema support - merge all columns from all tables
         if virtual_table.mode == 'union':
             # Collect all unique columns across all tables
@@ -328,6 +331,72 @@ class TableMergeService:
             virtual_table=virtual_table
         )
     
+    def _get_joined_union_columns(
+        self,
+        database: str,
+        virtual_table: VirtualTableDefinition
+    ) -> MergedColumnsResponse:
+        """
+        Columns of a UNION whose tables repeat the JOINs in their own database.
+
+        They are named `table.column` as in JOIN mode. Every database has to have
+        the joined tables and their key columns; other columns may differ, and a
+        column counts when any database has it.
+
+        Raises:
+            InvalidInputError: naming the tables and key columns a database lacks
+        """
+        databases = [database]
+        for union_table in virtual_table.union_tables:
+            union_database = union_table.database or database
+            if union_database not in databases:
+                databases.append(union_database)
+
+        key_columns: Dict[str, set] = {}
+        for join_def in virtual_table.joined_tables:
+            for condition in join_def.on_conditions:
+                for side in condition.split('='):
+                    table, _, column = side.strip().partition('.')
+                    key_columns.setdefault(table, set()).add(column)
+
+        table_names = [virtual_table.primary_table]
+        table_names.extend(join_def.table_name for join_def in virtual_table.joined_tables)
+
+        columns: Dict[str, Column] = {}
+        problems: List[str] = []
+        for source_database in databases:
+            for table in table_names:
+                try:
+                    table_columns = self.connector.list_columns(source_database, table)
+                except Exception as e:
+                    logger.warning(f"Could not read columns of {source_database}.{table}: {e}")
+                    problems.append(f"{source_database} has no table {table}")
+                    continue
+                missing_keys = key_columns.get(table, set()) - {col.name for col in table_columns}
+                problems.extend(
+                    f"{source_database}.{table} has no column {column}"
+                    for column in sorted(missing_keys)
+                )
+                for col in table_columns:
+                    columns.setdefault(f"{table}.{col.name}", Column(
+                        name=f"{table}.{col.name}",
+                        data_type=col.data_type,
+                        cast_type=col.cast_type,
+                        cast_replacement=col.cast_replacement,
+                        is_datetime=col.is_datetime,
+                        table_name=table
+                    ))
+
+        if problems:
+            raise InvalidInputError(
+                "The joins cannot be repeated in every database: " + "; ".join(problems)
+            )
+
+        return MergedColumnsResponse(
+            columns=list(columns.values()),
+            virtual_table=virtual_table
+        )
+
     def get_suggested_tables(
         self,
         database: str,
@@ -459,6 +528,10 @@ class TableMergeService:
         Supports two modes:
         - JOIN mode: Tables with different schemas, columns get table prefixes
         - UNION mode: Flexible schemas with NULL fill, adds _source_database and _source_table columns
+
+        Both together: when every union table is the primary table of another
+        database, each database repeats the joins (columns as in JOIN mode).
+        With any other union table the joins are ignored.
         
         Args:
             database: Database name
@@ -485,6 +558,17 @@ class TableMergeService:
                 primary_table=primary_table,
                 union_tables=union_tables
             )
+            if joined_tables and all(
+                union_table.table_name == primary_table
+                for union_table in virtual_table.union_tables
+            ):
+                virtual_table.joined_tables = self.create_virtual_table(
+                    database=database,
+                    primary_table=primary_table,
+                    joined_tables=joined_tables,
+                    auto_detect=False,
+                    relationships=custom_relationships
+                ).joined_tables
         else:
             # JOIN mode (default)
             virtual_table = self.create_virtual_table(

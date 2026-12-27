@@ -20,6 +20,7 @@ import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import type { Field, TableJoinDefinition } from '../../../types';
 import { formatCompactCount } from '../../../utils/compactCount';
 import { SOURCE_PROVENANCE_COLUMNS } from '../../../utils/syntheticFields';
+import { joinsApplyToUnion } from '../../../utils/schemaValidation';
 import ConfirmActionDialog, { PendingConfirm } from './ConfirmActionDialog';
 import { describeJoinKeys } from './joinLabels';
 import styles from './SelectedTablesList.module.css';
@@ -488,12 +489,14 @@ const SelectedTablesList: React.FC<SelectedTablesListProps> = ({
   }, [unionTables.length, joinedTables.length, primaryDatabase, primaryTable, onRemovePrimary]);
 
   const hasSecondaryTables = sortedJoined.length > 0 || unionTables.length > 0;
-  // The merged-columns fetch runs in UNION mode as soon as any union table is
-  // selected and drops the joins; they come back once the unions are removed.
-  const joinsInactive = unionTables.length > 0;
+  // A union table other than the primary table of another database drops the
+  // joins (see joinsApplyToUnion); they come back once it is removed.
+  const joinsInactive = !joinsApplyToUnion(primaryTable, unionTables);
   const joinBadgeTitle = joinsInactive
-    ? 'Inactive join — joins are ignored while tables are unioned. Remove the union tables to restore it.'
-    : `Left join — every ${primaryTable} row is kept`;
+    ? 'Inactive join — joins are ignored while other tables are unioned. Remove those union tables to restore it.'
+    : unionTables.length > 0
+      ? `Left join — every ${primaryTable} row is kept. Each database joins its own tables.`
+      : `Left join — every ${primaryTable} row is kept`;
 
   const [joinPickerOpen, setJoinPickerOpen] = React.useState(false);
   const joinButtonRef = React.useRef<HTMLButtonElement>(null);
@@ -559,7 +562,7 @@ const SelectedTablesList: React.FC<SelectedTablesListProps> = ({
               joinButtonRef={joinButtonRef}
               joinBlockedReason={
                 joinsInactive
-                  ? 'Joins are inactive while tables are unioned. Remove the union tables to join.'
+                  ? 'Joins are inactive while other tables are unioned. Remove those union tables to join.'
                   : null
               }
             />

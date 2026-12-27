@@ -83,6 +83,10 @@ class GroupingOrderingBuilder:
         if query_desc.measures:
             groupby_fields = []
             for dim in query_desc.dimensions:
+                # Constants of the SELECT (see SelectBuilder), not columns: with a
+                # JOIN they would be qualified as a column of the primary table.
+                if dim.field in ("_source_database", "_source_table"):
+                    continue
                 # Resolve via the shared resolver so cast + datetime extraction match
                 # the SELECT clause (table prefixes handled by the field parser).
                 field_term = resolver.resolve(dim.field, dim.date_part, dim.date_mode)
@@ -103,6 +107,8 @@ class GroupingOrderingBuilder:
             if discrete_dims and continuous_dims:
                 groupby_fields = []
                 for dim in query_desc.dimensions:
+                    if dim.field in ("_source_database", "_source_table"):
+                        continue
                     # Resolve via the shared resolver so cast + datetime extraction
                     # match the SELECT clause.
                     field_term = resolver.resolve(dim.field, dim.date_part, dim.date_mode)

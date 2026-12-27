@@ -30,7 +30,7 @@ import {
 import { apiService } from './apiService';
 import { SavedConfiguration, SavedConnectionMetadata, SnapshotMetadata } from './types';
 import { useCurrentSnapshot, CurrentSnapshotIdentity } from './hooks/useCurrentSnapshot';
-import { rewriteUnionTablesForDatabase } from './utils/schemaValidation';
+import { joinsApplyToUnion, rewriteUnionTablesForDatabase } from './utils/schemaValidation';
 import { resolveSnapshotDatabaseOverride } from './utils/snapshotDatabaseOverride';
 import { schemaCheckBus } from './services/schemaCheckBus';
 import { sheetSyncBus } from './services/sheetSyncBus';
@@ -611,12 +611,13 @@ function AppContent() {
     if (saved.joinedTables && saved.joinedTables.length > 0) {
       // Restore joinedTables string[] so useEffect sees them as joined
       setJoinedTables(saved.joinedTables.map((jt) => jt.table_name));
-      // Recreate the virtual table with join mode
+      // Recreate the virtual table: join mode, or a union whose tables repeat the joins
+      const repeatedInUnion = !!unionTables?.length && joinsApplyToUnion(saved.selectedTable, unionTables);
       setVirtualTable({
         primary_table: saved.selectedTable,
-        mode: 'join',
+        mode: repeatedInUnion ? 'union' : 'join',
         joined_tables: saved.joinedTables,
-        union_tables: [],
+        union_tables: repeatedInUnion ? unionTables : [],
       });
     }
     // Restore custom relationships if present (manual FK mode)

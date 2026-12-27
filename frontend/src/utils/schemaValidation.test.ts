@@ -4,6 +4,7 @@ import {
   connectedDatabases,
   hasCrossDatabaseUnion,
   isSchemaCheckReady,
+  joinsApplyToUnion,
   planDatabaseMirror,
   planDatabaseSwitch,
   planTableFanout,
@@ -46,6 +47,22 @@ function sheet(overrides: Partial<Sheet['visualizationState']> = {}): Sheet {
 }
 
 describe('schemaValidation', () => {
+  test('joinsApplyToUnion: joins stay only next to the primary table of other databases', () => {
+    expect(joinsApplyToUnion('orders', [])).toBe(true);
+    expect(
+      joinsApplyToUnion('orders', [
+        { database: 'prod_eu', table_name: 'orders' },
+        { database: 'prod_ap', table_name: 'orders' },
+      ]),
+    ).toBe(true);
+    expect(
+      joinsApplyToUnion('orders', [
+        { database: 'prod_eu', table_name: 'orders' },
+        { database: 'prod_eu', table_name: 'orders_2025' },
+      ]),
+    ).toBe(false);
+  });
+
   test('hasCrossDatabaseUnion detects unions in other databases', () => {
     expect(
       hasCrossDatabaseUnion('analytics', [

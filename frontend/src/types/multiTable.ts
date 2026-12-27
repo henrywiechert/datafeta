@@ -31,6 +31,7 @@ export interface UnionTableDefinition {
 export interface VirtualTableDefinition {
   primary_table: string;
   mode: 'join' | 'union';
+  /** In 'union' mode every union table repeats them in its own database. */
   joined_tables: TableJoinDefinition[];
   union_tables: UnionTableDefinition[];
   name?: string;

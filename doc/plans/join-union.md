@@ -1,6 +1,6 @@
 # Combining JOIN and UNION
 
-**Status:** to be built, starting with the small first version below. Steps 1 to 3 are done, steps 4 and 5 are open.
+**Status:** to be built, starting with the small first version below. Steps 1 to 4 are done, step 5 is open.
 **Last updated:** 2026-12-27
 
 ## First version
@@ -40,12 +40,21 @@ today's union rules, see findings 1 and 2.
    lists do the same since step 2. Fixed on the way, for plain unions too: the count of
    `_source_database` left out the primary table's database, and the count of
    `_source_table` counted the same table name once per database.
-4. **Interface:** joins stay active when a database is added, no confirmation in this
-   case, the check for missing tables and keys, and saved files keep joins together with
-   unions. The merged-columns request has to accept joined and union tables together and
-   return the virtual table of step 2. Today a file saved while a union is active loses its joins (read from the
-   code, not tried).
+4. **Interface (done):** joins stay active when the primary table of another database
+   is added (`joinsApplyToUnion`), without a confirmation. Before the add, the
+   merged-columns request checks that the database has the joined tables and their key
+   columns; if not, nothing is added and a notice names what is missing. Saved files
+   keep the joins together with the unions. A union table with another name still turns
+   the joins off, after the confirmation. Fixed on the way, for joins without a union
+   too: a chart with `_source_database` or `_source_table` failed.
 5. **User manual:** rewrite "Joins and unions don't combine".
+
+Known limits after step 4:
+
+- Adding a join while another database is already unioned is not checked beforehand.
+  If that database lacks the table, the Data Source card shows the error and the join
+  has to be removed again (read from the code, not tried).
+- Joins that are inactive when a file is saved are not saved with it.
 
 Until then: a view with the same name in each database that contains the join, and a
 union of the two views.

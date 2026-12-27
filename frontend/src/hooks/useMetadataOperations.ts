@@ -10,7 +10,7 @@ import {
     switchDatabasePreserveTables,
     DatabaseSwitchError,
 } from '../services/switchDatabasePreserveTables';
-import { SchemaCheckResult } from '../utils/schemaValidation';
+import { SchemaCheckResult, joinsApplyToUnion } from '../utils/schemaValidation';
 import { useInitialQuery } from './useInitialQuery';
 
 interface DataSourceState {
@@ -262,12 +262,16 @@ export function useMetadataOperations({
         try {
             // UNION mode - fetch columns with _source_table virtual column
             if (dataSource.unionTables.length > 0) {
+                // The same table of other databases: every database repeats the joins.
+                const joinsApply = dataSource.joinedTables.length > 0
+                    && joinsApplyToUnion(dataSource.selectedTable, dataSource.unionTables);
                 const response = await apiService.getMergedColumns(
                     dataSource.selectedDatabase,
                     dataSource.selectedTable,
-                    undefined, // No joined tables
+                    joinsApply ? dataSource.joinedTables : undefined,
                     dataSource.unionTables, // Union tables
-                    false // Don't auto-detect
+                    false, // Don't auto-detect
+                    joinsApply ? dataSource.customRelationships : undefined
                 );
                 
                 // Process columns into fields (include tableName for UNION mode)
