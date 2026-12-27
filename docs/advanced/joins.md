@@ -1,6 +1,6 @@
 # Joins & Unions
 
-DataSlicer can combine data from multiple tables before visualizing it, using joins (for related tables in the same database) or unions (for appending rows from multiple tables or databases).
+DataSlicer can combine data from multiple tables before visualizing it, using joins (for related tables in the same database) or unions (for appending rows from multiple tables or databases). Both work together when you union the same table from several databases.
 
 ---
 
@@ -29,9 +29,29 @@ To change the key of a table that is already joined, click the key icon on its *
 
 Saving a key switches the table relationships from automatic detection to **manual**; the relationships DataSlicer had detected are kept. To review or edit all relationships at once, click **Manage relationships** in the Data Source header: each relationship is a pair of tables, its key column pairs and its row cardinality. Switch back to **Auto** there to return to automatic detection (your manual relationships are dropped).
 
-### Joins and unions don't combine
+### Joins together with unions
 
-A selection is either joined or unioned. As soon as you add a union table, the joins become inactive: their **J** rows turn grey with a dashed badge, the link icon is disabled, and the joined columns leave the Fields panel. The primary table's columns also lose their `table.` prefix, so fields already on the chart become invalid — which is why adding the first union while tables are joined asks you to confirm. Remove the union tables again and the joins come back as they were.
+Joins and unions work together in one case: you union **the same table from other databases** (ClickHouse). Each database then joins its own tables, and the results are stacked. This is made for databases that share a schema — one per tenant, per region or per release.
+
+**Steps:**
+
+1. Select the primary table and join the related tables as described above, for example `prod_us.orders` with `customers`.
+2. Add the same table from another database: stage the database and press ⊞ (see [Adding a whole database at once](#adding-a-whole-database-at-once-clickhouse)), or pick `orders` of that database in the table picker.
+
+```
+Selected Tables
+  P  prod_us.orders
+  J  └ customers      on customer_id
+  U  prod_eu.orders
+```
+
+The **J** rows stay active and are not repeated under the **U** row: the joins are the same for every database. Fields keep their `table.column` names, so charts you have already built stay valid and now include the rows of all databases. Put `_source_database` on Color or an axis, or filter on it, to tell the databases apart.
+
+Rows are matched within their own database only: an order from `prod_eu` is joined to a customer from `prod_eu`, never to a customer from `prod_us` that happens to have the same key.
+
+**What the added database needs:** every joined table, with the key columns of its join. If a table or a key column is missing, the database is not added, and a short notice under the picker names what is missing — hover it for the full list. Other columns may differ between the databases, as in any union.
+
+**Any other union table turns the joins off.** If you add a union table with a different name, or tables from files, the joins become inactive: their **J** rows turn grey with a dashed badge, the link icon is disabled, and the joined columns leave the Fields panel. The primary table's columns also lose their `table.` prefix, so fields already on the chart become invalid — which is why DataSlicer asks you to confirm first. Remove those union tables again and the joins come back as they were.
 
 ---
 
@@ -74,6 +94,10 @@ Two things worth knowing:
 - Once you have combined tables from more than one database, ⇄ is unavailable —
   there is no single database left to switch to. Remove the extra tables from
   **Selected Tables** to get it back.
+
+Joined tables are not added as unions. If tables are joined to your primary table,
+the added database joins its own tables of the same names — see
+[Joins together with unions](#joins-together-with-unions).
 
 ### Removing the primary table
 

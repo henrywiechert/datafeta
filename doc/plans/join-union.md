@@ -1,6 +1,6 @@
 # Combining JOIN and UNION
 
-**Status:** to be built, starting with the small first version below. Steps 1 to 4 are done, step 5 is open.
+**Status:** the small first version below is built. All five steps are done.
 **Last updated:** 2026-12-27
 
 ## First version
@@ -47,7 +47,8 @@ today's union rules, see findings 1 and 2.
    keep the joins together with the unions. A union table with another name still turns
    the joins off, after the confirmation. Fixed on the way, for joins without a union
    too: a chart with `_source_database` or `_source_table` failed.
-5. **User manual:** rewrite "Joins and unions don't combine".
+5. **User manual (done):** "Joins together with unions" in `docs/advanced/joins.md`
+   replaces "Joins and unions don't combine".
 
 Known limits after step 4:
 
@@ -55,6 +56,10 @@ Known limits after step 4:
   If that database lacks the table, the Data Source card shows the error and the join
   has to be removed again (read from the code, not tried).
 - Joins that are inactive when a file is saved are not saved with it.
+- Calculated columns and bins made before a join stop working after it when a column
+  name starts with its table's name and a dot (`orders.items.price` in table `orders`).
+  Decided on 2026-12-27: no special handling, this naming is particular to one kind of
+  dataset. Create the bins again while the join is active.
 
 Until then: a view with the same name in each database that contains the join, and a
 union of the two views.
