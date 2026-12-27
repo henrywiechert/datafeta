@@ -1,5 +1,6 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { formatPercent } from '../../utils/valueFormat';
+import { formatBin } from '../../utils/binningUtils';
 import type * as Plot from '@observablehq/plot';
 import { getAggregationSpec } from '../../aggregations';
 import { TooltipField, Field } from '../../types';
@@ -101,6 +102,8 @@ function isDateTimeDisplayField(field?: Field): boolean {
  */
 export function formatTooltipValue(val: any, sourceField?: Field, valueFormat = sourceField?.valueFormat): string {
   if (val == null) return 'null';
+  const bin = sourceField?.binWidth !== undefined ? formatBin(val, sourceField.binWidth) : null;
+  if (bin !== null) return bin;
   // 'auto' shows only the precision the value actually carries: whole seconds
   // stay as-is, while a DateTime64(6) column keeps its microseconds.
   if (val instanceof Date) {

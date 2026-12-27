@@ -37,6 +37,22 @@ interface CountedBins {
 export const MAX_PREVIEW_BINS = 1000;
 const TYPING_PAUSE_MS = 400;
 
+/** Without `finest` there is no better suggestion than the one from the range. */
+function suggestWidth(stats: FieldStats, finest: CountedBins | null, isInteger: boolean): number {
+  const iqr = finest ? interquartileRange(finest.counts, finest.width) : undefined;
+  const width = suggestBinWidth(stats.min, stats.max, stats.rowCount, iqr);
+  return isInteger ? Math.max(1, width) : width;
+}
+
+/** The width the dialog suggests, for bins that are created without it. */
+export async function loadSuggestedWidth(source: BinSource, signal: AbortSignal): Promise<number> {
+  const { field, isInteger, table, database, virtualTable } = source;
+  const stats = await fetchFieldStats(table, field, database, virtualTable, signal);
+  const width = finestBinWidth(stats.min, stats.max, isInteger);
+  const counts = await fetchBinCounts(table, field, width, database, virtualTable, signal);
+  return suggestWidth(stats, { width, counts }, isInteger);
+}
+
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
@@ -76,13 +92,10 @@ export function useBinPreview(source: BinSource, chosenWidth: number | null) {
     return () => request.abort();
   }, [field, isInteger, table, database, virtualTable]);
 
-  const suggestedWidth = useMemo(() => {
-    // Without counts there is no better suggestion than the one from the range
-    if (!stats || (!finest && !loadError)) return null;
-    const iqr = finest ? interquartileRange(finest.counts, finest.width) : undefined;
-    const width = suggestBinWidth(stats.min, stats.max, stats.rowCount, iqr);
-    return isInteger ? Math.max(1, width) : width;
-  }, [stats, finest, loadError, isInteger]);
+  const suggestedWidth = useMemo(
+    () => (stats && (finest || loadError) ? suggestWidth(stats, finest, isInteger) : null),
+    [stats, finest, loadError, isInteger]
+  );
 
   const steps = useMemo(
     () => (stats && finest ? binWidthSteps(finest.width, stats.max - stats.min) : []),

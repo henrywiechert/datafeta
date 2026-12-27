@@ -269,6 +269,9 @@ category axis lists only the categories that occur in it:
   slots for categories that only occur in other cells of the column.
 - Facets in the other direction do not narrow the band: with only row facets on
   a vertical bar chart, every row shows all categories.
+- A histogram (`completeBins`) keeps the empty bins between the first and the
+  last one of a facet, and its steps are narrower than `BAR_STEP_PX` with many
+  bins.
 - Gantt, heatmap and the other chart types keep the full category domain.
 
 ---

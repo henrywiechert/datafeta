@@ -274,7 +274,8 @@ function resolveCategoryFilterRequest(request: CategoryFilterRequest) {
   const { sourceField, action, values, visibleValues, filterFields, filterConfigurations } = request;
   const existingField = findDiscreteFilterFor(sourceField, filterFields, filterConfigurations);
   const dateTimeMode = request.dateTimeMode ?? (existingField ?? sourceField).dateTimeMode;
-  const target: Field = existingField ?? { ...sourceField, id: uuidv4(), flavour: 'discrete', dateTimeMode };
+  const target: Field = existingField
+    ?? { ...sourceField, id: uuidv4(), flavour: 'discrete', dateTimeMode, binWidth: undefined };
   const config = buildCategoryFilterConfig(
     { ...target, dateTimeMode },
     action,

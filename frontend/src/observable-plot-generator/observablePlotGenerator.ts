@@ -29,6 +29,7 @@ import { resolveContextColorChannel } from './utils/colorSchemeUtils';
 import { T } from '../theme/tokens';
 import { listEncodingFields, listMarkEncodingFields } from '../utils/encodingFields';
 import { createValueFormatMarker } from '../utils/valueFormat';
+import { createBinWidthMarker } from '../utils/binningUtils';
 import { styleCalcAxes } from './utils/calcAxes';
 import { buildLineStyleEncoding } from './utils/lineStyleUtils';
 import { cellNoteMark } from './utils/cellNote';
@@ -55,13 +56,15 @@ const GRID_PLOT_GENERATORS: Partial<Record<string, (ctx: ChartGenerationContext)
   map: generateMapGrid,
 };
 
-/** The context with percent fields marked (see utils/valueFormat.ts). */
-function withValueFormats(context: ChartGenerationContext): ChartGenerationContext {
+/** The context with percent fields and bins marked (see utils/valueFormat.ts and utils/binningUtils.ts). */
+function withFieldFormats(context: ChartGenerationContext): ChartGenerationContext {
   const color = resolveContextColorChannel(context);
-  const mark = createValueFormatMarker([
+  const markPercent = createValueFormatMarker([
     ...context.xFields, ...context.yFields, ...(context.tooltipFields ?? []), ...(context.labelFields ?? []),
     ...listEncodingFields({ ...context, colorField: color.field }),
   ]);
+  const markBins = createBinWidthMarker(context.virtualColumns);
+  const mark = <T extends Field | null | undefined>(field: T): T => markBins(markPercent(field));
   return {
     ...context,
     xFields: context.xFields.map(mark),
@@ -617,9 +620,9 @@ function generatePlotAsResult(context: ChartGenerationContext, overrides?: Chart
  */
 export function generatePlot(context: ChartGenerationContext, overrides?: ChartTypeOverrides): GridResultModel {
   if (isTablePresentation(context.globalChartType)) {
-    return generateTableGrid(tableGridInputFromContext(withValueFormats(context)));
+    return generateTableGrid(tableGridInputFromContext(withFieldFormats(context)));
   }
-  return buildGridFromPlotResult(generatePlotAsResult(withValueFormats(context), overrides));
+  return buildGridFromPlotResult(generatePlotAsResult(withFieldFormats(context), overrides));
 }
 
 /**

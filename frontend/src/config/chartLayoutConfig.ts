@@ -32,6 +32,16 @@ export const DEFAULT_COLOR_SCHEME = 'Paired' as const;
 export const DOMAIN_PAD_RATIO = 0.05;
 export const BAND_PADDING = 0.1;
 
+/** The length histograms should have at most along their bins, all facets together, so that their whole shape can be seen. */
+const HISTOGRAM_LENGTH_PX = { x: 800, y: 500 } as const;
+/** Bars of a histogram do not get narrower than a line of its labels. */
+const MIN_HISTOGRAM_BAR_STEP_PX = 12;
+
+/** Pixels per bin of a histogram: the usual ones, less with many bins along the axis. */
+export function histogramBarStepPx(axis: 'x' | 'y', binCount: number): number {
+  return Math.min(BAR_STEP_PX, Math.max(MIN_HISTOGRAM_BAR_STEP_PX, HISTOGRAM_LENGTH_PX[axis] / binCount));
+}
+
 // Minimum track multipliers and series panes
 export const MIN_BAND_TRACKS = 1; // Minimum number of band steps to allocate
 export const MIN_SERIES_PANES = 1; // Minimum panes when splitting series per facet

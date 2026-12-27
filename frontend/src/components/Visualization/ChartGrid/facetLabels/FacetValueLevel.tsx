@@ -2,6 +2,7 @@
 import React from 'react';
 import { FacetTopValuesLabelStyle } from '../../../../contexts/VisualizationContext/types';
 import { categoryValueKey } from '../../../../observable-plot-generator/utils/categoryColors';
+import type { Field } from '../../../../types';
 import { T } from '../../../../theme/tokens';
 import type { HierarchicalHeaderSegment } from '../utils/hierarchicalHeaderUtils';
 import { CATEGORY_SELECTION_ATTRIBUTE } from '../categorySelection';
@@ -32,6 +33,8 @@ export interface FacetValueLevelProps {
   /** `rows`: segments run down the left band; `cols`: across the top band. */
   axis: 'rows' | 'cols';
   levelIdx: number;
+  /** The field whose values the headers show. */
+  field?: Field;
   segments: HierarchicalHeaderSegment[];
   valuesStyle: FacetValuesStyle;
   defaultOrientation: 'horizontal' | 'vertical';
@@ -54,6 +57,7 @@ export interface FacetValueLevelProps {
 const FacetValueLevel: React.FC<FacetValueLevelProps> = ({
   axis,
   levelIdx,
+  field,
   segments,
   valuesStyle,
   defaultOrientation,
@@ -109,7 +113,7 @@ const FacetValueLevel: React.FC<FacetValueLevelProps> = ({
   return (
     <>
       {segments.map((seg) => {
-        const label = formatFacetValue(seg.value);
+        const label = formatFacetValue(seg.value, field);
         const isSelected = selectedKeys?.has(categoryValueKey(seg.value));
         const span = `${seg.startIndex} / span ${seg.span}`;
         return (

@@ -343,6 +343,8 @@ Binned fields are a special type of virtual column that groups continuous values
 │  3. Choose the bin width with a live preview (suggested from data) │
 │  4. New discrete dimension "Revenue_bin" appears in Fields Panel   │
 │  5. Drag to X-axis + add COUNT measure → histogram visualization   │
+│                                                                     │
+│  Or in one step: "Show as histogram" in the same menu              │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -410,12 +412,30 @@ The slider offers the round widths 1, 2, 5, 10, ... above the fine one. They are
 
 If the statistics cannot be loaded, the dialog shows why, and bins can still be created with a width entered by hand.
 
+### Show as Histogram
+
+`useShowAsHistogram` puts bins of the field on X and its count on Y, in place of the fields there, as one undo step. It resets the chart type to automatic and leaves the rows view; everything else on the sheet stays.
+
+- Bins the field already has are used again, with their width. New ones get the width the dialog would suggest (`loadSuggestedWidth`) and a free name.
+- While the width loads, the usual loading dialog appears after a few seconds and can cancel it. A change of the table or sheet cancels it too.
+- If no width can be suggested, `FieldsPanel` opens `BinConfigDialog`, which shows why. Saving there shows the histogram.
+- Virtual columns are not part of the undo history, so undo leaves new bins in the Fields panel.
+
+### Histograms in the Chart
+
+A histogram is a bar chart whose category field is a bin field, not a chart type of its own.
+
+- **Bin width on the field:** `createBinWidthMarker` sets `Field.binWidth` where a chart is drawn (like `valueFormat`, never stored). Whatever writes a value of the field reads it and calls `formatBin`: axis, tooltip, axis menu, facet headers and the zoom dialog. Filters, legends and the data table still show the start of a bin.
+- **Empty bins:** `fillEmptyBins` (`observable-plot-generator/utils/binCategories.ts`) completes the shared category domain in `generateFacetedGrid`, for all marks of the bar layout. Not for bins sorted by value or by hand, and not above `MAX_FILLED_BINS` if most of them would be empty; then a note says how many are missing. Heatmaps are not filled.
+- **Thickness:** set by the size, as in any other bar chart. Bars touch at the largest size only.
+- **Width:** many bins get narrower steps (`histogramBarStepPx`), so that the whole shape can be seen.
+
 ### UI Components
 
 | Component | Purpose |
 |-----------|---------|
 | `BinConfigDialog.tsx` | Modal for creating and editing bins |
-| Field context menu | "Create Bins..." option for numeric fields |
+| Field context menu | "Create Bins..." and "Show as histogram" for numeric fields |
 | `binningUtils.ts` | Helper functions for bin expression generation |
 
 ### Files
@@ -423,8 +443,9 @@ If the statistics cannot be loaded, the dialog shows why, and bins can still be 
 | File | Purpose |
 |------|---------|
 | `BinConfigDialog.tsx` | Bin configuration dialog |
-| `useBinPreview.ts` | Loads the preview |
-| `src/utils/binningUtils.ts` | Expression generation, suggestion, adding up bins |
+| `useBinPreview.ts` | Loads the preview and the suggested width |
+| `src/hooks/useShowAsHistogram.ts` | Shows a field as a histogram |
+| `src/utils/binningUtils.ts` | Expression generation, suggestion, adding up bins, range labels |
 | `FieldMenuItems.tsx` | Context menu integration |
 | `useVirtualColumns.ts` | Handles binConfig for field classification |
 

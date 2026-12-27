@@ -115,11 +115,13 @@ export function moveCategories({ stored = [], all, shown, moved, to }: {
 }): string[] {
   const movedKeys = new Set(moved.map(categoryValueKey));
   const allKeys = all.map(categoryValueKey);
+  // The scale can have bins that no row has; they are not part of the order.
+  const known = new Set(allKeys);
   const shownKeys = shown.map(categoryValueKey);
   const block = allKeys.filter((key) => movedKeys.has(key));
   const rest = allKeys.filter((key) => !movedKeys.has(key));
 
-  const stays = (key: string) => !movedKeys.has(key);
+  const stays = (key: string) => !movedKeys.has(key) && known.has(key);
   const next = shownKeys.slice(to).find(stays);
   const previous = shownKeys.slice(0, to).filter(stays).pop();
   const target = next !== undefined ? rest.indexOf(next) : previous !== undefined ? rest.indexOf(previous) + 1 : 0;
