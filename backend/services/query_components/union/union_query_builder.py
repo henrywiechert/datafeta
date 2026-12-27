@@ -750,18 +750,19 @@ class UnionQueryBuilder:
             single_table_desc.virtual_table = self._branch_virtual_table(virtual_table, table_name)
             # Don't apply result_budget to sub-queries - it will be applied to the final UNION SQL
             single_table_desc.result_budget = None
-            # Window calcs are applied once over the merged union result (in
-            # QueryService.translate_to_sql), never per sub-table: a per-table
-            # diff would be wrong and the windowed SELECT would break the
-            # rebuild_select_with_nulls alignment below.
-            strip_window_calcs(single_table_desc)
-            
+
             existing_dimensions, missing_dimension_keys, existing_measures, missing_measure_keys = (
                 fields_by_table[(database, table_name)]
             )
 
             single_table_desc.dimensions = existing_dimensions
-            single_table_desc.measures = existing_measures
+            # Window calcs are applied once over the merged union result (at the
+            # end of this method), never per sub-table: a per-table diff would be
+            # wrong and the windowed SELECT would break the
+            # rebuild_select_with_nulls alignment below.  Copies, because the
+            # requested measures still need their calcs then.
+            single_table_desc.measures = [m.model_copy() for m in existing_measures]
+            strip_window_calcs(single_table_desc)
             # Filter out source tracking filters (handled in outer query)
             single_table_desc.filters = [f for f in single_table_desc.filters 
                                         if f.field not in ("_source_database", "_source_table")]

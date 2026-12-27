@@ -59,6 +59,9 @@ FINITE_PREDICATE = 'isFinite'
 #: of the call, not of the aggregation the user picked.
 COUNT_STAR = "count_star"
 
+#: Aggregations that return a value of the column; all others return a number.
+VALUE_AGGREGATIONS = frozenset({'min', 'max', 'arg_max', 'arg_min'})
+
 
 @dataclass(frozen=True)
 class AggregateSpec:

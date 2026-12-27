@@ -8,13 +8,15 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, Optional, Set
 
 from pypika.terms import Function
 
-from backend.dialects.aggregations import COUNT_STAR
+from backend.dialects.aggregations import COUNT_STAR, VALUE_AGGREGATIONS
 from backend.exceptions import QueryGenerationError
 from backend.models.query import QueryDescription
+from backend.services.datetime_service import DateTimeService
 from backend.services.query_components.aggregation_builder import build_aggregate_term
 from backend.services.query_components.contexts import SelectClauseResult
 from backend.services.query_components.field_term_resolver import FieldTermResolver
 from backend.services.query_components.terms import CastField
+from backend.services.query_components.window_calc_builder import computes_with_value
 
 if TYPE_CHECKING:
     from backend.dialects import SqlDialect
@@ -207,11 +209,21 @@ class SelectClauseBuilder:
                     measure.field, field_term, query_desc.column_casts
                 )
 
+                # Arrow would hand a plain Date to the client as a day number.  A
+                # calculation keeps the Date: a difference is a number of days.
+                returns_clickhouse_date = (
+                    measure.aggregation in VALUE_AGGREGATIONS
+                    and not measure.date_part
+                    and not isinstance(field_term, CastField)
+                    and not computes_with_value(measure)
+                    and resolver.is_clickhouse_date(measure.field)
+                )
+
                 # Datetime handling, after the cast and before aggregating: MIN/MAX
                 # of a text-stored datetime column must compare as timestamps, not
                 # lexicographically. Mode-only, like every other "does datetime
                 # apply" check.
-                if measure.date_mode:
+                if measure.date_mode and not returns_clickhouse_date:
                     field_term = resolver.apply_datetime(
                         field_term, measure.field, measure.date_part, measure.date_mode
                     )
@@ -231,6 +243,11 @@ class SelectClauseBuilder:
                     arg_term=arg_term,
                     field_name=measure.field,
                 )
+
+                if returns_clickhouse_date:
+                    # Around the aggregate, not inside: ClickHouse answers
+                    # MIN(d) and MAX(d) of a partition key without reading rows.
+                    agg_term = DateTimeService.to_datetime64_utc_clickhouse(agg_term)
 
                 select_fields.append(agg_term.as_(measure.alias))
                 all_aliases.add(measure.alias)

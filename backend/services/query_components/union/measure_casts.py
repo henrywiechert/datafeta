@@ -6,10 +6,12 @@ from __future__ import annotations
 import re
 from typing import Dict, Iterable, List, Optional, Tuple, TYPE_CHECKING
 
+from backend.dialects.aggregations import VALUE_AGGREGATIONS
 from backend.dialects.clickhouse import DATETIME64_PRECISION
 from backend.services.query_components.union.null_column_builder import (
     extract_base_clickhouse_type,
 )
+from backend.services.query_components.window_calc_builder import computes_with_value
 
 if TYPE_CHECKING:
     from backend.models.query import Measure
@@ -19,9 +21,7 @@ Casts = Tuple[str, ...]
 
 NUMBER: Casts = ('Float64',)
 TEXT: Casts = ('String',)
-
-# These return a value of the column; every other aggregation returns a number.
-_VALUE_AGGREGATIONS = {'min', 'max', 'arg_max', 'arg_min'}
+DAYS: Casts = ('Date32', 'Float64')
 
 _NUMBER_TYPE = re.compile(r'U?Int\d+|Float\d+|Decimal\d*(\(.*\))?|Bool')
 _DATE_TYPE = re.compile(r'Date(32)?')
@@ -51,9 +51,18 @@ def clickhouse_measure_casts(
         virtual_columns: Optional list of VirtualColumnDefinition objects
         column_casts: Optional casts configured by the user, by column name
     """
-    # Table calculations compute with the values.
-    if measure.aggregation not in _VALUE_AGGREGATIONS or measure.window_calc:
+    if measure.aggregation not in VALUE_AGGREGATIONS:
         return NUMBER
+
+    types = [
+        extract_base_clickhouse_type(columns[measure.field])
+        for columns in branch_columns
+        if columns.get(measure.field)
+    ]
+    if computes_with_value(measure):
+        # The difference of two dates is a number of days, as without a UNION.
+        only_dates = bool(types) and all(_DATE_TYPE.fullmatch(t) for t in types)
+        return DAYS if only_dates else NUMBER
 
     # A part such as the month number; the timeline parts stay timestamps.
     if measure.date_mode == 'distinct' and measure.date_part:
@@ -69,11 +78,6 @@ def clickhouse_measure_casts(
             # A number would be days or seconds, depending on the expression.
             return (_timestamp([]), *NUMBER) if output_type in _DATETIME_OUTPUT_TYPES else NUMBER
 
-    types = [
-        extract_base_clickhouse_type(columns[measure.field])
-        for columns in branch_columns
-        if columns.get(measure.field)
-    ]
     # Date handling comes after a cast, and parses text columns.
     if measure.date_mode:
         return (_timestamp(types),)

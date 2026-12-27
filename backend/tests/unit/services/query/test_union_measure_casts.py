@@ -84,14 +84,21 @@ def test_virtual_columns_use_their_output_type(output_type, expected):
     assert clickhouse_measure_casts(_measure(), [{}], [column]) == expected
 
 
-def test_table_calculations_get_plain_numbers():
-    measure = _measure("max", window_calc=WindowCalc(function="difference", order_by_field="region"))
-    assert _casts(measure, "Date") == NUMBER
+def test_table_calculations_compute_with_numbers():
+    def measure(function):
+        return _measure("max", window_calc=WindowCalc(function=function, order_by_field="region"))
+
+    assert _casts(measure("difference"), "Date") == ("Date32", "Float64")
+    assert _casts(measure("difference"), "Date", "DateTime") == NUMBER
+    assert _casts(measure("difference"), "DateTime") == NUMBER
+    # Only hides values.
+    assert _casts(measure("first_only"), "String") == TEXT
+    assert _casts(measure("first_only"), "Date") == SECONDS_OF_DATE
 
 
 def _union_sql(db_type, columns_by_table):
     connector = MagicMock()
-    connector.list_columns.side_effect = lambda _db, table: [
+    connector.list_columns.side_effect = lambda database, table: [
         Column(name=name, data_type=data_type) for name, data_type in columns_by_table[table].items()
     ]
     sql, _ = QueryService().translate_to_sql(
@@ -144,7 +151,8 @@ def test_latest_date_is_sent_as_epoch_seconds():
     sql = _union_sql("clickhouse", {"t1": columns, "t2": columns})
 
     assert sql.count(
-        "CAST(CAST(argMax(`status`,`ts`) AS Nullable(DateTime64(6, 'UTC'))) AS Nullable(Float64)) AS `m`"
+        "CAST(CAST(toDateTime64(argMax(`status`,`ts`),0,'UTC') AS Nullable(DateTime64(6, 'UTC')))"
+        " AS Nullable(Float64)) AS `m`"
     ) == 2
 
 
