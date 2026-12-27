@@ -202,7 +202,7 @@ interface FieldMenuConfig {
   allowAggregationChange: boolean; // SUM/AVG/MIN/MAX/COUNT
   allowBarSortOrder: boolean;      // Bar sort order (axes only)
   allowDateTimePart: boolean;      // DateTime part submenu
-  allowCreateBins: boolean;        // "Create Bins..." (available fields only)
+  allowCreateBins: boolean;        // "Create Bins...", "Show as histogram" (available fields only)
   allowQuickView: boolean;         // Quick View profile (available fields only)
 }
 ```

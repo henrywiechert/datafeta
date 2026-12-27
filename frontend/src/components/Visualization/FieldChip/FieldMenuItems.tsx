@@ -27,6 +27,7 @@ interface FieldMenuItemsProps {
   onRemoveFromZone?: (fieldIds: string[]) => void;
   onRequestClose?: () => void;
   onCreateBins?: (field: Field) => void; // Callback for "Create Bins..." action
+  onShowAsHistogram?: (field: Field) => void; // Callback for "Show as histogram" action
 }
 
 const FieldMenuItems: React.FC<FieldMenuItemsProps> = ({
@@ -38,6 +39,7 @@ const FieldMenuItems: React.FC<FieldMenuItemsProps> = ({
   onRemoveFromZone,
   onRequestClose,
   onCreateBins,
+  onShowAsHistogram,
 }) => {
   const [castingDialogOpen, setCastingDialogOpen] = useState(false);
   const [aliasPopoverAnchor, setAliasPopoverAnchor] = useState<HTMLElement | null>(null);
@@ -68,9 +70,9 @@ const FieldMenuItems: React.FC<FieldMenuItemsProps> = ({
   const isInAxisDropZone = source === 'X_AXIS' || source === 'Y_AXIS';
   const isDateTime = field.dataType === 'datetime';
   const hasCasting = field.castType !== undefined;
-  // Binning is available for numeric fields (integer or float) that are not virtual/binned
+  // Binning is available for numeric fields (integer or float) that are columns of the table
   const isNumeric = field.dataType === 'integer' || field.dataType === 'float';
-  const canCreateBins = isNumeric && !field.is_virtual && menuConfig.allowCreateBins && onCreateBins;
+  const canCreateBins = isNumeric && !field.is_virtual && !isSyntheticField(field) && menuConfig.allowCreateBins && onCreateBins;
   // Allow casting for any field - user can configure it regardless of type
   // Backend will handle the casting attempt
   const canCastField = !isInAxisDropZone && menuConfig.allowCasting;
@@ -237,7 +239,7 @@ const FieldMenuItems: React.FC<FieldMenuItemsProps> = ({
         </>
       )}
 
-      {/* Create Bins - shown for numeric fields in available fields panel */}
+      {/* Bins and histogram - shown for numeric fields in available fields panel */}
       {canCreateBins && !isBulkEdit && (
         <>
           <div className={menuStyles.separator} />
@@ -250,6 +252,17 @@ const FieldMenuItems: React.FC<FieldMenuItemsProps> = ({
           >
             Create Bins...
           </div>
+          {onShowAsHistogram && (
+            <div
+              className={menuStyles.menuItem}
+              onClick={() => {
+                onShowAsHistogram(field);
+                onRequestClose?.();
+              }}
+            >
+              Show as histogram
+            </div>
+          )}
         </>
       )}
       

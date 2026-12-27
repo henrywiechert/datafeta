@@ -44,7 +44,13 @@ Binning groups a continuous numeric field into discrete buckets. This is useful 
 2. Choose the **width** of the bins with the slider, or type any other width. The preview shows how many rows fall into each bin. DataSlicer suggests a width that suits the data.
 3. Click **Create**. The bins appear in the Fields panel as a discrete Dimension, for example `revenue_bin`. Each value is the start of its bin: with a width of 10, the bin `20` holds the values from 20 up to, but not including, 30.
 
-For a histogram, place the bins on X and a Measure with the aggregation **count** on Y.
+For a histogram, right-click the numeric field and choose **Show as histogram**. It creates bins with the suggested width and places them on X and the count of the field on Y.
+
+- The fields that were on X and Y are replaced; filters, color and the other settings stay. **Undo** brings the previous chart back. The bins stay in the Fields panel.
+- If the field already has bins, they are used with their width.
+- You can also build it by hand: place the bins on X and a Measure with the aggregation **count** on Y.
+
+Good to know:
 
 - The axis, the tooltip and the facet headers show bins as ranges, for example `20–30`. If the axis has no room for them, it shows where each bin starts.
 - Bins without rows keep their place, so gaps in the data stay visible. If one far outlier would add too many empty bins, they are left out, and a note in the chart says how many.
