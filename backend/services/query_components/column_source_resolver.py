@@ -72,6 +72,50 @@ def collect_known_tables(virtual_table: Optional[Any]) -> Set[str]:
     return known
 
 
+def joined_union_databases(
+    virtual_table: Optional[Any], database: Optional[str]
+) -> List[Optional[str]]:
+    """Databases of a UNION whose tables repeat the JOINs, the primary one first.
+
+    Empty unless the virtual table combines a UNION with JOINs.
+    """
+    if not (virtual_table and virtual_table.mode == 'union' and virtual_table.joined_tables):
+        return []
+    databases = [database]
+    for union_table in virtual_table.union_tables:
+        union_database = union_table.database or database
+        if union_database not in databases:
+            databases.append(union_database)
+    return databases
+
+
+def databases_with_column(
+    resolved: "ResolvedColumnSource",
+    virtual_table: Optional[Any],
+    database: Optional[str],
+    type_provider: SchemaTypeProvider,
+) -> List[Optional[str]]:
+    """Databases a resolved column is read from.
+
+    Normally the given one. In a UNION whose tables repeat the JOINs, the column's
+    table exists in every database of the union; those lacking the column are left
+    out, as UNION branches are.
+    """
+    databases = joined_union_databases(virtual_table, database)
+    if len(databases) < 2:
+        return [database]
+    if resolved.vc_builder and resolved.vc_builder.is_virtual_column(resolved.field):
+        return databases
+
+    present = []
+    for candidate in databases:
+        # Unknown schema: assume the column exists, as the union builder does.
+        columns = type_provider.get_types(candidate, resolved.resolved_table_name)
+        if not columns or resolved.field in columns:
+            present.append(candidate)
+    return present or [database]
+
+
 def _make_table(name: str, database: Optional[str], dialect) -> Table:
     if dialect.supports_schema_prefix and database:
         return Table(name, schema=database)

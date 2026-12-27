@@ -1,6 +1,6 @@
 # Combining JOIN and UNION
 
-**Status:** to be built, starting with the small first version below. Steps 1 and 2 are done, steps 3 to 5 are open.
+**Status:** to be built, starting with the small first version below. Steps 1 to 3 are done, steps 4 and 5 are open.
 **Last updated:** 2026-12-27
 
 ## First version
@@ -34,9 +34,12 @@ today's union rules, see findings 1 and 2.
    rejected. Nothing in the interface sends such a request yet. Two fixes came with it,
    for joins without a union too: a CDF left out the join and failed, and a box plot
    read a column from the primary table when both tables had a column of that name.
-3. **Field statistics and distinct counts** from all databases. For joined fields they
-   read only the primary one today. Filter value lists already read the joined table of
-   each database since step 2.
+3. **Field statistics and distinct counts (done):** Quick View and the distinct count
+   read a field from its own table in every database of the union
+   (`databases_with_column`); a database that lacks the column is left out. Filter value
+   lists do the same since step 2. Fixed on the way, for plain unions too: the count of
+   `_source_database` left out the primary table's database, and the count of
+   `_source_table` counted the same table name once per database.
 4. **Interface:** joins stay active when a database is added, no confirmation in this
    case, the check for missing tables and keys, and saved files keep joins together with
    unions. The merged-columns request has to accept joined and union tables together and
@@ -198,9 +201,11 @@ the rest.
 - Join conditions are key pairs, so no range conditions such as
   `date BETWEEN valid_from AND valid_to`.
 
-A limit of unions, found while testing step 2: "value at maximum/minimum" (`arg_max`,
-`arg_min`) of a text field is empty in any ClickHouse union, because union measures are
-cast to numbers.
+Limits of unions, found while testing steps 2 and 3:
+
+- "Value at maximum/minimum" (`arg_max`, `arg_min`) of a text field is empty in any
+  ClickHouse union, because union measures are cast to numbers.
+- In a union without joins, the distinct count of a field reads only the primary table.
 
 ## Comparison: Tableau
 

@@ -290,6 +290,54 @@ class TestUnionBranches:
         assert "FROM (SELECT `region` AS `_qv_expr` FROM `shop`.`sales_2024`) AS _qv_sub" in sql
 
 
+class TestUnionWithJoins:
+    """Every database of the union has the joined table; the field is read from each."""
+
+    def _virtual_table(self):
+        return VirtualTableDefinition(
+            primary_table="orders",
+            mode="union",
+            joined_tables=[
+                TableJoinDefinition(
+                    table_name="customers",
+                    join_type="LEFT",
+                    on_conditions=["orders.customer_id = customers.id"],
+                )
+            ],
+            union_tables=[UnionTableDefinition(table_name="orders", database="prod_eu")],
+        )
+
+    def _profile(self, field, columns_by_database):
+        service, connector = _service(CLICKHOUSE, rows=[(["c"], [[0] * 6]), (["c"], [])])
+        connector.list_columns.side_effect = lambda database, table: [
+            Column(name=name, data_type="String") for name in columns_by_database[database]
+        ]
+        service.profile(_request(
+            field=field,
+            table="orders",
+            database="prod_us",
+            virtualTable=self._virtual_table(),
+            profileKind="string",
+        ))
+        return _sql_calls(connector)[0]
+
+    def test_joined_field_is_read_from_its_table_in_each_database(self):
+        sql = self._profile("customers.city", {"prod_us": ["city"], "prod_eu": ["city"]})
+        assert (
+            "FROM (SELECT `city` AS `_qv_expr` FROM `prod_us`.`customers`"
+            " UNION ALL SELECT `city` AS `_qv_expr` FROM `prod_eu`.`customers`) AS _qv_sub"
+        ) in sql
+
+    def test_primary_field_is_read_from_each_database(self):
+        sql = self._profile("orders.status", {"prod_us": ["status"], "prod_eu": ["status"]})
+        assert "FROM `prod_us`.`orders` UNION ALL SELECT `status` AS `_qv_expr` FROM `prod_eu`.`orders`" in sql
+
+    def test_database_without_the_column_is_left_out(self):
+        sql = self._profile("customers.city", {"prod_us": ["city"], "prod_eu": ["town"]})
+        assert "`prod_us`.`customers`" in sql
+        assert "prod_eu" not in sql
+
+
 class TestSourceTrackingFields:
     """_source_table / _source_database are UNION literals, not real columns."""
 

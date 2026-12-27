@@ -37,6 +37,7 @@ from backend.models.query import (
 )
 from backend.services.query_components.column_source_resolver import (
     build_column_expression,
+    databases_with_column,
     normalize_table_name,
     resolve_column_source,
 )
@@ -315,11 +316,15 @@ class FieldProfileService:
                 for database, table in branches
             ]
         else:
-            projections = [self._single_source_projection(request)]
+            projections = self._source_table_projections(request)
         from_sql = f"FROM ({' UNION ALL '.join(projections)}) AS _qv_sub"
         return self._quote(_EXPR), from_sql
 
-    def _single_source_projection(self, request: FieldProfileRequest) -> str:
+    def _source_table_projections(self, request: FieldProfileRequest) -> List[str]:
+        """The column read from its own table.
+
+        One projection, or one per database of a UNION whose tables repeat the JOINs.
+        """
         resolved = resolve_column_source(
             field=request.field,
             table=request.table,
@@ -332,7 +337,12 @@ class FieldProfileService:
             source_table=request.sourceTable,
             log_context="Field profile",
         )
-        return self._projection_sql(resolved, request, request.database)
+        return [
+            self._projection_sql(resolved, request, database)
+            for database in databases_with_column(
+                resolved, request.virtualTable, request.database, self._type_provider
+            )
+        ]
 
     def _branch_projection(
         self, request: FieldProfileRequest, database: Optional[str], table: str
@@ -376,6 +386,9 @@ class FieldProfileService:
         """
         virtual_table = request.virtualTable
         if not (virtual_table and virtual_table.mode == 'union' and virtual_table.union_tables):
+            return []
+        # With JOINs a field is named `table.column` and has a table of its own.
+        if virtual_table.joined_tables:
             return []
 
         vc_sources = get_virtual_column_source_fields(request.virtualColumns, logger)
