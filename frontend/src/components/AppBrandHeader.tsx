@@ -1,8 +1,8 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React from 'react';
-import { Box, IconButton, Tooltip, Typography } from '@mui/material';
-import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
+import { Box, Typography } from '@mui/material';
 import AppInfoDisplay from './AppInfoDisplay';
+import HelpMenu from './HelpMenu';
 import DataSlicerIcon from './icons/DataSlicerIcon';
 import { PANEL_HEADER_SURFACE, PANEL_RADIUS_PX } from './Layout/layoutTokens';
 
@@ -68,15 +68,7 @@ export default function AppBrandHeader({ fileMenu }: AppBrandHeaderProps) {
       </Box>
       <Box sx={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
         {fileMenu}
-        <Tooltip title="Open User Manual">
-          <IconButton
-            size="small"
-            onClick={() => window.open('/help/', '_blank', 'noopener,noreferrer')}
-            sx={{ color: 'text.secondary' }}
-          >
-            <HelpOutlineIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
+        <HelpMenu />
         <AppInfoDisplay />
       </Box>
     </Box>

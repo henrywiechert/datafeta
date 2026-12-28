@@ -44,7 +44,9 @@ One folder per sample in `backend/demo_datasets/`:
 2. Flights. Done Dec 28.
 3. Earthquakes. Done Dec 28. Shows events as lines; bands (phases) still need a real dataset.
 4. Links such as `app.datafeta.io/?demo=flights`. App, manual and website done Dec 28. Publish the website after the app is deployed.
-5. Hints on how to use the app, e.g. how to zoom or filter a chart (Henry, Dec 28: later). Open: only in the samples or everywhere, and how they are dismissed.
+5. Hints on how to use the app, in every install, no pop-ups or tour:
+   - **? → Chart controls**, the same list in the manual, and three steps on an empty sheet: done Dec 28.
+   - One tip at a time in the toolbar (zoom, pin a point, legend, categories; gone once closed or used): waits until Henry has seen whether visitors still get stuck.
 6. Take ClickHouse off the demo server (decided by Henry, Dec 28: not needed any more). Removed from the files in `datafeta-infra`, not committed. On the server, after the samples are deployed and work: stop the container, then delete its volume and `/opt/datafeta-data/demo-datasets`. The app code for samples in ClickHouse is removed too.
 
 ## Adding a sample

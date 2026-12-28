@@ -28,6 +28,7 @@ import { lockedZoomFactor, minSpanFor, panBy, panLocked, zoomAt, zoomLocked } fr
 import { previewHostOf } from './previewLayer';
 import { lockedAxisMessage, showLockedAxisHint } from './lockedAxisHint';
 import { isSingleMapViewportKey } from '../../../../utils/mapUtils';
+import { IS_MAC } from '../../../../utils/platform';
 
 /** Pointer travel before a plain drag becomes a pan (px). */
 const PAN_THRESHOLD_PX = 5;
@@ -39,8 +40,6 @@ const PINCH_ZOOM_SPEED = 0.01;
 const PINCH_MAX_DELTA_PX = 30;
 /** Elements (e.g. measurement grips) that own their own drag. */
 export const NO_PAN_ATTRIBUTE = 'data-viewport-no-pan';
-
-const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform);
 
 /**
  * Pan/zoom wheel gesture: Alt/Option + wheel (also Cmd + wheel on Mac). Any

@@ -196,6 +196,7 @@ const ChartArea: React.FC<ChartAreaProps> = ({
                       <GeoScatterWarning />
                       <ChartRenderer
                         {...renderer}
+                        showStartHint
                         cellSizeOverrides={cellSizeOverrides}
                         valueAxisActions={valueAxisActions}
                         categoryAxisActions={categoryAxisActions}

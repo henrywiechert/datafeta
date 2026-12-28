@@ -57,7 +57,11 @@ Drag any field from the Fields panel onto the **Filters** drop zone at the top o
 
 <video src="../../assets/snippets/filter-values.webm" poster="../../assets/snippets/filter-values.png" controls loop muted playsinline width="100%"></video>
 
-### 5. Save
+### 5. Look closer
+
+Click a bar to keep its details open. Charts with a number or time axis also zoom and move, see [Chart Controls](../reference/keyboard-shortcuts.md). In the app, the same list is under **?** → **Chart controls**.
+
+### 6. Save
 
 Click the **Save** (💾) icon in the sheet tab bar to store the current configuration as a snapshot.
 
@@ -67,4 +71,4 @@ Click the **Save** (💾) icon in the sheet tab bar to store the current configu
 
 - **Auto chart selection** — DataSlicer picks the best chart type for your field combination. You can override this in the Properties panel.
 - **Swap axes** — Use the swap button between the X and Y drop zones to flip the orientation.
-- **Undo / Redo** — Press `Cmd+Z` / `Cmd+Shift+Z` (macOS) or `Ctrl+Z` / `Ctrl+Y` (Windows) to undo or redo changes.
+- **Undo / Redo** — Press `Cmd+Z` / `Cmd+Shift+Z` (macOS) or `Ctrl+Z` / `Ctrl+Shift+Z` (Windows, Linux) to undo or redo changes.

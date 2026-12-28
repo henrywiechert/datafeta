@@ -48,4 +48,4 @@ Each sheet maintains its own independent undo/redo history. Undo on Sheet 2 will
 | Action | macOS | Windows / Linux |
 |---|---|---|
 | Undo | `Cmd+Z` | `Ctrl+Z` |
-| Redo | `Cmd+Shift+Z` | `Ctrl+Y` |
+| Redo | `Cmd+Shift+Z` | `Ctrl+Shift+Z` |

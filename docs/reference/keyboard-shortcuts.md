@@ -1,4 +1,54 @@
-# Keyboard Shortcuts
+# Chart Controls & Keyboard Shortcuts
+
+The app shows a short version of this page: click **?** at the top left, then **Chart controls**.
+
+## Zoom and move
+
+These work on charts with a number or time axis: scatter plots, lines, areas, Gantt charts and maps.
+Bars, heatmaps and other charts without such an axis only support *Zoom to a range*.
+
+| Action | macOS | Windows / Linux |
+|---|---|---|
+| **Zoom** around the pointer | `⌘` or `⌥` + scroll | `Alt` + scroll |
+| **Zoom one axis** | the same with the pointer over the axis | the same with the pointer over the axis |
+| **Move**, once zoomed in | drag | drag |
+| **Back to the full view** | double-click | double-click |
+| **Zoom to a range** | `⌘` + drag | `Ctrl` + drag |
+| **Zoom in / out** | `W` / `S` | `W` / `S` |
+| **Move left / right**, once zoomed in | `A` / `D` | `A` / `D` |
+| **Reset** | `R` | `R` |
+| **Measure a time span** (Gantt charts) | `⌥` + drag | `Alt` + drag |
+
+- The letter keys work while the pointer is over the chart.
+- **Zoom to a range** adds a filter, so the chart loads the rows in that range again. Hold `Shift` when you
+  let go of the mouse button to apply the filter to all sheets. The other zooms only change the view.
+- A **map** without facets zooms by scrolling alone, see [Map](../building-charts/chart-types.md#map).
+- With **facets**, an axis zooms only while it is shared between the facets. The link buttons (X and Y) in the
+  toolbar switch that.
+
+## Select, filter and highlight
+
+| Click | What happens | Right-click |
+|---|---|---|
+| a **point, bar or other mark** | its details stay open, with buttons that filter by its values | |
+| a **legend entry** | highlights it in the chart | keep only or exclude it, change its color |
+| a **category** or **facet header** | selects it | keep only or exclude it, sort, label style |
+| a **field** | selects it | histogram, bins, rename and more |
+| a **facet** | | **Zoom facet** enlarges it |
+
+`Ctrl` / `⌘` + click adds to a selection. On categories, facet headers and fields, `Shift` + click selects a range.
+Drag categories or facet headers to reorder them, and selected fields to place them together.
+
+## On a tablet
+
+- **Place a field:** tap it and choose where it goes. Double-tap it for its menu.
+- **Details of a point:** tap it.
+- **Categories and facet headers:** tap them; the actions appear beside them.
+- **Enlarge a facet:** double-tap it.
+
+---
+
+## Keyboard shortcuts
 
 | Action | macOS | Windows / Linux |
 |---|---|---|
@@ -7,8 +57,6 @@
 | **Save snapshot** | `Cmd+S` | `Ctrl+S` |
 | **Toggle left panel** | `Cmd+B` | `Ctrl+B` |
 | **Toggle middle panel** | `Cmd+J` | `Ctrl+J` |
-
-Additional shortcuts may be added in future releases.
 
 ---
 
