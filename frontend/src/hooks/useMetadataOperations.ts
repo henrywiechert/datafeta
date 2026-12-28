@@ -88,6 +88,9 @@ export function useMetadataOperations({
     const columnsFetchedForRef = useRef<string | null>(null);
     const prevTablesLengthRef = useRef(dataSource.tables.length);
     const prevFieldsLengthRef = useRef(dataSource.availableFields.length);
+    // The selection as of the latest render, for answers that arrive after it changed.
+    const hasLinkedTablesRef = useRef(false);
+    hasLinkedTablesRef.current = dataSource.joinedTables.length > 0 || dataSource.unionTables.length > 0;
 
     // Re-init metadata when the connection itself changes — not when only the
     // ClickHouse database field is updated during a keep-tables switch.
@@ -162,6 +165,8 @@ export function useMetadataOperations({
         try {
             const dbParam = connectionDetails?.type === 'clickhouse' ? dataSource.selectedDatabase : undefined;
             const response = await apiService.listColumns(dataSource.selectedTable, dbParam);
+            // Tables were joined or stacked meanwhile: fetchMergedColumns provides the fields.
+            if (hasLinkedTablesRef.current) return;
             
             // Process columns into fields with synthetic fields
             const { allFields, validMeasureNames } = processColumnsResponse(
@@ -252,7 +257,7 @@ export function useMetadataOperations({
         // If no joined or union tables, fetch regular columns
         if (dataSource.joinedTables.length === 0 && dataSource.unionTables.length === 0) {
             await fetchColumns();
-            dataSourceSetters.setVirtualTable(null);
+            if (!hasLinkedTablesRef.current) dataSourceSetters.setVirtualTable(null);
             return;
         }
         

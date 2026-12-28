@@ -1,6 +1,6 @@
 # Sample datasets with ready-made sheets
 
-**Status (Dec 28, 2026):** approach approved by Henry. Step 1 (Penguins, end to end) done and checked in the browser, not committed. Next: step 2.
+**Status (Dec 28, 2026):** steps 1 (Penguins) and 2 (Flights) done and checked in the browser. Penguins is committed, Flights is not. Next: Earthquakes.
 
 ## Problem
 
@@ -36,13 +36,13 @@ One folder per sample in `backend/demo_datasets/`:
 | Dataset | Shows | Licence | State |
 |---|---|---|---|
 | Penguins | scatter, colour, facets, trend lines, box plot, beeswarm, histogram | CC0, checked | done |
-| Flights (nycflights13) | timelines, joins, heatmap, dashboard, larger data, table calculations | to check | open |
+| Flights (nycflights13) | timelines, joins, calculated columns, heatmap, running total, filters, dashboard | CC0, checked; without its `airports` table (ODbL) | done |
 | Earthquakes (USGS) | map, bins, filters | to check | open |
 
 ## Steps
 
 1. Penguins end to end: files, endpoint, cards, sheets, tests, manual.
-2. Flights.
+2. Flights. Done Dec 28.
 3. Earthquakes. Event bands still need a real dataset with phases or events.
 4. Links such as `app.datafeta.io/?demo=flights`, used by the website and the manual.
 5. Hints on how to use the app, e.g. how to zoom or filter a chart (Henry, Dec 28: later). Open: only in the samples or everywhere, and how they are dismissed.
@@ -54,8 +54,9 @@ One folder per sample in `backend/demo_datasets/`:
 2. Open the sample in the app, build the sheets, then **File → Export to File**.
 3. Save the export as `config.json`. The tests check that it loads and that every field exists.
 
-Notes from Penguins:
+Notes:
 
 - The configuration can be short: missing settings get their defaults when it loads.
 - Category charts (box plot, beeswarm) are narrow with few categories. The band thickness (`bandThicknessScale`, at most 3) widens them.
+- Calculated columns know no `IS NULL`: compare with a number instead, empty values then go to `ELSE`. One broken expression fails every query of the sample.
 - Try every "Try it" in the captions once. Color sits in the closed **Field Overrides** section, so say so.

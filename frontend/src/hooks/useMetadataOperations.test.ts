@@ -381,3 +381,61 @@ describe('useMetadataOperations — axis chips with no table selected', () => {
     });
   });
 });
+
+describe('fields of a single table that arrive after tables were joined', () => {
+  const connectionDetails = { type: 'csv' as const };
+  const single: DataSourceState = {
+    databases: [],
+    tables: [{ name: 'orders' }, { name: 'customers' }],
+    selectedDatabase: '',
+    selectedTable: 'orders',
+    availableFields: [],
+    isLoadingMetadata: false,
+    metadataError: null,
+    joinedTables: [],
+    unionTables: [],
+    virtualTable: null,
+    fieldDisplayAliases: {},
+    customRelationships: null,
+  };
+
+  // Opening a saved view with joins selects the table first and joins right
+  // after. The slower answer for the single table must not win: its fields
+  // have no table prefix, so every chip of the view would turn invalid.
+  it('are ignored', async () => {
+    jest.clearAllMocks();
+    const answerColumns: Array<(value: any) => void> = [];
+    mockApi.listTables.mockResolvedValue({ tables: [] } as any);
+    mockApi.getSuggestedJoins.mockResolvedValue({ suggested_tables: [] } as any);
+    mockApi.listColumns.mockImplementation(() => new Promise((resolve) => { answerColumns.push(resolve); }));
+    mockApi.getMergedColumns.mockResolvedValue({
+      columns: [{ name: 'orders.id', data_type: 'BIGINT' }],
+      virtual_table: { primary_table: 'orders', mode: 'join', joined_tables: [], union_tables: [] },
+    } as any);
+    const setAvailableFields = jest.fn();
+    const dispatch = jest.fn();
+    const setVirtualTable = jest.fn();
+    const setters: any = new Proxy({ setAvailableFields, setVirtualTable }, {
+      get: (target: any, name) => target[name] ?? (() => undefined),
+    });
+
+    const { rerender } = renderHook(
+      ({ dataSource }) => useMetadataOperations({
+        connectionDetails, dataSource, dataSourceSetters: setters,
+        xAxisFields: [], yAxisFields: [], virtualColumns: [], dispatch,
+      }),
+      { initialProps: { dataSource: single } },
+    );
+    await waitFor(() => expect(answerColumns.length).toBeGreaterThan(0));
+
+    rerender({ dataSource: { ...single, joinedTables: ['customers'] } });
+    const names = () => setAvailableFields.mock.calls.map(([fields]) => fields.map((f: any) => f.columnName));
+    await waitFor(() => expect(names().flat()).toContain('orders.id'));
+    await act(async () => { answerColumns.forEach((answer) => answer({ columns: [{ name: 'id', data_type: 'BIGINT' }] })); });
+
+    expect(names().flat()).not.toContain('id');
+    // Without the virtual table the queries would leave the joined tables out.
+    expect(setVirtualTable.mock.calls.at(-1)[0]).toMatchObject({ mode: 'join' });
+    expect(dispatch.mock.calls.at(-1)[0].payload.validNames).toContain('orders.id');
+  });
+});

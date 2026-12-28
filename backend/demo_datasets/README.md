@@ -9,3 +9,9 @@ and primary table) and `config.json` (the sheets, exported from the app). How to
 - **penguins**: [palmerpenguins](https://allisonhorst.github.io/palmerpenguins/) 0.1.1 by Allison Horst,
   Alison Hill and Kristen Gorman, CC0 1.0. Data collected by Dr. Kristen Gorman and the Palmer Station LTER.
   Changes: columns renamed, `NA` stored as empty values, the year stored as text.
+- **flights**: [nycflights13](https://nycflights13.tidyverse.org/) 1.0.2.9000 by Hadley Wickham and Posit Software, CC0.
+  Flights and airlines come from the US Bureau of Transportation Statistics, planes from the FAA aircraft registry, and
+  weather from airport stations via the Iowa Environmental Mesonet. Changes: columns renamed, some left out, wind rounded to
+  0.1 mph, times stored as local time (one of the two 1 a.m. hours of November 3 dropped), "Inc." and "Co." cut from
+  airline names. The package's `airports` table is **not** included: it comes from OpenFlights, whose data is under the
+  Open Database License.

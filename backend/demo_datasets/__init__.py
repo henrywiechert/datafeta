@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional
 ROOT = Path(__file__).parent
 
 # Display order on the start page.
-BUNDLED_IDS = ("penguins",)
+BUNDLED_IDS = ("penguins", "flights")
 
 
 def bundled_datasets() -> List[Dict[str, Any]]:

@@ -9,8 +9,11 @@ import pytest
 
 from backend.demo_datasets import BUNDLED_IDS, bundled_configuration, bundled_files
 from backend.exceptions import AppException
+from backend.models.data_source import VirtualColumnDefinition, VirtualTableDefinition
+from backend.models.query import Dimension, QueryDescription
 from backend.routers.demo import connect_demo_dataset, list_demo_datasets
 from backend.services.connection_service import ConnectionService
+from backend.services.query_execution_service import QueryExecutionService
 from backend.session_state import ConnectionStateManager
 
 
@@ -108,3 +111,23 @@ def test_configuration_fits_the_data(dataset_id, tmp_path):
         used = set(fields(sheet["visualizationState"]))
         assert used, f"{sheet['name']} is empty"
         assert used <= known, f"{sheet['name']}: {used - known}"
+
+
+@pytest.mark.parametrize("dataset_id", BUNDLED_IDS)
+def test_joins_and_calculated_columns_run(dataset_id, tmp_path):
+    """One broken expression fails every query of the sample, so run them all."""
+    result, manager = _connect(dataset_id, tmp_path)
+    source = bundled_configuration(dataset_id)["dataSource"]
+    columns = [VirtualColumnDefinition(**column) for column in source.get("virtualColumns", [])]
+    joins = source.get("joinedTables", [])
+    query = QueryDescription(
+        target_table=source["selectedTable"],
+        virtual_table=VirtualTableDefinition(
+            primary_table=source["selectedTable"], mode="join", joined_tables=joins, union_tables=[]
+        ) if joins else None,
+        virtual_columns=columns,
+        dimensions=[Dimension(field=column.name, flavour="discrete") for column in columns],
+    )
+
+    service = QueryExecutionService(manager.current_connector, manager.current_connection_details)
+    assert service.execute_json(query).rows
