@@ -28,7 +28,7 @@ One folder per sample in `backend/demo_datasets/`:
 - `POST /demo/datasets/{id}/connect` opens the files in place (nothing is copied or deleted) and returns the configuration.
 - The saved connection keeps the sample's id (`demo_dataset`). Reopening such a configuration reconnects to the sample instead of asking for a file.
 - Explanations are the sheets' own Markdown captions: what the chart shows and what to try. No separate tour.
-- Demo mode shows the cards first, then "Or use your own file". Other installs show them below the form. They stay while connected. Opening one asks first if other data is connected, but not when going from one sample to the next, so changes to a sample are lost there unless saved.
+- Demo mode shows the cards first, then "Or use your own file". Other installs show them below the form, folded into one line until one is open (Henry, Dec 29: they should not disturb people with their own data). They stay while connected. Opening one asks first if other data is connected, but not when going from one sample to the next, so changes to a sample are lost there unless saved.
 
 ## Datasets
 

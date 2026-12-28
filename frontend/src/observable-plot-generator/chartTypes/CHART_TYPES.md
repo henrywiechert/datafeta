@@ -107,6 +107,8 @@ Low-level utilities for building bar charts.
 
 **Mark styles:** switching a bar chart to scatter, line or area keeps the bar layout and changes the mark. Bars and areas stack rows that share a category; dots and lines show each row at its own value. Marks, value domain and labels must agree on this, so all ask `stacksRows()` (`helpers/chartTypeResolver.ts`). Dots support size and shape like scatter charts, lines support size; pass all rows as `scaleRows` so every facet shares the scales of the legends. The series of lines and areas (color, line style, end labels, tooltip, comparison) come from `buildLineLayer()` (`lineChart/lineLayer.ts`), shared with `buildLineOptions()`; add series features there.
 
+**Date measures** (`isDateMeasure()` in `helpers/dateMeasure.ts`, e.g. the latest date per category) are always drawn as dots, whatever chart type the sheet has: bars and areas need a zero, and lines average points. `markStyleOf()` (bar layout) and `resolveChartTypeForPair()` (cartesian cells) make that choice. `computeSharedMeasureDomains()` gives them a `[Date, Date]` domain fitted to the data, and they declare no value axis, as a range and a start at zero are for numbers.
+
 **Internal Helpers (not exported for external use):**
 - `computeValueDomain()` — Calculate value axis domain with zero-baseline
 - `deriveCategories()` — Extract unique categories from data, in natural order (`utils/categoryOrder.ts`)

@@ -235,6 +235,7 @@ function DataSourceSelectionPage({ onLoadConfiguration, onOpenGallery }: DataSou
       datasets={demoDatasets}
       openId={connectionDetails?.demo_dataset}
       disabled={isLoading || isStaging}
+      collapsible={!appConfig.isDemoMode}
       onOpen={handleDemoDatasetConnect}
     />
   );

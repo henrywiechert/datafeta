@@ -6,7 +6,7 @@ On the **Connect** page, choose a data source type and fill in the connection de
 
 ## Sample datasets
 
-No data at hand? Click a card under **Explore a sample dataset**. It opens with ready-made sheets, one
+No data at hand? Unfold **Explore a sample dataset** below the connection form and click a card. It opens with ready-made sheets, one
 per feature. The text above each chart says what you see and what to try. To go back to the original
 sheets or to another sample, open the **Data Sources** tab and click a card again.
 

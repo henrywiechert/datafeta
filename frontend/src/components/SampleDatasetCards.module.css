@@ -15,6 +15,34 @@
   margin: 0 0 4px 0;
 }
 
+/* Out of the way of people with data of their own. */
+.folded {
+  width: 100%;
+  max-width: 500px;
+  margin-bottom: 16px;
+}
+
+.title .toggle {
+  gap: 4px;
+  font: inherit;
+  color: inherit;
+  border-radius: 4px;
+}
+
+.folded .title .toggle {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--df-text-dim);
+}
+
+.folded .title .toggle:hover {
+  color: var(--df-text-primary);
+}
+
+.title .toggle:focus-visible {
+  box-shadow: 0 0 0 2px var(--df-focus-ring);
+}
+
 .intro {
   font-size: 0.875rem;
   color: var(--df-text-dim);

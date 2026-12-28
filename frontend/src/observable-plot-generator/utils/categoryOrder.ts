@@ -73,7 +73,8 @@ export function sortedUniqueValues(rows: any[], column: string, order?: Category
 
 /**
  * Categories in the order chosen with "sort by value": by the category totals
- * of the first of `measures` that has a sort order. Unchanged without one.
+ * of the first of `measures` that has a sort order, or by their latest date if
+ * it is a date measure. Unchanged without one.
  */
 export function sortCategoriesByMeasure(
   categories: any[],
@@ -88,8 +89,9 @@ export function sortCategoriesByMeasure(
   const totals = new Map<any, number>();
   for (const row of data) {
     const value = row[measureName];
-    if (typeof value !== 'number' || !isFinite(value)) continue;
     const key = categoryIdentity(row[categoryColumn]);
+    if (value instanceof Date) totals.set(key, Math.max(totals.get(key) ?? -Infinity, value.valueOf()));
+    if (typeof value !== 'number' || !isFinite(value)) continue;
     totals.set(key, (totals.get(key) ?? 0) + value);
   }
   const totalOf = (category: any) => totals.get(categoryIdentity(category)) ?? 0;

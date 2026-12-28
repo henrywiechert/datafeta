@@ -9,7 +9,7 @@ import type { ValueAxisInfo } from '../domains/axisRange';
 import { declareCategoryAxis } from '../domains/categoryAxis';
 import { CellGenerator, CellResult, PositionedPlot } from './facetCoordinator';
 import { BarBuildParams, buildBarOptions, computeBandPaddingFromSizeField, createStackOrder, resolveMeasureAlias, SINGLE_CATEGORY_COLUMN } from '../chartTypes/barCore';
-import { BarLayoutMarkStyle, stacksRows } from '../helpers/chartTypeResolver';
+import { BarLayoutMarkStyle, markStyleOf, stacksRows } from '../helpers/chartTypeResolver';
 import { getResultColumnName, getFieldDisplayName } from '../../utils/fieldUtils';
 import { createLegacyLabelMark, prepareLabelData, LabelRenderConfig } from '../utils/labelUtils';
 import { createTooltipFieldsGetter } from '../utils/tooltipUtils';
@@ -437,7 +437,7 @@ function buildMeasureBarOptions(
   
   // Add labels if configured
   if (labelCfg) {
-    addBarLabels(options, cellData, measureName, barOrientation, categoryColumnName, colorColumnName, labelCfg, sharedDomains.colorScale, markStyle, markEncoding.line?.lineStyle?.field, markEncoding.percent);
+    addBarLabels(options, cellData, measureName, barOrientation, categoryColumnName, colorColumnName, labelCfg, sharedDomains.colorScale, markStyleOf(measureField, markStyle), markEncoding.line?.lineStyle?.field, markEncoding.percent);
   }
   
   return options;

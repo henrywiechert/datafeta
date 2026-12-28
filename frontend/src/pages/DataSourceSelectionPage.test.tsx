@@ -42,6 +42,8 @@ function setup({ isDemoMode = false, connection = {} } = {}) {
 }
 
 const card = () => screen.findByRole('button', { name: /Penguins/ });
+const toggle = () => screen.findByRole('button', { name: 'Explore a sample dataset' });
+const unfold = async () => userEvent.click(await toggle());
 const headings = () => screen.getAllByRole('heading').map((heading) => heading.textContent);
 
 describe('sample datasets on the start page', () => {
@@ -53,16 +55,24 @@ describe('sample datasets on the start page', () => {
     setup({ isDemoMode: true });
     expect(await card()).toHaveTextContent('Three species.');
     expect(headings()).toEqual(['Explore a sample dataset', 'Or use your own file']);
+    expect(screen.queryByRole('button', { name: 'Explore a sample dataset' })).not.toBeInTheDocument();
   });
 
-  it('come after the connection form otherwise', async () => {
+  it('are folded after the connection form otherwise', async () => {
     setup();
-    await card();
+    expect(await toggle()).toHaveAttribute('aria-expanded', 'false');
     expect(headings()).toEqual(['Connect to a Data Source', 'Explore a sample dataset']);
+    expect(screen.queryByRole('button', { name: /Penguins/ })).not.toBeInTheDocument();
+
+    await unfold();
+    expect(await card()).toHaveTextContent('Three species.');
+    await unfold();
+    expect(screen.queryByRole('button', { name: /Penguins/ })).not.toBeInTheDocument();
   });
 
   it('open with their sheets', async () => {
     const { connectDemoDataset, onLoadConfiguration } = setup();
+    await unfold();
     await userEvent.click(await card());
     await waitFor(() => expect(onLoadConfiguration).toHaveBeenCalledWith(configuration, { preserveConnection: true }));
     expect(connectDemoDataset).toHaveBeenCalledWith('penguins');
@@ -71,12 +81,13 @@ describe('sample datasets on the start page', () => {
 
   it('ask before replacing the user\'s own data', async () => {
     const { connectDemoDataset } = setup({ connection: { isConnected: true, connectionDetails: { type: 'clickhouse' } } });
+    await unfold();
     await userEvent.click(await card());
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(connectDemoDataset).not.toHaveBeenCalled();
   });
 
-  it('switch from another sample without asking', async () => {
+  it('are unfolded while one is open, and switch without asking', async () => {
     const { connectDemoDataset } = setup({
       connection: { isConnected: true, connectionDetails: { type: 'csv', demo_dataset: 'penguins' } },
     });

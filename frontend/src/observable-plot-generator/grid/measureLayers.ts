@@ -215,7 +215,7 @@ export function measureLayersDomain(params: {
       layerRows, [valueField], [], undefined, categoryFields, facetFields,
       stacksRows(layer.markStyle),
       () => fits && !reachesZero(layer),
-    ));
+    )) as Array<[number, number]>;
     domain = domain ? [Math.min(domain[0], min), Math.max(domain[1], max)] : [min, max];
   }
   return domain;

@@ -11,6 +11,7 @@ import { mergeLayers } from './mergeLayers';
 import { deriveCategories } from '../chartTypes/barCore';
 import type { PairChartRequest } from '../chartTypes/cellChartTypes';
 import { getFieldColumnName } from '../helpers/fields';
+import { DATE_DOT_RADIUS, isDateMeasure } from '../helpers/dateMeasure';
 import { CartesianPlotsConfig } from '../types';
 import { deriveColorScaleInfo, applyMeasureNameColorOverrides, resolveContextColorChannel } from '../utils/colorSchemeUtils';
 import { applyOverlays } from '../overlays';
@@ -299,7 +300,10 @@ export function generateCartesianPlots(config: CartesianPlotsConfig): CartesianP
     yField: Field,
     { cellOverride, chartTypeOverrides, cellChartType }: ResolvedCell,
   ): Plot.PlotOptions => {
-    const settings = applyMarkOverride(sheetSettings, cellOverride, fieldById);
+    const overridden = applyMarkOverride(sheetSettings, cellOverride, fieldById);
+    const dotsForDates = (isDateMeasure(xField) || isDateMeasure(yField))
+      && (cellOverride?.chartType ?? globalChartType ?? 'scatter') !== 'scatter';
+    const settings = dotsForDates ? { ...overridden, manualSize: DATE_DOT_RADIUS } : overridden;
     const cellColorField = settings.colorField;
     const stacksSeries = cellChartType === 'line' && stacksLineSeries({
       lineVariant: settings.lineVariant,

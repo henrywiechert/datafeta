@@ -13,6 +13,8 @@ DataSlicer automatically selects the most appropriate chart type based on the fi
 - Sort bars by the measure value (ascending or descending) using the sort controls in the Properties panel.
 - A bar split by a Color Dimension is stacked. **Stacking** in the Properties panel switches between the values and
   **100%**, where each part shows its share of the bar's total.
+- A date as a Measure, such as the latest date per customer, is drawn as dots on an axis that fits the dates. Bars have
+  to start at zero, and there is no zero for dates. Right-click the date field, choose **Measure**, then **Continuous**.
 - For a histogram, create bins of a numeric field and place them on X, with a count on Y. See
   [Numeric Binning](../advanced/virtual-columns.md#numeric-binning).
 
