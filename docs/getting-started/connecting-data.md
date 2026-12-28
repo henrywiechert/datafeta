@@ -13,6 +13,8 @@ sheets or to another sample, open the **Data Sources** tab and click a card agai
 Opening a sample replaces your sheets. If your own data is connected, DataSlicer asks first. It does
 not ask when you go from one sample to another, so save changes you want to keep.
 
+To send someone straight to a sample, see [Linking to a sample dataset](../saving-sharing/url-sharing.md#linking-to-a-sample-dataset).
+
 ---
 
 ## CSV / Parquet / JSON / Excel Files

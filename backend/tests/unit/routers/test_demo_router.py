@@ -2,7 +2,6 @@
 """Unit tests for the sample datasets: catalog, connecting, and the shipped files."""
 
 import asyncio
-import json
 from types import SimpleNamespace
 
 import pytest
@@ -19,7 +18,7 @@ from backend.session_state import ConnectionStateManager
 
 @pytest.fixture(autouse=True)
 def clean_env(monkeypatch):
-    for name in ("APP_MODE", "DEMO_DATASETS_ENABLED", "DEMO_DATASETS_JSON", "DEMO_CLICKHOUSE_HOST"):
+    for name in ("APP_MODE", "DEMO_DATASETS_ENABLED"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -47,19 +46,6 @@ def test_samples_can_be_turned_off(monkeypatch, tmp_path):
     assert error.value.status_code == 403
 
 
-def test_a_bundled_sample_replaces_a_clickhouse_one_with_the_same_id(monkeypatch):
-    monkeypatch.setenv("DEMO_DATASETS_JSON", json.dumps([
-        {"id": "penguins", "database": "demo_penguins", "table": "penguins"},
-        {"id": "large", "database": "db", "table": "events"},
-    ]))
-
-    datasets = {item["id"]: item for item in list_demo_datasets()["datasets"]}
-
-    assert datasets["penguins"]["database"] == ""
-    assert datasets["large"]["database"] == "db"
-    assert len(datasets) == len(BUNDLED_IDS) + 1
-
-
 def test_unknown_sample_is_not_found(tmp_path):
     with pytest.raises(AppException) as error:
         _connect("../penguins", tmp_path)
@@ -71,7 +57,6 @@ def test_connecting_opens_the_shipped_files_and_disconnecting_keeps_them(dataset
     result, manager = _connect(dataset_id, tmp_path)
 
     tables = [table.name for table in manager.current_connector.list_tables("")]
-    assert result["dataset"]["type"] == "csv"
     assert result["dataset"]["table"] in tables
 
     asyncio.run(ConnectionService(manager, _request(tmp_path)).disconnect("session"))

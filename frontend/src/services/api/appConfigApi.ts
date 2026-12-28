@@ -37,7 +37,6 @@ export interface AppConfig {
   };
   demoDatasets: {
     enabled: boolean;
-    available: boolean;
   };
   /** Supported upload formats; empty until the config has loaded. */
   fileFormats: FileFormatInfo[];
@@ -60,7 +59,6 @@ export const defaultAppConfig: AppConfig = {
   },
   demoDatasets: {
     enabled: false,
-    available: false,
   },
   fileFormats: [],
   mapTiles: null,

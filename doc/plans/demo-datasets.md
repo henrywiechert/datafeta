@@ -1,6 +1,6 @@
 # Sample datasets with ready-made sheets
 
-**Status (Dec 28, 2026):** steps 1 to 3 (Penguins, Flights, Earthquakes) done and checked in the browser. Earthquakes is not committed. Next: links (step 4).
+**Status (Dec 28, 2026):** steps 1 to 3 (Penguins, Flights, Earthquakes) committed. Steps 4 (links) and 6 (no ClickHouse) done in the files, not committed. Next: deploy, clean up the server, then usage hints (step 5).
 
 ## Problem
 
@@ -10,7 +10,7 @@
 
 ## Decisions (Henry, Dec 28)
 
-1. Samples are files shipped with the app and opened with DuckDB. The ClickHouse route (`DEMO_DATASETS_JSON`) stays for very large tables.
+1. Samples are files shipped with the app and opened with DuckDB. The earlier route for samples in a ClickHouse server is removed (`DEMO_DATASETS_JSON`, `DEMO_CLICKHOUSE_*`).
 2. Samples also appear in self-hosted and desktop installs, below the connection form. `DEMO_DATASETS_ENABLED=false` turns them off.
 3. Real data only (Dec 28). Dropped for that: the synthetic server monitoring dataset, and the extended Penguins dataset on Kaggle, whose author calls it artificial.
 
@@ -25,7 +25,6 @@ One folder per sample in `backend/demo_datasets/`:
 | `config.json` | a configuration exported from the app: the sheets |
 
 - `backend/demo_datasets/__init__.py` lists the samples in display order and reads the folders.
-- The catalog holds the bundled samples first, then the ClickHouse ones. A bundled sample wins over a ClickHouse one with the same id, so the `penguins` entry in the server's `.env` needs no change.
 - `POST /demo/datasets/{id}/connect` opens the files in place (nothing is copied or deleted) and returns the configuration.
 - The saved connection keeps the sample's id (`demo_dataset`). Reopening such a configuration reconnects to the sample instead of asking for a file.
 - Explanations are the sheets' own Markdown captions: what the chart shows and what to try. No separate tour.
@@ -44,9 +43,9 @@ One folder per sample in `backend/demo_datasets/`:
 1. Penguins end to end: files, endpoint, cards, sheets, tests, manual.
 2. Flights. Done Dec 28.
 3. Earthquakes. Done Dec 28. Shows events as lines; bands (phases) still need a real dataset.
-4. Links such as `app.datafeta.io/?demo=flights`, used by the website and the manual.
+4. Links such as `app.datafeta.io/?demo=flights`. App, manual and website done Dec 28. Publish the website after the app is deployed.
 5. Hints on how to use the app, e.g. how to zoom or filter a chart (Henry, Dec 28: later). Open: only in the samples or everywhere, and how they are dismissed.
-6. Once deployed: decide whether the server still needs ClickHouse.
+6. Take ClickHouse off the demo server (decided by Henry, Dec 28: not needed any more). Removed from the files in `datafeta-infra`, not committed. On the server, after the samples are deployed and work: stop the container, then delete its volume and `/opt/datafeta-data/demo-datasets`. The app code for samples in ClickHouse is removed too.
 
 ## Adding a sample
 

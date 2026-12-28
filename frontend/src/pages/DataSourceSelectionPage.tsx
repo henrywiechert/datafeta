@@ -11,9 +11,10 @@
 import React, { useEffect, useMemo, useRef, useState, ChangeEvent } from 'react';
 import { useConnection } from '../contexts/ConnectionContext';
 import { useDataSource } from '../contexts/DataSourceContext';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useAppConfig, useFileFormats } from '../contexts/AppConfigContext';
 import { useConnectionForm } from '../hooks/useConnectionForm';
+import { useOpenSampleDataset } from '../hooks/useOpenSampleDataset';
 import { usePartSelection } from '../hooks/usePartSelection';
 import { SelectPartsDialog } from '../components/SelectPartsDialog';
 import { SampleDatasetCards } from '../components/SampleDatasetCards';
@@ -42,7 +43,6 @@ interface DataSourceSelectionPageProps {
 }
 
 function DataSourceSelectionPage({ onLoadConfiguration, onOpenGallery }: DataSourceSelectionPageProps) {
-  const navigate = useNavigate();
   const { appConfig, isLoading: isAppConfigLoading, isConnectorAllowed } = useAppConfig();
   const [demoDatasets, setDemoDatasets] = useState<DemoDataset[]>([]);
   const [demoDatasetError, setDemoDatasetError] = useState<string | null>(null);
@@ -52,10 +52,11 @@ function DataSourceSelectionPage({ onLoadConfiguration, onOpenGallery }: DataSou
     error,
     message,
     connect,
-    connectDemoDataset,
     disconnect,
     connectionDetails,
   } = useConnection();
+
+  const openSampleDataset = useOpenSampleDataset(onLoadConfiguration);
 
   const form = useConnectionForm();
   const { syncFromConnectionDetails } = form;
@@ -198,14 +199,7 @@ function DataSourceSelectionPage({ onLoadConfiguration, onOpenGallery }: DataSou
       return;
     }
     try {
-      const result = await connectDemoDataset(dataset.id);
-      const snapshotId = result.dataset.snapshotId || dataset.snapshotId;
-      const configuration = result.configuration
-        ?? (snapshotId ? (await apiService.loadSnapshot(snapshotId)).configuration : undefined);
-      if (configuration) {
-        await onLoadConfiguration(configuration, { preserveConnection: true });
-      }
-      navigate('/visualize');
+      await openSampleDataset(dataset.id);
     } catch (err) {
       console.error('Demo dataset connection failed:', err);
     }

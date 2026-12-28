@@ -30,6 +30,7 @@ import {
 import { apiService } from './apiService';
 import { SavedConfiguration, SavedConnectionMetadata, SnapshotMetadata } from './types';
 import { useCurrentSnapshot, CurrentSnapshotIdentity } from './hooks/useCurrentSnapshot';
+import { useOpenSampleDataset } from './hooks/useOpenSampleDataset';
 import { joinsApplyToUnion, rewriteUnionTablesForDatabase } from './utils/schemaValidation';
 import { resolveSnapshotDatabaseOverride } from './utils/snapshotDatabaseOverride';
 import { schemaCheckBus } from './services/schemaCheckBus';
@@ -209,6 +210,25 @@ function AppContent() {
   // REASON: snapshot URL is read once when config finishes loading; setSearchParams and handleLoadConfiguration are stable enough that re-running on their identity would re-trigger the dialog.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAppConfigLoading, appConfig.snapshots.enabled]);
+
+  // Open a sample dataset from the URL (?demo=<id>) on mount; a snapshot link wins.
+  const openSampleDataset = useOpenSampleDataset(
+    (config, options) => handleLoadConfiguration(config, options),
+  );
+  const sampleOpenedRef = React.useRef(false);
+  useEffect(() => {
+    const sampleId = searchParams.get('demo');
+    if (isAppConfigLoading || !sampleId || searchParams.get('snapshot') || sampleOpenedRef.current) return;
+    sampleOpenedRef.current = true;
+    // Replaced, so that Back does not return to a link that is already used up.
+    setSearchParams({}, { replace: true });
+    openSampleDataset(sampleId).catch((err) => {
+      console.error('Failed to open sample dataset from URL:', err);
+      alert('Failed to open the sample dataset: ' + (err instanceof Error ? err.message : 'Unknown error'));
+    });
+  // REASON: as for the snapshot above, the URL is read once when the config has loaded.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAppConfigLoading]);
 
   // Warn before an accidental page reload would lose work: either unsaved edits
   // to the open configuration, or an active connection that would be dropped.

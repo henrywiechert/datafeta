@@ -16,7 +16,7 @@ jest.mock('./contexts/AppConfigContext', () => ({
       snapshots: { enabled: true, writable: true, mode: 'writable' },
       debugUiEnabled: true,
       connectors: { restricted: false, allowed: [] },
-      demoDatasets: { enabled: false, available: false },
+      demoDatasets: { enabled: false },
       fileFormats: [],
     },
     isLoading: false,

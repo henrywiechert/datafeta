@@ -37,7 +37,7 @@ export const ConnectionProvider: React.FC<ConnectionProviderProps> = ({ children
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [connectionDetails, setConnectionDetails] = useState<ConnectionDetails | null>(null);
-  const { resetMetadata, setSelectedDatabase, setSelectedTable } = useDataSource();
+  const { resetMetadata, setSelectedTable } = useDataSource();
 
   const connect = useCallback(async (
     details: ConnectionDetails,
@@ -114,15 +114,13 @@ export const ConnectionProvider: React.FC<ConnectionProviderProps> = ({ children
     try {
       const response = await apiService.connectDemoDataset(datasetId);
       const details: ConnectionDetails = {
-        type: response.dataset.type,
-        database: response.dataset.database,
+        type: 'csv',
         demo_dataset: datasetId,
       };
       setConnectionDetails(details);
       setIsConnected(true);
       setMessage(response.message);
       resetMetadata();
-      setSelectedDatabase(response.dataset.database);
       setSelectedTable(response.dataset.table);
       resetBus.emit('connection:reset');
       return response;
@@ -134,7 +132,7 @@ export const ConnectionProvider: React.FC<ConnectionProviderProps> = ({ children
     } finally {
       setIsLoading(false);
     }
-  }, [isConnected, resetMetadata, setSelectedDatabase, setSelectedTable]);
+  }, [isConnected, resetMetadata, setSelectedTable]);
 
   const disconnect = useCallback(async () => {
     setIsLoading(true);

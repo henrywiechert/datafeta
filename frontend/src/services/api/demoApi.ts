@@ -8,22 +8,17 @@ export interface DemoDataset {
   description: string;
   /** Features the ready-made sheets show. */
   tags?: string[];
-  database: string;
   table: string;
-  snapshotId?: string;
 }
 
 export interface DemoDatasetConnectResponse {
   message: string;
   dataset: {
     id: string;
-    type: 'csv' | 'clickhouse';
-    database: string;
     table: string;
-    snapshotId?: string | null;
   };
-  /** The sheets of a sample that ships with the app. */
-  configuration?: SavedConfiguration;
+  /** The sample's ready-made sheets. */
+  configuration: SavedConfiguration;
 }
 
 export const demoApi = {

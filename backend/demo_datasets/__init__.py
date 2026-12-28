@@ -3,7 +3,7 @@
 
 import json
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 ROOT = Path(__file__).parent
 
@@ -13,16 +13,11 @@ BUNDLED_IDS = ("penguins", "flights", "earthquakes")
 
 def bundled_datasets() -> List[Dict[str, Any]]:
     """The catalog entries of the bundled samples."""
-    return [
-        {"id": dataset_id, "database": "", **_read_json(dataset_id, "dataset.json")}
-        for dataset_id in BUNDLED_IDS
-    ]
+    return [{"id": dataset_id, **_read_json(dataset_id, "dataset.json")} for dataset_id in BUNDLED_IDS]
 
 
-def bundled_files(dataset_id: str) -> Optional[List[Path]]:
-    """The data files of a bundled sample; None when the id is not one."""
-    if dataset_id not in BUNDLED_IDS:
-        return None
+def bundled_files(dataset_id: str) -> List[Path]:
+    """The data files of a bundled sample."""
     return sorted((ROOT / dataset_id).glob("*.parquet"))
 
 
