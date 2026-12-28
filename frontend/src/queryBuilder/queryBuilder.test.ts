@@ -49,6 +49,15 @@ describe('convertFilterConfigsToFilters', () => {
     }
   });
 
+  test('takes in the whole last millisecond of a range, for columns with microseconds', () => {
+    const filters = convertFilterConfigsToFilters(dateTimeRange());
+
+    expect(filters.map((f) => [f.operator, f.value])).toEqual([
+      ['>=', '2024-01-01T00:00:00.000Z'],
+      ['<=', '2024-01-05T00:00:00.000999Z'],
+    ]);
+  });
+
   test('sends date_mode for an explicit Full DateTime range filter', () => {
     const filters = convertFilterConfigsToFilters(dateTimeRange({ dateTimeMode: 'timeline' }));
 

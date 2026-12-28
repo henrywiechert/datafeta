@@ -82,6 +82,20 @@ describe('useTableRowsQuery row count', () => {
     await waitFor(() => expect(mockExecuteQueryArrow).toHaveBeenCalledTimes(2));
     expect(mockGetRowCount).toHaveBeenCalledTimes(1);
   });
+
+  it('counts the same datetime range as it loads', async () => {
+    const range: FilterConfig = {
+      fieldId: 'ts', columnName: 'ts', type: 'datetime', startDate: '2024-01-18', endDate: '2024-01-19T10:00:00.123Z',
+    };
+    const initialProps = { ...props(COLUMNS), filterConfigurations: { ts: range } };
+    const { result } = renderHook((p: typeof initialProps) => useTableRowsQuery(p), { initialProps });
+
+    await waitFor(() => expect(result.current.totalRows).toBe(1234));
+    const counted = mockGetRowCount.mock.calls[0][2].ts;
+    const loaded = mockExecuteQueryArrow.mock.calls[0][0].filters;
+    expect([counted.startDate, counted.endDate]).toEqual(['2024-01-18T00:00:00.000Z', '2024-01-19T10:00:00.123999Z']);
+    expect(loaded.map((filter: { value: string }) => filter.value)).toEqual([counted.startDate, counted.endDate]);
+  });
 });
 
 describe('useTableRowsQuery synthetic columns', () => {

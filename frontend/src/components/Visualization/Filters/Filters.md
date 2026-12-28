@@ -270,7 +270,9 @@ such a filter with `dateFilterValueKey` or bring them into the list's form with 
 Timestamps picked in the chart are stored with their microseconds (`toFilterValues`), as JSON would cut them
 to milliseconds and the database would find no row. Charts draw timestamps of the same millisecond as one
 category, so a filter from an axis or a legend takes all of them (`valuesOfCategories`). Bar charts need text
-on their category axis; tooltips read the date behind it with `originalValue`. Pattern mode works on numbers too: the backend converts
+on their category axis; tooltips read the date behind it with `originalValue`. A datetime range holds milliseconds, as the picker does.
+The query gets its bounds from `toRangeStart` and `toRangeEnd`: in UTC, with the end up to the last microsecond.
+Pattern mode works on numbers too: the backend converts
 the column to text, written like in the value list (`5`, not `5.0`).
 
 An aggregated measure gets min/max inputs, applied as HAVING. HAVING runs before table

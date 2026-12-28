@@ -161,6 +161,25 @@ export function formatISODateTime(components: DateTimeComponents): string {
 }
 
 /**
+ * The bounds of a datetime range as the backend compares them: in UTC, and with
+ * the end up to the last microsecond of its millisecond.
+ *
+ * The range picker and the zoom know milliseconds only, so without that a
+ * column with microseconds would lose the rows at the end of the range. Text
+ * without a time zone, as some columns return it, would be read by ClickHouse
+ * in the time zone of the server.
+ */
+export function toRangeStart(dateTimeString: string): string {
+  const components = parseISODateTime(dateTimeString);
+  return components ? formatISODateTime(components) : dateTimeString;
+}
+
+export function toRangeEnd(dateTimeString: string): string {
+  const components = parseISODateTime(dateTimeString);
+  return components ? formatISODateTime(components).replace('Z', '999Z') : dateTimeString;
+}
+
+/**
  * Split a Date into components (in LOCAL timezone)
  *
  * Takes the reference point as an argument so callers (presets, tests) can

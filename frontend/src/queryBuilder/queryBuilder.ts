@@ -9,6 +9,7 @@ import {
   resolveDateTime,
   toWireDateTime,
 } from '../datetime/datetimeSemantics';
+import { toRangeEnd, toRangeStart } from '../datetime/datetimeFormatUtils';
 
 type PlannedQueryMode = 'raw' | 'aggregated' | 'cdf' | 'box_plot';
 
@@ -221,14 +222,14 @@ export const convertFilterConfigsToFilters = (
         filters.push(attachFullDateTime({
           field: config.columnName,
           operator: '>=',
-          value: config.startDate,
+          value: toRangeStart(config.startDate),
         }));
       }
       if (config.endDate !== null) {
         filters.push(attachFullDateTime({
           field: config.columnName,
           operator: '<=',
-          value: config.endDate,
+          value: toRangeEnd(config.endDate),
         }));
       }
     }

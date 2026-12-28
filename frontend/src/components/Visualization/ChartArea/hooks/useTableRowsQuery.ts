@@ -8,11 +8,12 @@
  */
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { Field, QueryDescription, OrderBy, FilterConfig, QueryResultColumn } from '../../../../types';
+import { Field, QueryDescription, OrderBy, FilterConfig, DateTimeFilterConfig, QueryResultColumn } from '../../../../types';
 import { VirtualTableDefinition, VirtualColumnDefinition } from '../../../../types';
 import { queryApi } from '../../../../services/api/queryApi';
 import { metadataApi } from '../../../../services/api/metadataApi';
 import { isCancelled } from '../../../../services/api/apiClient';
+import { toRangeEnd, toRangeStart } from '../../../../datetime/datetimeFormatUtils';
 import { convertFilterConfigsToFilters, extractColumnCasts } from '../../../../queryBuilder/queryBuilder';
 import { expandSyntheticTableColumns } from '../../../../utils/tableColumns';
 
@@ -48,6 +49,12 @@ export interface UseTableRowsQueryReturn {
   skipsMeasureFilters: boolean;
 }
 
+const withRangeBounds = (config: DateTimeFilterConfig): DateTimeFilterConfig => ({
+  ...config,
+  startDate: config.startDate && toRangeStart(config.startDate),
+  endDate: config.endDate && toRangeEnd(config.endDate),
+});
+
 export function useTableRowsQuery({
   enabled,
   selectedTable,
@@ -78,7 +85,12 @@ export function useTableRowsQuery({
 
   // HAVING needs groups, which raw rows don't have: the backend rejects the query.
   const rowFilterConfigurations = useMemo(
-    () => Object.fromEntries(Object.entries(filterConfigurations).filter(([, config]) => config.type !== 'measure')),
+    () => Object.fromEntries(
+      Object.entries(filterConfigurations)
+        .filter(([, config]) => config.type !== 'measure')
+        // The backend converts these itself for the row count, which has to match the rows.
+        .map(([id, config]) => [id, config.type === 'datetime' ? withRangeBounds(config) : config]),
+    ),
     [filterConfigurations],
   );
   const skipsMeasureFilters = useMemo(

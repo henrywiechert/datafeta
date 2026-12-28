@@ -328,7 +328,7 @@ describe('golden ViewSpec / QueryDescription / RenderPlan semantics', () => {
       query: expect.objectContaining({
         filters: [
           { field: 'created_at', operator: '>=', value: '2024-01-01T00:00:00.000Z' },
-          { field: 'created_at', operator: '<=', value: '2024-02-01T00:00:00.000Z' },
+          { field: 'created_at', operator: '<=', value: '2024-02-01T00:00:00.000999Z' },
         ],
       }),
     }));
