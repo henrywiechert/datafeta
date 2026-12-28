@@ -1,6 +1,6 @@
 # Sample datasets with ready-made sheets
 
-**Status (Dec 28, 2026):** steps 1 (Penguins) and 2 (Flights) done and checked in the browser. Penguins is committed, Flights is not. Next: Earthquakes.
+**Status (Dec 28, 2026):** steps 1 to 3 (Penguins, Flights, Earthquakes) done and checked in the browser. Earthquakes is not committed. Next: links (step 4).
 
 ## Problem
 
@@ -37,13 +37,13 @@ One folder per sample in `backend/demo_datasets/`:
 |---|---|---|---|
 | Penguins | scatter, colour, facets, trend lines, box plot, beeswarm, histogram | CC0, checked | done |
 | Flights (nycflights13) | timelines, joins, calculated columns, heatmap, running total, filters, dashboard | CC0, checked; without its `airports` table (ODbL) | done |
-| Earthquakes (USGS) | map, bins, filters | to check | open |
+| Earthquakes (USGS) | map, binned map, calculated column, histogram, event lines, links in tooltips | public domain, checked; without nine ISC-GEM events | done |
 
 ## Steps
 
 1. Penguins end to end: files, endpoint, cards, sheets, tests, manual.
 2. Flights. Done Dec 28.
-3. Earthquakes. Event bands still need a real dataset with phases or events.
+3. Earthquakes. Done Dec 28. Shows events as lines; bands (phases) still need a real dataset.
 4. Links such as `app.datafeta.io/?demo=flights`, used by the website and the manual.
 5. Hints on how to use the app, e.g. how to zoom or filter a chart (Henry, Dec 28: later). Open: only in the samples or everywhere, and how they are dismissed.
 6. Once deployed: decide whether the server still needs ClickHouse.

@@ -15,3 +15,8 @@ and primary table) and `config.json` (the sheets, exported from the app). How to
   0.1 mph, times stored as local time (one of the two 1 a.m. hours of November 3 dropped), "Inc." and "Co." cut from
   airline names. The package's `airports` table is **not** included: it comes from OpenFlights, whose data is under the
   Open Database License.
+- **earthquakes**: [ANSS Comprehensive Earthquake Catalog](https://earthquake.usgs.gov/data/comcat/), courtesy of the
+  U.S. Geological Survey, US public domain. Earthquakes of magnitude 5.5 and up from 2000 to 2025, downloaded on
+  2026-12-28. Changes: columns renamed and rounded, some left out; `Region` is the last part of the USGS place text,
+  tidied; `Strongest earthquakes` names those of magnitude 8.8 and up. Nine events from the ISC-GEM catalogue are
+  **not** included, as it has a licence of its own.
