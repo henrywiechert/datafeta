@@ -232,8 +232,6 @@ export interface FieldOverrideState {
 
 // Query optimization settings
 export interface QueryOptimizationSettings {
-  forceRemote: boolean;
-  sizeThreshold: number;
   maxPointsSingle: number;
   maxPointsFaceted: number;
   maxPointsWithDiscreteColor: number;

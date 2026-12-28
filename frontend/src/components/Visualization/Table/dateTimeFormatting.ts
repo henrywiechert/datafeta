@@ -26,7 +26,7 @@ export function isDatetimeType(colType: string): boolean {
 
 /**
  * Build a datetime-column map from field objects (Field[]).
- * Useful when query result columns have type: 'unknown' (local DuckDB execution).
+ * Useful when query result columns have type: 'unknown'.
  * Fields carry `dataType: 'datetime'` which is the classification we need.
  */
 export function buildDatetimeMapFromFields(fields: any[]): Map<string, boolean> {

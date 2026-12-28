@@ -51,9 +51,6 @@ In the **Filters** panel, the expanded filter shows a small **Tables: all** butt
 !!! example "RNTI filter on scheduling tables only"
     `dlFdSchedData`, `ulFdSchedData`, `dlLoadControlData` and `ulLoadControlData` are stacked. All of them have an `rnti` column, but the load-control tables hold `0` in every row. Filter `rnti` to the wanted range, click **Tables: all** and untick `dlLoadControlData` and `ulLoadControlData`. The scheduling tables are filtered by RNTI; the load-control tables keep all their rows.
 
-!!! note
-    A filter limited to some tables is always evaluated by the backend, never on the locally cached data, because cached rows do not record which table they came from.
-
 ---
 
 ## Quick filter from a chart tooltip

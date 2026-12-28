@@ -54,7 +54,7 @@ but do not rebuild the neighbour's analysis:
 
 - `frontend-react-review`: context value identity, memo comparators, hook idioms, accessibility, edge cases.
 - `frontend-architecture-review`: import cycles, state placement, the Plot wrapper boundary, chart-grid scroll and sizing.
-- `frontend-query-pipeline-review`, `frontend-plot-generator-review`, `frontend-filters-tiering-review`, `frontend-state-persistence-review`, `frontend-datetime-review`, `frontend-multitable-measuregroups-review`: correctness of those subsystems.
+- `frontend-query-pipeline-review`, `frontend-plot-generator-review`, `frontend-filters-review`, `frontend-state-persistence-review`, `frontend-datetime-review`, `frontend-multitable-measuregroups-review`: correctness of those subsystems.
 
 ### What CI already enforces
 
@@ -116,7 +116,7 @@ in [checklist.md](checklist.md).
 
 1. **Interaction latency.** For each hot path, trace what runs between the input event and the paint: which state changes, which components re-render, whether a query or a full re-plot is triggered. A drag that re-renders the chart grid on every pointer move matters more than any number of unmemoized leaves.
 2. **Scaling.** Find what grows with data: rows (point budgets in `CHART_TYPES.md`), facet cells, field-list length, discrete filter value lists, table rows, sheet count. For each, check that a cap, virtualization or a degraded mode exists and that the user is told when it kicks in.
-3. **Load cost.** Check which heavy dependencies sit in the entry chunk versus a lazy one: `ag-grid`, `@duckdb/duckdb-wasm`, `apache-arrow`, `topojson-*`, the map data files, the devtools. The three pages and a few dialogs are already lazy.
+3. **Load cost.** Check which heavy dependencies sit in the entry chunk versus a lazy one: `ag-grid`, `apache-arrow`, `topojson-*`, the map data files, the devtools. The three pages and a few dialogs are already lazy.
 4. **Memory and leaks.** Module-level caches and Zustand stores that only grow (`src/stores/`, layer-query caches), listeners and observers without cleanup, retained Arrow tables or plot nodes after a sheet switch.
 
 Label every performance finding as **measured** (profile, timing, build output)

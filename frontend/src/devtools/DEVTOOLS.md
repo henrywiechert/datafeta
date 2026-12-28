@@ -7,7 +7,7 @@ Developer-only SQL query logging and inspection tools. **Excluded from productio
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
 │                       Query Sources                                 │
-│  apiService.ts (remote)  │  queryExecutionOrchestrator.ts (both)   │
+│  services/api/queryApi.ts                                           │
 └─────────────────────────────────────────────────────────────────────┘
                                    │
                                    ▼ logSqlQuery()
@@ -30,11 +30,8 @@ Developer-only SQL query logging and inspection tools. **Excluded from productio
 ┌─────────────────────────────────────────────────────────────────────┐
 │                  SqlQueryViewerDialog.tsx                           │
 │  • Full-screen dialog with query list                              │
-│  • Filter by origin (remote/local)                                 │
 │  • Search queries                                                   │
 │  • SQL formatting toggle                                            │
-│  • Re-run local queries via DuckDB                                 │
-│  • Scratchpad for ad-hoc SQL                                       │
 └─────────────────────────────────────────────────────────────────────┘
                                    │
                                    ▼
@@ -49,20 +46,16 @@ Developer-only SQL query logging and inspection tools. **Excluded from productio
 
 | File | Purpose | Lines |
 |------|---------|-------|
-| `queryLog.ts` | Production-safe shim with lazy loading | 44 |
-| `queryLogImpl.ts` | In-memory log store and SQL formatter | 107 |
-| `SqlQueryViewerDialog.tsx` | Full-screen query viewer UI | 428 |
+| `queryLog.ts` | Production-safe shim with lazy loading | 41 |
+| `queryLogImpl.ts` | In-memory log store and SQL formatter | 106 |
+| `SqlQueryViewerDialog.tsx` | Full-screen query viewer UI | 254 |
 | `DevSqlViewerControl.tsx` | Icon button entry point | 35 |
 
 ## Key Types
 
 ```typescript
-// Origin distinguishes backend API vs. local DuckDB WASM
-type SqlQueryOrigin = 'remote' | 'local';
-
 // Event logged when a query executes
 interface SqlQueryLogEvent {
-  origin: SqlQueryOrigin;
   sql: string;
   label?: string;           // Human-readable label
   meta?: Record<string, any>; // e.g., { row_count, columns }
@@ -81,23 +74,14 @@ interface SqlQueryLogEntry extends SqlQueryLogEvent {
 ### Logging Queries
 
 ```typescript
-// In apiService.ts (remote queries)
-import { logSqlQuery } from './devtools/queryLog';
+// In services/api/queryApi.ts
+import { logSqlQuery } from '../../devtools/queryLog';
 
 logSqlQuery({
-  origin: 'remote',
   sql: query,
   label: 'fetchData',
   durationMs: endTime - startTime,
   meta: { row_count: result.rows.length },
-});
-
-// In queryExecutionOrchestrator.ts (local DuckDB queries)
-logSqlQuery({
-  origin: 'local',
-  sql: localSql,
-  label: 'local query',
-  meta: { strategy },
 });
 ```
 
@@ -122,19 +106,15 @@ const DevSqlViewerControl =
 
 ### Query List (Left Panel)
 - Chronological list (newest first)
-- Origin badge: `REMOTE` (blue) / `LOCAL` (green)
 - Label, timestamp, duration, row count
 - Click to select and view details
 
 ### Detail View (Right Panel)
-- **Scratchpad**: Edit and run modified SQL against local DuckDB
-- **Run locally**: Re-execute the selected local query
 - **Metadata**: JSON view of query metadata
 - **SQL**: Formatted or raw SQL display
 - **Copy**: Copy SQL to clipboard
 
 ### Toolbar
-- Filter by origin (All / Remote / Local)
 - Search within SQL text
 - Format toggle (pretty-print SQL)
 - Clear all entries

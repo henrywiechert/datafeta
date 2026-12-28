@@ -33,7 +33,6 @@ Focus areas, in priority order:
 In scope:
 - `frontend/src/datetime/` — all modules and their tests.
 - `frontend/src/components/DateTime/` — filter/part-menu UI that consumes the semantics.
-- The local SQL path that materializes parts: `buildDuckDbDateTimePartSelectItem` in [localSqlBuilder.ts](../../frontend/src/services/localSqlBuilder.ts).
 - The backend parity counterparts: [datetime_semantics.py](../../backend/services/datetime_semantics.py), [datetime_service.py](../../backend/services/datetime_service.py).
 
 Out of scope (defer to the named skill):
@@ -92,26 +91,23 @@ Diff these tables/functions field-by-field:
 | --- | --- | --- |
 | Parts list | `DATETIME_PARTS` | `DATETIME_PARTS` |
 | Modes | `DATETIME_MODES` | (modes) |
-| Timeline units | `TIMELINE_UNITS` | `TIMELINE_UNITS` |
-| Distinct extract | `DISTINCT_EXTRACT_PART` | `DISTINCT_EXTRACT_PART` |
-| Sub-second modulo | `SUBSECOND_MODULO` | `SUBSECOND_MODULO` |
 | Alias format | `buildDateTimeAlias` | `build_datetime_alias` |
 
-Any divergence (a part present on one side, a different `date_trunc` unit, a different
-modulo, a different alias separator) is **Critical** — it makes a `cache_hit` or a
-local-vs-backend result silently disagree.
+Any divergence (a part present on one side, a different alias separator) is **Critical** — the
+frontend then looks up a result column the backend did not send. The SQL itself is built only
+in the backend.
 
 ### Step 4 — Distinct extraction & ISO weekday
 
-`DISTINCT_EXTRACT_PART.weekday = 'DOW'` with the documented caller normalization
+In the backend, `DISTINCT_EXTRACT_PART.weekday = 'DOW'` with the documented caller normalization
 `((dow + 6) % 7) + 1` to ISO (Mon=1..Sun=7). Verify:
-- The normalization is actually applied at every call site (local DuckDB builder AND backend), not just documented in a comment.
+- The normalization is actually applied at every call site in the backend, not just documented in a comment.
 - ClickHouse vs DuckDB native weekday numbering is reconciled to the same ISO output (e.g. DuckDB `dayofweek` Sun=0 vs ISO).
 - `display weekday` (`'dddd'`) maps the 1–7 value to the correct label (Mon=1), not 0-indexed.
 
 ### Step 5 — Timeline binning
 
-`TIMELINE_UNITS` maps each part to a `date_trunc` unit; `weekday → 'day'` (bins at day
+The backend's `TIMELINE_UNITS` maps each part to a `date_trunc` unit; `weekday → 'day'` (bins at day
 resolution). Verify bucket boundaries match between engines (week/month start, truncation
 direction) and that timeline mode never falls through to a distinct EXTRACT.
 
@@ -146,8 +142,7 @@ In `dateTimeValueModel` / `chartDateTimeNormalizer`:
 ### Step 10 — Tests & gaps
 
 Existing tests: [dateTimeValueModel.test.ts](../../frontend/src/datetime/dateTimeValueModel.test.ts),
-[utcWarnings.test.ts](../../frontend/src/datetime/utcWarnings.test.ts),
-[localSqlBuilder.test.ts](../../frontend/src/services/localSqlBuilder.test.ts).
+[utcWarnings.test.ts](../../frontend/src/datetime/utcWarnings.test.ts).
 Note gaps: is there an automated test asserting frontend `datetimeSemantics` equals
 backend `datetime_semantics` (parity)? A weekday-ISO test across both engines? A
 preset-boundary test?
@@ -190,7 +185,7 @@ from "intended display localization" so the user can trust the severities.
 
 ## Severity guide
 
-- **Critical** — frontend/backend semantics disagree (different unit/modulo/alias/part), or a derived **bin/part** is computed in local time → wrong aggregation buckets, wrong `cache_hit`.
+- **Critical** — frontend/backend semantics disagree (different alias/part), or a derived **bin/part** is computed in local time → wrong aggregation buckets.
 - **High** — weekday off-by-one (ISO normalization missing at a call site); timeline mode falling through to distinct (or vice-versa); preset boundary in the wrong frame.
 - **Medium** — tick-label timezone drift on display; precision loss in sub-second round-trip; row mutation during normalization.
 - **Low** — display-string inconsistencies, naming, doc/code drift in DATETIME.md.

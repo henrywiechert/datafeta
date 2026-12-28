@@ -48,7 +48,7 @@ Run all backend and frontend tests from the repository root:
 make test
 ```
 
-Architecture notes live in [`backend/README.md`](backend/README.md) and [`frontend/README.md`](frontend/README.md); see also [`frontend/ARROW.md`](frontend/ARROW.md) and [`frontend/DUCKDB_WASM.md`](frontend/DUCKDB_WASM.md). Packaging the desktop app is described in [`desktop/README.md`](desktop/README.md).
+Architecture notes live in [`backend/README.md`](backend/README.md) and [`frontend/README.md`](frontend/README.md); see also [`frontend/ARROW.md`](frontend/ARROW.md). Packaging the desktop app is described in [`desktop/README.md`](desktop/README.md).
 
 ## Development standards
 

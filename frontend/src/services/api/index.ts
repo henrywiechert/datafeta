@@ -65,7 +65,6 @@ export const apiService = {
   // Query operations
   executeQuery: queryApi.executeQuery,
   executeQueryArrow: queryApi.executeQueryArrow,
-  executeQueryArrowRaw: queryApi.executeQueryArrowRaw,
 
   // Snapshot operations
   listSnapshots: snapshotApi.listSnapshots,

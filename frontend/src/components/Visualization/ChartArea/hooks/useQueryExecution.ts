@@ -4,7 +4,6 @@
  * 
  * Thin coordinator that composes query building and execution hooks.
  * Responsibilities:
- * - Initialize DuckDB WASM when the sheet runs in local mode
  * - Coordinate version tracking and execution triggers
  * - Handle unpivot detection
  * - Check sheet render cache before executing queries
@@ -21,8 +20,6 @@ import { useConnection } from '../../../../contexts/ConnectionContext';
 import { requiresUnpivoting } from '../../../../queryBuilder/syntheticQueryBuilder';
 import { useDataSource } from '../../../../contexts/DataSourceContext';
 import { createMembersFromAllMeasures, isMeasureNamesField, isMeasureValuesField } from '../../../../utils/syntheticFields';
-import { duckdbService } from '../../../../services/duckdbService';
-import { QueryDecision } from '../../../../services/queryDecisionEngine';
 import { useQueryBuilder } from './useQueryBuilder';
 import { useQueryExecutor } from './useQueryExecutor';
 import { sheetRenderCacheStore } from '../../../../stores';
@@ -55,34 +52,8 @@ export interface UseQueryExecutionReturn {
   optimizationHints: OptimizationHints | null;
   /** Canonical internal description of the planned view. */
   viewSpec: ViewSpec | null;
-  /** Last query decision from the decision engine */
-  lastQueryDecision: QueryDecision | null;
   /** An overlay needs the rows that occur several times. */
   overlaysNeedAllRows: boolean;
-}
-
-/**
- * Initialize DuckDB WASM service once a sheet runs in local mode. Sheets that
- * send every query to the backend (the default, and all dashboard tiles) never
- * download or start it.
- * Extracted as a simple effect to keep the main hook clean.
- */
-function useDuckDBInit(localMode: boolean): void {
-  useEffect(() => {
-    if (!localMode) return;
-    const initDuckDB = async () => {
-      if (!duckdbService.isReady && !duckdbService.isInitializing) {
-        try {
-          devLog('🦆 Initializing DuckDB WASM for local data caching...');
-          await duckdbService.initialize();
-          devLog('✅ DuckDB WASM ready for local caching');
-        } catch (error) {
-          console.warn('⚠️ DuckDB WASM initialization failed, local caching disabled:', error);
-        }
-      }
-    };
-    initDuckDB();
-  }, [localMode]);
 }
 
 /** 2 with MeasureValues on an axis, 1 with only MeasureNames, else 0. */
@@ -142,9 +113,6 @@ export const useQueryExecution = ({
   // Track if we restored from cache on mount
   const cacheRestoredRef = useRef(false);
   const mountCheckedRef = useRef(false);
-
-  // Initialize DuckDB WASM (same condition as the executor's local path)
-  useDuckDBInit(!optimizationSettings?.forceRemote);
 
   // Check for cached data on mount (before first query)
   useEffect(() => {
@@ -241,7 +209,7 @@ export const useQueryExecution = ({
   const lastExecutedAllRowsRef = useRef<boolean>(overlaysNeedAllRows);
 
   // Get query executor
-  const { executeQuery, lastQueryDecision, queryInProgressRef } = useQueryExecutor({
+  const { executeQuery, queryInProgressRef } = useQueryExecutor({
     selectedTable,
     selectedDatabase,
     xAxisFields,
@@ -255,7 +223,6 @@ export const useQueryExecution = ({
     virtualColumns,
     availableFields: dataSource.availableFields,
     measureGroupMembers: vizState.measureGroup.members,
-    mapRegionActive: mapRegionKey !== '',
     optimizationHints,
     optimizationSettings,
     distributionVariant: vizState.chartTypeParams.distribution.variant,
@@ -346,7 +313,6 @@ export const useQueryExecution = ({
     queryDescription,
     optimizationHints,
     viewSpec,
-    lastQueryDecision,
     overlaysNeedAllRows,
   };
 };

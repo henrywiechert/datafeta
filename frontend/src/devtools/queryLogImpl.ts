@@ -2,7 +2,7 @@
 /**
  * Dev-only SQL query logger implementation.
  *
- * - Stores a bounded in-memory log of local/remote SQL queries.
+ * - Stores a bounded in-memory log of SQL queries.
  * - Provides a simple subscription mechanism for a UI viewer.
  * - Includes a lightweight SQL pretty-printer (no extra deps).
  */
@@ -94,9 +94,8 @@ export function logSqlQueryImpl(event: SqlQueryLogEvent): void {
   // Also mirror to browser console for quick copy/paste during dev.
   // (The in-app viewer is the primary UI.)
   try {
-    const tag = entry.origin === 'local' ? '[SQL local]' : '[SQL remote]';
     // eslint-disable-next-line no-console
-    console.debug(tag, entry.label || '', entry.sql);
+    console.debug('[SQL]', entry.label || '', entry.sql);
   } catch {
     // ignore
   }

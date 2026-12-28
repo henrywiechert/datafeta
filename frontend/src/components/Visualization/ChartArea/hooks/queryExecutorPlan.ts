@@ -85,30 +85,9 @@ export function prepareBudgetedQuery(args: {
   };
 
   return {
-    classification: effectiveClassification,
-    pointBudget,
     queryDescExec,
     samplingBudget,
-    shouldAttachBudget,
   };
-}
-
-export function getRequiredColumns(queryDesc: QueryDescription): string[] {
-  return [
-    ...(queryDesc.dimensions?.map((dimension) => dimension.field) || []),
-    ...(queryDesc.measures?.map((measure) => measure.field) || []),
-  ];
-}
-
-export function queryRequiresAggregation(queryDesc: QueryDescription): boolean {
-  return (
-    (queryDesc.measures?.length ?? 0) > 0 &&
-    queryDesc.measures!.some((measure) => measure.aggregation)
-  );
-}
-
-export function getQueryDimensions(queryDesc: QueryDescription): string[] {
-  return queryDesc.dimensions?.map((dimension) => dimension.field) || [];
 }
 
 export function buildFieldsForResultRemapping(args: {

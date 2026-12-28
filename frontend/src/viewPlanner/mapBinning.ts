@@ -190,10 +190,3 @@ export function mapBinVirtualColumns(binning: MapBinningSpec): VirtualColumnDefi
     },
   ];
 }
-
-/** True when a query's virtual columns include the hidden map bin columns. */
-export function usesMapBinColumns(virtualColumns?: VirtualColumnDefinition[]): boolean {
-  return !!virtualColumns?.some(
-    (vc) => vc.name === MAP_BIN_LON_COLUMN || vc.name === MAP_BIN_LAT_COLUMN,
-  );
-}

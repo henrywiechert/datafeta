@@ -44,7 +44,7 @@ File paths are under `frontend/src/` unless they start with `frontend/` or `docs
 
 ### Load cost
 
-- [ ] Entry chunk contents: which of `ag-grid-*`, `@duckdb/duckdb-wasm`, `apache-arrow`, `topojson-*` are reachable through static imports from `App.tsx`
+- [ ] Entry chunk contents: which of `ag-grid-*`, `apache-arrow`, `topojson-*` are reachable through static imports from `App.tsx`
 - [ ] Map data (`utils/cities-50m.json`, `world-atlas`) is imported dynamically
 - [ ] Devtools are excluded from the production path (`ChartControls.tsx` gates `DevSqlViewerControl`)
 - [ ] Dialogs that are rarely opened but statically imported by a page shell
@@ -52,8 +52,7 @@ File paths are under `frontend/src/` unless they start with `frontend/` or `docs
 Lazy boundaries at baseline: the three pages in `App.tsx`, `ShapeSetDialog`,
 `TableViewRows` (which pulls in ag-grid), `DevSqlViewerControl`,
 `SqlQueryViewerDialog`. `utils/mapCities.ts` loads the cities file with a
-dynamic import. `services/duckdbService.ts` imports `@duckdb/duckdb-wasm`
-statically; check which chunk that lands in.
+dynamic import.
 
 ### Memory and leaks
 

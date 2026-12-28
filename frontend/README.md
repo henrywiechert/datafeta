@@ -20,7 +20,6 @@ The frontend is a React-based data analysis application that provides an intuiti
 - **Query Optimization**: Field-level optimization hints for performance
 - **Virtual Columns**: Calculated fields with SQL expressions
 - **Arrow transport**: Efficient binary transfer for larger query results
-- **DuckDB WASM local cache**: Column-slice caching + local refinement filtering and local aggregation where applicable
 
 ## Application Structure
 
@@ -35,7 +34,7 @@ The frontend is a React-based data analysis application that provides an intuiti
 - `src/hooks/` - Custom React hooks (queries, metadata, filters)
 - `src/utils/` - Utilities (field classification, datetime handling)
 - `src/apiService.ts` - Backend API integration
-- `src/services/` - Query execution orchestration, local SQL builder, caching services
+- `src/services/` - API modules, Arrow decoding, saved configurations, optimization hints
 
 ## Architecture
 
@@ -44,9 +43,8 @@ The frontend is a React-based data analysis application that provides an intuiti
 - **VisualizationContext**: Field selection, query building, chart state, optimization hints
 
 ### Query execution (high level)
-- **Backend** remains the source of truth for SQL generation and remote execution.
-- **Frontend** can fetch Arrow results and optionally cache a base-filtered slice in DuckDB WASM.
-- **Caching** is standardized on **column-slice caching** (keyed by `(database, table, baseFilterHash)`), tracked via `LocalCacheHandle`.
+- **Frontend** builds a `QueryDescription` and sends it to the backend.
+- **Backend** generates the SQL, runs every query and returns the result as Arrow.
 
 ### Chart Generation Pipeline
 1. Field classification (dimension/measure, discrete/continuous)

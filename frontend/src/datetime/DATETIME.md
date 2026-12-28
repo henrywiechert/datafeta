@@ -66,9 +66,6 @@ import { DATETIME_PARTS } from '../utils';
 |--------|---------|
 | `DATETIME_PARTS` | Supported granularities: year → nanosecond (includes ISO `week`) |
 | `DATETIME_MODES` | `'distinct'` (cyclic) vs `'timeline'` (chronological) |
-| `TIMELINE_UNITS` | `date_trunc` unit for each part |
-| `DISTINCT_EXTRACT_PART` | SQL `EXTRACT` part names |
-| `SUBSECOND_MODULO` | Modulo values for ms/μs/ns extraction |
 | `DISPLAY_FORMAT_BY_PART` | ISO-like display formats by resolution |
 | `buildDateTimeAlias()` | Generates `<field>_<part>_<mode>` column alias |
 | `UTC_SEMANTICS_NOTE` | Documentation string for UTC contract |
@@ -250,7 +247,6 @@ be resolved against an arbitrary instant, not just the wall clock.
 
 | Consumer | Usage |
 |----------|-------|
-| `localSqlBuilder.ts` | Uses `TIMELINE_UNITS`, `DISTINCT_EXTRACT_PART` for local DuckDB queries |
 | Backend SQL builders | Uses same semantics via shared contract |
 | `observable-plot-generator/` | Uses `normalizeCategoryForChart()` for band axis labels |
 | Filter controls | May use `DATETIME_PARTS` for granularity selection |

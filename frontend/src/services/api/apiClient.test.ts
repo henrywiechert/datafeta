@@ -100,7 +100,6 @@ describe('ApiError: the one error of every request', () => {
   it.each([
     ['executeQuery', () => queryApi.executeQuery({} as any)],
     ['executeQueryArrow', () => queryApi.executeQueryArrow({} as any)],
-    ['executeQueryArrowRaw', () => queryApi.executeQueryArrowRaw({} as any)],
   ])('%s fails with the same error and sends the session headers', async (_name, run) => {
     (global.fetch as jest.Mock).mockResolvedValue(
       failedResponse(500, { detail: 'Query execution error: boom', code: 'query_execution_error' }),

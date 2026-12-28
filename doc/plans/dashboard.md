@@ -645,6 +645,10 @@ All three show identically on `8e754441`, so they predate this stage. On
 
 ## Stage 3 plan: sheet-safe query caches
 
+**Obsolete since Dec 28, 2026:** the DuckDB browser cache, the filter tiers and
+the `forceRemote` setting were removed (see [local-cache.md](local-cache.md)).
+Every query goes to the backend. The rest of this section is history.
+
 **Status:** decided 2026-12-03: **option C**, remote-only tiles. No code in
 this stage; its rule moves into stage 5 (see
 [Decision](#decision-option-c)). The analysis below is kept as the starting

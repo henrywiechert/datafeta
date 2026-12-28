@@ -8,7 +8,7 @@ It is split in two:
 - **`ChartArea`** is the editor's chrome around it: the resizable, collapsible legend column (`LegendColumn`) with the shown filters, the per-sheet panel sizes (debug height, cell sizes; the legend column persists its own width and collapsed state), the toolbar, the debug drawer, fullscreen, and the facet-limit dialog with the undo of a cancelled axis drop.
 - **Heatmap sizing.** A heatmap fills its space by default, in the editor and on a dashboard tile: the generator emits flexible (`'fr'`) tracks with a floor of `HEATMAP_MIN_CELL_SIZE_PX` per category (at least `MIN_CELL_WIDTH_PX` / `MIN_CELL_HEIGHT_PX`), and the grid scrolls once that floor is reached. There is no upper bound, so a 1 × 1 heatmap fills the whole plot. In the editor, the toolbar's "Heatmap cell size" button (`HeatmapSizePopover`) sets a manual width and height; "Fit to view" drops it and goes back to filling.
 
-A dashboard tile is meant to use the pipeline without the chrome; `SheetView` (`../SheetView/SheetView.tsx`) does that. It calls `useChartPipeline(containerRef, { forceRemote: true })`: every query goes to the backend whatever the sheet's "Force remote query" setting says, and the setting itself is not changed, because the browser-side caches are not safe with several live sheets. The editor passes no option. The pipeline still reads contexts; they all sit at the top of the hook: `VisualizationContext` (state, dispatch, start/complete/show operation), `useChannels`, `DataSourceContext`, `useBoundSheet` (render cache; also inside `useQueryExecution`, with `ConnectionContext`), `useRenderingCoordinator`, the loading store, `useTablePageSize`, and undo points through `useRecordUndoPoint` in the filter actions and brush zoom.
+A dashboard tile is meant to use the pipeline without the chrome; `SheetView` (`../SheetView/SheetView.tsx`) does that. The pipeline still reads contexts; they all sit at the top of the hook: `VisualizationContext` (state, dispatch, start/complete/show operation), `useChannels`, `DataSourceContext`, `useBoundSheet` (render cache; also inside `useQueryExecution`, with `ConnectionContext`), `useRenderingCoordinator`, the loading store, `useTablePageSize`, and undo points through `useRecordUndoPoint` in the filter actions and brush zoom.
 
 ---
 
@@ -23,7 +23,7 @@ ChartArea/
 ├── hooks/                 # State/logic hooks
 │   ├── useQueryExecution  # Coordinates query building + execution
 │   ├── useQueryBuilder    # Builds QueryDescription from fields
-│   ├── useQueryExecutor   # Executes queries (backend/DuckDB)
+│   ├── useQueryExecutor   # Sends queries to the backend
 │   ├── useQueryFingerprint# Deduplication of query requests
 │   ├── useChartGeneration # Observable Plot spec generation
 │   ├── useDataProcessing  # Table view detection + data cleaning
@@ -68,10 +68,9 @@ ChartArea/
 │  │ useQueryExecution    │───▶│ useQueryBuilder      │ Builds QueryDescription│
 │  │  • queryDescription  │    │  • field mapping     │                       │
 │  │  • optimizationHints │    │  • optimization hints│                       │
-│  │  • lastQueryDecision │    └──────────────────────┘                       │
+│  │                      │    └──────────────────────┘                       │
 │  │                      │───▶│ useQueryExecutor     │ Executes query        │
-│  │                      │    │  • backend/DuckDB    │ (hybrid local/remote) │
-│  │                      │    │  • decision engine   │                       │
+│  │                      │    │  • point budgets     │ on the backend        │
 │  └──────────┬───────────┘    └──────────────────────┘                       │
 │             │ queryResult                                                   │
 │             ▼                                                               │
@@ -120,8 +119,8 @@ ChartArea/
 | Hook | Inputs | Outputs | Used By |
 |------|--------|---------|---------|
 | `useQueryBuilder` | fields, filters, virtualTable, virtualColumns | `queryDescription`, `optimizationHints` | `useQueryExecution` |
-| `useQueryExecutor` | queryDescription, filters, fields, hints | `executeQuery()`, `lastQueryDecision` | `useQueryExecution` |
-| `useQueryExecution` | table, fields, filters, dispatch | `queryDescription`, `optimizationHints`, `lastQueryDecision` | `useChartPipeline` |
+| `useQueryExecutor` | queryDescription, filters, fields, hints | `executeQuery()` | `useQueryExecution` |
+| `useQueryExecution` | table, fields, filters, dispatch | `queryDescription`, `optimizationHints` | `useChartPipeline` |
 | `useDataProcessing` | fields, queryResult | `useTableView`, `tableData` | `useChartPipeline` |
 | `useChartGeneration` | fields, colors, sizes, queryResult, overrides | `grid`, `chartInfo`, `facetLimitWarning` | `useChartPipeline` |
 | `useDebugView` | (none) | `isDebugOpen`, `debugHeight`, `toggleDebugView` | `ChartArea` |
@@ -142,7 +141,6 @@ ChartArea/
 - `useRenderingCoordinator` — batch rendering tracking
 
 **External services:**
-- `duckdbService` — local DuckDB WASM for hybrid query execution
 - `apiService` — backend API calls (query, row-count, etc.)
 - `generatePlot()` — Observable Plot spec generator
 
@@ -161,4 +159,3 @@ ChartArea/
 2. **Memoization** — Heavy use of `useMemo`/`useCallback` to prevent re-renders
 3. **Rendering coordination** — `useRenderingCoordinator` tracks when all facet cells finish rendering
 4. **Facet validation** — Pre-render check prevents browser overwhelm (>500 facets)
-5. **Hybrid query** — Decision engine picks backend vs. local DuckDB execution

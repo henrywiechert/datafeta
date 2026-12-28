@@ -249,19 +249,11 @@ Actual result: Horizontal line chart. Fields are flipped on the axes. Cont. meas
 - found 2026-12-02, see doc/plans/dashboard.md "Found during stage 2"
 - ChartArea saves under the full chart config hash, useQueryExecution looks up
   under the query-only config hash, so every return to a sheet re-queries
-- open: should a revisit in remote-only mode use the render cache at all?
+- open: should a revisit use the render cache at all?
 
 ## [] Console noise on the visualization page
 - MUI warning: Tooltip child (AreaChartIcon) cannot hold a ref
 - three 404s for resources
-
-## [] Sampled DuckDB slice reused for aggregation
-- found 2026-12-03 while planning dashboard stage 3, see doc/plans/dashboard.md
-- only with "Force remote query" off: a point chart above its point budget
-  caches a sampled raw slice (useQueryExecutor copies result_budget to it)
-- a later aggregating view whose columns are a subset gets a cache hit and
-  aggregates over the sample; the cache-hit path does not check for sampling
-- inferred from the code, not reproduced
 
 ## [] Top tick label cut in half
 - found 2026-12-04 during dashboard stage 6a, also in the editor

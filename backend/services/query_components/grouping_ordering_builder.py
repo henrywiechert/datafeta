@@ -43,7 +43,7 @@ class GroupingOrderingBuilder:
         column_types: Optional[Dict[str, str]] = None,
     ) -> Query:
         # Force raw rows: do not apply GROUP BY or DISTINCT.
-        # Used for local caching slices where duplicates matter for downstream aggregation.
+        # Used by the table view, which lists every row including duplicates.
         if getattr(query_desc, "force_raw_rows", False):
             return query
 

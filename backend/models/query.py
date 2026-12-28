@@ -234,7 +234,7 @@ class QueryDescription(BaseModel):
     # NEW: Result budget / reduction hints for oversize results (best-effort)
     result_budget: Optional[ResultBudget] = None
 
-    # NEW: Force raw row output (no DISTINCT / no GROUP BY) for local caching slices.
+    # NEW: Force raw row output (no DISTINCT / no GROUP BY) for the table view.
     # Backend will also use this to disable optimizations/sampling to preserve fidelity.
     force_raw_rows: Optional[bool] = None
 

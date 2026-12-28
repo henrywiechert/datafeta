@@ -4,39 +4,27 @@
  * 
  * Responsible for executing queries, including:
  * - Point budget computation
- * - Filter tier splitting
- * - Raw slice query building
- * - Orchestrator invocation
+ * - Sending the query to the backend
  * - Result validation and dispatch
  * - Error handling
  * 
  * Extracted from useQueryExecution for separation of concerns.
  */
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useRef } from 'react';
 import { apiService } from '../../../../apiService';
 import { isCancelled } from '../../../../services/api/apiClient';
-import { buildRawQuery } from '../../../../queryBuilder/queryBuilder';
 import { buildUnpivotedQuery } from '../../../../queryBuilder/syntheticQueryBuilder';
 import { QueryDescription, Field, OptimizationHints, VirtualTableDefinition, VirtualColumnDefinition, QueryOptimizationSettings, DistributionVariant, UserChartType, LineColorMode } from '../../../../types';
 import { logOperationTiming } from '../utils';
-import { duckdbService } from '../../../../services/duckdbService';
-import { queryDecisionEngine, QueryDecision } from '../../../../services/queryDecisionEngine';
-import { filterTierManager } from '../../../../services/filterTierManager';
-import { queryExecutionOrchestrator } from '../../../../services/queryExecutionOrchestrator';
 import { devLog } from '../../../../utils/devLog';
 import {
   buildFieldsForResultRemapping,
-  getQueryDimensions,
-  getRequiredColumns,
   postProcessQueryResult,
   prepareBudgetedQuery,
-  queryRequiresAggregation,
   SamplingBudget,
 } from './queryExecutorPlan';
-import { createQueryAffectingConfig, createRawQueryFieldsForCache } from '../../../../utils/queryAffectingConfig';
 import { EncodingFields } from '../../../../utils/encodingFields';
-import { usesMapBinColumns } from '../../../../viewPlanner/mapBinning';
 
 export interface UseQueryExecutorProps {
   selectedTable: string | null;
@@ -58,12 +46,6 @@ export interface UseQueryExecutorProps {
   distributionVariant?: DistributionVariant;
   globalChartType?: UserChartType | null;
   lineColorMode?: LineColorMode;
-  /**
-   * The map's query is limited to a zoomed-in region. It goes to the backend:
-   * the local raw-slice cache holds one sample of the whole data, so filtering
-   * it would not bring more points into view.
-   */
-  mapRegionActive?: boolean;
   dispatch: (action: any) => void;
   startOperation: (operationType: 'query' | 'rendering' | 'metadata', canCancel?: boolean, onCancel?: () => void) => void;
   completeOperation: (operationType: 'query' | 'rendering' | 'metadata') => void;
@@ -79,8 +61,6 @@ export interface UseQueryExecutorProps {
 export interface UseQueryExecutorReturn {
   /** Execute a query with the given description */
   executeQuery: (queryDesc: QueryDescription, useUnpivot?: boolean, unpivotMembers?: Field[]) => Promise<void>;
-  /** Last query decision from the decision engine */
-  lastQueryDecision: QueryDecision | null;
   /** Whether a query is currently in progress */
   isExecuting: boolean;
   /** Reference to check if a query is in progress (for external coordination) */
@@ -88,7 +68,7 @@ export interface UseQueryExecutorReturn {
 }
 
 /**
- * Hook to execute queries with full orchestration support.
+ * Hook to execute queries on the backend.
  */
 export const useQueryExecutor = ({
   selectedTable,
@@ -109,7 +89,6 @@ export const useQueryExecutor = ({
   distributionVariant = 'tick-strip',
   globalChartType,
   lineColorMode = 'alongPath',
-  mapRegionActive = false,
   dispatch,
   startOperation,
   completeOperation,
@@ -117,13 +96,6 @@ export const useQueryExecutor = ({
 }: UseQueryExecutorProps): UseQueryExecutorReturn => {
   const queryAbortControllerRef = useRef<AbortController | null>(null);
   const queryInProgressRef = useRef<boolean>(false);
-  const lastQueryDecisionRef = useRef<QueryDecision | null>(null);
-
-  useEffect(() => {
-    if (optimizationSettings?.sizeThreshold !== undefined) {
-      queryDecisionEngine.setSizeThreshold(optimizationSettings.sizeThreshold);
-    }
-  }, [optimizationSettings?.sizeThreshold]);
 
   const executeQuery = useCallback(
     // unpivotMembers overrides the prop for the auto-populate case (state not yet committed)
@@ -167,7 +139,7 @@ export const useQueryExecutor = ({
             signal: queryAbortControllerRef.current.signal,
           });
         } else {
-          // Execute normal query - use Query Decision Engine when DuckDB is ready
+          // Execute normal query
           devLog('🚀 Executing query with Arrow transport, virtualTable:', queryDesc.virtual_table);
 
           const preparedQuery = prepareBudgetedQuery({
@@ -178,157 +150,8 @@ export const useQueryExecutor = ({
             optimizationSettings,
             lineColorMode,
           });
-          const { classification, pointBudget, queryDescExec, shouldAttachBudget } = preparedQuery;
           samplingBudget = preparedQuery.samplingBudget;
-
-          const isSpecializedQueryMode = Boolean(
-            queryDescExec.query_mode && queryDescExec.query_mode !== 'standard'
-          );
-          // A binned map groups by hidden bin columns that the local raw-slice
-          // cache does not hold; the backend computes them.
-          const usesHiddenMapBins = usesMapBinColumns(queryDescExec.virtual_columns);
-
-          // Columns required for local caching/execution
-          const requiredColumns = getRequiredColumns(queryDescExec);
-
-          // Determine if we have aggregations
-          const requiresAggregation = queryRequiresAggregation(queryDescExec);
-
-          // Get dimensions for potential pre-aggregation
-          const dimensions = getQueryDimensions(queryDescExec);
-
-          try {
-            if (optimizationSettings?.forceRemote || isSpecializedQueryMode || usesHiddenMapBins || mapRegionActive) {
-              result = await apiService.executeQueryArrow(queryDescExec, queryAbortControllerRef.current.signal);
-              lastQueryDecisionRef.current = {
-                strategy: 'pre_aggregated',
-                requiresBackendQuery: true,
-                reason: optimizationSettings?.forceRemote
-                  ? 'Forced remote query (DuckDB cache disabled)'
-                  : usesHiddenMapBins
-                    ? 'Binned map (bin columns computed by the backend)'
-                    : mapRegionActive && !isSpecializedQueryMode
-                      ? 'Zoomed-in map (query limited to the visible region)'
-                      : `Specialized query mode (${queryDescExec.query_mode})`,
-              };
-              devLog(
-                '🧠 Query decision: pre_aggregated -',
-                optimizationSettings?.forceRemote
-                  ? 'Forced remote query (DuckDB cache disabled)'
-                  : `Specialized query mode (${queryDescExec.query_mode})`
-              );
-            } else {
-            // Split filters: base define cache slice; refinement applied locally
-            const baseFilterConfigs = filterTierManager.getBaseFiltersOnly(filterConfigurations);
-            const refinementFilterConfigs = filterTierManager.getRefinementFilters(filterConfigurations);
-
-            // Build a backend query desc (raw slice) only when needed
-            let backendQueryDesc: QueryDescription = queryDescExec;
-
-            if (duckdbService.isReady && selectedTable) {
-              const decisionPreview = await queryDecisionEngine.decide({
-                sourceTable: selectedTable,
-                sourceDatabase: selectedDatabase || undefined,
-                requiredColumns,
-                filterConfigurations,
-                requiresAggregation,
-                dimensions,
-                virtualTable: queryDescExec.virtual_table,
-                virtualColumns: queryDescExec.virtual_columns,
-                sizeThreshold: optimizationSettings?.sizeThreshold,
-              });
-
-              if (decisionPreview.strategy === 'raw_columns') {
-                // Build raw fields for caching - strip aggregations and datetime parts
-                const rawFields = createRawQueryFieldsForCache(
-                  createQueryAffectingConfig({
-                    xAxisFields,
-                    yAxisFields,
-                    appliedFilterConfigurations,
-                    ...encodingFields,
-                    labelFields,
-                    tooltipFields,
-                  })
-                );
-
-                const rawSlice = buildRawQuery({
-                  fields: rawFields as any,
-                  selectedTable: selectedTable!,
-                  selectedDatabase: selectedDatabase || undefined,
-                  filterConfigurations: baseFilterConfigs as any,
-                  labelFields,
-                  tooltipFields,
-                  virtualTable,
-                  virtualColumns,
-                }) as any;
-
-                if (rawSlice) {
-                  // Measure (HAVING) filters cannot be expressed in a raw WHERE clause — skip
-                  // the raw slice so the orchestrator sends the pre-aggregated query to the
-                  // backend (which correctly includes the HAVING clause).
-                  const hasMeasureFilters = Object.values(baseFilterConfigs).some(
-                    (cfg: any) => cfg?.type === 'measure'
-                  );
-                  if (!hasMeasureFilters) {
-                    rawSlice.force_raw_rows = true;
-                    // Keep rows with NULLs in carried measures; the orchestrator
-                    // re-applies the NULL guard for the view's own dimensions.
-                    rawSlice.keep_null_rows = true;
-                    // Only copy point-chart budget to the raw slice (limits rows fetched+cached).
-                    // Line-chart budget must NOT be applied here: we need the full raw data so
-                    // the local aggregation is correct; the line budget is applied after aggregation.
-                    if ((queryDescExec as any).result_budget && shouldAttachBudget) {
-                      (rawSlice as any).result_budget = (queryDescExec as any).result_budget;
-                    }
-                    backendQueryDesc = rawSlice;
-                  }
-                }
-              }
-            }
-
-            // Execute via orchestrator
-            const { result: orchestratedResult, decision } = await queryExecutionOrchestrator.execute({
-              viewQueryDesc: queryDescExec,
-              fetchQueryDesc: backendQueryDesc,
-              selectedTable: selectedTable!,
-              selectedDatabase: selectedDatabase || undefined,
-              filterConfigurations,
-              requiredColumns,
-              requiresAggregation,
-              dimensions,
-              baseFilterConfigs,
-              refinementFilterConfigs,
-              pointBudget: {
-                isPointChart: classification.isPointChart,
-                isScatter: classification.isScatter,
-                stratifyField: pointBudget.stratifyField,
-                maxPoints: pointBudget.maxPoints,
-                minPerStratum: pointBudget.minPerStratum,
-                strategy: pointBudget.strategy,
-                preserveFields: pointBudget.preserveFields,
-                lineBudgetMaxRows: pointBudget.lineBudgetMaxRows,
-                continuousFields: pointBudget.continuousFields,
-              },
-              signal: queryAbortControllerRef.current.signal,
-            });
-
-            result = orchestratedResult;
-
-            if (decision) {
-              lastQueryDecisionRef.current = decision;
-              if ((queryDescExec as any).result_budget) {
-                (decision as any).resultBudget = (queryDescExec as any).result_budget;
-              }
-              devLog('🧠 Query decision:', decision.strategy, '-', decision.reason);
-            }
-            }
-          } catch (orchestratorError: any) {
-            // A cancelled query is not retried.
-            if (isCancelled(orchestratorError)) throw orchestratorError;
-            // Fallback to backend Arrow endpoint if orchestrator/local execution fails
-            console.warn('⚠️ Local execution failed, falling back to backend:', orchestratorError.message);
-            result = await apiService.executeQueryArrow(queryDescExec, queryAbortControllerRef.current.signal);
-          }
+          result = await apiService.executeQueryArrow(preparedQuery.queryDescExec, abortController.signal);
         }
 
         // Ensure result is defined
@@ -417,14 +240,12 @@ export const useQueryExecutor = ({
       distributionVariant,
       globalChartType,
       lineColorMode,
-      mapRegionActive,
       onQuerySettled,
     ]
   );
 
   return {
     executeQuery,
-    lastQueryDecision: lastQueryDecisionRef.current,
     isExecuting: queryInProgressRef.current,
     queryInProgressRef,
   };

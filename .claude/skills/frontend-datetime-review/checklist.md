@@ -41,12 +41,12 @@ sed -n '1,140p' ../backend/services/datetime_semantics.py
 
 ## Distinct extraction & ISO weekday
 
-- [ ] `((dow + 6) % 7) + 1` ISO normalization applied at EVERY call site (local + backend), not just commented
+- [ ] `((dow + 6) % 7) + 1` ISO normalization applied at EVERY call site in the backend, not just commented
 - [ ] DuckDB vs ClickHouse native weekday numbering reconciled to same ISO output
 - [ ] Display weekday maps 1–7 → labels with Mon=1 (not 0-indexed)
 
 ```bash
-rg "DOW|dow|isodow|dayofweek|toDayOfWeek|weekday|% 7|%7" src/services/localSqlBuilder.ts src/datetime -n
+rg "DOW|dow|isodow|dayofweek|toDayOfWeek|weekday|% 7|%7" src/datetime -n
 rg "DOW|isodow|toDayOfWeek|weekday|% 7" ../backend/services/datetime_service.py ../backend/services/datetime_semantics.py -n
 ```
 
@@ -57,7 +57,6 @@ rg "DOW|isodow|toDayOfWeek|weekday|% 7" ../backend/services/datetime_service.py 
 - [ ] timeline mode never falls through to distinct EXTRACT
 
 ```bash
-rg "date_trunc|getTimelineUnit|TIMELINE_UNITS|timeline" src/services/localSqlBuilder.ts src/datetime/datetimeSemantics.ts -n
 rg "date_trunc|get_timeline_unit|timeline" ../backend/services/datetime_service.py -n
 ```
 
@@ -67,7 +66,6 @@ rg "date_trunc|get_timeline_unit|timeline" ../backend/services/datetime_service.
 - [ ] Engine actually needs modulo (some return the part natively)
 
 ```bash
-rg "SUBSECOND_MODULO|getModuloForPart|isSubSecondPart|% 1000|%1000|millisecond|microsecond|nanosecond" src/datetime src/services/localSqlBuilder.ts -n
 rg "SUBSECOND_MODULO|get_modulo|millisecond|microsecond|nanosecond" ../backend/services/datetime_service.py -n
 ```
 
@@ -80,7 +78,6 @@ rg "SUBSECOND_MODULO|get_modulo|millisecond|microsecond|nanosecond" ../backend/s
 ```bash
 rg "buildDateTimeAlias|getResultColumnNameForDateTime|_\$\{.*part.*\}_|_part_|_mode" src/datetime -n
 rg "build_datetime_alias" ../backend/services/datetime_semantics.py -n
-rg "_getDimOutputName|date_part|date_mode" src/services/queryExecutionOrchestrator.ts -n
 ```
 
 ## Chart band normalization & ticks
@@ -107,9 +104,9 @@ rg "parseISODateTime|parseUTCToLocal" src --glob '*.{ts,tsx}' -l
 
 ## Tests & verification gaps
 
-- [ ] Existing: `dateTimeValueModel.test.ts`, `utcWarnings.test.ts`, `localSqlBuilder.test.ts`
+- [ ] Existing: `dateTimeValueModel.test.ts`, `utcWarnings.test.ts`
 - [ ] GAP: automated parity test (frontend `datetimeSemantics` == backend `datetime_semantics`)
-- [ ] GAP: weekday-ISO test across DuckDB + backend engines
+- [ ] GAP: weekday-ISO test across DuckDB + ClickHouse
 - [ ] GAP: preset boundary frame test (This Week/Month, inclusive end)
 - [ ] GAP: timeline-vs-distinct selection test for each part
 

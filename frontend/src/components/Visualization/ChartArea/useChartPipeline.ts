@@ -57,12 +57,10 @@ import type {
  * included), the facet-limit warning and the debug data.
  *
  * All context reads sit at the top of the hook. `containerRef` is the element
- * whose marks series highlight dims. `forceRemote` sends every query to the
- * backend regardless of the sheet's own setting, without changing that setting.
+ * whose marks series highlight dims.
  */
 export function useChartPipeline(
   containerRef: React.RefObject<HTMLDivElement>,
-  options: { forceRemote?: boolean } = {},
 ) {
   // -- Contexts ----------------------------------------------------------------
   const { state, dispatch, startOperation, completeOperation, showOperationModal } =
@@ -173,12 +171,6 @@ export function useChartPipeline(
     virtualColumns,
   });
 
-  const forceRemote = options.forceRemote ?? false;
-  const queryOptimizationSettings = useMemo(
-    () => (forceRemote ? { ...optimizationSettings, forceRemote: true } : optimizationSettings),
-    [forceRemote, optimizationSettings],
-  );
-
   // Created before the query: a zoomed-in binned map queries finer bins for its view.
   const { controller: viewportController, hasViewport } = useViewportController({
     xAxisFields,
@@ -186,7 +178,7 @@ export function useChartPipeline(
     globalChartType,
   });
 
-  const { queryDescription, optimizationHints, viewSpec, lastQueryDecision, overlaysNeedAllRows } = useQueryExecution({
+  const { queryDescription, optimizationHints, viewSpec, overlaysNeedAllRows } = useQueryExecution({
     selectedTable,
     selectedDatabase,
     xAxisFields,
@@ -198,7 +190,7 @@ export function useChartPipeline(
     additionalColorFields,
     additionalSizeFields,
     additionalLabelFields,
-    optimizationSettings: queryOptimizationSettings,
+    optimizationSettings,
     viewportController,
   });
 
@@ -570,7 +562,6 @@ export function useChartPipeline(
     renderingError,
     optimizationHints,
     viewSpec,
-    lastQueryDecision,
   };
 
   // The raw-rows table encodes nothing, so a colour/shape channel left over

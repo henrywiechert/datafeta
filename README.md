@@ -41,7 +41,7 @@ Data Slicer is available in two ways:
 - **Faceting** — small multiples for multi-dimensional exploration
 - **Filters & computed fields** — discrete, continuous and date filters, virtual columns, joins and unions
 - **Multi-sheet workspaces** — save/load configurations and share snapshots
-- **Fast** — DuckDB WASM column caching in the browser, Arrow transport, query optimization in the backend
+- **Fast** — DuckDB and ClickHouse do the heavy lifting, with query optimization in the backend and Arrow transport to the browser
 
 Details: [user manual](./docs/index.md) and [data source reference](./docs/reference/data-sources.md).
 
@@ -69,7 +69,7 @@ Separate frontend hosting, reverse proxy setups, side-by-side flavours and envir
 
 - [User manual](./docs/index.md) (MkDocs sources in [`docs/`](./docs))
 - [`backend/`](./backend/README.md) — backend API and service internals
-- [`frontend/`](./frontend/README.md) — frontend internals, incl. [Arrow transport](./frontend/ARROW.md) and [DuckDB WASM caching](./frontend/DUCKDB_WASM.md)
+- [`frontend/`](./frontend/README.md) — frontend internals, incl. [Arrow transport](./frontend/ARROW.md)
 
 ## Contributing
 

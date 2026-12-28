@@ -16,11 +16,11 @@ Datafeta uses a visual specification: users place fields on axes and encoding co
 
 The planner should describe the user's intended view before SQL or Observable Plot options are produced. It is intentionally conservative:
 
-- It preserves the existing `QueryDescription` contract for backend and DuckDB execution.
+- It preserves the existing `QueryDescription` contract for backend execution.
 - It keeps implicit facets as an internal rule rather than introducing visible facet shelves.
 - It models domain policy as data so shared, independent, per-facet, and measure-group domains are explicit.
 - It treats selections separately from filters so brushing can later become either zoom filters, linked selections, or relational inputs to another view.
 
 ## Why This Exists
 
-The same semantic decisions currently appear in several places: query field collection, raw vs aggregated query selection, faceting, chart-type inference, Measure Groups, and DuckDB cache planning. A canonical `ViewSpec`/`RenderPlan` lets those modules share one explanation of the view while still allowing each layer to keep its specialized implementation details.
+The same semantic decisions currently appear in several places: query field collection, raw vs aggregated query selection, faceting, chart-type inference, and Measure Groups. A canonical `ViewSpec`/`RenderPlan` lets those modules share one explanation of the view while still allowing each layer to keep its specialized implementation details.

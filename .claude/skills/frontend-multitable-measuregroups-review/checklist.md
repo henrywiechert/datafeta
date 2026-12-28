@@ -16,7 +16,7 @@ Tag every finding with its pillar: **join | union | measureGroup | virtualColumn
 - [ ] **Verify the BE is the boundary** — is there any path that trusts the FE validation and skips `_validate_expression`?
 
 ## Step 3 — Virtual columns: FE↔BE parity + type/cast
-- [ ] Local DuckDB eval path: `rg -n "virtualColumn|expression" frontend/src/contexts/VisualizationContext/reducers/virtualColumnReducer.ts`
+- [ ] Frontend state of the expression: `rg -n "virtualColumn|expression" frontend/src/contexts/VisualizationContext/reducers/virtualColumnReducer.ts`
 - [ ] Cast per output_type: `rg -n "output_type|CAST|NUMERIC|BIGINT|cast" backend/services/query_components/virtual_column_builder.py`
 - [ ] Dialect-specific fns (e.g. splitByString) have a DuckDB twin: `rg -n "splitByString|db_type" backend/services/query_components/virtual_column_builder.py`
 - [ ] No vc-references-vc: `rg -n "references to virtual columns|not allowed" backend/services/query_components/virtual_column_builder.py`
@@ -33,8 +33,8 @@ Tag every finding with its pillar: **join | union | measureGroup | virtualColumn
 - [ ] Builtin source cols guarded: `rg -n "BUILTIN_UNION_VIRTUALS|_source_database|_source_table|is_union_mode" backend/services/filter_conversion_service.py`
 
 ## Step 6 — Virtual-table identity in cache key
-- [ ] `rg -n "baseFilterHash|stableStringify|virtualTable|cacheKey" frontend/src/services/ frontend/src/contexts/`
-- [ ] Confirm join/union/virtual-column composition feeds the hash → changing it invalidates cache. Cross-link **frontend-query-pipeline-review** Step 3.
+- [ ] `rg -n "computeFullConfigHash|virtualTable|cacheKey" frontend/src/utils/ frontend/src/services/ frontend/src/components/Visualization/ChartArea/hooks/`
+- [ ] Confirm join/union/virtual-column composition feeds the hash → changing it invalidates cache. Cross-link **frontend-query-pipeline-review** Step 5.
 
 ## Step 7 — Measure Groups: compatibility + pivot
 - [ ] `rg -n "getMeasureValuesAxis|measure_values_missing|onX === onY" frontend/src/viewPlanner/buildViewSpec.ts`

@@ -116,14 +116,7 @@ const convertValue = (value) => {
 ## API Methods
 
 ### `executeQueryArrow(queryDesc)`
-Returns parsed result with rows/columns in standard format. Used when DuckDB WASM is not ready.
-
-### `executeQueryArrowRaw(queryDesc)`
-Returns the raw Arrow table object along with metadata. Used when DuckDB WASM caching is enabled, allowing the Arrow table to be registered directly.
-
-## Related Docs
-
-- `frontend/DUCKDB_WASM.md` describes how Arrow results are registered into DuckDB WASM for local caching/querying.
+Returns parsed result with rows/columns in standard format. Used by every chart query.
 
 ## Fallback Mechanism
 
@@ -143,7 +136,6 @@ try {
 ### When Arrow Provides Most Benefit
 - Large result sets (> 1,000 rows)
 - Numeric-heavy data (aggregations, time series)
-- Repeated queries (cached Arrow tables)
 
 ### When JSON May Be Acceptable
 - Small result sets (< 100 rows)
