@@ -20,6 +20,8 @@ import { Dashboard } from './dashboard';
  */
 export interface SavedConnectionMetadata {
   type: ConnectionType;
+  // Sample dataset: reopening reconnects to it by this id, without asking for a file or password
+  demo_dataset?: string;
   // CSV-specific fields
   file_path?: string;
   csv_delimiter?: string;

@@ -18,7 +18,7 @@
 ## Quick Start
 
 1. Open DataSlicer in your browser.
-2. On the **Connect** page, choose a data source and configure it (e.g. upload a CSV file).
+2. On the **Connect** page, choose a data source and configure it (e.g. upload a CSV file). To look around first, open a [sample dataset](getting-started/connecting-data.md#sample-datasets) and skip to step 4.
 3. Click **Connect** — you will be taken to the visualization workspace.
 4. Drag a field from the **Fields** panel onto the **X axis** or **Y axis** drop zones.
 5. DataSlicer automatically selects an appropriate chart type and runs the query.

@@ -13,6 +13,8 @@ import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from backend.demo_datasets import bundled_datasets
+
 
 DEFAULT_SNAPSHOT_DIR = "/app/data/snapshots"
 TRUTHY = {"1", "true", "yes", "on"}
@@ -97,10 +99,17 @@ def is_connector_allowed(connector_id: str) -> bool:
 
 
 def demo_datasets_enabled() -> bool:
-    return _env_bool("DEMO_DATASETS_ENABLED", default=is_demo_mode())
+    return _env_bool("DEMO_DATASETS_ENABLED", default=True)
 
 
 def demo_dataset_catalog() -> List[Dict[str, Any]]:
+    """The bundled samples, then the ClickHouse ones; a bundled id wins."""
+    bundled = bundled_datasets()
+    bundled_ids = {item["id"] for item in bundled}
+    return bundled + [item for item in clickhouse_demo_datasets() if item["id"] not in bundled_ids]
+
+
+def clickhouse_demo_datasets() -> List[Dict[str, Any]]:
     raw = os.environ.get("DEMO_DATASETS_JSON")
     if not raw:
         return []

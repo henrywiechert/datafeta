@@ -142,6 +142,8 @@ export function sanitizeConnectionDetails(
     sanitized.column_casts = details.column_casts;
   }
 
+  if (details.demo_dataset) sanitized.demo_dataset = details.demo_dataset;
+
   return sanitized;
 }
 

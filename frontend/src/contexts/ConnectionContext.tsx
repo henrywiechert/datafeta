@@ -4,6 +4,7 @@ import { ConnectionDetails, StagedSelection } from '../types'; // Assuming types
 import { apiService } from '../apiService';
 import { useDataSource } from './DataSourceContext';
 import { resetBus } from '../services/resetBus';
+import type { DemoDatasetConnectResponse } from '../services/api';
 import type { UploadProgressHandler } from '../services/api/apiClient';
 
 interface ConnectionState {
@@ -18,7 +19,7 @@ interface ConnectionState {
     staged?: StagedSelection[],
     onUploadProgress?: UploadProgressHandler,
   ) => Promise<void>;
-  connectDemoDataset: (datasetId: string) => Promise<{ database: string; table: string; snapshotId?: string | null }>;
+  connectDemoDataset: (datasetId: string) => Promise<DemoDatasetConnectResponse>;
   disconnect: () => Promise<void>;
   updateConnectionDatabase: (database: string) => void;
   mergeFileParts: (fileParts: Record<string, string[]>) => void;
@@ -113,8 +114,9 @@ export const ConnectionProvider: React.FC<ConnectionProviderProps> = ({ children
     try {
       const response = await apiService.connectDemoDataset(datasetId);
       const details: ConnectionDetails = {
-        type: 'clickhouse',
+        type: response.dataset.type,
         database: response.dataset.database,
+        demo_dataset: datasetId,
       };
       setConnectionDetails(details);
       setIsConnected(true);
@@ -123,11 +125,7 @@ export const ConnectionProvider: React.FC<ConnectionProviderProps> = ({ children
       setSelectedDatabase(response.dataset.database);
       setSelectedTable(response.dataset.table);
       resetBus.emit('connection:reset');
-      return {
-        database: response.dataset.database,
-        table: response.dataset.table,
-        snapshotId: response.dataset.snapshotId,
-      };
+      return response;
     } catch (err: any) {
       setError(err.message || 'Demo dataset connection failed');
       setIsConnected(false);

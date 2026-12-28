@@ -1,4 +1,6 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
+import * as fs from 'fs';
+import * as path from 'path';
 import {
   describeInfluxRestoreChange,
   exportConfiguration,
@@ -142,6 +144,24 @@ describe('file_parts in saved connection metadata', () => {
 
   it('omits an empty selection', () => {
     expect(sanitizeConnectionDetails({ type: 'csv', file_parts: {} })).toEqual({ type: 'csv' });
+  });
+});
+
+describe('sample datasets', () => {
+  const samplesDir = path.resolve(__dirname, '../../../backend/demo_datasets');
+  const samples = fs.readdirSync(samplesDir)
+    .filter((name) => fs.existsSync(path.join(samplesDir, name, 'config.json')));
+
+  it('keeps the id of the sample, so that the saved view reopens it', () => {
+    expect(sanitizeConnectionDetails({ type: 'csv', demo_dataset: 'penguins' }))
+      .toEqual({ type: 'csv', demo_dataset: 'penguins' });
+  });
+
+  it.each(samples)('ships a valid configuration: %s', (name) => {
+    const config = JSON.parse(fs.readFileSync(path.join(samplesDir, name, 'config.json'), 'utf8'));
+    const { sheets, activeSheetId } = validateConfiguration(config);
+    expect(sheets.map((sheet) => sheet.id)).toContain(activeSheetId);
+    sheets.forEach((sheet) => expect(sheet.visualizationState.chartCaption).toBeTruthy());
   });
 });
 

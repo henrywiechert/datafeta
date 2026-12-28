@@ -52,7 +52,7 @@ def test_demo_dataset_catalog_accepts_optional_snapshot_id(monkeypatch):
         '[{"id":"BoxPlots","database":"db","table":"table","snapshotId":"snapshot-1"}]',
     )
 
-    assert config.demo_dataset_catalog()[0]["snapshotId"] == "snapshot-1"
+    assert config.clickhouse_demo_datasets()[0]["snapshotId"] == "snapshot-1"
 
 def test_map_tiles_are_off_unless_a_tile_url_template_is_set(monkeypatch):
     monkeypatch.delenv("MAP_TILE_URL", raising=False)

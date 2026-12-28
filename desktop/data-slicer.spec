@@ -57,6 +57,11 @@ site_dir = REPO_ROOT / "site"
 if site_dir.is_dir():
     datas.append((str(site_dir), "site"))
 
+# Sample datasets (the package itself is collected as a hidden import).
+for sample_dir in sorted((BACKEND_DIR / "demo_datasets").iterdir()):
+    if sample_dir.is_dir() and sample_dir.name != "__pycache__":
+        datas.append((str(sample_dir), f"backend/demo_datasets/{sample_dir.name}"))
+
 # Shell data: app version and window/splash icon.
 datas.append((str(REPO_ROOT / "desktop" / "package.json"), "desktop"))
 datas.append((str(REPO_ROOT / "frontend" / "public" / "logo512.png"), "frontend/public"))

@@ -1,0 +1,353 @@
+{
+  "version": "1.3.0",
+  "exportedAt": "2026-12-28T00:00:00.000Z",
+  "appName": "data-slicer",
+  "connection": {
+    "type": "csv",
+    "demo_dataset": "penguins"
+  },
+  "dataSource": {
+    "selectedDatabase": "",
+    "selectedTable": "penguins",
+    "fullTableName": "penguins",
+    "virtualColumns": [
+      {
+        "name": "Body_mass_bin",
+        "expression": "FLOOR(\"Body mass (g)\" / 250) * 250",
+        "output_type": "numeric",
+        "description": "Binned: Body mass (g) (width: 250)",
+        "binConfig": {
+          "name": "Body_mass_bin",
+          "sourceField": "Body mass (g)",
+          "binWidth": 250
+        }
+      }
+    ]
+  },
+  "sheets": [
+    {
+      "id": "penguins-1",
+      "name": "Scatter plot",
+      "createdAt": 1766880000000,
+      "lastModified": 1766880000000,
+      "visualizationState": {
+        "filterFields": [],
+        "filterConfigurations": {},
+        "appliedFilterConfigurations": {},
+        "colorScheme": "tableau10",
+        "colorBias": 0,
+        "sizeField": null,
+        "sizeRange": [
+          4,
+          20
+        ],
+        "manualSize": 4,
+        "globalChartType": null,
+        "chartCaption": "**Longer flippers, heavier penguins.** Each dot is one penguin, and Gentoo stand apart.\n\n*Try it:* drag **Island** to the X axis to get one chart per island.",
+        "showChartCaption": true,
+        "xAxisFields": [
+          {
+            "id": "p1-x",
+            "columnName": "Flipper length (mm)",
+            "type": "dimension",
+            "flavour": "continuous",
+            "dataType": "integer"
+          }
+        ],
+        "yAxisFields": [
+          {
+            "id": "p1-y",
+            "columnName": "Body mass (g)",
+            "type": "dimension",
+            "flavour": "continuous",
+            "dataType": "integer"
+          }
+        ],
+        "colorField": {
+          "id": "p1-color",
+          "columnName": "Species",
+          "type": "dimension",
+          "flavour": "discrete",
+          "dataType": "string"
+        }
+      }
+    },
+    {
+      "id": "penguins-6",
+      "name": "Facets",
+      "createdAt": 1766880000000,
+      "lastModified": 1766880000000,
+      "visualizationState": {
+        "filterFields": [],
+        "filterConfigurations": {},
+        "appliedFilterConfigurations": {},
+        "colorScheme": "tableau10",
+        "colorBias": 0,
+        "sizeField": null,
+        "sizeRange": [
+          4,
+          20
+        ],
+        "manualSize": 4,
+        "globalChartType": null,
+        "chartCaption": "**One small chart per island and species.** Only Adelie live on all three islands. In every group, males tend to be heavier (NULL: sex not recorded).\n\n*Try it:* drag **Year** to the X axis to get the islands once per year.",
+        "showChartCaption": true,
+        "xAxisFields": [
+          {
+            "id": "p6-col",
+            "columnName": "Island",
+            "type": "dimension",
+            "flavour": "discrete",
+            "dataType": "string"
+          },
+          {
+            "id": "p6-x",
+            "columnName": "Flipper length (mm)",
+            "type": "dimension",
+            "flavour": "continuous",
+            "dataType": "integer"
+          }
+        ],
+        "yAxisFields": [
+          {
+            "id": "p6-row",
+            "columnName": "Species",
+            "type": "dimension",
+            "flavour": "discrete",
+            "dataType": "string"
+          },
+          {
+            "id": "p6-y",
+            "columnName": "Body mass (g)",
+            "type": "dimension",
+            "flavour": "continuous",
+            "dataType": "integer"
+          }
+        ],
+        "colorField": {
+          "id": "p6-color",
+          "columnName": "Sex",
+          "type": "dimension",
+          "flavour": "discrete",
+          "dataType": "string"
+        }
+      }
+    },
+    {
+      "id": "penguins-2",
+      "name": "Trend lines",
+      "createdAt": 1766880000000,
+      "lastModified": 1766880000000,
+      "visualizationState": {
+        "filterFields": [],
+        "filterConfigurations": {},
+        "appliedFilterConfigurations": {},
+        "colorScheme": "tableau10",
+        "colorBias": 0,
+        "sizeField": null,
+        "sizeRange": [
+          4,
+          20
+        ],
+        "manualSize": 4,
+        "globalChartType": null,
+        "chartCaption": "**Within each species, deeper bills are longer bills.** Across all penguins the trend is the opposite.\n\n*Try it:* open **Field Overrides** and remove **Species** from Color. The single line falls.",
+        "showChartCaption": true,
+        "xAxisFields": [
+          {
+            "id": "p2-x",
+            "columnName": "Bill depth (mm)",
+            "type": "dimension",
+            "flavour": "continuous",
+            "dataType": "float"
+          }
+        ],
+        "yAxisFields": [
+          {
+            "id": "p2-y",
+            "columnName": "Bill length (mm)",
+            "type": "dimension",
+            "flavour": "continuous",
+            "dataType": "float"
+          }
+        ],
+        "colorField": {
+          "id": "p2-color",
+          "columnName": "Species",
+          "type": "dimension",
+          "flavour": "discrete",
+          "dataType": "string"
+        },
+        "overlays": [
+          {
+            "type": "linearRegression",
+            "enabled": true,
+            "params": {
+              "ci": 0.95,
+              "strokeWidth": 2,
+              "perGroup": true,
+              "showCI": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "penguins-3",
+      "name": "Box plot",
+      "createdAt": 1766880000000,
+      "lastModified": 1766880000000,
+      "visualizationState": {
+        "filterFields": [],
+        "filterConfigurations": {},
+        "appliedFilterConfigurations": {},
+        "colorScheme": "tableau10",
+        "colorBias": 0,
+        "sizeField": null,
+        "sizeRange": [
+          4,
+          20
+        ],
+        "manualSize": 25,
+        "globalChartType": "tick",
+        "chartCaption": "**Body mass by species.** The box holds the middle half of the penguins, the line is the median.\n\n*Try it:* drag **Sex** to the X axis to split each species.",
+        "showChartCaption": true,
+        "xAxisFields": [
+          {
+            "id": "p3-x",
+            "columnName": "Species",
+            "type": "dimension",
+            "flavour": "discrete",
+            "dataType": "string"
+          }
+        ],
+        "yAxisFields": [
+          {
+            "id": "p3-y",
+            "columnName": "Body mass (g)",
+            "type": "dimension",
+            "flavour": "continuous",
+            "dataType": "integer"
+          }
+        ],
+        "colorField": {
+          "id": "p3-color",
+          "columnName": "Species",
+          "type": "dimension",
+          "flavour": "discrete",
+          "dataType": "string"
+        },
+        "bandThicknessScale": 3,
+        "chartTypeParams": {
+          "distribution": {
+            "variant": "box-plot"
+          }
+        }
+      }
+    },
+    {
+      "id": "penguins-4",
+      "name": "Beeswarm",
+      "createdAt": 1766880000000,
+      "lastModified": 1766880000000,
+      "visualizationState": {
+        "filterFields": [],
+        "filterConfigurations": {},
+        "appliedFilterConfigurations": {},
+        "colorScheme": "tableau10",
+        "colorBias": 0,
+        "sizeField": null,
+        "sizeRange": [
+          4,
+          20
+        ],
+        "manualSize": 4,
+        "globalChartType": "tick",
+        "chartCaption": "**Every penguin by flipper length.** Dots move sideways so that none hides another.\n\n*Try it:* open **Field Overrides** and drag **Sex** to Color.",
+        "showChartCaption": true,
+        "xAxisFields": [
+          {
+            "id": "p4-x",
+            "columnName": "Island",
+            "type": "dimension",
+            "flavour": "discrete",
+            "dataType": "string"
+          }
+        ],
+        "yAxisFields": [
+          {
+            "id": "p4-y",
+            "columnName": "Flipper length (mm)",
+            "type": "dimension",
+            "flavour": "continuous",
+            "dataType": "integer"
+          }
+        ],
+        "colorField": {
+          "id": "p4-color",
+          "columnName": "Species",
+          "type": "dimension",
+          "flavour": "discrete",
+          "dataType": "string"
+        },
+        "bandThicknessScale": 3,
+        "chartTypeParams": {
+          "distribution": {
+            "variant": "beeswarm"
+          }
+        }
+      }
+    },
+    {
+      "id": "penguins-5",
+      "name": "Histogram",
+      "createdAt": 1766880000000,
+      "lastModified": 1766880000000,
+      "visualizationState": {
+        "filterFields": [],
+        "filterConfigurations": {},
+        "appliedFilterConfigurations": {},
+        "colorScheme": "tableau10",
+        "colorBias": 0,
+        "sizeField": null,
+        "sizeRange": [
+          4,
+          20
+        ],
+        "manualSize": 40,
+        "globalChartType": null,
+        "chartCaption": "**How many penguins weigh how much?** Body mass in steps of 250 g, stacked by species.\n\n*Try it:* right-click another measure in the Fields panel and choose **Show as histogram**.",
+        "showChartCaption": true,
+        "xAxisFields": [
+          {
+            "id": "p5-x",
+            "columnName": "Body_mass_bin",
+            "type": "dimension",
+            "flavour": "discrete",
+            "dataType": "float",
+            "is_virtual": true
+          }
+        ],
+        "yAxisFields": [
+          {
+            "id": "p5-y",
+            "columnName": "Body mass (g)",
+            "type": "measure",
+            "flavour": "continuous",
+            "dataType": "integer",
+            "aggregation": "count"
+          }
+        ],
+        "colorField": {
+          "id": "p5-color",
+          "columnName": "Species",
+          "type": "dimension",
+          "flavour": "discrete",
+          "dataType": "string"
+        }
+      }
+    }
+  ],
+  "activeSheetId": "penguins-1",
+  "nextSheetNumber": 6
+}

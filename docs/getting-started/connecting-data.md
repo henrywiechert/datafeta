@@ -4,6 +4,17 @@ On the **Connect** page, choose a data source type and fill in the connection de
 
 ---
 
+## Sample datasets
+
+No data at hand? Click a card under **Explore a sample dataset**. It opens with ready-made sheets, one
+per feature. The text above each chart says what you see and what to try. To go back to the original
+sheets or to another sample, open the **Data Sources** tab and click a card again.
+
+Opening a sample replaces your sheets. If your own data is connected, DataSlicer asks first. It does
+not ask when you go from one sample to another, so save changes you want to keep.
+
+---
+
 ## CSV / Parquet / JSON / Excel Files
 
 Upload one or more files directly from your computer. Supported formats:

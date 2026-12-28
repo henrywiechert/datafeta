@@ -8,6 +8,7 @@ import tempfile
 import logging
 import uuid
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Collection, Optional, Dict, Any, Iterator, List, Tuple
 
 from fastapi import Request, UploadFile, status
@@ -645,6 +646,27 @@ class ConnectionService:
             self.state_manager.clear_state()
             logger.exception("Unexpected error during connect (json)")
             raise AppException("An unexpected server error occurred during connection.")
+
+    async def connect_local_files(self, files: List[Path], session_id: str) -> Dict[str, Any]:
+        """
+        Open data files that belong to the server (the bundled samples) in place.
+
+        They are not tracked as temp files, so disconnecting leaves them alone.
+        Never call this with paths from a request.
+        """
+        async with self.state_manager.lock:
+            await self._clear_previous_state(session_id)
+
+        details = ConnectionDetails(type="csv")
+        connector = self._get_connector(details)
+        file_paths = [{"file_path": str(path), "original_filename": path.name} for path in files]
+        try:
+            await run_in_threadpool(connector.connect, {"file_paths": file_paths})
+        except Exception:
+            self.state_manager.clear_state()
+            raise
+        self.state_manager.set_state(connector=connector, details=details, temp_paths=None)
+        return {"message": "Successfully connected to the sample dataset."}
 
     async def connect_hive(
         self,

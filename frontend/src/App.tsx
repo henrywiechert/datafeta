@@ -84,7 +84,7 @@ function AppContent() {
     loadHivePartition,
     restoreSessionFilters,
   } = useDataSource();
-  const { connectionDetails, connect, disconnect, isConnected } = useConnection();
+  const { connectionDetails, connect, connectDemoDataset, disconnect, isConnected } = useConnection();
   
   // Track data source version for sheet render cache invalidation
   // When any of these change, all sheet caches become invalid
@@ -476,6 +476,18 @@ function AppContent() {
         if (searchParams.get('snapshot')) setSearchParams({});
       }
       
+      const sampleId = config.connection?.demo_dataset;
+      if (sampleId && !options?.preserveConnection) {
+        try {
+          await connectDemoDataset(sampleId);
+          restoreConfigurationState(config);
+          return;
+        } catch (err) {
+          // This server does not have the sample: ask for the data below.
+          console.warn('Could not reopen the sample dataset:', err);
+        }
+      }
+
       // If there's connection metadata, show the connection restore dialog
       if (config.connection && !options?.preserveConnection) {
         setPendingConfig(config);

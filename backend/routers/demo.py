@@ -1,5 +1,5 @@
 # Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-"""Hosted-demo dataset catalog and connection helpers."""
+"""Sample dataset catalog and connection helpers."""
 
 from fastapi import APIRouter, Depends, Request, status
 
@@ -8,6 +8,7 @@ from backend.config import (
     demo_dataset_catalog,
     demo_datasets_enabled,
 )
+from backend.demo_datasets import bundled_configuration, bundled_files
 from backend.dependencies import get_session_id, get_state_manager
 from backend.exceptions import InvalidInputError
 from backend.models.data_source import ConnectionDetails
@@ -39,6 +40,22 @@ async def connect_demo_dataset(
     if not dataset:
         raise InvalidInputError("Unknown demo dataset", status_code=status.HTTP_404_NOT_FOUND)
 
+    service = ConnectionService(state_manager=state_manager, request=request)
+
+    files = bundled_files(dataset_id)
+    if files is not None:
+        result = await service.connect_local_files(files, session_id)
+        return {
+            **result,
+            "dataset": {
+                "id": dataset["id"],
+                "type": "csv",
+                "database": dataset["database"],
+                "table": dataset["table"],
+            },
+            "configuration": bundled_configuration(dataset_id),
+        }
+
     connection = demo_clickhouse_connection()
     if not connection:
         raise InvalidInputError("Demo ClickHouse connection is not configured", status_code=status.HTTP_503_SERVICE_UNAVAILABLE)
@@ -51,12 +68,12 @@ async def connect_demo_dataset(
         password=connection["password"],
         database=dataset["database"],
     )
-    service = ConnectionService(state_manager=state_manager, request=request)
     result = await service.connect_json(details, session_id)
     return {
         **result,
         "dataset": {
             "id": dataset["id"],
+            "type": "clickhouse",
             "database": dataset["database"],
             "table": dataset["table"],
             "snapshotId": dataset.get("snapshotId") or None,

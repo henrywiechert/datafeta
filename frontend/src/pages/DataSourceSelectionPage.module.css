@@ -61,44 +61,6 @@
   border-bottom: 1px solid var(--df-border-hairline);
 }
 
-.demoSection {
-  margin-bottom: 16px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--df-border-hairline);
-}
-
-.demoSectionHeader {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-
-.demoBadge {
-  display: inline-block;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--df-text-on-warning);
-  background: var(--df-status-warning-strong);
-  border-radius: 3px;
-  padding: 1px 6px;
-  line-height: 1.6;
-}
-
-.demoSectionLabel {
-  font-size: 0.875rem;
-  color: var(--df-text-dim);
-}
-
-.demoButtons {
-  display: flex;
-  justify-content: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
 .demoHint {
   font-size: 0.78rem;
   color: var(--df-status-warning-strong);

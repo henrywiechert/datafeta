@@ -1,0 +1,99 @@
+.section {
+  background: var(--df-surface-raised);
+  border-radius: 8px;
+  box-shadow: 0 1px 3px var(--df-shadow-soft);
+  padding: 24px;
+  width: 100%;
+  max-width: 500px;
+  margin-bottom: 16px;
+}
+
+.title {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--df-text-strong);
+  margin: 0 0 4px 0;
+}
+
+.intro {
+  font-size: 0.875rem;
+  color: var(--df-text-dim);
+  margin: 0 0 16px 0;
+}
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Two classes, to win over the styles of ButtonBase. */
+.cards .card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 16px;
+  text-align: left;
+  font-family: inherit;
+  color: var(--df-text-primary);
+  background: var(--df-surface-subtle);
+  border: 1px solid var(--df-border-strong);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 0.2s, border-color 0.2s;
+}
+
+.cards .card:hover:not(:disabled) {
+  background: var(--df-state-hover);
+  border-color: var(--df-text-accent);
+}
+
+.cards .card:focus-visible {
+  outline: none;
+  border-color: var(--df-text-accent);
+  box-shadow: 0 0 0 2px var(--df-focus-ring);
+}
+
+.cards .card:disabled {
+  color: var(--df-text-disabled-ink);
+  cursor: not-allowed;
+}
+
+.cardHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.open {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--df-text-accent);
+}
+
+.cards .card:disabled .open {
+  color: inherit;
+}
+
+.description {
+  font-size: 0.875rem;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tag {
+  font-size: 0.75rem;
+  color: var(--df-text-dim);
+  background: var(--df-surface-sunken);
+  border-radius: 12px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}

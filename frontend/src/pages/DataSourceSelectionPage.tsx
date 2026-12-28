@@ -16,6 +16,7 @@ import { useAppConfig, useFileFormats } from '../contexts/AppConfigContext';
 import { useConnectionForm } from '../hooks/useConnectionForm';
 import { usePartSelection } from '../hooks/usePartSelection';
 import { SelectPartsDialog } from '../components/SelectPartsDialog';
+import { SampleDatasetCards } from '../components/SampleDatasetCards';
 import { FileLoadProgressPanel } from '../components/FileLoadProgressPanel';
 import { useFileLoadProgress } from '../hooks/useFileLoadProgress';
 import {
@@ -190,14 +191,19 @@ function DataSourceSelectionPage({ onLoadConfiguration, onOpenGallery }: DataSou
   };
 
   const handleDemoDatasetConnect = async (dataset: DemoDataset) => {
+    // From one sample to the next there is no data of the user's to lose.
+    if (isConnected && !connectionDetails?.demo_dataset && !window.confirm(
+      'Opening a sample dataset disconnects your data source and replaces your sheets. Continue?'
+    )) {
+      return;
+    }
     try {
       const result = await connectDemoDataset(dataset.id);
-      const snapshotId = result.snapshotId || dataset.snapshotId;
-      if (snapshotId) {
-        const snapshot = await apiService.loadSnapshot(snapshotId);
-        if (snapshot.configuration) {
-          await onLoadConfiguration(snapshot.configuration, { preserveConnection: true });
-        }
+      const snapshotId = result.dataset.snapshotId || dataset.snapshotId;
+      const configuration = result.configuration
+        ?? (snapshotId ? (await apiService.loadSnapshot(snapshotId)).configuration : undefined);
+      if (configuration) {
+        await onLoadConfiguration(configuration, { preserveConnection: true });
       }
       navigate('/visualize');
     } catch (err) {
@@ -230,6 +236,14 @@ function DataSourceSelectionPage({ onLoadConfiguration, onOpenGallery }: DataSou
   };
 
   const formDisabled = isConnected || isLoading;
+  const sampleDatasets = demoDatasets.length > 0 && (
+    <SampleDatasetCards
+      datasets={demoDatasets}
+      openId={connectionDetails?.demo_dataset}
+      disabled={isLoading || isStaging}
+      onOpen={handleDemoDatasetConnect}
+    />
+  );
 
   return (
     <div className={styles.container}>
@@ -256,8 +270,12 @@ function DataSourceSelectionPage({ onLoadConfiguration, onOpenGallery }: DataSou
         </a>
       </div>
 
+      {appConfig.isDemoMode && sampleDatasets}
+
       <div className={styles.card}>
-        <h3 className={styles.sectionTitle}>Connect to a Data Source</h3>
+        <h3 className={styles.sectionTitle}>
+          {appConfig.isDemoMode && sampleDatasets ? 'Or use your own file' : 'Connect to a Data Source'}
+        </h3>
 
         {/* Load Configuration Buttons */}
         <div className={styles.loadConfigSection}>
@@ -291,28 +309,6 @@ function DataSourceSelectionPage({ onLoadConfiguration, onOpenGallery }: DataSou
           </label>
         </div>
 
-        {demoDatasets.length > 0 && !isConnected && (
-          <div className={styles.demoSection}>
-            <div className={styles.demoSectionHeader}>
-              <span className={styles.demoBadge}>Demo</span>
-              <span className={styles.demoSectionLabel}>Try a sample dataset:</span>
-            </div>
-            <div className={styles.demoButtons}>
-              {demoDatasets.map((dataset) => (
-                <button
-                  key={dataset.id}
-                  className={styles.loadButton}
-                  onClick={() => handleDemoDatasetConnect(dataset)}
-                  disabled={formDisabled}
-                  type="button"
-                  title={dataset.description || `${dataset.database}.${dataset.table}`}
-                >
-                  {dataset.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
         {demoDatasetError && <div className={styles.errorMessage}>Error: {demoDatasetError}</div>}
 
         {/* Connection Type Selector */}
@@ -449,6 +445,8 @@ function DataSourceSelectionPage({ onLoadConfiguration, onOpenGallery }: DataSou
           )}
         </div>
       </div>
+
+      {!appConfig.isDemoMode && sampleDatasets}
       <SelectPartsDialog {...partDialogProps} />
     </div>
   );
