@@ -265,7 +265,13 @@ else
 The same date is written in different ways: the chart picks `Date` objects, a saved sheet holds
 `2025-01-02T00:00:00.000Z`, the value list has `2025-01-02` or `2025-01-02T00:00:00`. Compare values of
 such a filter with `dateFilterValueKey` or bring them into the list's form with `asListedDates`
-(`utils/filterValueKey.ts`). It has no pattern mode, as databases cannot match dates with `LIKE`.
+(`utils/filterValueKey.ts`). It has no pattern mode: the text of a date differs between databases.
+
+Timestamps picked in the chart are stored with their microseconds (`toFilterValues`), as JSON would cut them
+to milliseconds and the database would find no row. Charts draw timestamps of the same millisecond as one
+category, so a filter from an axis or a legend takes all of them (`valuesOfCategories`). Bar charts need text
+on their category axis; tooltips read the date behind it with `originalValue`. Pattern mode works on numbers too: the backend converts
+the column to text, written like in the value list (`5`, not `5.0`).
 
 An aggregated measure gets min/max inputs, applied as HAVING. HAVING runs before table
 calculations, so a measure with a `windowCalc` gets a note instead, and

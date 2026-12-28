@@ -21,6 +21,7 @@ export interface DateTimeComponents {
  * Supports both ISO 8601 and database formats:
  * - "2024-01-15T14:30:00.123Z" (ISO 8601)
  * - "2024-01-15 14:30:00.123" (Database format)
+ * - "2024-01-15" (plain date column), read as midnight
  * 
  * Note: This function does NOT perform timezone conversion. 
  * Use parseUTCToLocal() if you need to convert UTC to local timezone.
@@ -40,6 +41,9 @@ export function parseISODateTime(dateTimeString: string | null): DateTimeCompone
       ? normalized.split('T')
       : normalized.split(' ');
     
+    if (!timePart && /^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
+      return { date: datePart, time: '00:00:00', milliseconds: '000' };
+    }
     if (!datePart || !timePart) return null;
     
     // Split time part by '.' to get time and milliseconds

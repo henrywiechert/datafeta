@@ -9,12 +9,22 @@ import { formatDateTimeDisplay, parseDateTimeText } from '../../datetime/datetim
 /**
  * Format a date for axis tick labels.
  * Produces a concise UTC ISO-like format: "YYYY-MM-DD" at midnight, otherwise
- * "YYYY-MM-DD HH:mm:ss". Seconds are always shown for consistency, since these
- * values may also serve as filter keys sent to the backend.
+ * "YYYY-MM-DD HH:mm:ss". Seconds are always shown for consistency.
  */
 export function formatDateTick(date: Date | number | string): string {
   if (date === null || date === undefined) return '';
   return formatDateTimeDisplay(date, { collapseMidnight: true }) ?? String(date);
+}
+
+/**
+ * Label of a date on a category axis. It also identifies the category, so
+ * milliseconds are shown where there are any: without them, all categories of a
+ * second would become one.
+ */
+export function formatDateCategory(date: Date): string {
+  return date.getUTCMilliseconds() === 0
+    ? formatDateTick(date)
+    : formatDateTimeDisplay(date, { precision: 'ms' }) ?? String(date);
 }
 
 const DAY_MS = 86_400_000;

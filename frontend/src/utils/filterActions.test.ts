@@ -7,8 +7,10 @@ import {
   buildCategoryFilterConfig,
   buildRangeFilterConfig,
   findRangeFilterFor,
+  valuesOfCategories,
 } from './filterActions';
 import { convertFilterConfigsToFilters } from '../queryBuilder/queryBuilder';
+import { epochUnitToPreciseDate } from '../datetime/datetimeDisplayFormat';
 import { DiscreteFilterConfig, Field, FilterConfig } from '../types';
 
 const makeField = (columnName: string, overrides?: Partial<Field>): Field => ({
@@ -339,5 +341,35 @@ describe('whole dates, which a filter may hold as text', () => {
   it('keeps each date once, although every row has its own Date', () => {
     const rows = [picked('2025-01-01'), picked('2025-01-01'), picked('2025-01-02')];
     expect(buildCategoryFilterConfig(day, 'keep', rows)?.selectedValues).toEqual([rows[0], rows[2]]);
+  });
+});
+
+describe('timestamps with microseconds', () => {
+  const ts = makeField('ts', { dataType: 'datetime', flavour: 'discrete' });
+  const at = (micros: number) => epochUnitToPreciseDate(Date.UTC(2024, 0, 18, 10) * 1000 + micros, 'us')!;
+
+  it('excludes the picked one, not others in the same millisecond', () => {
+    const first = buildCategoryFilterConfig(ts, 'exclude', [at(123456)])!;
+    const both = buildCategoryFilterConfig(ts, 'exclude', [at(123789)], first)!;
+
+    expect(first.excludedValues).toEqual(['2024-01-18T10:00:00.123456Z']);
+    expect(both.excludedValues).toEqual(['2024-01-18T10:00:00.123456Z', '2024-01-18T10:00:00.123789Z']);
+  });
+
+  it('takes all of them for a category that stands for a millisecond', () => {
+    const rows = [at(123456), at(123789), at(123456), at(124000), null].map((value) => ({ ts: value }));
+
+    expect(valuesOfCategories([at(123456)], rows, 'ts').map(Number)).toEqual([at(123456), at(123789)].map(Number));
+    expect(valuesOfCategories(['a'], [{ ts: 'a' }], 'ts')).toEqual(['a']);
+  });
+
+  it('takes the picked one out of a selection from the value list', () => {
+    const existing: DiscreteFilterConfig = {
+      fieldId: 'src-1', columnName: 'ts', type: 'discrete',
+      selectedValues: ['2024-01-18T10:00:00.123456', '2024-01-18T10:00:00.123789'],
+    };
+
+    expect(buildCategoryFilterConfig(ts, 'exclude', [at(123456)], existing)?.selectedValues)
+      .toEqual(['2024-01-18T10:00:00.123789']);
   });
 });

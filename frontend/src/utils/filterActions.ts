@@ -20,7 +20,7 @@ import { VisualizationAction } from '../contexts/VisualizationContext';
 import { getResultColumnName } from './fieldUtils';
 import { categoryValueKey } from '../observable-plot-generator/utils/categoryColors';
 import { filtersWholeDates } from './filterType';
-import { dateFilterValueKey } from './filterValueKey';
+import { dateFilterValueKey, toFilterValues } from './filterValueKey';
 
 // Re-export for convenience so callers don't need an extra import
 export type Dispatch = React.Dispatch<VisualizationAction>;
@@ -50,7 +50,7 @@ export function buildZoomFilterConfig(
         fieldId,
         columnName,
         type: 'discrete',
-        selectedValues: selection.selectedValues,
+        selectedValues: toFilterValues(selection.selectedValues),
         matchMode: 'selection',
         isZoomFilter: true,
         dateTimePart,
@@ -178,6 +178,21 @@ export interface CategoryFilterActions {
   canExclude: (field: Field, values: any[]) => boolean;
 }
 
+/**
+ * The values of `column` behind the categories picked on an axis or in a legend.
+ * Charts draw timestamps of the same millisecond as one category, so it can
+ * stand for several values.
+ */
+export function valuesOfCategories(picked: any[], rows: any[] | undefined, column: string): any[] {
+  if (!rows || !picked.some((value) => value instanceof Date)) return picked;
+  const keys = new Set(picked.map(categoryValueKey));
+  return unionValues(
+    picked,
+    rows.map((row) => row[column]).filter((value) => value instanceof Date && keys.has(categoryValueKey(value))),
+    dateFilterValueKey,
+  );
+}
+
 /** Whether a discrete filter currently lets every value through (mirrors the query builder). */
 function passesEverything(config: DiscreteFilterConfig): boolean {
   if (config.matchMode === 'pattern') return !config.pattern?.trim();
@@ -202,7 +217,7 @@ function withoutValues(values: any[], removed: any[], keyOf = categoryValueKey):
 }
 
 /**
- * Discrete filter config for "Keep only" / "Exclude" on `values`.
+ * Discrete filter config for "Keep only" / "Exclude" on `pickedValues`.
  *
  * Keep replaces whatever the filter held by a selection. Exclude stores an
  * exclusion list, so values that appear later are still shown, unless
@@ -217,10 +232,11 @@ function withoutValues(values: any[], removed: any[], keyOf = categoryValueKey):
 export function buildCategoryFilterConfig(
   target: Pick<Field, 'id' | 'columnName' | 'dateTimePart' | 'dateTimeMode'> & Partial<Pick<Field, 'dataType'>>,
   action: CategoryFilterAction,
-  values: any[],
+  pickedValues: any[],
   existing?: DiscreteFilterConfig,
   visibleValues?: any[],
 ): DiscreteFilterConfig | null {
+  const values = toFilterValues(pickedValues);
   // `existing` may hold dates as text, from the filter panel or a saved sheet.
   const keyOf = filtersWholeDates(target) ? dateFilterValueKey : categoryValueKey;
   const base = {
@@ -239,7 +255,7 @@ export function buildCategoryFilterConfig(
 
   const restricts = existing !== undefined && !passesEverything(existing);
   if (restricts && existing.matchMode === 'pattern') {
-    if (visibleValues) return selection(withoutValues(visibleValues, values, keyOf));
+    if (visibleValues) return selection(withoutValues(toFilterValues(visibleValues), values, keyOf));
   } else if (restricts && existing.selectionMode !== 'exclude' && existing.selectedValues.length > 0) {
     const remaining = selection(withoutValues(existing.selectedValues, values, keyOf));
     return remaining && {
@@ -334,7 +350,7 @@ export function updateExistingDiscreteFilter(
     fieldId: existingFilterFieldId,
     columnName,
     type: 'discrete',
-    selectedValues: newSelectedValues,
+    selectedValues: toFilterValues(newSelectedValues),
     matchMode: 'selection',
     dateTimePart,
     dateTimeMode,

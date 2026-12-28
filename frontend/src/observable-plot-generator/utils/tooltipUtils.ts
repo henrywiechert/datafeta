@@ -9,6 +9,7 @@ import { resolveContextColorChannel } from './colorSchemeUtils';
 import { getResultColumnName, getFieldDisplayName } from '../../utils/fieldUtils';
 import { getFieldColumnName } from '../helpers/fields';
 import { formatDateTimeDisplay } from '../../datetime/datetimeDisplayFormat';
+import { originalValue } from '../../datetime/dateTimeValueModel';
 import { resolveDateTime } from '../../datetime/datetimeSemantics';
 
 /**
@@ -169,7 +170,7 @@ export function createTooltipFieldsGetter(
       facetFields.forEach((f) => {
         const colName = getFieldColumnName(f);
         if (!exclude.has(colName)) {
-          const value = d[colName];
+          const value = originalValue(d, colName);
           fields.push({
             label: getFieldDisplayName(f),
             value: value,
@@ -185,7 +186,7 @@ export function createTooltipFieldsGetter(
     // Add main fields (e.g., X, Y, dimension, etc.)
     mainFields.forEach(({ label, column, sourceField, valueFormat }) => {
       if (!exclude.has(column)) {
-        const value = d[column];
+        const value = originalValue(d, column);
         fields.push({ 
           label: enrichLabelWithAggregation(label, sourceField), 
           value: value,
@@ -202,7 +203,7 @@ export function createTooltipFieldsGetter(
     if (colorField) {
       const colorColumnName = getResultColumnName(colorField);
       if (!exclude.has(colorColumnName)) {
-        const value = d[colorColumnName];
+        const value = originalValue(d, colorColumnName);
         fields.push({ 
           label: tooltipLabel(colorField), 
           value: value,
@@ -218,7 +219,7 @@ export function createTooltipFieldsGetter(
     if (sizeField) {
       const sizeColumnName = getResultColumnName(sizeField);
       if (!exclude.has(sizeColumnName)) {
-        const value = d[sizeColumnName];
+        const value = originalValue(d, sizeColumnName);
         fields.push({ 
           label: tooltipLabel(sizeField), 
           value: value,
@@ -235,7 +236,7 @@ export function createTooltipFieldsGetter(
       if (!encodingField) continue;
       const columnName = getResultColumnName(encodingField);
       if (!exclude.has(columnName)) {
-        const value = d[columnName];
+        const value = originalValue(d, columnName);
         fields.push({
           label: tooltipLabel(encodingField),
           value: value,
@@ -252,7 +253,7 @@ export function createTooltipFieldsGetter(
       tooltipFields.forEach(tf => {
         const colName = getResultColumnName(tf);
         if (colName && !exclude.has(colName)) {
-          const value = d[colName];
+          const value = originalValue(d, colName);
           fields.push({ 
             label: tooltipLabel(tf), 
             value: value,

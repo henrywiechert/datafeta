@@ -69,7 +69,7 @@ CLICKHOUSE_AGGREGATE_SPECS: Mapping[str, AggregateSpec] = {
 }
 
 
-def _extract_base_type(ch_type: str) -> str:
+def extract_base_type(ch_type: str) -> str:
     """
     Strip Nullable(...) and LowCardinality(...) wrappers from a ClickHouse type.
     
@@ -151,7 +151,7 @@ class ClickHouseDialect(SqlDialect):
         elif is_measure:
             return f"CAST(NULL AS Nullable(Float64)) AS {quoted_alias}"
         elif column_type:
-            base_type = _extract_base_type(column_type)
+            base_type = extract_base_type(column_type)
             return f"CAST(NULL AS Nullable({base_type})) AS {quoted_alias}"
         else:
             return f"CAST(NULL AS Nullable(String)) AS {quoted_alias}"

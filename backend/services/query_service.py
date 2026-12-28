@@ -31,7 +31,7 @@ from backend.services.query_components.optimization_context_builder import (
     OptimizationContextBuilder,
 )
 from backend.services.query_components.result_budget_applier import apply_result_budget
-from backend.services.query_components.filter_builder import FilterBuilder, lists_dates_with_time
+from backend.services.query_components.filter_builder import FilterBuilder, needs_column_type
 from backend.services.query_components.filter_table_scope import scope_filters_to_table
 from backend.services.query_components.sampling_limits_builder import (
     SamplingAndLimitsBuilder,
@@ -83,14 +83,14 @@ class QueryService:
         A datetime dimension/filter carries ``date_mode`` even when no specific
         ``date_part`` is chosen ("Full DateTime" = parse to the full timestamp), so
         the presence of ``date_mode`` alone is enough to require physical types for
-        the string-to-timestamp parse. A list of timestamps can come without a
-        ``date_mode`` and is compared differently with a Date column.
+        the string-to-timestamp parse. Other filters can depend on the type too,
+        see ``needs_column_type``.
         """
         for dim in query_desc.dimensions or []:
             if dim.date_part or dim.date_mode:
                 return True
         for filt in query_desc.filters or []:
-            if filt.date_part or filt.date_mode or lists_dates_with_time(filt):
+            if needs_column_type(filt):
                 return True
         for box_field in query_desc.box_plot_fields or []:
             if box_field.date_part or box_field.date_mode:

@@ -44,3 +44,13 @@ describe('adjustDateTime', () => {
     expect(startParts!.time).toBe('19:30:00');
   });
 });
+
+describe('parseISODateTime', () => {
+  test('reads a plain date as midnight', () => {
+    expect(parseISODateTime('2024-01-18')).toEqual({ date: '2024-01-18', time: '00:00:00', milliseconds: '000' });
+  });
+
+  test.each(['', 'yesterday', '2024-01'])('rejects %p', (text) => {
+    expect(parseISODateTime(text)).toBeNull();
+  });
+});

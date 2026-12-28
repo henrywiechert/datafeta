@@ -21,7 +21,7 @@ from backend.services.query_components.column_source_resolver import (
     resolve_column_source,
 )
 from backend.services.query_components.field_reference_parser import FieldReferenceParser
-from backend.services.query_components.filter_builder import FilterBuilder
+from backend.services.query_components.filter_builder import FilterBuilder, needs_column_type
 from backend.services.query_components.filter_table_scope import scope_filters_to_table
 from backend.services.query_components.schema_type_provider import SchemaTypeProvider
 
@@ -213,6 +213,7 @@ class CardinalityService:
                 db_table=db_table,
                 known_tables=known_tables,
                 resolved_table_name=resolved_table_name,
+                database=database,
                 vc_builder=vc_builder,
                 strip_resolved_prefix=not field_prefix_is_column_name,
             )
@@ -276,6 +277,7 @@ class CardinalityService:
         db_table: Any,
         known_tables: set,
         resolved_table_name: str,
+        database: Optional[str],
         vc_builder: Optional[Any],
         strip_resolved_prefix: bool = True,
     ) -> Tuple[Query, List[str]]:
@@ -311,6 +313,11 @@ class CardinalityService:
             default_table=db_table,
             dialect=self._dialect,
             primary_table=db_table,
+            column_types=(
+                self._type_provider.get_types(database, resolved_table_name)
+                if any(needs_column_type(definition) for definition in resolvable)
+                else None
+            ),
         )
         quote_char = self._dialect.quote_char
         criterion_sql: List[str] = []

@@ -56,7 +56,35 @@ def test_date_range_filter_reads_the_bare_column():
         [Filter(field="day", operator=">=", value="2024-02-05 00:00:00.000", date_mode="timeline")],
     )
 
-    assert "`sales`.`day`>=parseDateTime64BestEffort('2024-02-05 00:00:00.000', 6)" in sql
+    assert "`sales`.`day`>='2024-02-05'" in sql
+
+
+@pytest.mark.parametrize("date_mode", ["timeline", None])
+def test_date_range_filter_compares_dates_without_time(date_mode):
+    """ClickHouse would compare midnight in the time zone of the server: a day off."""
+    sql = _sql(filters=[
+        Filter(field="day", operator=">=", value="2024-01-18T00:00:00.000Z", date_mode=date_mode),
+        Filter(field="day", operator="<=", value="2024-01-19T23:59:59.999Z", date_mode=date_mode),
+    ])
+
+    assert "`sales`.`day`>='2024-01-18'" in sql
+    assert "`sales`.`day`<='2024-01-19'" in sql
+
+
+@pytest.mark.parametrize("data_type, base_type", [
+    ("DateTime", "DateTime"),
+    ("Nullable(DateTime64(6, 'UTC'))", "DateTime64(6, 'UTC')"),
+])
+def test_list_filter_on_a_timestamp_gets_the_type_of_the_column(data_type, base_type):
+    """ClickHouse cannot read a time zone in the text of an IN list."""
+    sql = _sql(data_type=data_type, filters=[Filter(
+        field="day", operator="not in",
+        value=["2024-01-18T10:00:00.123456Z", "2024-01-18T10:00:01+00:00", "2024-01-18T10:00:02"],
+    )])
+
+    assert f"CAST(parseDateTime64BestEffort('2024-01-18T10:00:00.123456Z', 6) AS {base_type})" in sql
+    assert f"CAST(parseDateTime64BestEffort('2024-01-18T10:00:01+00:00', 6) AS {base_type})" in sql
+    assert ",'2024-01-18T10:00:02')" in sql
 
 
 def test_date_list_filter_compares_dates_without_time():

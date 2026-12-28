@@ -23,6 +23,7 @@ import {
   buildCategoryFilterConfig,
   buildRangeFilterConfig,
   canApplyCategoryFilterAction,
+  valuesOfCategories,
   findDiscreteFilterFor,
   findRangeFilterFor,
   type CategoryFilterActions,
@@ -134,11 +135,11 @@ export function useFilterActions({
     (field: Field | null, action: LegendFilterAction, values: any[], allDomainValues: any[]) => {
       if (!field) return;
 
-      const { filterFields, filterConfigurations } = latest.current;
+      const { filterFields, filterConfigurations, queryResult } = latest.current;
       applyCategoryFilterAction({
         sourceField: field,
         action,
-        values,
+        values: valuesOfCategories(values, queryResult?.rows, getResultColumnName(field)),
         visibleValues: allDomainValues,
         filterFields,
         filterConfigurations,
@@ -335,14 +336,21 @@ export function useFilterActions({
   );
 
   // ── Category axis → Filter bridge ────────────────────────────────────
-  const categoryFilterActions = useMemo<CategoryFilterActions>(() => ({
-    onFilter: (action, field, values) => applyCategoryFilterAction({
-      ...sheetFilterRequest(field, action, values),
-      dispatch,
-      beforeChange: () => recordUndoPoint(),
-    }),
-    canExclude: (field, values) => canApplyCategoryFilterAction(sheetFilterRequest(field, 'exclude', values)),
-  }), [dispatch, recordUndoPoint, sheetFilterRequest]);
+  const categoryFilterActions = useMemo<CategoryFilterActions>(() => {
+    const request = (action: CategoryFilterAction, field: Field, categories: any[]) => sheetFilterRequest(
+      field,
+      action,
+      valuesOfCategories(categories, latest.current.queryResult?.rows, getResultColumnName(field)),
+    );
+    return {
+      onFilter: (action, field, values) => applyCategoryFilterAction({
+        ...request(action, field, values),
+        dispatch,
+        beforeChange: () => recordUndoPoint(),
+      }),
+      canExclude: (field, values) => canApplyCategoryFilterAction(request('exclude', field, values)),
+    };
+  }, [dispatch, recordUndoPoint, sheetFilterRequest]);
 
   // ── Inject tooltip filter callback + link columns into each cell ─────
   // For plot cells these live on `options.__customTooltip`; for pie cells they

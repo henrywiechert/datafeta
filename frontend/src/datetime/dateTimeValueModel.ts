@@ -3,7 +3,7 @@
  * Typed DateTime value helpers to distinguish timeline vs categorical usage
  * and normalize values for band scales without heuristics scattered elsewhere.
  */
-import { formatDateTick } from '../observable-plot-generator/utils/dateFormatUtils';
+import { formatDateCategory } from '../observable-plot-generator/utils/dateFormatUtils';
 import { parseDateTimeText } from './datetimeDisplayFormat';
 
 const ISO_DATE_TIME_RE = /^\d{4}-\d{2}-\d{2}(T|\s)\d{2}:\d{2}/;
@@ -38,12 +38,20 @@ function toDate(value: any): Date | null {
 function toBandLabel(value: any): any {
   if (!isDateLike(value)) return value;
   const d = toDate(value);
-  return d ? formatDateTick(d) : value;
+  return d ? formatDateCategory(d) : value;
+}
+
+const ORIGINAL_CATEGORY = Symbol('originalCategory');
+
+/** The value of `column` in a chart row, also where a band scale needed a label instead of the date. */
+export function originalValue(row: any, column: string): any {
+  const original = row?.[ORIGINAL_CATEGORY];
+  return original?.column === column ? original.value : row?.[column];
 }
 
 /**
  * Normalize Date/ISO-like values for band scales. Returns normalized domain and rows
- * (copying rows only when needed) plus a tick formatter when date-like values exist.
+ * (copying rows only when needed, see `originalValue`) plus a tick formatter when date-like values exist.
  */
 export function normalizeDateTimeForBand(args: NormalizeArgs): NormalizeResult {
   const { domain, rows = [], categoryColumn } = args;
@@ -58,7 +66,10 @@ export function normalizeDateTimeForBand(args: NormalizeArgs): NormalizeResult {
     normalizedRows = rows.map((row) => {
       const val = row?.[categoryColumn];
       if (!isDateLike(val)) return row;
-      return { ...row, [categoryColumn]: toBandLabel(val) };
+      const label = toBandLabel(val);
+      return label === val
+        ? row
+        : { ...row, [categoryColumn]: label, [ORIGINAL_CATEGORY]: { column: categoryColumn, value: val } };
     });
   }
 

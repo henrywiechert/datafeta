@@ -94,7 +94,7 @@ class DateTimeService:
         return None
 
     @staticmethod
-    def _is_string_source_type(source_type: Optional[str]) -> bool:
+    def is_string_source_type(source_type: Optional[str]) -> bool:
         """Return True when the column's physical type stores datetimes as text."""
         if not source_type:
             return False
@@ -284,7 +284,7 @@ class DateTimeService:
         # Parse text columns to datetime before applying datetime functions. This
         # makes UI "treat as DateTime" overrides on text or epoch-number columns
         # work instead of raising an illegal-argument error from the database.
-        if cls._is_string_source_type(source_type):
+        if cls.is_string_source_type(source_type):
             field_term = cls._parse_string_to_datetime(field_term, normalized)
         elif cls._is_numeric_source_type(source_type):
             field_term = cls._parse_epoch_to_datetime(field_term, normalized)
