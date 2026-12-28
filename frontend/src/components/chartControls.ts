@@ -64,7 +64,7 @@ export function chartControls(isMac: boolean): ChartControlGroup[] {
       title: 'Fields',
       controls: [
         {
-          action: 'Histogram, bins, rename and more',
+          action: 'Bins, rename and more',
           how: 'Right-click a field',
         },
         { action: 'Place several fields at once', how: `${ctrl} or Shift + click, then drag` },
@@ -87,7 +87,7 @@ export const TABLET_CHART_CONTROLS: ChartControlGroup[] = [
     title: 'Fields',
     controls: [
       { action: 'Place a field', how: 'Tap it, then choose where it goes' },
-      { action: 'Histogram, bins, rename and more', how: 'Double-tap a field' },
+      { action: 'Bins, rename and more', how: 'Double-tap a field' },
     ],
   },
   {

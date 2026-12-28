@@ -9,7 +9,6 @@ import VirtualColumnManager from '../../VirtualColumns/VirtualColumnManager';
 import BinConfigDialog from '../../VirtualColumns/BinConfigDialog';
 import { Field, VirtualColumnDefinition, VirtualTableDefinition } from '../../../types';
 import { useFieldsPanelDrag, RemoveFromZone } from '../../../hooks/useFieldsPanelDrag';
-import type { ShowAsHistogram } from '../../../hooks/useShowAsHistogram';
 import styles from './FieldsPanel.module.css';
 import { useSelectionStore } from '../../../stores/selectionStore';
 
@@ -41,15 +40,12 @@ interface FieldsPanelProps {
   onAddVirtualColumn?: (column: VirtualColumnDefinition) => void;
   onUpdateVirtualColumn?: (index: number, column: VirtualColumnDefinition) => void;
   onRemoveVirtualColumn?: (index: number) => void;
-  onShowAsHistogram?: ShowAsHistogram;
 }
 
 /** The field to bin, and the virtual column to edit unless the bins are new. */
 interface BinDialogState {
   field: string;
   index?: number;
-  /** The field to show as a histogram once its bins are created. */
-  histogramOf?: Field;
 }
 
 const FIELDS_EXPANDED_KEY = 'fieldsPanel.fields.expanded';
@@ -67,8 +63,7 @@ const FieldsPanel: React.FC<FieldsPanelProps> = ({
   virtualColumns = [],
   onAddVirtualColumn,
   onUpdateVirtualColumn,
-  onRemoveVirtualColumn,
-  onShowAsHistogram,
+  onRemoveVirtualColumn
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [useRegex, setUseRegex] = useState(false);
@@ -127,11 +122,6 @@ const FieldsPanel: React.FC<FieldsPanelProps> = ({
 
   const handleCreateBins = useCallback((field: Field) => setBinDialog({ field: field.columnName }), []);
 
-  const handleShowAsHistogram = useCallback((field: Field) => {
-    // Without a suggested width the dialog says why, and takes one entered by hand.
-    onShowAsHistogram?.(field).catch(() => setBinDialog({ field: field.columnName, histogramOf: field }));
-  }, [onShowAsHistogram]);
-
   const handleEditBins = (index: number) => {
     const field = virtualColumns[index].binConfig?.sourceField;
     if (field) setBinDialog({ field, index });
@@ -140,8 +130,7 @@ const FieldsPanel: React.FC<FieldsPanelProps> = ({
   const closeBinDialog = () => setBinDialog(null);
 
   const handleSaveBins = (column: VirtualColumnDefinition) => {
-    if (binDialog?.histogramOf) void onShowAsHistogram?.(binDialog.histogramOf, column);
-    else if (binDialog?.index === undefined) onAddVirtualColumn?.(column);
+    if (binDialog?.index === undefined) onAddVirtualColumn?.(column);
     else onUpdateVirtualColumn?.(binDialog.index, column);
     closeBinDialog();
   };
@@ -305,7 +294,6 @@ const FieldsPanel: React.FC<FieldsPanelProps> = ({
           fields={filteredDimensions}
           onUpdate={onFieldUpdate}
           onCreateBins={onAddVirtualColumn ? handleCreateBins : undefined}
-          onShowAsHistogram={onShowAsHistogram ? handleShowAsHistogram : undefined}
         />
         
         <FieldCategory 
@@ -313,7 +301,6 @@ const FieldsPanel: React.FC<FieldsPanelProps> = ({
           fields={filteredMeasures}
           onUpdate={onFieldUpdate}
           onCreateBins={onAddVirtualColumn ? handleCreateBins : undefined}
-          onShowAsHistogram={onShowAsHistogram ? handleShowAsHistogram : undefined}
         />
       </div>
       </Collapse>

@@ -43,7 +43,6 @@ Custom React hooks for state management, data operations, and UI interactions.
 |------|---------|---------|
 | `useFieldOperations` | Field CRUD (add, remove, update, reorder) | `useVisualizationState` |
 | `useVirtualColumns` | Virtual column field generation | `useVisualizationState` |
-| `useShowAsHistogram` | Puts bins of a field on X and its count on Y | `VisualizationPage` |
 | `useFieldsPanelDrag` | Fields panel drop-to-remove handling | `FieldsPanel` |
 
 ### Data & Metadata

@@ -55,7 +55,6 @@ import type { SheetPanelLayout } from '../types/sheet';
 import { FieldAssignProvider } from '../contexts/FieldAssignContext';
 import { FilterControlsProvider } from '../contexts/FilterControlsContext';
 import { useAssignToShelf } from '../hooks/useAssignToShelf';
-import { useShowAsHistogram } from '../hooks/useShowAsHistogram';
 import { useTabletUi } from '../hooks/useTabletUi';
 
 interface VisualizationPageProps {
@@ -488,14 +487,6 @@ const VisualizationPageContent = ({ fileMenu }: VisualizationPageProps) => {
     // still in flight.
     const realAvailableFields = dataSourceContext.dataSource.availableFields;
     const virtualTable = dataSourceContext.dataSource.virtualTable;
-    const showAsHistogram = useShowAsHistogram({
-        availableFields: dataSourceAvailableFields,
-        virtualColumns,
-        selectedTable,
-        selectedDatabase,
-        virtualTable,
-        addVirtualColumn: handleAddVirtualColumn,
-    });
     React.useEffect(() => {
         if (!pendingLoadSchemaCheckRef.current) return;
         if (!isSchemaCheckReady({
@@ -799,7 +790,6 @@ const VisualizationPageContent = ({ fileMenu }: VisualizationPageProps) => {
                                     onAddVirtualColumn={handleAddVirtualColumn}
                                     onUpdateVirtualColumn={handleUpdateVirtualColumn}
                                     onRemoveVirtualColumn={handleRemoveVirtualColumn}
-                                    onShowAsHistogram={showAsHistogram}
                                 />
                                 </Box>
                             </Box>

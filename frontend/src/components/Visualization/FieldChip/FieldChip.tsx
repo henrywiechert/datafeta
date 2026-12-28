@@ -42,7 +42,7 @@ const FieldChip: React.FC<
     onRemoveFromZone?: (fieldIds: string[]) => void;
     displayNameOverride?: string;
   }
-> = ({ field, source, onUpdate, index, allFields, menuConfig, onRemoveFromZone, displayNameOverride, onCreateBins, onShowAsHistogram, isInvalid }) => {
+> = ({ field, source, onUpdate, index, allFields, menuConfig, onRemoveFromZone, displayNameOverride, onCreateBins, isInvalid }) => {
   const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
   const [shelfMenuAnchor, setShelfMenuAnchor] = useState<HTMLElement | null>(null);
   const { isTablet } = useTabletUi();
@@ -194,7 +194,6 @@ const FieldChip: React.FC<
         menuConfig={effectiveMenuConfig}
         onRemoveFromZone={onRemoveFromZone}
         onCreateBins={onCreateBins}
-        onShowAsHistogram={onShowAsHistogram}
       />
     </>
   );

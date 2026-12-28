@@ -27,7 +27,6 @@ interface FieldMenuItemsProps {
   onRemoveFromZone?: (fieldIds: string[]) => void;
   onRequestClose?: () => void;
   onCreateBins?: (field: Field) => void; // Callback for "Create Bins..." action
-  onShowAsHistogram?: (field: Field) => void; // Callback for "Show as histogram" action
 }
 
 const FieldMenuItems: React.FC<FieldMenuItemsProps> = ({
@@ -39,7 +38,6 @@ const FieldMenuItems: React.FC<FieldMenuItemsProps> = ({
   onRemoveFromZone,
   onRequestClose,
   onCreateBins,
-  onShowAsHistogram,
 }) => {
   const [castingDialogOpen, setCastingDialogOpen] = useState(false);
   const [aliasPopoverAnchor, setAliasPopoverAnchor] = useState<HTMLElement | null>(null);
@@ -239,7 +237,7 @@ const FieldMenuItems: React.FC<FieldMenuItemsProps> = ({
         </>
       )}
 
-      {/* Bins and histogram - shown for numeric fields in available fields panel */}
+      {/* Create Bins - shown for numeric fields in available fields panel */}
       {canCreateBins && !isBulkEdit && (
         <>
           <div className={menuStyles.separator} />
@@ -252,17 +250,6 @@ const FieldMenuItems: React.FC<FieldMenuItemsProps> = ({
           >
             Create Bins...
           </div>
-          {onShowAsHistogram && (
-            <div
-              className={menuStyles.menuItem}
-              onClick={() => {
-                onShowAsHistogram(field);
-                onRequestClose?.();
-              }}
-            >
-              Show as histogram
-            </div>
-          )}
         </>
       )}
       

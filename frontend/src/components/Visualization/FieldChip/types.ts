@@ -14,5 +14,4 @@ export interface FieldChipProps {
   isInvalid?: boolean;
   allFields?: Field[]; // For range selection
   onCreateBins?: (field: Field) => void; // Callback for "Create Bins..." action
-  onShowAsHistogram?: (field: Field) => void; // Callback for "Show as histogram" action
 }

@@ -316,7 +316,7 @@
         ],
         "manualSize": 40,
         "globalChartType": null,
-        "chartCaption": "**How many penguins weigh how much?** Body mass in steps of 250 g, stacked by species.\n\n*Try it:* right-click another measure in the Fields panel and choose **Show as histogram**.",
+        "chartCaption": "**How many penguins weigh how much?** Body mass in steps of 250 g, stacked by species.\n\n*Try it:* click **Body_mass_bin** under **Virtual Columns** and choose a finer width.",
         "showChartCaption": true,
         "xAxisFields": [
           {

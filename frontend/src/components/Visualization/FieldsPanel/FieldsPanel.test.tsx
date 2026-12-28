@@ -8,17 +8,9 @@ import { createBinnedFieldDefinition } from '../../../utils/binningUtils';
 
 jest.mock('./FieldCategory', () => ({
   __esModule: true,
-  default: ({ title, fields, onCreateBins, onShowAsHistogram }: {
-    title: string;
-    fields: Field[];
-    onCreateBins?: (field: Field) => void;
-    onShowAsHistogram?: (field: Field) => void;
-  }) => (
+  default: ({ title, fields, onCreateBins }: { title: string; fields: Field[]; onCreateBins?: (field: Field) => void }) => (
     <div>
       {title}
-      {onShowAsHistogram && fields.map((field) => (
-        <button key={field.id} onClick={() => onShowAsHistogram(field)}>{`Histogram ${field.columnName}`}</button>
-      ))}
       {onCreateBins && fields.map((field) => (
         <button key={field.id} onClick={() => onCreateBins(field)}>{`Bin ${field.columnName}`}</button>
       ))}
@@ -162,21 +154,6 @@ describe('FieldsPanel "Create Bins..."', () => {
 
     fireEvent.click(screen.getByText('double'));
     expect(screen.getByText('Edit Virtual Column')).toBeInTheDocument();
-  });
-
-  it('asks for a width in the dialog if a histogram gets no suggestion', async () => {
-    mockFetchFieldStats.mockRejectedValue(new Error('The field has no values'));
-    const onShowAsHistogram = jest.fn().mockRejectedValueOnce(new Error('The field has no values')).mockResolvedValue(undefined);
-    renderPanel({ ...props, onShowAsHistogram });
-    fireEvent.click(screen.getByText('Histogram customers.age'));
-
-    expect(await screen.findByText(/The field has no values/)).toBeInTheDocument();
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Width' }), { target: { value: '5' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
-
-    expect(onShowAsHistogram).toHaveBeenLastCalledWith(fields[1], createBinnedFieldDefinition('customers.age', 5));
-    expect(props.onAddVirtualColumn).not.toHaveBeenCalled();
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('ignores a late answer for a field whose dialog is closed', async () => {

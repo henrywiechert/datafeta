@@ -33,7 +33,7 @@ Bars, heatmaps and other charts without such an axis only support *Zoom to a ran
 | a **point, bar or other mark** | its details stay open, with buttons that filter by its values | |
 | a **legend entry** | highlights it in the chart | keep only or exclude it, change its color |
 | a **category** or **facet header** | selects it | keep only or exclude it, sort, label style |
-| a **field** | selects it | histogram, bins, rename and more |
+| a **field** | selects it | bins, rename and more |
 | a **facet** | | **Zoom facet** enlarges it |
 
 `Ctrl` / `⌘` + click adds to a selection. On categories, facet headers and fields, `Shift` + click selects a range.

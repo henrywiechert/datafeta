@@ -13,8 +13,8 @@ DataSlicer automatically selects the most appropriate chart type based on the fi
 - Sort bars by the measure value (ascending or descending) using the sort controls in the Properties panel.
 - A bar split by a Color Dimension is stacked. **Stacking** in the Properties panel switches between the values and
   **100%**, where each part shows its share of the bar's total.
-- To see how the values of a numeric field are distributed, right-click it in the Fields panel and choose
-  **Show as histogram**. See [Numeric Binning](../advanced/virtual-columns.md#numeric-binning).
+- For a histogram, create bins of a numeric field and place them on X, with a count on Y. See
+  [Numeric Binning](../advanced/virtual-columns.md#numeric-binning).
 
 ---
 

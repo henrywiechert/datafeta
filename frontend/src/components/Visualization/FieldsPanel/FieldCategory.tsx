@@ -14,7 +14,6 @@ interface FieldCategoryProps {
   fields: Field[];
   onUpdate: (fields: Field | Field[]) => void;
   onCreateBins?: (field: Field) => void;
-  onShowAsHistogram?: (field: Field) => void;
 }
 
 // Use virtualization if more than this many fields
@@ -39,7 +38,6 @@ type FieldRowProps = {
   fields: Field[];
   onUpdate: (fields: Field | Field[]) => void;
   onCreateBins?: (field: Field) => void;
-  onShowAsHistogram?: (field: Field) => void;
 };
 
 // Row renderer for the virtualized list.
@@ -57,7 +55,6 @@ const FieldRow = ({
   fields,
   onUpdate,
   onCreateBins,
-  onShowAsHistogram,
 }: { index: number; style: React.CSSProperties } & FieldRowProps) => {
   const field = fields[index];
   return (
@@ -68,7 +65,6 @@ const FieldRow = ({
         source="AVAILABLE_FIELDS"
         allFields={fields}
         onCreateBins={onCreateBins}
-        onShowAsHistogram={onShowAsHistogram}
       />
     </div>
   );
@@ -99,7 +95,7 @@ const CategoryHeader: React.FC<{ title: string; count: number }> = ({ title, cou
   );
 };
 
-const FieldCategory: React.FC<FieldCategoryProps> = ({ title, fields, onUpdate, onCreateBins, onShowAsHistogram }) => {
+const FieldCategory: React.FC<FieldCategoryProps> = ({ title, fields, onUpdate, onCreateBins }) => {
   const { isTablet } = useTabletUi();
   const itemHeight = isTablet ? TABLET_ITEM_HEIGHT : DESKTOP_ITEM_HEIGHT;
   // Use virtualization for large lists
@@ -132,7 +128,7 @@ const FieldCategory: React.FC<FieldCategoryProps> = ({ title, fields, onUpdate, 
             rowCount={fields.length}
             rowHeight={itemHeight}
             rowComponent={FieldRow}
-            rowProps={{ fields, onUpdate, onCreateBins, onShowAsHistogram }}
+            rowProps={{ fields, onUpdate, onCreateBins }}
             rowKey={rowKey}
             style={{
               height: '100%',
@@ -158,7 +154,6 @@ const FieldCategory: React.FC<FieldCategoryProps> = ({ title, fields, onUpdate, 
             source="AVAILABLE_FIELDS"
             allFields={fields}
             onCreateBins={onCreateBins}
-            onShowAsHistogram={onShowAsHistogram}
           />
         ))}
         {fields.length === 0 && (

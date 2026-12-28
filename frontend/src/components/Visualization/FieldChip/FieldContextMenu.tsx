@@ -17,7 +17,6 @@ interface FieldContextMenuProps {
   menuConfig: FieldMenuConfig;
   onRemoveFromZone?: (fieldIds: string[]) => void;
   onCreateBins?: (field: Field) => void; // Callback for "Create Bins..." action
-  onShowAsHistogram?: (field: Field) => void; // Callback for "Show as histogram" action
 }
 
 const FieldContextMenu: React.FC<FieldContextMenuProps> = ({ 
@@ -30,7 +29,6 @@ const FieldContextMenu: React.FC<FieldContextMenuProps> = ({
   menuConfig,
   onRemoveFromZone,
   onCreateBins,
-  onShowAsHistogram,
 }) => {
   const handleUpdate = useCallback((updates: Partial<Field>) => {
     // Always work with an array - single field is just an array of length 1
@@ -66,7 +64,6 @@ const FieldContextMenu: React.FC<FieldContextMenuProps> = ({
         onRemoveFromZone={onRemoveFromZone}
         onRequestClose={onCloseMenu}
         onCreateBins={onCreateBins}
-        onShowAsHistogram={onShowAsHistogram}
       />
     </ContextMenu>
   );
