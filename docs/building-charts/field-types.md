@@ -80,7 +80,7 @@ Right-click a measure chip and choose **Latest value (by …)** / **Earliest val
 Drag Measures to:
 
 - **X axis** or **Y axis** — to compute an aggregate for each group
-- **Size** — to scale mark size by a numeric value
+- **Size** — to scale mark size by a number or a date (later dates are larger)
 - **Color** — applies a gradient colour scale
 - **Tooltip** — to show a value on hover without plotting it
 

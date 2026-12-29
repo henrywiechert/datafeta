@@ -13,6 +13,7 @@ import {
 import DiscreteEncodingLegendPanel from './DiscreteEncodingLegendPanel';
 import type { LegendFilterAction } from './LegendPanel';
 import { formatPercent } from '../../../utils/valueFormat';
+import { formatDateCategoryOf } from '../../../observable-plot-generator/utils/dateFormatUtils';
 import styles from './LegendPanel.module.css';
 
 interface SizeLegendPanelProps {
@@ -119,8 +120,12 @@ const SizeLegendPanel: React.FC<SizeLegendPanelProps> = ({
     );
   }
 
-  const formatSize = (value: number) =>
-    (sizeField.valueFormat === 'percent' ? formatPercent(value) : numberFormat.format(value));
+  /** An end of the range as the rows hold it: a date is written as on the axes. */
+  const formatSize = (value: any): string => {
+    if (value instanceof Date) return formatDateCategoryOf(value, sizeField);
+    if (typeof value !== 'number') return String(value);
+    return sizeField.valueFormat === 'percent' ? formatPercent(value) : numberFormat.format(value);
+  };
 
   return (
     <Box className={styles.container}>
@@ -137,9 +142,9 @@ const SizeLegendPanel: React.FC<SizeLegendPanelProps> = ({
             ))}
           </Box>
           <Box className={styles.gradientLabels}>
-            <Typography className={styles.gradientLabel}>{formatSize(info.min)}</Typography>
+            <Typography className={styles.gradientLabel}>{formatSize(info.rawMin)}</Typography>
             {info.sizes.length > 1 && (
-              <Typography className={styles.gradientLabel}>{formatSize(info.max)}</Typography>
+              <Typography className={styles.gradientLabel}>{formatSize(info.rawMax)}</Typography>
             )}
           </Box>
         </Box>

@@ -42,7 +42,8 @@ function getColorRange(colorSchemeId?: string): string[] {
   return scheme.colors;
 }
 
-function toNumeric(value: any): number | null {
+/** A value as a position on a continuous scale: a number, or a date by its time. */
+export function toNumeric(value: any): number | null {
   if (typeof value === 'number' && Number.isFinite(value)) {
     return value;
   }

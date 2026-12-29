@@ -57,6 +57,25 @@ describe('SizeLegendPanel', () => {
     expect(widths).toEqual(['2', '4', '6', '8', '10']);
   });
 
+  it('writes the ends of a datetime range as dates', () => {
+    const seen: Field = { id: 'seen-id', columnName: 'seen_at', type: 'dimension', flavour: 'continuous', dataType: 'datetime' };
+    render(
+      <SizeLegendPanel
+        sizeField={seen}
+        queryResult={{
+          rows: [{ seen_at: new Date('2025-04-01T23:30:00Z') }, { seen_at: new Date('2025-04-03T08:00:00Z') }],
+          columns: [],
+        } as any}
+        glyph="circle"
+        sizeRange={[4, 20]}
+        manualSize={10}
+      />,
+    );
+
+    expect(screen.getByText('2025-04-01 23:30:00')).toBeInTheDocument();
+    expect(screen.getByText('2025-04-03 08:00:00')).toBeInTheDocument();
+  });
+
   it('renders nothing without sized values', () => {
     const { container } = render(
       <SizeLegendPanel

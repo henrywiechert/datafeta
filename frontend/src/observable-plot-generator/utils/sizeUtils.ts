@@ -1,8 +1,10 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { Field, UserChartType } from '../../types';
 import { getResultColumnName } from '../../utils/fieldUtils';
+import { categoryIdentity, compareCategoryValues } from './categoryOrder';
+import { toNumeric } from './colorSchemeUtils';
+import { formatDateCategoryOf } from './dateFormatUtils';
 import type { DiscretePaletteScale } from './discretePaletteScale';
-import { minMax } from './minMax';
 
 /**
  * Maps field values to size scale
@@ -12,10 +14,13 @@ export interface SizeScale {
   getDefaultSize: () => number;
 }
 
-/** The values a size scale maps from: distinct discrete values, or the numeric extent. */
+/**
+ * The values a size scale maps from: distinct discrete values, or the numeric extent.
+ * Dates count by their time; `rawMin` and `rawMax` are the values as the rows hold them.
+ */
 type SizeDomain =
   | { kind: 'discrete'; values: any[]; hasNull: boolean }
-  | { kind: 'continuous'; min: number; max: number };
+  | { kind: 'continuous'; min: number; max: number; rawMin: any; rawMax: any };
 
 function deriveSizeDomain(data: any[], field: Field): SizeDomain | null {
   // Determine the column name present in the result set.
@@ -32,20 +37,26 @@ function deriveSizeDomain(data: any[], field: Field): SizeDomain | null {
   }
 
   if (field.flavour === 'discrete') {
-    // Get unique values and sort alphabetically
-    const distinctValues = Array.from(new Set(data.map(row => row[columnName])));
+    // Unique values in their natural order; equal dates are one value.
+    const distinctValues = Array.from(
+      new Map(data.map(row => [categoryIdentity(row[columnName]), row[columnName]])).values(),
+    );
     const values = distinctValues
       .filter(val => val !== null && val !== undefined)
-      .sort((a, b) => String(a).localeCompare(String(b)));
+      .sort(compareCategoryValues);
     return { kind: 'discrete', values, hasNull: values.length < distinctValues.length };
   }
 
-  const values = data
-    .map(row => row[columnName])
-    .filter(val => typeof val === 'number' && isFinite(val));
-  if (values.length === 0) return null;
-  const [min, max] = minMax(values);
-  return { kind: 'continuous', min, max };
+  let domain: Extract<SizeDomain, { kind: 'continuous' }> | null = null;
+  for (const row of data) {
+    const raw = row[columnName];
+    const value = toNumeric(raw);
+    if (value === null) continue;
+    if (!domain) domain = { kind: 'continuous', min: value, max: value, rawMin: raw, rawMax: raw };
+    if (value < domain.min) { domain.min = value; domain.rawMin = raw; }
+    if (value > domain.max) { domain.max = value; domain.rawMax = raw; }
+  }
+  return domain;
 }
 
 function buildSizeScale(
@@ -76,11 +87,11 @@ function buildSizeScale(
     const valueToSize = new Map<any, number>();
     
     uniqueValues.forEach((value, index) => {
-      valueToSize.set(value, minSize + (index * sizeStep));
+      valueToSize.set(categoryIdentity(value), minSize + (index * sizeStep));
     });
 
     return {
-      getSizeForValue: (value: any) => valueToSize.get(value) ?? manualSize,
+      getSizeForValue: (value: any) => valueToSize.get(categoryIdentity(value)) ?? manualSize,
       getDefaultSize: () => manualSize,
     };
   } else {
@@ -98,10 +109,8 @@ function buildSizeScale(
 
     return {
       getSizeForValue: (value: any) => {
-        if (typeof value !== 'number' || !isFinite(value)) {
-          return manualSize;
-        }
-        return minSize + ((value - minValue) * scale);
+        const numeric = toNumeric(value);
+        return numeric === null ? manualSize : minSize + ((numeric - minValue) * scale);
       },
       getDefaultSize: () => manualSize,
     };
@@ -161,7 +170,7 @@ export const SIZE_LEGEND_SAMPLE_COUNT = 5;
 
 export type SizeLegendInfo =
   | ({ kind: 'discrete' } & Pick<DiscretePaletteScale<number>, 'legendEntries' | 'allValues' | 'otherValues'>)
-  | { kind: 'continuous'; min: number; max: number; sizes: number[] };
+  | { kind: 'continuous'; min: number; max: number; rawMin: any; rawMax: any; sizes: number[] };
 
 /**
  * Legend for the scale `createSizeScale` builds from the same arguments.
@@ -186,7 +195,7 @@ export function deriveSizeLegendInfo(
       legendEntries: [
         ...domain.values.map(value => ({
           value,
-          label: String(value),
+          label: value instanceof Date ? formatDateCategoryOf(value, field) : String(value),
           item: scale.getSizeForValue(value),
           isOther: false,
         })),
@@ -202,10 +211,10 @@ export function deriveSizeLegendInfo(
     };
   }
 
-  const { min, max } = domain;
+  const { min, max, rawMin, rawMax } = domain;
   const count = min === max ? 1 : SIZE_LEGEND_SAMPLE_COUNT;
   const sizes = Array.from({ length: count }, (_, i) =>
     scale.getSizeForValue(count === 1 ? min : min + ((max - min) * i) / (count - 1)),
   );
-  return { kind: 'continuous', min, max, sizes };
+  return { kind: 'continuous', min, max, rawMin, rawMax, sizes };
 }
