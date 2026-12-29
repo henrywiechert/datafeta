@@ -9,15 +9,18 @@ _JSON_SNIFF_BYTES = 4096
 # and the upload ceiling (1 GB).
 _MIN_OBJECT_BYTES = 16 * 1024 * 1024
 _MAX_OBJECT_BYTES = 1024 * 1024 * 1024
+# A limit of exactly the file size makes DuckDB reject newline-delimited files
+# that don't end with a newline.
+_HEADROOM_BYTES = 1024 * 1024
 
 
 def max_object_bytes(path: str) -> int:
-    """maximum_object_size for reading ``path``: no object is larger than its file.
+    """maximum_object_size for reading ``path``: the file's size plus headroom.
 
     DuckDB sizes its read buffers by this limit, so always asking for the upload
     ceiling runs out of memory on small machines, even for tiny files.
     """
-    return min(max(os.path.getsize(path), _MIN_OBJECT_BYTES), _MAX_OBJECT_BYTES)
+    return min(max(os.path.getsize(path) + _HEADROOM_BYTES, _MIN_OBJECT_BYTES), _MAX_OBJECT_BYTES)
 
 
 def sniff(path: str) -> str:
