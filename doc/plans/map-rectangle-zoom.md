@@ -1,6 +1,6 @@
 # Rectangle zoom that filters: maps first, then scatter charts
 
-**Status (Dec 29, 2026):** steps 1 and 2 are committed (0ddd6638). Step 3 is built and checked in the app (Earthquakes sample), not committed. Next: step 4, the user docs. Asked for by Henry: filter-based zoom on maps as in scatter charts, and maybe a rectangle instead of one direction only.
+**Status (Dec 29, 2026):** steps 1 to 3 are committed (0ddd6638, f0ec5db2). Step 4, the user docs, is written, not committed. Open: a zoom on a measure axis filters the rows instead of the aggregate (see Open points), so the docs name the rectangle only for scatter charts with a Dimension on both axes. Asked for by Henry: filter-based zoom on maps as in scatter charts, and maybe a rectangle instead of one direction only.
 
 ## Problem
 
@@ -56,7 +56,7 @@ Each step is usable on its own and is committed by the user before the next one 
 1. **Rectangle on maps, for this sheet (built).** Brush mode, coordinates, both filters in one step, clearing the view, Undo, Reset zoom and Zoom out. Single and faceted maps, points and bins.
 2. **All sheets (built).** `Shift` on release, undo entries with several global filters, the "All sheets" label on the rectangle.
 3. **Rectangle in scatter charts (built)** (see Decisions, 3), including date axes and table calculations, which zoom the view instead of filtering.
-4. **User docs:** `docs/reference/keyboard-shortcuts.md` and `chartControls.ts` (change both together), the Map and Scatter sections of `docs/building-charts/chart-types.md`.
+4. **User docs (written):** `docs/reference/keyboard-shortcuts.md` and `chartControls.ts` (change both together), the Map and Scatter sections of `docs/building-charts/chart-types.md`.
 
 ## Tests and checks
 
@@ -69,12 +69,16 @@ Checked in the app so far (Dec 29, 2026, Earthquakes sample): a drag along the b
 
 Scatter charts, checked in the app (Dec 29, 2026): a rectangle (two filters, one query), a band along the bottom and the left border, a drag that leaves the border, a flat drag, `Shift` (the other sheets are filtered, one Undo takes both back), a date axis, a faceted chart, Undo, Redo and Reset zoom.
 
-Not checked yet: points on regions in the app (unit tests only), a table calculation on a scatter axis in the app (unit tests only), measures on both axes, dashboards, ClickHouse, a rectangle dragged by hand (the checks used simulated pointer events).
+Checked with step 4 (Dec 29, 2026): a table calculation on a scatter axis (running sum over time): the rectangle and a band along the left border zoom the view without a query, Reset zoom brings the view back. Measures on both axes: see Open points.
+
+Not checked yet: points on regions in the app (unit tests only), dashboards, ClickHouse, a rectangle dragged by hand (the checks used simulated pointer events).
 
 ## Open points
 
 - A zoom for all sheets leaves the pan/zoom view of the *other* sheets alone, so a map that was panned there keeps looking at its old area. One-direction zooms in scatter charts behave the same.
 - Zoom out doubles the two ranges without rounding, so a filter can read `-0.4000000000000057`. Also true for scatter charts.
+- **A zoom on a measure axis gives wrong data** (found Dec 29, 2026, older than this plan). The range is read off the aggregated axis, but the filter is a row filter on the raw column: with `SUM(Magnitude)` on X, a drag over 1,707 to 4,880 writes `Magnitude >= 1707`, and the chart shows "No data available." A band on a measure axis did the same before (`addFieldAsContinuousFilter`), on every chart type. The rectangle makes it the usual case for a scatter chart of two measures. A fix would write a measure filter on the alias instead (`type: 'measure'`, which becomes HAVING), and look up the zoom filter by the alias, too: `findZoomFilter()` matches the column name, so two aggregations of one column share one zoom filter. To decide first: whether bars and lines should get such a filter or a view zoom, what Zoom out does without a known range, and what `Shift` means for a measure.
+- With a table calculation on one axis, a filter zoom on the other axis keeps the zoomed view of the calculated axis, although its values change with the filter. The chart can then look empty until Reset zoom or a double-click. Also older; clearing that view together with the filter would solve it.
 
 ## Not in this plan
 

@@ -75,6 +75,9 @@ DataSlicer automatically selects the most appropriate chart type based on the fi
   axis each row becomes a point.
 - Add a Dimension to **Color** to distinguish groups.
 - Add a Measure to **Size** to create a bubble chart.
+- **Zoom to an area:** with a Dimension on both axes, Ctrl + drag (Cmd + drag on Mac) draws a rectangle
+  and filters both axes to it in one step, for example to pick out a cluster. A drag along a border of
+  the chart selects one direction only. See [Chart Controls](../reference/keyboard-shortcuts.md#zoom-and-move).
 - On larger tables, rows with the same position are loaded only once, as their points cover each other. If you switch on
   an overlay that counts rows (**Linear Regression**, **Density**, **Hexbin**, or **Reference Lines** such as the mean),
   DataSlicer loads all rows, so its numbers are right.
@@ -194,6 +197,11 @@ stays small almost everywhere, so the few points from an error burst stand out a
   the starting view. Zooming out stops when the world fills the map's width or height; in a wide map,
   pan up or down to reach the far north or south. Each facet pans on its own. The view is not saved
   with the sheet.
+- **Zoom to an area:** Ctrl + drag (Cmd + drag on Mac) draws a rectangle and filters longitude and
+  latitude to it in one step. The map then loads only the rows inside and frames them, so bins get
+  finer, with facets too. Hold Shift when you let go to apply the area to all sheets. A drag along a
+  border of the map selects one direction: along the top or bottom a range of longitude, along the left
+  or right a range of latitude. **Reset zoom** in the chart toolbar removes the filters again.
 - With longitude/latitude on both axes but another chart type, DataSlicer shows a hint suggesting Map.
 
 Country borders, coastlines and city names: [Natural Earth](https://www.naturalearthdata.com/) 1:110 million and 1:50 million (public domain). A wide view shows the largest cities; zooming in shows more.

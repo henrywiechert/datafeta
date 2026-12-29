@@ -14,6 +14,7 @@ Bars, heatmaps and other charts without such an axis only support *Zoom to a ran
 | **Move**, once zoomed in | drag | drag |
 | **Back to the full view** | double-click | double-click |
 | **Zoom to a range** | `⌘` + drag | `Ctrl` + drag |
+| **Zoom to an area** (maps, scatter plots) | `⌘` + drag | `Ctrl` + drag |
 | **Zoom in / out** | `W` / `S` | `W` / `S` |
 | **Move left / right**, once zoomed in | `A` / `D` | `A` / `D` |
 | **Reset** | `R` | `R` |
@@ -22,6 +23,11 @@ Bars, heatmaps and other charts without such an axis only support *Zoom to a ran
 - The letter keys work while the pointer is over the chart.
 - **Zoom to a range** adds a filter, so the chart loads the rows in that range again. Hold `Shift` when you
   let go of the mouse button to apply the filter to all sheets. The other zooms only change the view.
+- **Zoom to an area:** on a map, and on a scatter plot with a number or time Dimension on both axes, the
+  drag draws a rectangle and filters both directions in one step. A drag along a border of the chart
+  selects one direction, as on other charts: along the top or bottom a range of X, along the left or
+  right a range of Y. The preview shows which of the two you get. `Shift` works here too. With facets,
+  both axes must be shared between them.
 - A **map** without facets zooms by scrolling alone, see [Map](../building-charts/chart-types.md#map).
 - With **facets**, an axis zooms only while it is shared between the facets. The link buttons (X and Y) in the
   toolbar switch that.
