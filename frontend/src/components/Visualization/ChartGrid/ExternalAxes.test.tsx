@@ -83,7 +83,7 @@ describe('external axes: range of a value axis', () => {
     const { rerender } = render(axes[axis]({}));
     expect(screen.queryByRole('button', { name: 'Value axis of temp' })).toBeNull();
 
-    const valueAxisActions = { onRangeChange: jest.fn(), onStartChange: jest.fn(), onStartChangeForAll: jest.fn() };
+    const valueAxisActions = { onRangeChange: jest.fn(), onStartChange: jest.fn(), onStartChangeForAll: jest.fn(), onSharesChange: jest.fn() };
     rerender(axes[axis]({ valueAxisActions }));
     fireEvent.click(screen.getByRole('button', { name: 'Value axis of temp' }));
     fireEvent.change(screen.getByLabelText('Max'), { target: { value: '100' } });
@@ -100,7 +100,7 @@ describe('external axes: while an end of a value axis is dragged', () => {
       content: { kind: 'plot', options: { y: { label: fieldId, domain }, __valueAxes: { y: { fieldId } } } },
     });
     const gridOf = (max: number) => ({ cells: [cellAt(0, 'temp', [0, max]), cellAt(1, 'temp', [50, max]), cellAt(2, 'load', [0, 7])] }) as unknown as GridResultModel;
-    const valueAxisActions = { onRangeChange: jest.fn(), onStartChange: jest.fn(), onStartChangeForAll: jest.fn() };
+    const valueAxisActions = { onRangeChange: jest.fn(), onStartChange: jest.fn(), onStartChangeForAll: jest.fn(), onSharesChange: jest.fn() };
     const strip = (model: GridResultModel) => (
       <YAxes grid={model} rows={3} dynamicYAxisPx={40} rowHeights={[100, 100, 100]} hasRowFacets={false} valueAxisActions={valueAxisActions} />
     );

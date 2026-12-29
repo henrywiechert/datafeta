@@ -103,7 +103,7 @@ export const FontSizeRow: React.FC<FontSizeRowProps> = ({ value, min, max, onCha
 );
 
 interface ToggleRowProps {
-  label: string;
+  label?: string;
   value: string;
   options: { value: string; label: string }[];
   onChange: (value: string) => void;
@@ -112,9 +112,11 @@ interface ToggleRowProps {
 
 export const ToggleRow: React.FC<ToggleRowProps> = ({ label, value, options, onChange, capitalize }) => (
   <Box>
-    <Typography variant="body2" sx={{ ...LABEL_FONT_SX, mb: 0.25 }}>
-      {label}
-    </Typography>
+    {label && (
+      <Typography variant="body2" sx={{ ...LABEL_FONT_SX, mb: 0.25 }}>
+        {label}
+      </Typography>
+    )}
     <ToggleButtonGroup
       exclusive
       fullWidth

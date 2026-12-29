@@ -105,7 +105,7 @@ Bars start at zero, because a bar's length shows its value. Lines and points are
 - **From zero** — lines and points start at zero too.
 - **Fit to data** — bars are fitted to the data too, which shows small differences between large values. The bars then start at the edge of the axis, and a small zigzag at the foot of the axis marks that it does not start at zero: compare the bars by the axis values, not by their lengths.
 
-Stacked bars, areas and filled lines always start at zero: cut off, their segments and fills could not be compared. **Axis start** is therefore missing in their dialog. It changes nothing for values on both sides of zero, as zero is inside the axis anyway. 100% bars and areas have no dialog, as their axis always shows the shares.
+Stacked bars, areas and filled lines always start at zero: cut off, their segments and fills could not be compared. **Axis start** is therefore missing in their dialog. It changes nothing for values on both sides of zero, as zero is inside the axis anyway. The dialog of stacked bars and areas has [**Stacking**](chart-types.md#bar-chart) instead, which switches between the values and 100%. That is all it offers for 100% bars and areas, as their axis always shows the shares. Stacking is a setting of the sheet: all its stacks follow.
 
 The choice belongs to the measure and applies in every facet. If the chart has several value axes, **Apply to all axes** sets the others too, and measures you add later. The same measure placed twice always starts in the same way. Measures combined in Measure Values share one axis and one setting.
 
@@ -131,7 +131,7 @@ A small pin marks each fixed end. **Reset to automatic** in the dialog removes b
 - **Zooming still works.** The fixed range is what the chart returns to when you reset the zoom. While the axis is zoomed, its ends cannot be dragged.
 - 100% bars and areas and lines indexed to 100 have no range, as their axis does not show the measure's own values. For indexed lines you can still choose the axis start. Dates and categories have none either.
 
-On a dashboard the range and its pins are shown, but neither the range nor the start can be changed.
+On a dashboard the range and its pins are shown, but the range, the start and the stacking cannot be changed.
 
 ---
 

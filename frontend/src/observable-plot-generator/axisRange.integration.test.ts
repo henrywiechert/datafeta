@@ -138,7 +138,35 @@ describe('fixed range of bars', () => {
       kinds: ['a', 'b'], globalChartType: 'bar', stackPercent: true,
     });
     expect(shares.y.domain[1]).toBeLessThan(2);
-    expect(getValueAxes(shares)).toBeUndefined();
+    expect(getValueAxes(shares)).toEqual({ y: { fieldId: 'temp', noRange: true, keepsZero: true, shares: true, oneOfSeveral: false } });
+  });
+});
+
+describe('what the stacks of an axis show', () => {
+  const sharesOf = (x: Field[], options: Options) => plotsOf(x, [temp], {}, options).map((cell) => getValueAxes(cell)?.y?.shares);
+  const stackedBars = { kinds: ['a', 'b'], globalChartType: 'bar' as const };
+  const stackedAreas = { kinds: ['a', 'b'], globalChartType: 'line' as const, lineVariant: 'stackedArea' as const };
+
+  it.each([
+    ['bars', [cat], stackedBars],
+    ['bars in facets', [site, cat], stackedBars],
+    ['parts of a single bar', [], stackedBars],
+    ['areas over a continuous field', [ts], stackedAreas],
+    ['areas over a discrete field', [cat], stackedAreas],
+  ] as [string, Field[], Options][])('is told for stacked %s', (_name, x, options) => {
+    const cells = x.includes(site) ? 2 : 1;
+    expect(sharesOf(x, options)).toEqual(Array(cells).fill(false));
+    expect(sharesOf(x, { ...options, stackPercent: true })).toEqual(Array(cells).fill(true));
+  });
+
+  it.each([
+    ['bars without parts', [cat], { globalChartType: 'bar' }],
+    ['lines', [ts], { kinds: ['a', 'b'], globalChartType: 'line' }],
+    ['filled lines', [cat], { kinds: ['a', 'b'], globalChartType: 'line', lineVariant: 'filled' }],
+    ['points', [cat], { kinds: ['a', 'b'], globalChartType: 'scatter' }],
+  ] as [string, Field[], Options][])('is left out for %s, whatever the sheet says', (_name, x, options) => {
+    expect(sharesOf(x, options)).toEqual([undefined]);
+    expect(sharesOf(x, { ...options, stackPercent: true })).toEqual([undefined]);
   });
 });
 
@@ -247,6 +275,14 @@ describe('fixed range of Measure Values', () => {
     expect(layered.marks.filter((mark: any) => mark.type === 'barY')).toHaveLength(2);
     expect(layered.y.domain).toEqual([40, 90]);
     expect(breaksOf(layered)).toBe(1);
+  });
+
+  it('offers no shares for several layers, as they always show values', () => {
+    const color = { field: kind, scheme: '', bias: 0, reversed: false, manual: '' };
+    const sharesOf = (fieldOverrides: Record<string, FieldOverrideState>) =>
+      getValueAxes(groupPlots([cat], [values], fieldOverrides, { globalChartType: 'bar', color, stackPercent: true })[0])?.y?.shares;
+    expect(sharesOf({})).toBe(true);
+    expect(sharesOf({ load: { manualColor: '#000000' } })).toBeUndefined();
   });
 
   it('follows the first Measure Values field when it is placed again', () => {

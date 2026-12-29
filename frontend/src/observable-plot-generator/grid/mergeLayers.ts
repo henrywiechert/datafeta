@@ -105,8 +105,10 @@ export function mergeLayers({ layers, valueAxis, valueColumn, valueDomain, value
 
   const valueAxes = layers.flatMap((options) => getValueAxes(options)?.[valueAxis] ?? []);
   if (valueAxes.length > 0) {
+    // Layers always show their values, never shares.
+    const { shares, ...first } = valueAxes[0];
     declareValueAxis(merged, valueAxis, {
-      ...valueAxes[0],
+      ...first,
       keepsZero: valueAxes.some((info) => info.keepsZero),
       drawsBars: valueAxes.some((info) => info.drawsBars),
     });

@@ -3,11 +3,11 @@
  * The part of an axis gutter that shows and edits the fixed range of a value
  * axis (`FieldOverrideState.axisRange`): a pin at each fixed end, and a button
  * over the scale that opens the popover, which also sets where the axis starts
- * otherwise (`valueAxisStart`). With the mouse, the ends of the scale can also
- * be dragged.
+ * otherwise (`valueAxisStart`) and whether stacks show values or shares (100%).
+ * With the mouse, the ends of the scale can also be dragged.
  *
  * Only axes a chart declares with `declareValueAxis` have it, so category and
- * date axes and shares stay as they are; indexed lines have no range. Without `actions`
+ * date axes stay as they are; shares and indexed lines have no range. Without `actions`
  * (dashboards) the pins are shown, but nothing can be edited.
  */
 import React, { useState } from 'react';
@@ -74,9 +74,9 @@ const AxisRangeControl: React.FC<AxisRangeControlProps> = ({ options, axis, acti
   // Measures can be dates too (the latest order date); those have no range.
   if (!info || typeof scale?.domain?.[0] !== 'number') return null;
 
-  const { fieldId, range, noRange, keepsZero } = info;
-  // Nothing to set: neither a range, nor another start than zero.
-  if (noRange && keepsZero) return null;
+  const { fieldId, range, noRange, keepsZero, shares } = info;
+  // Nothing to set: neither a range, nor another start than zero, nor what the stacks show.
+  if (noRange && keepsZero && shares === undefined) return null;
   const percent = scale.tickFormat === formatPercent;
   const fixed = range && `Fixed axis range: ${describeRange(range, percent ? formatPercent : String)}`;
 
@@ -123,7 +123,7 @@ const AxisRangeControl: React.FC<AxisRangeControlProps> = ({ options, axis, acti
   const draggable = (['min', 'max'] as const).filter((end) =>
     onPreview && !noRange && !zoomed && min < max && !(keepsZero && (end === 'min' ? min : max) === 0));
   const cursor = axis === 'x' ? 'ew-resize' : 'ns-resize';
-  const hint = noRange ? 'Click to set where the axis starts' : `${draggable.length > 0 ? 'Drag an end of the scale or click' : 'Click'} to ${fixed ? 'change it' : 'set the axis range'}`;
+  const hint = noRange ? (keepsZero ? 'Click to switch between values and 100%' : 'Click to set where the axis starts') : `${draggable.length > 0 ? 'Drag an end of the scale or click' : 'Click'} to ${fixed ? 'change it' : 'set the axis range'}`;
 
   return (
     <>
@@ -177,6 +177,11 @@ const AxisRangeControl: React.FC<AxisRangeControlProps> = ({ options, axis, acti
             value: info.start ?? 'auto',
             onChange: (next) => actions.onStartChange(fieldId, next),
             onApplyToAll: info.oneOfSeveral ? actions.onStartChangeForAll : undefined,
+          }}
+          stacking={shares === undefined ? undefined : {
+            percent: shares,
+            forAllAxes: info.oneOfSeveral,
+            onChange: actions.onSharesChange,
           }}
           onClose={() => setPosition(null)}
         />

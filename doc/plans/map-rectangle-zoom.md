@@ -100,7 +100,7 @@ Still open here:
 
 - A date as a measure (time axis) and a discrete measure (category axis) still get a row filter. Read from the code, not tried.
 - With `Shift` the preview says "All sheets" also where the zoom stays on the sheet (measures, table calculations).
-- With a measure filter for all sheets, a sheet without measures shows no hint that the filter is left out there (the data table has one, `TableRowsNotice`).
+- Decided (Henry, Dec 29, 2026): a chart that leaves a measure filter out shows no hint. A line above the chart was built and removed again: it is annoying for people who know the tool. The data table keeps its notice (`TableRowsNotice`). Worth knowing: on a map with points on regions and a measure on Fill by, the fill query aggregates, so the filter applies to the region fills and not to the points.
 
 Fixed (Dec 29, 2026, d5586d8a): a measure filter for all sheets broke every sheet that aggregates nothing. The query got HAVING without GROUP BY (`SELECT DISTINCT ... HAVING SUM(...)`), and DuckDB answered "must appear in the GROUP BY clause". Now a query without measures leaves measure filters out (`translate_to_sql` in `backend/services/query_service.py`), as the data table does. They are removed before the optimizer plans, because its estimate read the alias as a column, failed and switched the point reduction of scatter charts off. The other way, grouping such a sheet by its dimensions so that the filter selects categories, was not built: with the optimizer the groups of a scatter chart would depend on the rounding. `Shift` still leaves a measure zoom on its sheet.
 

@@ -33,10 +33,8 @@ import MeasureLayerControls, { LayerLook, layerLookWith } from './MeasureLayerCo
 import LineColorModeControl from './LineColorModeControl';
 import LineFillControl from './LineFillControl';
 import SeriesLabelControl from './SeriesLabelControl';
-import StackModeControl from './StackModeControl';
 import { shouldShowLineColorModeControl, shouldShowSeriesLabelControl } from '../../../utils/lineColorEncoding';
 import { resolveColorChannel } from '../../../utils/colorChannel';
-import { canShowShares } from '../../../utils/stackShare';
 import { isEffectiveEventLayerChart, isEffectiveLineChart, resolveEffectiveChartType } from '../../../utils/effectiveChartType';
 import { getMeasureMemberLabel, isMeasureNamesField, isSyntheticField } from '../../../utils/syntheticFields';
 import { T } from '../../../theme/tokens';
@@ -162,13 +160,6 @@ const FieldOverridesPanel: React.FC = () => {
     colorField: colorField as Field | null,
   };
   const isLineChart = isEffectiveLineChart(effectiveChartTypeInput);
-  const canStackShares = canShowShares({
-    chartType: resolveEffectiveChartType(effectiveChartTypeInput),
-    lineVariant,
-    colorField: colorField as Field | null,
-    lineColorMode,
-    lineStyleField,
-  });
   const isEventLayerChart = isEffectiveEventLayerChart(effectiveChartTypeInput);
   const showLineColorMode = shouldShowLineColorModeControl(
     colorField as Field | null,
@@ -422,15 +413,6 @@ const FieldOverridesPanel: React.FC = () => {
             }}
           />
         </Box>
-
-        {canStackShares && (
-          <StackModeControl
-            percent={chartTypeParams.stack.percent}
-            onChange={(percent) => {
-              applyGlobalAction({ type: 'SET_STACK_PERCENT', payload: percent });
-            }}
-          />
-        )}
 
         {globalChartType === 'density' && <DensityParametersSection />}
         {globalChartType === 'map' && <MapParametersSection />}

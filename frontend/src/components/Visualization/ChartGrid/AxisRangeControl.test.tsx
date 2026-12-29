@@ -10,7 +10,7 @@ const cell = (info: Partial<ValueAxisInfo> | null, scale: object = {}, axis: 'x'
   ...(info && { __valueAxes: { [axis]: { fieldId: 'score', ...info } } }),
 });
 
-const makeActions = () => ({ onRangeChange: jest.fn(), onStartChange: jest.fn(), onStartChangeForAll: jest.fn() });
+const makeActions = () => ({ onRangeChange: jest.fn(), onStartChange: jest.fn(), onStartChangeForAll: jest.fn(), onSharesChange: jest.fn() });
 const minField = () => screen.getByLabelText('Min') as HTMLInputElement;
 const maxField = () => screen.getByLabelText('Max') as HTMLInputElement;
 const type = (field: HTMLInputElement, value: string) => fireEvent.change(field, { target: { value } });
@@ -152,6 +152,55 @@ describe('the axis range popover', () => {
   ])('explains why a value has no effect: %j', (info, hint) => {
     open(info);
     expect(screen.getByText(hint)).toBeInTheDocument();
+  });
+});
+
+describe('what the stacks show', () => {
+  const stackingOf = (info: Partial<ValueAxisInfo>) => {
+    const actions = makeActions();
+    const view = render(<AxisRangeControl options={cell(info)} axis="y" actions={actions} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Value axis of AVG(score)' }));
+    return { actions, ...view };
+  };
+  const choice = (name: string) => screen.getByRole('button', { name });
+
+  it('can be switched next to the range of stacked values', () => {
+    const { actions } = stackingOf({ keepsZero: true, shares: false });
+    expect(minField()).toBeInTheDocument();
+    expect(choice('Values')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(choice('100%'));
+    expect(actions.onSharesChange.mock.calls).toEqual([[true]]);
+    // At once, before the new chart arrives.
+    expect(choice('100%')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByText('For all axes')).toBeNull();
+  });
+
+  it('is all that can be set for an axis of shares, and stays open when the chart arrives', () => {
+    const { actions, rerender } = stackingOf({ noRange: true, keepsZero: true, shares: true });
+    expect(screen.getByTitle('Click to switch between values and 100%')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Min')).toBeNull();
+    expect(screen.queryByText('Axis start')).toBeNull();
+    expect(screen.queryByTestId(/^axis-range-drag/)).toBeNull();
+    fireEvent.click(choice('Values'));
+    expect(actions.onSharesChange.mock.calls).toEqual([[false]]);
+    rerender(<AxisRangeControl options={cell({ keepsZero: true, shares: false })} axis="y" actions={actions} />);
+    expect(choice('Values')).toHaveAttribute('aria-pressed', 'true');
+    expect(minField()).toBeInTheDocument();
+  });
+
+  it('says that the other axes follow', () => {
+    stackingOf({ keepsZero: true, shares: false, oneOfSeveral: true });
+    expect(screen.getByText('For all axes')).toBeInTheDocument();
+  });
+
+  it('is left out where nothing stacks', () => {
+    stackingOf({ keepsZero: true });
+    expect(screen.queryByText('Stacking')).toBeNull();
+  });
+
+  it('is not offered on a dashboard', () => {
+    const { container } = render(<AxisRangeControl options={cell({ noRange: true, keepsZero: true, shares: true })} axis="y" />);
+    expect(container).toBeEmptyDOMElement();
   });
 });
 

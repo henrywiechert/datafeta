@@ -8,4 +8,6 @@ export interface ValueAxisActions {
   onStartChange: (fieldId: string, start: ValueAxisStart) => void;
   /** For all axes of the sheet, also those of measures added later. */
   onStartChangeForAll: (start: ValueAxisStart) => void;
+  /** Whether stacks show the shares of their parts (100%) instead of their values, on the whole sheet. */
+  onSharesChange: (shares: boolean) => void;
 }

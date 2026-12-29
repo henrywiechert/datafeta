@@ -71,7 +71,7 @@ Builders that declare it: `buildBarOptions`, `buildLineOptions` and `handleScatt
 - **Axis of a single value:** its automatic domain has no width (60..60). A range applies to it as well.
 - **Bars on a cut axis:** with a fixed range the bars always start at zero, also with "Fit to data", and are cut off at the edge of the cell (step 3). The break mark is added here, once per pane. Without a range nothing changes: fitted bars still start at the edge of the axis.
 
-Shares and indexed lines are not declared: `buildBarOptions` and `buildLineOptions` skip it for 100%, and `coreGridGenerator` passes no lookup for an indexed cell.
+Shares and indexed lines are not declared: `buildBarOptions` and `buildLineOptions` skip it for 100%, and `coreGridGenerator` passes no lookup for an indexed cell. (Since 2026-12-29 shares are declared without a range, as the axis dialog also switches between values and 100%.)
 
 ### Drawing
 

@@ -288,9 +288,14 @@ declareValueAxis
 
 - **Declare an axis** (`declareValueAxis`) whenever it shows a measure's own
   values, also without a range: the axis strips read it to offer the editor.
-  `start` tells it what is chosen now. Axes of shares are not declared; indexed
-  lines are with `noRange`, as only their start can be set. `mergeLayers`
-  combines the declarations of its layers.
+  `start` tells it what is chosen now. Indexed lines are declared with
+  `noRange`, as only their start can be set. `mergeLayers` combines the
+  declarations of its layers.
+- **Stacks** declare `shares`: whether the axis shows values (`false`) or the
+  shares of a 100% chart (`true`, declared with `shareAxis`: no range, no
+  start). The axis strips offer the switch from it; it sets the sheet's
+  `stackPercent`. `applyAxisRanges` removes it where the chart has no parts to
+  stack (`canShowShares`), and `mergeLayers` does, as layers never show shares.
 - **Keeping zero** counts per measure for the whole grid: if marks stack or fill
   in one cell, the axis keeps zero in all of them.
 - **Bars** always start at zero when there is a range (no `cutBarBaseline`) and

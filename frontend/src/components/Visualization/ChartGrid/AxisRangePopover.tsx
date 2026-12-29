@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Box, Button, Popover, TextField, Typography } from '@mui/material';
 import type { AxisRange } from '../../../types';
 import { useFullscreenPortalTarget } from '../../../hooks/useFullscreenPortalTarget';
+import AxisStackingFields, { type AxisStackingFieldsProps } from './AxisStackingFields';
 import AxisStartFields, { type AxisStartFieldsProps } from './AxisStartFields';
 import { LABEL_POPOVER_PAPER_PROPS, LabelPopoverBody, LabelPopoverTitle } from './labelPopoverControls';
 
@@ -148,11 +149,13 @@ interface AxisRangePopoverProps extends Pick<AxisRangeFieldsProps, 'percent'> {
   range?: RangeSetting;
   /** Absent for an axis that always starts at zero. */
   start?: AxisStartFieldsProps;
+  /** Absent for an axis whose marks have no parts to stack. */
+  stacking?: AxisStackingFieldsProps;
   onClose: () => void;
 }
 
-/** Sets the fixed ends of a value axis, and where it starts otherwise. Mount it to open it. */
-const AxisRangePopover: React.FC<AxisRangePopoverProps> = ({ axis, position, label, percent, range, start, onClose }) => {
+/** Sets the fixed ends of a value axis, where it starts otherwise, and what its stacks show. Mount it to open it. */
+const AxisRangePopover: React.FC<AxisRangePopoverProps> = ({ axis, position, label, percent, range, start, stacking, onClose }) => {
   const portalTarget = useFullscreenPortalTarget();
   return (
     <Popover
@@ -168,6 +171,7 @@ const AxisRangePopover: React.FC<AxisRangePopoverProps> = ({ axis, position, lab
         <LabelPopoverTitle title={percent ? 'Value axis (%)' : 'Value axis'} scopeLabel={label} />
         {range && <AxisRangeFields {...range} percent={percent} />}
         {start && <AxisStartFields {...start} />}
+        {stacking && <AxisStackingFields {...stacking} />}
       </LabelPopoverBody>
     </Popover>
   );

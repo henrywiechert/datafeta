@@ -12,7 +12,7 @@ import { seriesEndLabelTexts } from './marks';
 import { describeShares } from '../../utils/shareAxis';
 import { LINE_ORIENTATION } from './orientation';
 import { compareSeriesRows, prepareStackedLineData, STACK_MIDDLE_COLUMN, STACK_OUTER_COLUMN } from './stackedArea';
-import { declareValueAxis } from '../../domains/axisRange';
+import { declareValueAxis, shareAxis } from '../../domains/axisRange';
 import { declareViewportAxis, domainExtent } from '../../viewport/chartViewport';
 import { getWindowCalcSpec } from '../../../utils/windowCalcUtils';
 import type { ViewportRange } from '../../viewport/chartViewport';
@@ -115,9 +115,10 @@ export function buildLineOptions(params: LineBuildParams): Plot.PlotOptions {
   /** Where the marks sit on the value axis. */
   const positionColumn = stacked ? STACK_OUTER_COLUMN : dependentColumn;
   const declareMeasureAxis = (options: Plot.PlotOptions) => {
-    // An axis of shares does not show the measure's own values.
-    if (!valueAxis || (percent && stacked)) return;
-    declareValueAxis(options, O.dependentAxis, { ...valueAxis, keepsZero: fillsToZero(variant) });
+    if (!valueAxis) return;
+    declareValueAxis(options, O.dependentAxis, percent && stacked
+      ? shareAxis(valueAxis.fieldId)
+      : { ...valueAxis, keepsZero: fillsToZero(variant), ...(stacked && { shares: false }) });
   };
 
   if (clean.length === 0) {

@@ -59,4 +59,9 @@ describe('useValueAxisActions', () => {
     expect(fieldOverrides).toEqual({ a: { chartType: 'line' }, b: {} });
     expect(valueAxisStart).toBe('fit');
   });
+
+  it('switches the stacks of the sheet between values and shares', () => {
+    const { chartTypeParams } = change({}, (actions) => actions.onSharesChange(true));
+    expect(chartTypeParams.stack).toEqual({ percent: true });
+  });
 });

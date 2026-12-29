@@ -47,6 +47,10 @@ export function useValueAxisActions(): ValueAxisActions {
         });
         dispatch({ type: 'SET_VALUE_AXIS_START', payload: start });
       },
+      onSharesChange: (shares) => {
+        recordUndoPoint();
+        dispatch({ type: 'SET_STACK_PERCENT', payload: shares });
+      },
     };
   }, [dispatch, recordUndoPoint]);
 }

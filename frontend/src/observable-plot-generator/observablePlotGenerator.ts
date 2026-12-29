@@ -473,6 +473,14 @@ function generatePlotAsResult(context: ChartGenerationContext, overrides?: Chart
     ? { ...queryResult, rows: normalizedRows }
     : queryResult;
 
+  const stacksShares = canShowShares({
+    chartType: context.globalChartType ?? detectDefaultUserChartType(enrichedXFields, enrichedYFields, enrichedColorField),
+    lineVariant: context.lineVariant,
+    colorField: enrichedColorField,
+    lineColorMode: context.lineColorMode,
+    lineStyleField: context.lineStyleField,
+  });
+
   // Apply default color if no color field present
   // Use enriched fields throughout the context
   let effectiveContext: ChartGenerationContext = {
@@ -487,13 +495,7 @@ function generatePlotAsResult(context: ChartGenerationContext, overrides?: Chart
     labelFields: enrichedLabelFields,
     facetFields: enrichedFacetFields,
     // The setting stays when the chart has nothing to stack; only then does it apply.
-    stackPercent: Boolean(context.stackPercent) && canShowShares({
-      chartType: context.globalChartType ?? detectDefaultUserChartType(enrichedXFields, enrichedYFields, enrichedColorField),
-      lineVariant: context.lineVariant,
-      colorField: enrichedColorField,
-      lineColorMode: context.lineColorMode,
-      lineStyleField: context.lineStyleField,
-    }),
+    stackPercent: Boolean(context.stackPercent) && stacksShares,
     distributionVariant: context.distributionVariant,
     eventLayer: prepareEventLayer(context.eventLayer),
   };
@@ -564,7 +566,7 @@ function generatePlotAsResult(context: ChartGenerationContext, overrides?: Chart
     }
 
     styleCalcAxes(result.plots, effectiveContext);
-    applyAxisRanges(result.plots);
+    applyAxisRanges(result.plots, stacksShares);
 
     // Pan/zoom: charts declare their pannable axes; the viewport becomes the
     // domain of those axes once the whole grid (incl. line harmonization) exists.

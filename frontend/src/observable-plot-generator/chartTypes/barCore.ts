@@ -12,7 +12,7 @@ import { deriveShapeScaleInfo, getSymbolForValue, MANUAL_NO_SHAPE, resolveManual
 import { fitValueDomain, ValueDomain } from '../domains/measureDomains';
 import { computeSharedNumericDomains } from '../domains/numericDomains';
 import { axisBreakMark } from '../utils/axisBreak';
-import { declareValueAxis, ValueAxisInfo } from '../domains/axisRange';
+import { declareValueAxis, shareAxis, ValueAxisInfo } from '../domains/axisRange';
 import { categoryIdentity, sortedUniqueValues } from '../utils/categoryOrder';
 import { formatPercent } from '../../utils/valueFormat';
 import { formatDateAxisTick } from '../utils/dateFormatUtils';
@@ -580,11 +580,12 @@ export function buildBarOptions(requested: BarBuildParams): Plot.PlotOptions {
           ...params.valueAxis,
           keepsZero: rowsStack || keepsZero(markStyle, params.line?.variant),
           drawsBars: markStyle === 'bar',
+          ...(stacksRows(markStyle) && { shares: false }),
         });
       }
       return options;
     }
-    // An axis of shares does not show the measure's own values, so it is not declared.
+    if (params.valueAxis) declareValueAxis(options, O.measure, shareAxis(params.valueAxis.fieldId));
     // Facets share the largest extent; an empty cell only adopts it.
     describeShares(options, O.measure, measureLabel, measureField);
     const info = { plotOptions: options, axis: O.measure, column: measureName };

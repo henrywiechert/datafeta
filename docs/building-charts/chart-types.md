@@ -11,8 +11,8 @@ DataSlicer automatically selects the most appropriate chart type based on the fi
 - Place a Dimension on one axis and a Measure on the other.
 - Bars can be **grouped** (side-by-side) or **stacked** when a Color field is present.
 - Sort bars by the measure value (ascending or descending) using the sort controls in the Properties panel.
-- A bar split by a Color Dimension is stacked. **Stacking** in the Properties panel switches between the values and
-  **100%**, where each part shows its share of the bar's total.
+- A bar split by a Color Dimension is stacked. To switch between the values and **100%**, where each part shows its
+  share of the bar's total, click the numbers of the value axis and choose under **Stacking**.
 - Dragging a zoom range on the value axis of bars has no effect. On the category axis it filters as usual.
 - A date as a Measure, such as the latest date per customer, is drawn as dots on an axis that fits the dates. Bars have
   to start at zero, and there is no zero for dates. Right-click the date field, choose **Measure**, then **Continuous**.
@@ -52,8 +52,8 @@ DataSlicer automatically selects the most appropriate chart type based on the fi
 - The areas are always **stacked**: the top edge shows the total, and the height of an area its own value,
   which is also what the tooltip shows. To compare the series themselves, use a line chart, with
   a fill if you like.
-- **Stacking** in the Properties panel switches between the values and **100%**, where each area shows its
-  share of the total. The tooltip lists both the value and the share.
+- To switch between the values and **100%**, where each area shows its share of the total, click the numbers of
+  the value axis and choose under **Stacking**. The tooltip lists both the value and the share.
 - In a 100% chart, shares are measured against the sum of all sizes, and negative values are drawn below zero:
   60, 20 and −20 become 60%, 20% and −20%.
 - Dragging a zoom range on the value axis of a stacked chart has no effect, with values or shares: a filter

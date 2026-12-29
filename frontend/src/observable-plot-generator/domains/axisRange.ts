@@ -29,6 +29,12 @@ export interface ValueAxisInfo {
   keepsZero?: boolean;
   /** Bars are drawn: without zero in the range, a mark shows that the axis is cut. */
   drawsBars?: boolean;
+  /**
+   * The marks stack: whether the axis shows the shares of their parts (100%)
+   * instead of their values. After `applyAxisRanges` it is absent if the chart
+   * has no parts whose shares it could show.
+   */
+  shares?: boolean;
   /** Set by `applyAxisRanges` for an axis with a range: marks of this cell reach beyond it. */
   overflows?: boolean;
   /** Set by `applyAxisRanges`: the range leaves nothing to show, so it is not applied. */
@@ -48,6 +54,9 @@ export function declareValueAxis(options: Plot.PlotOptions, axis: 'x' | 'y', inf
   const axes: ValueAxes = target[VALUE_AXES_KEY] ?? (target[VALUE_AXES_KEY] = {});
   axes[axis] = info;
 }
+
+/** The axis of a 100% chart. It does not show the measure's own values, so it has no range. */
+export const shareAxis = (fieldId: string): ValueAxisInfo => ({ fieldId, noRange: true, keepsZero: true, shares: true });
 
 export function getValueAxes(options: Plot.PlotOptions | undefined | null): ValueAxes | undefined {
   return (options as any)?.[VALUE_AXES_KEY];
@@ -118,8 +127,10 @@ export function clipsAxis(options: Plot.PlotOptions | undefined | null, axis: 'x
  * plot options in place (they are fresh per generation), like
  * `applyChartViewport`, which runs next: it takes the domain set here as the
  * home view.
+ *
+ * `stacksShares` says whether the chart has parts to stack (`canShowShares`).
  */
-export function applyAxisRanges(plots: Array<{ options: Plot.PlotOptions }>): void {
+export function applyAxisRanges(plots: Array<{ options: Plot.PlotOptions }>, stacksShares: boolean = false): void {
   const fieldIds = new Set<string>();
   const keepsZero = new Set<string>();
   for (const { options } of plots) {
@@ -164,6 +175,7 @@ export function applyAxisRanges(plots: Array<{ options: Plot.PlotOptions }>): vo
   for (const { options } of plots) {
     for (const info of Object.values(getValueAxes(options) ?? {})) {
       if (info) info.oneOfSeveral = fieldIds.size > 1;
+      if (info && !stacksShares) delete info.shares;
       if (info?.range) info.showsNothing = inView.get(info.fieldId) === false;
     }
   }
