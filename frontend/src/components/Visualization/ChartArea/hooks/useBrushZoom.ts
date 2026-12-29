@@ -19,6 +19,7 @@ import {
   updateExistingDateTimeFilter,
   applyZoomFilters,
   buildZoomFilterConfig,
+  filtersAggregate,
   findZoomFilter,
   Dispatch,
   ZoomSelection,
@@ -29,6 +30,7 @@ import { captureSessionFilterUndo } from '../../../../contexts/sessionFilterUndo
 import { useRecordUndoPoint } from '../../../../hooks/useRecordUndoPoint';
 import { getResultColumnName } from '../../../../utils/fieldUtils';
 import { getWindowCalcSpec } from '../../../../utils/windowCalcUtils';
+import { isMeasureValuesField } from '../../../../utils/syntheticFields';
 import { binStartsCentredIn, MAP_WORLD_SPACE_BOUNDS, roundedGeoBounds } from '../../../../utils/mapUtils';
 
 /**
@@ -98,12 +100,14 @@ function brushSelection(
     return { type: 'datetime', startDate: epochMsToFilterISO(minMs), endDate: epochMsToFilterISO(maxMs) };
   }
   const { min, max } = normalizeDistinctBrushRange(field, Math.min(v1, v2), Math.max(v1, v2));
-  return max - min > 0 ? { type: 'continuous', min, max } : null;
+  if (max - min <= 0) return null;
+  // The axis of an aggregated measure shows the aggregate, so the range is one of the aggregate.
+  return { type: filtersAggregate(field) ? 'measure' : 'continuous', min, max };
 }
 
 /** The selection as a range of a pan/zoom viewport (dates in epoch ms), or null for a list of values. */
 function viewportRangeOf(selection: ZoomSelection): { min: number; max: number } | null {
-  if (selection.type === 'continuous') return { min: selection.min, max: selection.max };
+  if (selection.type === 'continuous' || selection.type === 'measure') return { min: selection.min, max: selection.max };
   if (selection.type === 'datetime') {
     return { min: filterISOToEpochMs(selection.startDate), max: filterISOToEpochMs(selection.endDate) };
   }
@@ -112,6 +116,11 @@ function viewportRangeOf(selection: ZoomSelection): { min: number; max: number }
 
 /** A zoom filter widened to twice its span (clamped to the metadata bounds), or null to leave it. */
 function widenedSelection(cfg: FilterConfig, meta: FilterMetadata | undefined): ZoomSelection | null {
+  // The full range of an aggregate is not known, so nothing clamps it.
+  if (cfg.type === 'measure' && cfg.min != null && cfg.max != null) {
+    const span = cfg.max - cfg.min;
+    return { type: 'measure', min: cfg.min - span / 2, max: cfg.max + span / 2 };
+  }
   if (cfg.type === 'continuous' && cfg.min != null && cfg.max != null) {
     const mid = (cfg.min + cfg.max) / 2;
     const halfSpan = (cfg.max - cfg.min) / 2;
@@ -173,6 +182,12 @@ export interface MapZoomFields {
   latBinWidth?: number | null;
 }
 
+/**
+ * Whether a zoom can apply to all sheets. A range of an aggregate cannot: its
+ * groups are those of this sheet, and a sheet that aggregates nothing can't run it.
+ */
+const canBeGlobal = (selection: ZoomSelection): boolean => selection.type !== 'measure';
+
 /** A zoom to write as a global filter; `existing` is the global zoom filter on the column so far. */
 interface GlobalZoom {
   fieldId: string;
@@ -192,8 +207,11 @@ interface UseBrushZoomParams {
   onZoomViewport?: (column: string, range: { min: number; max: number }) => void;
   /** The coordinates of a map; without them its rectangle zoom does nothing. */
   mapFields?: MapZoomFields | null;
-  /** The value axis shows shares (100%), which can't be turned into a filter on the measure. */
-  valueAxisShowsShares?: boolean;
+  /**
+   * The value axis shows stacked parts (or their shares, 100%). A filter on the
+   * measure compares each part, not the position on the axis, so a zoom does nothing there.
+   */
+  valueAxisIsStacked?: boolean;
 }
 
 /**
@@ -210,7 +228,7 @@ export function useBrushZoom({
   onClearViewport,
   onZoomViewport,
   mapFields,
-  valueAxisShowsShares = false,
+  valueAxisIsStacked = false,
 }: UseBrushZoomParams) {
   const recordUndoPoint = useRecordUndoPoint();
   const {
@@ -240,6 +258,10 @@ export function useBrushZoom({
 
   const writeSheetZoom = useCallback(
     (field: Field, selection: ZoomSelection) => {
+      if (selection.type === 'measure') {
+        applyZoomFilters([{ field, selection }], filterFields, appliedFilterConfigurations, dispatch);
+        return;
+      }
       const existing = findZoomFilter(appliedFilterConfigurations, field.columnName);
       if (selection.type === 'discrete') {
         if (existing) {
@@ -312,7 +334,9 @@ export function useBrushZoom({
   const axisSelection = useCallback(
     (plotElement: Element, axis: 'x' | 'y', field: Field | undefined, startPx: number, endPx: number): ZoomSelection | null => {
       if (!field) return null;
-      if (valueAxisShowsShares && field.type === 'measure') return null;
+      if (valueAxisIsStacked && field.type === 'measure') return null;
+      // The axis holds several measures, and no filter covers them all.
+      if (isMeasureValuesField(field)) return null;
 
       const scaleFn = (plotElement as any).scale;
       if (!scaleFn) return null;
@@ -321,7 +345,7 @@ export function useBrushZoom({
 
       return brushSelection(field, scale, startPx, endPx);
     },
-    [valueAxisShowsShares],
+    [valueAxisIsStacked],
   );
 
   const handleBrushEnd = useCallback(
@@ -338,13 +362,13 @@ export function useBrushZoom({
       // compare them with the raw column, and change them by filtering before
       // the calc. Zoom the view instead (no filter, so Shift changes nothing).
       if (getWindowCalcSpec(field.windowCalc)) {
-        if (viewportColumn && selection.type === 'continuous') {
+        if (viewportColumn && (selection.type === 'continuous' || selection.type === 'measure')) {
           onZoomViewport?.(viewportColumn, { min: selection.min, max: selection.max });
         }
         return;
       }
 
-      const globalZoom = brush.global ? globalZoomFor(field, selection) : null;
+      const globalZoom = brush.global && canBeGlobal(selection) ? globalZoomFor(field, selection) : null;
       recordUndoPoint(globalZoom ? captureGlobalUndo([globalZoom.fieldId]) : undefined);
 
       // The brush re-queries this column's range; a pan/zoom viewport on it
@@ -380,7 +404,10 @@ export function useBrushZoom({
         return;
       }
 
-      const globalZooms = global ? zooms.map(({ field, selection }) => globalZoomFor(field, selection)) : null;
+      // The rectangle stays on this sheet as a whole when one of its sides can't be global.
+      const globalZooms = global && zooms.every(({ selection }) => canBeGlobal(selection))
+        ? zooms.map(({ field, selection }) => globalZoomFor(field, selection))
+        : null;
       recordUndoPoint(globalZooms ? captureGlobalUndo(globalZooms.map((zoom) => zoom.fieldId)) : undefined);
       // The rectangle re-queries the ranges of these columns; a pan/zoom
       // viewport on them would now point into the old data.
@@ -438,6 +465,12 @@ export function useBrushZoom({
         updateExistingContinuousFilter(fieldId, cfg.columnName, selection.min, selection.max, dispatch, cfg.dateTimePart, cfg.dateTimeMode, cfg);
       } else if (selection.type === 'datetime') {
         updateExistingDateTimeFilter(fieldId, cfg.columnName, selection.startDate, selection.endDate, dispatch);
+      } else if (selection.type === 'measure') {
+        dispatch({
+          type: 'SET_FILTER_CONFIGURATION',
+          payload: { fieldId, config: buildZoomFilterConfig(fieldId, cfg.columnName, selection) },
+        });
+        dispatch({ type: 'APPLY_FILTERS' });
       } else {
         updateExistingDiscreteFilter(fieldId, cfg.columnName, selection.selectedValues, dispatch);
       }

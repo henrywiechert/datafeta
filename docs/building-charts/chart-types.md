@@ -12,7 +12,8 @@ DataSlicer automatically selects the most appropriate chart type based on the fi
 - Bars can be **grouped** (side-by-side) or **stacked** when a Color field is present.
 - Sort bars by the measure value (ascending or descending) using the sort controls in the Properties panel.
 - A bar split by a Color Dimension is stacked. **Stacking** in the Properties panel switches between the values and
-  **100%**, where each part shows its share of the bar's total.
+  **100%**, where each part shows its share of the bar's total. Dragging a zoom range on the value axis of
+  stacked bars has no effect.
 - A date as a Measure, such as the latest date per customer, is drawn as dots on an axis that fits the dates. Bars have
   to start at zero, and there is no zero for dates. Right-click the date field, choose **Measure**, then **Continuous**.
 - For a histogram, create bins of a numeric field and place them on X, with a count on Y. See
@@ -54,7 +55,9 @@ DataSlicer automatically selects the most appropriate chart type based on the fi
 - **Stacking** in the Properties panel switches between the values and **100%**, where each area shows its
   share of the total. The tooltip lists both the value and the share.
 - In a 100% chart, shares are measured against the sum of all sizes, and negative values are drawn below zero:
-  60, 20 and −20 become 60%, 20% and −20%. Dragging a zoom range on the percent axis has no effect.
+  60, 20 and −20 become 60%, 20% and −20%.
+- Dragging a zoom range on the value axis of a stacked chart has no effect, with values or shares: a filter
+  would compare each part, not the total the axis shows.
 - A series without data at a position counts as zero there.
 - Works best with sums and counts. Averages are added up too, but their total has no meaning.
 - If the chart shows the note "Sampled data: totals are too low", the result was limited to a sample
@@ -75,9 +78,10 @@ DataSlicer automatically selects the most appropriate chart type based on the fi
   axis each row becomes a point.
 - Add a Dimension to **Color** to distinguish groups.
 - Add a Measure to **Size** to create a bubble chart.
-- **Zoom to an area:** with a Dimension on both axes, Ctrl + drag (Cmd + drag on Mac) draws a rectangle
-  and filters both axes to it in one step, for example to pick out a cluster. A drag along a border of
-  the chart selects one direction only. See [Chart Controls](../reference/keyboard-shortcuts.md#zoom-and-move).
+- **Zoom to an area:** Ctrl + drag (Cmd + drag on Mac) draws a rectangle and filters both axes to it in
+  one step, for example to pick out a cluster. With Measures on the axes, the points whose aggregated
+  values lie inside stay. A drag along a border of the chart selects one direction only. See
+  [Chart Controls](../reference/keyboard-shortcuts.md#zoom-and-move).
 - On larger tables, rows with the same position are loaded only once, as their points cover each other. If you switch on
   an overlay that counts rows (**Linear Regression**, **Density**, **Hexbin**, or **Reference Lines** such as the mean),
   DataSlicer loads all rows, so its numbers are right.

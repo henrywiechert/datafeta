@@ -25,14 +25,19 @@ import { dateFilterValueKey, toFilterValues } from './filterValueKey';
 // Re-export for convenience so callers don't need an extra import
 export type Dispatch = React.Dispatch<VisualizationAction>;
 
-/** The range or values a zoom brush (or zoom-out) selects on one axis. */
+/**
+ * The range or values a zoom brush (or zoom-out) selects on one axis.
+ * `measure` is a range of an aggregated measure: it filters the aggregate, not the rows.
+ */
 export type ZoomSelection =
   | { type: 'discrete'; selectedValues: any[] }
   | { type: 'continuous'; min: number; max: number }
+  | { type: 'measure'; min: number; max: number }
   | { type: 'datetime'; startDate: string; endDate: string };
 
 /**
  * Zoom filter config for a selection; datetime ranges carry no date part.
+ * `columnName` is what the filter compares, see zoomFilterColumn().
  * `previous` is the filter being re-zoomed: a new range replaces its bounds
  * but keeps what the user set on the filter itself (Keep NULL, table choice).
  */
@@ -71,6 +76,8 @@ export function buildZoomFilterConfig(
           unionTables: previous.unionTables,
         }),
       };
+    case 'measure':
+      return { fieldId, columnName, type: 'measure', min: selection.min, max: selection.max, isZoomFilter: true };
     case 'datetime':
       return {
         fieldId,
@@ -81,6 +88,14 @@ export function buildZoomFilterConfig(
         isZoomFilter: true,
       };
   }
+}
+
+/**
+ * What a zoom filter on `field` compares: the alias of the aggregate for a
+ * range of a measure (so SUM(x) and AVG(x) get a zoom filter each), else the column.
+ */
+export function zoomFilterColumn(field: Field, selection: ZoomSelection): string {
+  return selection.type === 'measure' ? getResultColumnName(field) : field.columnName;
 }
 
 /**
@@ -108,7 +123,7 @@ export function findDiscreteFilterFor(
 }
 
 /** An aggregated measure filters its aggregate (HAVING), anything else its rows. */
-function filtersAggregate(field: Field): boolean {
+export function filtersAggregate(field: Field): boolean {
   return field.type === 'measure' && !!field.aggregation;
 }
 
@@ -460,14 +475,15 @@ export function applyZoomFilters(
   dispatch: Dispatch,
 ): void {
   const filters = zooms.map(({ field, selection }) => {
-    const existing = findZoomFilter(appliedConfigurations, field.columnName);
+    const columnName = zoomFilterColumn(field, selection);
+    const existing = findZoomFilter(appliedConfigurations, columnName);
     const fieldId = existing?.fieldId ?? uuidv4();
     const flavour: Field['flavour'] = selection.type === 'discrete' ? 'discrete' : 'continuous';
     return {
       added: existing ? null : { ...field, id: fieldId, flavour },
       fieldId,
       config: buildZoomFilterConfig(
-        fieldId, field.columnName, selection, field.dateTimePart, field.dateTimeMode, existing?.config,
+        fieldId, columnName, selection, field.dateTimePart, field.dateTimeMode, existing?.config,
       ),
     };
   });

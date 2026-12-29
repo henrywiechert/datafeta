@@ -300,11 +300,11 @@ describe('useBrushZoom on a table calculation axis', () => {
   });
 });
 
-it('a brush on a 100% value axis does nothing: a share is no filter on the measure', () => {
+it('a brush on a stacked value axis does nothing: a filter on the measure compares each part, not the stack', () => {
   const dispatch = jest.fn();
-  const brush = (valueAxisShowsShares: boolean, field: Field) => {
+  const brush = (valueAxisIsStacked: boolean, field: Field) => {
     const { result } = renderHook(() =>
-      useBrushZoom({ dispatch, filterFields: [], appliedFilterConfigurations: {}, filterMetadata: {}, valueAxisShowsShares }),
+      useBrushZoom({ dispatch, filterFields: [], appliedFilterConfigurations: {}, filterMetadata: {}, valueAxisIsStacked }),
     );
     act(() => result.current.handleBrushEnd({ ...brushEvent(), xField: field }));
   };
@@ -427,6 +427,104 @@ describe('rectangle on a scatter chart', () => {
     act(() => result.current.handleRectangleEnd(rectangleEvent(linearX, { plotElement: {} as any })));
     expect(dispatch).not.toHaveBeenCalled();
     expect(mockRecordUndoPoint).not.toHaveBeenCalled();
+  });
+
+  it('filters the aggregates of two measures, not their rows', () => {
+    const { result, dispatch } = setup();
+    const xField: Field = { ...bill, aggregation: 'sum' };
+    const yField: Field = { ...depth, aggregation: 'avg' };
+    act(() => result.current.handleRectangleEnd(rectangleEvent(linearX, { xField, yField })));
+
+    expect(actionTypes(dispatch)).toEqual([
+      'SET_FILTER_FIELDS', 'SET_FILTER_CONFIGURATION', 'SET_FILTER_CONFIGURATION', 'APPLY_FILTERS',
+    ]);
+    expect(configsOf(dispatch)).toEqual([
+      expect.objectContaining({ type: 'measure', columnName: 'SUM(bill_length)', min: 20, max: 40, isZoomFilter: true }),
+      expect.objectContaining({ type: 'measure', columnName: 'AVG(bill_depth)', min: 30, max: 40, isZoomFilter: true }),
+    ]);
+  });
+});
+
+describe('zoom on the axis of an aggregated measure', () => {
+  const sum: Field = { ...bill, aggregation: 'sum' };
+  const sumZoom = (fieldId: string, min: number, max: number): FilterConfig =>
+    ({ fieldId, columnName: 'SUM(bill_length)', type: 'measure', min, max, isZoomFilter: true });
+  const configsOf = (dispatch: jest.Mock) => dispatch.mock.calls
+    .filter(([action]) => action.type === 'SET_FILTER_CONFIGURATION').map(([action]) => action.payload.config);
+
+  it('filters the aggregate: the range was read off its axis', () => {
+    const { result, dispatch, onClearViewport } = setup();
+    act(() => result.current.handleBrushEnd({ ...brushEvent(false), xField: sum }));
+
+    expect(actionTypes(dispatch)).toEqual(['SET_FILTER_FIELDS', 'SET_FILTER_CONFIGURATION', 'APPLY_FILTERS']);
+    const [added]: Field[] = dispatch.mock.calls[0][0].payload;
+    expect(added).toEqual(expect.objectContaining({ columnName: 'bill_length', type: 'measure', aggregation: 'sum' }));
+    expect(configsOf(dispatch)).toEqual([sumZoom(added.id, 20, 40)]);
+    expect(onClearViewport).toHaveBeenCalledWith(expect.arrayContaining(['SUM(bill_length)']));
+  });
+
+  it('narrows its own zoom filter and leaves those on the rows and on another aggregate alone', () => {
+    const configs: Record<string, FilterConfig> = {
+      rows: zoomConfig('rows', 0, 90),
+      average: { ...sumZoom('average', 0, 90), columnName: 'AVG(bill_length)' },
+      sum: sumZoom('sum', 0, 90),
+    };
+    const fields = Object.keys(configs).map((id) => ({ ...bill, id }));
+    const { result, dispatch } = setup(fields, configs);
+    act(() => result.current.handleBrushEnd({ ...brushEvent(false), xField: sum }));
+
+    expect(actionTypes(dispatch)).toEqual(['SET_FILTER_CONFIGURATION', 'APPLY_FILTERS']);
+    expect(configsOf(dispatch)).toEqual([sumZoom('sum', 20, 40)]);
+  });
+
+  it('stays on its sheet with Shift: the groups of an aggregate are those of the sheet', () => {
+    const { result, dispatch } = setup([{ ...sum, id: 'sum' }], { sum: sumZoom('sum', 0, 90) });
+    act(() => result.current.handleBrushEnd({ ...brushEvent(true), xField: sum }));
+
+    expect(mockAddSessionFilterField).not.toHaveBeenCalled();
+    expect(mockSetAndApplySessionFilterConfiguration).not.toHaveBeenCalled();
+    expect(configsOf(dispatch)).toEqual([sumZoom('sum', 20, 40)]);
+    expect(mockRecordUndoPoint).toHaveBeenCalledWith(undefined);
+  });
+
+  it('keeps a rectangle with Shift on its sheet as a whole when one side is an aggregate', () => {
+    const rows: Field = { id: 'depth-axis', columnName: 'bill_depth', type: 'dimension', flavour: 'continuous', dataType: 'float' };
+    const { result, dispatch } = setup();
+    act(() => result.current.handleRectangleEnd({
+      x: [20, 40],
+      y: [20, 40],
+      global: true,
+      plotElement: { scale: () => ({ type: 'linear', domain: [0, 100], range: [0, 100] }) } as any,
+      xField: sum,
+      yField: rows,
+      viewportColumns: {},
+    }));
+
+    expect(mockAddSessionFilterField).not.toHaveBeenCalled();
+    expect(configsOf(dispatch).map((config) => config.type)).toEqual(['measure', 'continuous']);
+    expect(actionTypes(dispatch).filter((type) => type === 'APPLY_FILTERS')).toHaveLength(1);
+  });
+
+  it('zoom-out doubles the range, which nothing clamps', () => {
+    const { result, dispatch } = setup([{ ...sum, id: 'sum' }], { sum: sumZoom('sum', 40, 60) });
+    act(() => result.current.handleZoomOut());
+
+    expect(actionTypes(dispatch)).toEqual(['SET_FILTER_CONFIGURATION', 'APPLY_FILTERS']);
+    expect(configsOf(dispatch)).toEqual([sumZoom('sum', 30, 70)]);
+  });
+
+  it('does nothing on an axis that holds several measures (MeasureValues)', () => {
+    const { result, dispatch } = setup();
+    const measureValues: Field = { ...sum, columnName: 'MeasureValues', isSynthetic: true, syntheticType: 'MeasureValues' };
+    act(() => result.current.handleBrushEnd({ ...brushEvent(false), xField: measureValues }));
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(mockRecordUndoPoint).not.toHaveBeenCalled();
+  });
+
+  it('a measure without an aggregation shows its rows, so the rows are filtered', () => {
+    const { result, dispatch } = setup();
+    act(() => result.current.handleBrushEnd(brushEvent(false)));
+    expect(configsOf(dispatch)).toEqual([expect.objectContaining({ type: 'continuous', columnName: 'bill_length' })]);
   });
 });
 

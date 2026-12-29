@@ -368,7 +368,7 @@ export function useChartPipeline(
     onClearViewport: viewportController.clear,
     onZoomViewport: handleViewportBrushZoom,
     mapFields,
-    valueAxisShowsShares: stackPercent && canShowShares({
+    valueAxisIsStacked: canShowShares({
       chartType: globalChartType ?? detectDefaultUserChartType(plannedX, plannedY, channels.color.field),
       lineVariant,
       colorField: channels.color.field,

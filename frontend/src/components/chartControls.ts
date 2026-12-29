@@ -38,7 +38,7 @@ export function chartControls(isMac: boolean): ChartControlGroup[] {
         {
           action: 'Zoom to an area',
           how: `${ctrl} + drag`,
-          note: 'On maps, and on scatter plots with a Dimension on both axes. Along a border of the chart, the drag selects one direction.',
+          note: 'On maps and scatter plots. Along a border of the chart, the drag selects one direction.',
         },
         { action: 'By keyboard', how: 'W S zoom, A D move, R reset', note: 'With the pointer over the chart.' },
         { action: 'Measure a time span', how: `${isMac ? '⌥' : 'Alt'} + drag`, note: 'Gantt charts only.' },
