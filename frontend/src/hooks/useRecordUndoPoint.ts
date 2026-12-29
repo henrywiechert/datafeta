@@ -14,12 +14,12 @@ import { useUndoRedo } from './useUndoRedo';
  * on every state change — a hook that threads the pair through props instead has no
  * way to guarantee that for its callers.
  */
-export function useRecordUndoPoint(): (sessionFilterUndo?: SessionFilterUndo) => void {
+export function useRecordUndoPoint(): (sessionFilterUndo?: SessionFilterUndo[]) => void {
   const { getUndoableSnapshot } = useVisualizationContext();
   const { recordAction } = useUndoRedo();
 
-  return useCallback((sessionFilterUndo?: SessionFilterUndo) => {
+  return useCallback((sessionFilterUndo?: SessionFilterUndo[]) => {
     const snapshot = getUndoableSnapshot();
-    recordAction(sessionFilterUndo ? { ...snapshot, sessionFilterUndo } : snapshot);
+    recordAction(sessionFilterUndo?.length ? { ...snapshot, sessionFilterUndo } : snapshot);
   }, [recordAction, getUndoableSnapshot]);
 }

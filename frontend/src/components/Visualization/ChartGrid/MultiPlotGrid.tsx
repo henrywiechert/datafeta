@@ -19,7 +19,7 @@ import { ScrollSyncState } from './hooks/useScrollSync';
 import type { ViewportGridConfig } from './viewport/viewportController';
 import { Dimensions } from './hooks/useContainerDimensions';
 import { CellSizeOverrides } from './hooks/useCellSizeOverrides';
-import PlotArea, { CellContextMenuHandler, CellZoomHandler, PlotBrushEvent } from './PlotArea';
+import PlotArea, { CellContextMenuHandler, CellZoomHandler, MapRectangle, PlotBrushEvent } from './PlotArea';
 import XAxes from './XAxes';
 import YAxes from './YAxes';
 import type { ValueAxisActions } from '../../../utils/valueAxisActions';
@@ -68,6 +68,7 @@ interface MultiPlotGridProps {
   isTransitioning?: boolean;
   brushDisabled?: boolean;
   onBrushEnd?: (event: PlotBrushEvent) => void;
+  onMapRectangle?: (rectangle: MapRectangle) => void;
   /** Enables Alt/Option+drag span measurement in PlotArea (Gantt charts only). */
   isGanttChart?: boolean;
   /** Pan/zoom configuration for plot cells. */
@@ -134,6 +135,7 @@ export const MultiPlotGrid: React.FC<MultiPlotGridProps> = ({
   isTransitioning = false,
   brushDisabled,
   onBrushEnd,
+  onMapRectangle,
   isGanttChart,
   viewport,
   valueAxisActions,
@@ -431,6 +433,7 @@ export const MultiPlotGrid: React.FC<MultiPlotGridProps> = ({
             onPlotRenderComplete={onPlotRenderComplete}
             brushDisabled={brushDisabled}
             onBrushEnd={onBrushEnd}
+            onMapRectangle={onMapRectangle}
             isGanttChart={isGanttChart}
             viewport={viewport}
             onCellContextMenu={onCellContextMenu}

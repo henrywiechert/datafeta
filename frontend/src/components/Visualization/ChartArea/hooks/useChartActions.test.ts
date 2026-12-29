@@ -58,17 +58,20 @@ describe('useChartActions toolbar handlers', () => {
     expect(dispatch).toHaveBeenCalledWith({ type: 'SET_BAND_THICKNESS_SCALE', payload: 1.5 });
   });
 
-  it('restores a global filter delta and hands the state being left to redo', () => {
+  it('restores the global filter deltas and hands the state being left to redo', () => {
     const dispatch = jest.fn();
     const undo = jest.fn(() => ({
       xAxisFields: [],
-      sessionFilterUndo: { fieldId: 'region', field: null, config: null },
+      sessionFilterUndo: [
+        { fieldId: 'region', field: null, config: null },
+        { fieldId: 'year', field: null, config: null },
+      ],
     }));
     const completeUndo = jest.fn();
     const getUndoableSnapshot = jest.fn(() => ({ xAxisFields: ['species'] }));
     const sessionFilterUndo = {
-      capture: jest.fn(() => ({
-        fieldId: 'region',
+      capture: jest.fn((fieldIds: string[]) => fieldIds.map((fieldId) => ({
+        fieldId,
         field: {
           id: 'region',
           columnName: 'region',
@@ -82,7 +85,7 @@ describe('useChartActions toolbar handlers', () => {
           type: 'discrete' as const,
           selectedValues: ['North'],
         },
-      })),
+      }))),
       apply: jest.fn(),
     };
     const { result } = renderHook(() =>
@@ -104,8 +107,11 @@ describe('useChartActions toolbar handlers', () => {
 
     act(() => result.current.handleUndo());
 
-    expect(sessionFilterUndo.capture).toHaveBeenCalledWith('region');
-    expect(sessionFilterUndo.apply).toHaveBeenCalledWith({ fieldId: 'region', field: null, config: null });
+    expect(sessionFilterUndo.capture).toHaveBeenCalledWith(['region', 'year']);
+    expect(sessionFilterUndo.apply).toHaveBeenCalledWith([
+      { fieldId: 'region', field: null, config: null },
+      { fieldId: 'year', field: null, config: null },
+    ]);
     expect(sessionFilterUndo.capture.mock.invocationCallOrder[0]).toBeLessThan(
       sessionFilterUndo.apply.mock.invocationCallOrder[0],
     );
@@ -116,7 +122,7 @@ describe('useChartActions toolbar handlers', () => {
     expect(dispatch.mock.calls[0][0].payload.sessionFilterUndo).toBeUndefined();
     expect(completeUndo).toHaveBeenCalledWith(expect.objectContaining({
       xAxisFields: ['species'],
-      sessionFilterUndo: expect.objectContaining({ fieldId: 'region' }),
+      sessionFilterUndo: [expect.objectContaining({ fieldId: 'region' }), expect.objectContaining({ fieldId: 'year' })],
     }));
   });
 

@@ -2,7 +2,7 @@
 import { useCallback, useMemo } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { Field, FilterConfig, FilterMetadata } from '../../../../types';
-import { PlotBrushEvent } from '../../ChartGrid/PlotArea';
+import { MapRectangle, PlotBrushEvent } from '../../ChartGrid/PlotArea';
 import {
   invertQuantitative,
   invertBand,
@@ -17,7 +17,9 @@ import {
   updateExistingDiscreteFilter,
   addFieldAsDateTimeZoomFilter,
   updateExistingDateTimeFilter,
+  applyRangeZoomFilters,
   buildZoomFilterConfig,
+  findZoomFilter,
   Dispatch,
   ZoomSelection,
 } from '../../../../utils/filterActions';
@@ -27,6 +29,7 @@ import { captureSessionFilterUndo } from '../../../../contexts/sessionFilterUndo
 import { useRecordUndoPoint } from '../../../../hooks/useRecordUndoPoint';
 import { getResultColumnName } from '../../../../utils/fieldUtils';
 import { getWindowCalcSpec } from '../../../../utils/windowCalcUtils';
+import { binStartsCentredIn, MAP_WORLD_SPACE_BOUNDS, roundedGeoBounds } from '../../../../utils/mapUtils';
 
 /**
  * Format epoch ms to a filter-friendly ISO string using UTC components.
@@ -67,18 +70,6 @@ function normalizeDistinctBrushRange(
     return { min: Math.floor(min), max: Math.ceil(max) };
   }
   return { min, max };
-}
-
-function findZoomFilter(
-  configs: Record<string, FilterConfig>,
-  columnName: string,
-): { fieldId: string; config: FilterConfig } | null {
-  for (const [fieldId, cfg] of Object.entries(configs)) {
-    if (cfg.columnName === columnName && cfg.isZoomFilter) {
-      return { fieldId, config: cfg };
-    }
-  }
-  return null;
 }
 
 function zoomFilterIds(configs: Record<string, FilterConfig>): string[] {
@@ -165,15 +156,33 @@ function widenedSelection(cfg: FilterConfig, meta: FilterMetadata | undefined): 
   return null;
 }
 
+/** The coordinate fields of a map, with the width of the bins of a binned one. */
+export interface MapZoomFields {
+  lonField: Field;
+  latField: Field;
+  lonBinWidth?: number | null;
+  latBinWidth?: number | null;
+}
+
+/** A zoom to write as a global filter; `existing` is the global zoom filter on the column so far. */
+interface GlobalZoom {
+  fieldId: string;
+  existing: FilterConfig | undefined;
+  field: Field;
+  selection: ZoomSelection;
+}
+
 interface UseBrushZoomParams {
   dispatch: Dispatch;
   filterFields: Field[];
   appliedFilterConfigurations: Record<string, FilterConfig>;
   filterMetadata: Record<string, FilterMetadata>;
-  /** Drop the pan/zoom viewport of the given columns. */
-  onClearViewport?: (columns: string[]) => void;
+  /** Drop the pan/zoom viewport of the given columns, or of all. */
+  onClearViewport?: (columns?: string[]) => void;
   /** Zoom the view of a column without filtering or re-querying. */
   onZoomViewport?: (column: string, range: { min: number; max: number }) => void;
+  /** The coordinates of a map; without them its rectangle zoom does nothing. */
+  mapFields?: MapZoomFields | null;
   /** The value axis shows shares (100%), which can't be turned into a filter on the measure. */
   valueAxisShowsShares?: boolean;
 }
@@ -181,9 +190,8 @@ interface UseBrushZoomParams {
 /**
  * Orchestrates chart brush → filter creation/update and zoom-out logic.
  *
- * A brush released with Shift writes a global (session) zoom filter instead of
- * a sheet one. Zoom-out and reset act on both scopes; their undo point restores
- * at most one global zoom filter, since an undo entry holds one session filter.
+ * A brush released with Shift writes global (session) zoom filters instead of
+ * sheet ones. Zoom-out and reset act on both scopes.
  */
 export function useBrushZoom({
   dispatch,
@@ -192,6 +200,7 @@ export function useBrushZoom({
   filterMetadata,
   onClearViewport,
   onZoomViewport,
+  mapFields,
   valueAxisShowsShares = false,
 }: UseBrushZoomParams) {
   const recordUndoPoint = useRecordUndoPoint();
@@ -206,9 +215,18 @@ export function useBrushZoom({
   } = useDataSourceSessionFilters();
 
   const captureGlobalUndo = useCallback(
-    (fieldId: string) =>
-      captureSessionFilterUndo(fieldId, sessionFilterFields, sessionAppliedFilterConfigurations, sessionFilterConfigurations),
+    (fieldIds: string[]) => fieldIds.map((fieldId) =>
+      captureSessionFilterUndo(fieldId, sessionFilterFields, sessionAppliedFilterConfigurations, sessionFilterConfigurations)),
     [sessionFilterFields, sessionAppliedFilterConfigurations, sessionFilterConfigurations],
+  );
+
+  /** The global zoom to write for a field: on its existing global zoom filter, or a new one. */
+  const globalZoomFor = useCallback(
+    (field: Field, selection: ZoomSelection): GlobalZoom => {
+      const existing = findZoomFilter(sessionAppliedFilterConfigurations, field.columnName);
+      return { fieldId: existing?.fieldId ?? uuidv4(), existing: existing?.config, field, selection };
+    },
+    [sessionAppliedFilterConfigurations],
   );
 
   const writeSheetZoom = useCallback(
@@ -251,26 +269,29 @@ export function useBrushZoom({
     [dispatch, filterFields, appliedFilterConfigurations],
   );
 
-  const writeGlobalZoom = useCallback(
-    (fieldId: string, existing: FilterConfig | undefined, field: Field, selection: ZoomSelection) => {
-      if (!existing) {
-        addSessionFilterField({
-          ...field,
-          id: fieldId,
-          flavour: selection.type === 'discrete' ? 'discrete' : 'continuous',
-        });
+  const writeGlobalZooms = useCallback(
+    (zooms: GlobalZoom[]) => {
+      for (const { fieldId, existing, field, selection } of zooms) {
+        if (!existing) {
+          addSessionFilterField({
+            ...field,
+            id: fieldId,
+            flavour: selection.type === 'discrete' ? 'discrete' : 'continuous',
+          });
+        }
+        setAndApplySessionFilterConfiguration(
+          fieldId,
+          buildZoomFilterConfig(fieldId, field.columnName, selection, field.dateTimePart, field.dateTimeMode, existing),
+        );
       }
-      setAndApplySessionFilterConfiguration(
-        fieldId,
-        buildZoomFilterConfig(fieldId, field.columnName, selection, field.dateTimePart, field.dateTimeMode, existing),
-      );
 
-      // This sheet's own zoom on the column would AND with the global one.
-      // Removing it re-queries the sheet; otherwise nothing else would.
-      const sheetZoom = findZoomFilter(appliedFilterConfigurations, field.columnName);
-      if (sheetZoom) {
-        dispatch({ type: 'SET_FILTER_FIELDS', payload: filterFields.filter((f) => f.id !== sheetZoom.fieldId) });
-        dispatch({ type: 'REMOVE_FILTER_CONFIGURATION', payload: sheetZoom.fieldId });
+      // This sheet's own zooms on the columns would AND with the global ones.
+      // Removing them re-queries the sheet; otherwise nothing else would.
+      const sheetZoomIds = zooms.flatMap(({ field }) =>
+        findZoomFilter(appliedFilterConfigurations, field.columnName)?.fieldId ?? []);
+      if (sheetZoomIds.length > 0) {
+        dispatch({ type: 'SET_FILTER_FIELDS', payload: filterFields.filter((f) => !sheetZoomIds.includes(f.id)) });
+        sheetZoomIds.forEach((fieldId) => dispatch({ type: 'REMOVE_FILTER_CONFIGURATION', payload: fieldId }));
       } else {
         dispatch({ type: 'FORCE_QUERY_REFRESH' });
       }
@@ -306,23 +327,49 @@ export function useBrushZoom({
         return;
       }
 
-      const existingGlobal = brush.global
-        ? findZoomFilter(sessionAppliedFilterConfigurations, field.columnName)
-        : null;
-      const globalFieldId = existingGlobal?.fieldId ?? uuidv4();
-      recordUndoPoint(brush.global ? captureGlobalUndo(globalFieldId) : undefined);
+      const globalZoom = brush.global ? globalZoomFor(field, selection) : null;
+      recordUndoPoint(globalZoom ? captureGlobalUndo([globalZoom.fieldId]) : undefined);
 
       // The brush re-queries this column's range; a pan/zoom viewport on it
       // would now point into the old data.
       onClearViewport?.([field.columnName, getResultColumnName(field)]);
 
-      if (brush.global) {
-        writeGlobalZoom(globalFieldId, existingGlobal?.config, field, selection);
+      if (globalZoom) {
+        writeGlobalZooms([globalZoom]);
       } else {
         writeSheetZoom(field, selection);
       }
     },
-    [valueAxisShowsShares, recordUndoPoint, captureGlobalUndo, onClearViewport, onZoomViewport, sessionAppliedFilterConfigurations, writeGlobalZoom, writeSheetZoom],
+    [valueAxisShowsShares, recordUndoPoint, captureGlobalUndo, onClearViewport, onZoomViewport, globalZoomFor, writeGlobalZooms, writeSheetZoom],
+  );
+
+  const handleMapRectangle = useCallback(
+    ({ x, y, resolution, global }: MapRectangle) => {
+      if (!mapFields) return;
+      const [worldX0, worldY0, worldX1, worldY1] = MAP_WORLD_SPACE_BOUNDS;
+      const [lonMin, latMin, lonMax, latMax] = roundedGeoBounds(
+        [x?.min ?? worldX0, y?.min ?? worldY0, x?.max ?? worldX1, y?.max ?? worldY1], resolution,
+      );
+      // A binned column holds bin starts, and the map draws a bin at its centre.
+      // A drag along a border selects one direction only.
+      const ranges = [
+        ...(x ? [{ field: mapFields.lonField, ...binStartsCentredIn(lonMin, lonMax, mapFields.lonBinWidth ?? null) }] : []),
+        ...(y ? [{ field: mapFields.latField, ...binStartsCentredIn(latMin, latMax, mapFields.latBinWidth ?? null) }] : []),
+      ];
+      if (ranges.length === 0) return;
+      const globalZooms = global
+        ? ranges.map(({ field, min, max }) => globalZoomFor(field, { type: 'continuous', min, max }))
+        : null;
+      recordUndoPoint(globalZooms ? captureGlobalUndo(globalZooms.map((zoom) => zoom.fieldId)) : undefined);
+      // The views of the cells point into the old data; the map fits the rows that are left.
+      onClearViewport?.();
+      if (globalZooms) {
+        writeGlobalZooms(globalZooms);
+      } else {
+        applyRangeZoomFilters(ranges, filterFields, appliedFilterConfigurations, dispatch);
+      }
+    },
+    [mapFields, recordUndoPoint, captureGlobalUndo, onClearViewport, globalZoomFor, writeGlobalZooms, filterFields, appliedFilterConfigurations, dispatch],
   );
 
   const handleZoomOut = useCallback(() => {
@@ -330,7 +377,7 @@ export function useBrushZoom({
     const globalIds = zoomFilterIds(sessionAppliedFilterConfigurations);
     if (sheetIds.length === 0 && globalIds.length === 0) return;
 
-    recordUndoPoint(globalIds.length > 0 ? captureGlobalUndo(globalIds[0]) : undefined);
+    recordUndoPoint(captureGlobalUndo(globalIds));
 
     for (const fieldId of sheetIds) {
       const cfg = appliedFilterConfigurations[fieldId];
@@ -374,7 +421,7 @@ export function useBrushZoom({
     const globalIds = zoomFilterIds(sessionAppliedFilterConfigurations);
     if (sheetIds.length === 0 && globalIds.length === 0) return;
 
-    recordUndoPoint(globalIds.length > 0 ? captureGlobalUndo(globalIds[0]) : undefined);
+    recordUndoPoint(captureGlobalUndo(globalIds));
 
     if (sheetIds.length > 0) {
       const remainingFields = filterFields.filter((f) => !sheetIds.includes(f.id));
@@ -407,6 +454,7 @@ export function useBrushZoom({
 
   return {
     handleBrushEnd,
+    handleMapRectangle,
     handleZoomOut,
     handleZoomReset,
     hasActiveZoomFilters,

@@ -469,7 +469,7 @@ Master's viewport gestures, unchanged (`useViewportGestures`, `useViewportKeyboa
 | **WASD** (cell hovered) | Pan / zoom the hovered cell |
 | Plain wheel | Scrolls the grid, as elsewhere |
 
-The toolbar's zoom reset clears every cell. Brush is disabled for `map`, so no bbox selection.
+The toolbar's zoom reset clears every cell. `Ctrl` / `Cmd` + drag draws a rectangle that filters by longitude and latitude (`map-rectangle-zoom.md`).
 
 ### Home view
 
@@ -549,7 +549,7 @@ The chart area's `ViewportController` (`ChartGrid/viewport/viewportController.ts
 
 Not yet scheduled:
 
-- **Map brush → bbox filter** (distinct from nav pan/zoom; toolbar toggle or modifier gesture)
+- **Map brush → bbox filter** (distinct from nav pan/zoom; toolbar toggle or modifier gesture): in progress, see `map-rectangle-zoom.md`
 - Projection picker
 
 ### Phase 3

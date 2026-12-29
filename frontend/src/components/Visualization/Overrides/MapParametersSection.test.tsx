@@ -184,7 +184,7 @@ describe('MapParametersSection', () => {
       fireEvent.click(screen.getByText('Own shapes'));
       expect((await screen.findByTestId('dialog-values')).textContent).toBe('Spain,Italy');
       expect(mockUseMapRegionLayer).toHaveBeenLastCalledWith(expect.objectContaining({
-        layer: { regionField: country, colorField: null, xFacetFields: [], yFacetFields: [] },
+        layer: { coordinateColumns: ['lon', 'lat'], regionField: country, colorField: null, xFacetFields: [], yFacetFields: [] },
       }));
     });
 

@@ -451,11 +451,11 @@ describe('useFilterActions tooltip session scope', () => {
     expect(payloadsOf(dispatch, 'SET_FILTER_FIELDS')).toEqual([]);
     expect(mockAddSessionFilterField).toHaveBeenCalledTimes(1);
     const created = mockAddSessionFilterField.mock.calls[0][0];
-    expect(mockRecordUndoPoint).toHaveBeenCalledWith({
+    expect(mockRecordUndoPoint).toHaveBeenCalledWith([{
       fieldId: created.id,
       field: null,
       config: null,
-    });
+    }]);
     expect(created.columnName).toBe('species');
     expect(created.flavour).toBe('discrete');
     expect(created.id).not.toBe(species.id);
@@ -515,10 +515,10 @@ describe('useFilterActions tooltip session scope', () => {
     expect(mockSetAndApplySessionFilterConfiguration.mock.calls[0][1].excludedValues).toBeUndefined();
     expect(dispatch).toHaveBeenCalledWith({ type: 'SET_FILTER_FIELDS', payload: [] });
     expect(dispatch).toHaveBeenCalledWith({ type: 'REMOVE_FILTER_CONFIGURATION', payload: 'sheet-species' });
-    expect(mockRecordUndoPoint).toHaveBeenCalledWith(expect.objectContaining({
+    expect(mockRecordUndoPoint).toHaveBeenCalledWith([expect.objectContaining({
       fieldId: 'session-species',
       config: expect.objectContaining({ selectedValues: ['Chinstrap'], excludedValues: ['Gentoo'] }),
-    }));
+    })]);
   });
 
   it('excludes one value on a new session filter', () => {
@@ -713,7 +713,7 @@ describe('useFilterActions tooltip range actions', () => {
 
     const created = mockAddSessionFilterField.mock.calls[0][0];
     expect(created).toEqual(expect.objectContaining({ columnName: 'rnti', flavour: 'continuous' }));
-    expect(mockRecordUndoPoint).toHaveBeenCalledWith({ fieldId: created.id, field: null, config: null });
+    expect(mockRecordUndoPoint).toHaveBeenCalledWith([{ fieldId: created.id, field: null, config: null }]);
     expect(mockSetAndApplySessionFilterConfiguration).toHaveBeenCalledWith(created.id, {
       fieldId: created.id,
       columnName: 'rnti',

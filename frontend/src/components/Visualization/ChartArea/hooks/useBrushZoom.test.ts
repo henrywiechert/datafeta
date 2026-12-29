@@ -1,6 +1,6 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { renderHook, act } from '@testing-library/react';
-import { useBrushZoom } from './useBrushZoom';
+import { useBrushZoom, type MapZoomFields } from './useBrushZoom';
 import type { ContinuousFilterConfig, Field, FilterConfig } from '../../../../types';
 import type { PlotBrushEvent } from '../../ChartGrid/PlotArea';
 
@@ -106,7 +106,7 @@ describe('useBrushZoom brush scope', () => {
       created.id,
       expect.objectContaining({ fieldId: created.id, type: 'continuous', min: 20, max: 40, isZoomFilter: true }),
     );
-    expect(mockRecordUndoPoint).toHaveBeenCalledWith({ fieldId: created.id, field: null, config: null });
+    expect(mockRecordUndoPoint).toHaveBeenCalledWith([{ fieldId: created.id, field: null, config: null }]);
     expect(onClearViewport).toHaveBeenCalled();
     expect(actionTypes(dispatch)).toEqual(['FORCE_QUERY_REFRESH']);
   });
@@ -126,7 +126,7 @@ describe('useBrushZoom brush scope', () => {
       expect.objectContaining({ min: 20, max: 40, isZoomFilter: true }),
     );
     expect(mockRecordUndoPoint).toHaveBeenCalledWith(
-      expect.objectContaining({ fieldId: 'global-zoom', config: expect.objectContaining({ min: 0, max: 80 }) }),
+      [expect.objectContaining({ fieldId: 'global-zoom', config: expect.objectContaining({ min: 0, max: 80 }) })],
     );
     expect(dispatch).toHaveBeenCalledWith({ type: 'SET_FILTER_FIELDS', payload: [] });
     expect(dispatch).toHaveBeenCalledWith({ type: 'REMOVE_FILTER_CONFIGURATION', payload: 'sheet-zoom' });
@@ -196,7 +196,7 @@ describe('useBrushZoom zoom-out and reset with global zoom filters', () => {
       'global-zoom',
       expect.objectContaining({ min: 30, max: 70, isZoomFilter: true }),
     );
-    expect(mockRecordUndoPoint).toHaveBeenCalledWith(expect.objectContaining({ fieldId: 'global-zoom' }));
+    expect(mockRecordUndoPoint).toHaveBeenCalledWith([expect.objectContaining({ fieldId: 'global-zoom' })]);
     expect(actionTypes(dispatch)).toEqual(['FORCE_QUERY_REFRESH']);
   });
 
@@ -239,6 +239,22 @@ describe('useBrushZoom zoom-out and reset with global zoom filters', () => {
 
     expect(mockRemoveSessionFilterField).toHaveBeenCalledWith('global-zoom');
     expect(actionTypes(dispatch)).toEqual(['FORCE_QUERY_REFRESH']);
+  });
+
+  it.each(['handleZoomReset', 'handleZoomOut'] as const)('%s records every global zoom filter for undo', (handler) => {
+    const other = { ...bill, id: 'other-zoom', columnName: 'depth' };
+    mockUseDataSourceSessionFilters.mockReturnValue(sessionFilters([globalField, other], {
+      'global-zoom': zoomConfig('global-zoom', 40, 60),
+      'other-zoom': { ...zoomConfig('other-zoom', 1, 2), columnName: 'depth' },
+    }));
+    const { result } = setup();
+    act(() => result.current[handler]());
+
+    expect(mockRecordUndoPoint).toHaveBeenCalledTimes(1);
+    expect(mockRecordUndoPoint).toHaveBeenCalledWith([
+      expect.objectContaining({ fieldId: 'global-zoom', field: globalField, config: expect.objectContaining({ min: 40, max: 60 }) }),
+      expect.objectContaining({ fieldId: 'other-zoom', field: other, config: expect.objectContaining({ min: 1, max: 2 }) }),
+    ]);
   });
 });
 
@@ -297,4 +313,144 @@ it('a brush on a 100% value axis does nothing: a share is no filter on the measu
   expect(dispatch).not.toHaveBeenCalled();
   brush(false, measure);
   expect(dispatch).toHaveBeenCalled();
+});
+
+describe('rectangle on a map', () => {
+  const coordinate = (columnName: string): Field =>
+    ({ id: `${columnName}-axis`, columnName, type: 'dimension', flavour: 'continuous', dataType: 'float' });
+  const mapFields = { lonField: coordinate('lon'), latField: coordinate('lat') };
+  // The equator and lat 40.98 are 0 and 45 on the map's y axis.
+  const rectangle = { x: { min: 8.418, max: 12.001 }, y: { min: 0, max: 45 }, resolution: 0.05 };
+  const range = (fieldId: string, columnName: string, isZoomFilter = true): FilterConfig =>
+    ({ fieldId, columnName, type: 'continuous', min: 0, max: 80, isZoomFilter });
+
+  function setupMap(sheetFields: Field[] = [], sheetConfigs: Record<string, FilterConfig> = {}, fields: MapZoomFields | null = mapFields) {
+    const dispatch = jest.fn();
+    const onClearViewport = jest.fn();
+    const { result } = renderHook(() => useBrushZoom({
+      dispatch, filterFields: sheetFields, appliedFilterConfigurations: sheetConfigs, filterMetadata: {}, onClearViewport, mapFields: fields,
+    }));
+    return { result, dispatch, onClearViewport };
+  }
+  const configsOf = (dispatch: jest.Mock) => dispatch.mock.calls
+    .filter(([action]) => action.type === 'SET_FILTER_CONFIGURATION').map(([action]) => action.payload.config);
+
+  it('adds both filters in one step: one query and one undo point', () => {
+    const own = { ...coordinate('magnitude'), id: 'own' };
+    const { result, dispatch, onClearViewport } = setupMap([own], { own: range('own', 'magnitude', false) });
+    act(() => result.current.handleMapRectangle(rectangle));
+
+    expect(actionTypes(dispatch)).toEqual([
+      'SET_FILTER_FIELDS', 'SET_FILTER_CONFIGURATION', 'SET_FILTER_CONFIGURATION', 'APPLY_FILTERS',
+    ]);
+    const added: Field[] = dispatch.mock.calls[0][0].payload;
+    expect(added.map((field) => field.columnName)).toEqual(['magnitude', 'lon', 'lat']);
+    const configs = configsOf(dispatch);
+    expect(configs).toEqual([
+      expect.objectContaining({ fieldId: added[1].id, columnName: 'lon', min: 8.41, max: 12.01, isZoomFilter: true }),
+      expect.objectContaining({ fieldId: added[2].id, columnName: 'lat', min: 0, isZoomFilter: true }),
+    ]);
+    expect(configs[1].max).toBeCloseTo(40.98, 1);
+    expect(mockRecordUndoPoint).toHaveBeenCalledTimes(1);
+    expect(onClearViewport).toHaveBeenCalledWith();
+  });
+
+  it('narrows the zoom it wrote before, and keeps a filter of the user', () => {
+    const fields = ['lon-zoom', 'lat-zoom', 'lon-own'].map((id) => ({ ...coordinate(id.slice(0, 3)), id }));
+    const { result, dispatch } = setupMap(fields, {
+      'lon-own': range('lon-own', 'lon', false), 'lon-zoom': range('lon-zoom', 'lon'), 'lat-zoom': range('lat-zoom', 'lat'),
+    });
+    act(() => result.current.handleMapRectangle(rectangle));
+
+    expect(actionTypes(dispatch)).toEqual(['SET_FILTER_CONFIGURATION', 'SET_FILTER_CONFIGURATION', 'APPLY_FILTERS']);
+    expect(configsOf(dispatch).map((config) => config.fieldId)).toEqual(['lon-zoom', 'lat-zoom']);
+  });
+
+  it('a band along a border filters one coordinate and leaves the zoom on the other alone', () => {
+    const fields = ['lon-zoom', 'lat-zoom'].map((id) => ({ ...coordinate(id.slice(0, 3)), id }));
+    const { result, dispatch, onClearViewport } = setupMap(fields, {
+      'lon-zoom': range('lon-zoom', 'lon'), 'lat-zoom': range('lat-zoom', 'lat'),
+    });
+    act(() => result.current.handleMapRectangle({ x: rectangle.x, resolution: rectangle.resolution }));
+
+    expect(actionTypes(dispatch)).toEqual(['SET_FILTER_CONFIGURATION', 'APPLY_FILTERS']);
+    expect(configsOf(dispatch)).toEqual([
+      expect.objectContaining({ fieldId: 'lon-zoom', columnName: 'lon', min: 8.41, max: 12.01 }),
+    ]);
+    expect(mockRecordUndoPoint).toHaveBeenCalledTimes(1);
+    expect(onClearViewport).toHaveBeenCalledWith();
+  });
+
+  it('a band along the left or right border filters the latitude, with Shift for all sheets', () => {
+    const { result, dispatch } = setupMap();
+    act(() => result.current.handleMapRectangle({ y: rectangle.y, resolution: rectangle.resolution, global: true }));
+
+    const created: Field[] = mockAddSessionFilterField.mock.calls.map(([field]) => field);
+    expect(created.map((field) => field.columnName)).toEqual(['lat']);
+    expect(mockSetAndApplySessionFilterConfiguration).toHaveBeenCalledWith(
+      created[0].id, expect.objectContaining({ columnName: 'lat', min: 0, isZoomFilter: true }),
+    );
+    expect(mockRecordUndoPoint).toHaveBeenCalledWith([{ fieldId: created[0].id, field: null, config: null }]);
+    expect(actionTypes(dispatch)).toEqual(['FORCE_QUERY_REFRESH']);
+  });
+
+  it('filters a binned column by the bin starts of the dots in the rectangle', () => {
+    const { result, dispatch } = setupMap([], {}, { ...mapFields, lonBinWidth: 1, latBinWidth: null });
+    // The dot of the bin that starts at 8 is drawn at 8.5.
+    act(() => result.current.handleMapRectangle({ ...rectangle, x: { min: 8.3, max: 8.7 } }));
+
+    const [lon, lat] = configsOf(dispatch);
+    expect(lon).toEqual(expect.objectContaining({ columnName: 'lon', min: 7.8, max: 8.2 }));
+    expect(lat).toEqual(expect.objectContaining({ columnName: 'lat', min: 0 }));
+  });
+
+  it('with Shift, writes both filters for all sheets: one undo point that holds both, one query', () => {
+    const { result, dispatch, onClearViewport } = setupMap();
+    act(() => result.current.handleMapRectangle({ ...rectangle, global: true }));
+
+    const created: Field[] = mockAddSessionFilterField.mock.calls.map(([field]) => field);
+    expect(created.map((field) => field.columnName)).toEqual(['lon', 'lat']);
+    expect(mockSetAndApplySessionFilterConfiguration.mock.calls).toEqual([
+      [created[0].id, expect.objectContaining({ columnName: 'lon', min: 8.41, max: 12.01, isZoomFilter: true })],
+      [created[1].id, expect.objectContaining({ columnName: 'lat', min: 0, isZoomFilter: true })],
+    ]);
+    expect(mockRecordUndoPoint).toHaveBeenCalledTimes(1);
+    expect(mockRecordUndoPoint).toHaveBeenCalledWith([
+      { fieldId: created[0].id, field: null, config: null },
+      { fieldId: created[1].id, field: null, config: null },
+    ]);
+    expect(onClearViewport).toHaveBeenCalledWith();
+    expect(actionTypes(dispatch)).toEqual(['FORCE_QUERY_REFRESH']);
+  });
+
+  it('with Shift, narrows the global zooms and drops the zooms of the sheet, which keeps its own filter', () => {
+    const globals = ['lon-global', 'lat-global'].map((id) => ({ ...coordinate(id.slice(0, 3)), id }));
+    mockUseDataSourceSessionFilters.mockReturnValue(sessionFilters(globals, {
+      'lon-global': range('lon-global', 'lon'), 'lat-global': range('lat-global', 'lat'),
+    }));
+    const sheet = ['lon-zoom', 'lat-zoom', 'lon-own'].map((id) => ({ ...coordinate(id.slice(0, 3)), id }));
+    const { result, dispatch } = setupMap(sheet, {
+      'lon-own': range('lon-own', 'lon', false), 'lon-zoom': range('lon-zoom', 'lon'), 'lat-zoom': range('lat-zoom', 'lat'),
+    });
+    act(() => result.current.handleMapRectangle({ ...rectangle, global: true }));
+
+    expect(mockAddSessionFilterField).not.toHaveBeenCalled();
+    expect(mockSetAndApplySessionFilterConfiguration.mock.calls.map(([fieldId]) => fieldId)).toEqual(['lon-global', 'lat-global']);
+    expect(mockRecordUndoPoint).toHaveBeenCalledWith([
+      expect.objectContaining({ fieldId: 'lon-global', config: expect.objectContaining({ max: 80 }) }),
+      expect.objectContaining({ fieldId: 'lat-global', config: expect.objectContaining({ max: 80 }) }),
+    ]);
+    expect(dispatch.mock.calls.map(([action]) => action)).toEqual([
+      { type: 'SET_FILTER_FIELDS', payload: [sheet[2]] },
+      { type: 'REMOVE_FILTER_CONFIGURATION', payload: 'lon-zoom' },
+      { type: 'REMOVE_FILTER_CONFIGURATION', payload: 'lat-zoom' },
+    ]);
+  });
+
+  it('does nothing on a map without coordinates', () => {
+    const { result, dispatch } = setupMap([], {}, null);
+    act(() => result.current.handleMapRectangle(rectangle));
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(mockRecordUndoPoint).not.toHaveBeenCalled();
+  });
 });

@@ -46,6 +46,18 @@ export function mapSpaceToGeoBounds([xMin, yMin, xMax, yMax]: MapSpaceBounds): M
   return [Math.max(-180, xMin), mapYToLatitude(yMin), Math.min(180, xMax), mapYToLatitude(yMax)];
 }
 
+/**
+ * Lon/lat bounds of a dragged map-space rectangle, rounded outwards to the
+ * decimals `resolution` (degrees per pixel) can tell apart.
+ */
+export function roundedGeoBounds(rectangle: MapSpaceBounds, resolution: number): MapViewBounds {
+  const factor = 10 ** Math.min(9, Math.max(0, Math.ceil(-Math.log10(resolution))));
+  const down = (value: number) => Math.floor(value * factor) / factor;
+  const up = (value: number) => Math.ceil(value * factor) / factor;
+  const [lonMin, latMin, lonMax, latMax] = mapSpaceToGeoBounds(rectangle);
+  return [Math.max(-180, down(lonMin)), Math.max(-90, down(latMin)), Math.min(180, up(lonMax)), Math.min(90, up(latMax))];
+}
+
 export function isNumericGeoField(field: Field): boolean {
   return field.dataType === 'integer' || field.dataType === 'float';
 }
@@ -152,6 +164,18 @@ export function centreMapBins(
     lonColumn: MAP_BIN_CENTRE_LON,
     latColumn: MAP_BIN_CENTRE_LAT,
   };
+}
+
+/**
+ * The bin starts whose centres lie between `min` and `max`: the range for a
+ * filter on a binned lon/lat column that keeps the dots drawn in that range.
+ * An unbinned range is returned as it is.
+ */
+export function binStartsCentredIn(min: number, max: number, binWidth: number | null): { min: number; max: number } {
+  if (binWidth === null) return { min, max };
+  // Without the rounding, 8.41 - 0.05 would read 8.360000000000001 in the filter.
+  const shifted = (value: number) => Number((value - binWidth / 2).toFixed(9));
+  return { min: shifted(min), max: shifted(max) };
 }
 
 export function filterValidGeoRows(rows: any[], lonColumn: string, latColumn: string): any[] {

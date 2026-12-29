@@ -24,6 +24,12 @@ jest.mock('./renderers/PieSvgRenderer', () => ({
   ),
 }));
 
+const mockMapRangeBetween = jest.fn();
+jest.mock('./viewport/useViewportGestures', () => ({
+  ...jest.requireActual('./viewport/useViewportGestures'),
+  mapRangeBetween: (...args: unknown[]) => mockMapRangeBetween(...args),
+}));
+
 /** Captures the props BrushOverlay receives so tests can trigger onBrushEnd/onDragStart directly. */
 const brushOverlayProps: any[] = [];
 
@@ -352,6 +358,54 @@ describe('PlotArea Gantt measurement', () => {
 
     expect(mockGanttHandlers.onGripPointerDown).toHaveBeenCalledWith('start');
     expect(mockGanttHandlers.onGripPointerDown).toHaveBeenCalledWith('end');
+  });
+});
+
+describe('PlotArea zoom on a map', () => {
+  const mapGrid = buildGrid([
+    { id: 'plot-1', position: { row: 0, col: 0 }, content: { kind: 'plot', options: {} } },
+  ]);
+  const renderMap = (onMapRectangle: jest.Mock, onBrushEnd: jest.Mock) => {
+    brushOverlayProps.length = 0;
+    render(
+      <PlotArea
+        grid={mapGrid}
+        plotsTranslateRef={React.createRef<HTMLDivElement>()}
+        plotTemplateColumns="100px"
+        plotRowsSpec="100px"
+        totalContentWidthPx={100}
+        onBrushEnd={onBrushEnd}
+        onMapRectangle={onMapRectangle}
+      />,
+    );
+    return brushOverlayProps[0];
+  };
+
+  beforeEach(() => mockMapRangeBetween.mockReset());
+  afterEach(cleanup);
+
+  it('turns a band along a border into a zoom in that direction only', () => {
+    mockMapRangeBetween.mockReturnValue({ min: 10, max: 20 });
+    const onMapRectangle = jest.fn();
+    const onBrushEnd = jest.fn();
+    const overlay = renderMap(onMapRectangle, onBrushEnd);
+    overlay.onBrushEnd({
+      axis: 'y', startPx: 10, endPx: 60, gesture: 'zoom', global: true,
+      originAxisPx: 10, currentAxisPx: 60, originCrossAxisPx: 5, currentCrossAxisPx: 5,
+    });
+
+    expect(mockMapRangeBetween).toHaveBeenCalledWith(expect.anything(), {}, 'y', [10, 60], undefined);
+    expect(onMapRectangle).toHaveBeenCalledWith({ y: { min: 10, max: 20 }, resolution: 0.2, global: true });
+    expect(onBrushEnd).not.toHaveBeenCalled();
+  });
+
+  it('reports a rectangle with both directions', () => {
+    mockMapRangeBetween.mockImplementation((_el, _options, axis) => (axis === 'x' ? { min: 0, max: 10 } : { min: 40, max: 45 }));
+    const onMapRectangle = jest.fn();
+    const overlay = renderMap(onMapRectangle, jest.fn());
+    overlay.onRectangleEnd({ clientX: [100, 200], clientY: [50, 100], global: false });
+
+    expect(onMapRectangle).toHaveBeenCalledWith({ x: { min: 0, max: 10 }, y: { min: 40, max: 45 }, resolution: 0.1, global: false });
   });
 });
 

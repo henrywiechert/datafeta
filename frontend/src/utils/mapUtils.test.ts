@@ -19,6 +19,8 @@ import {
   mapYToLatitude,
   pickMapAxisFields,
   shouldWarnGeoScatter,
+  roundedGeoBounds,
+  binStartsCentredIn,
 } from './mapUtils';
 
 function contDim(name: string, axis?: 'x' | 'y'): Field {
@@ -204,5 +206,31 @@ describe('mapUtils', () => {
     expect(formatMapPlotId({ row: 0, col: 0 }, true, cell('West'))).not.toBe(east);
     // No value can break the column@cell viewport key.
     expect(formatMapPlotId({ row: 0, col: 0 }, true, cell('a@b'))).not.toContain('@');
+  });
+});
+
+describe('binStartsCentredIn', () => {
+  it('gives the bin starts whose centres, where the dots are drawn, lie in the range', () => {
+    // The bin that starts at 8 is drawn at 8.5; the ones at 7 and 9 are outside.
+    expect(binStartsCentredIn(8.3, 8.7, 1)).toEqual({ min: 7.8, max: 8.2 });
+    expect(binStartsCentredIn(8.41, 12.01, 0.1)).toEqual({ min: 8.36, max: 11.96 });
+  });
+
+  it('leaves the range of an unbinned column alone', () => {
+    expect(binStartsCentredIn(8.3, 8.7, null)).toEqual({ min: 8.3, max: 8.7 });
+  });
+});
+
+describe('roundedGeoBounds', () => {
+  const rounded = (bounds: [number, number, number, number], resolution: number) =>
+    roundedGeoBounds(geoBoundsToMapSpace(bounds), resolution);
+
+  it('rounds outwards to what a pixel can tell apart', () => {
+    expect(rounded([8.41729, 47.31234, 11.98765, 53.55011], 0.02)).toEqual([8.41, 47.31, 11.99, 53.56]);
+    expect(rounded([-74.2, -33.9, 18.7, 40.1], 2)).toEqual([-75, -34, 19, 41]);
+  });
+
+  it('stays inside the world', () => {
+    expect(rounded([-179.99, -85.0511, 179.99, 85.0511], 1)).toEqual([-180, -86, 180, 86]);
   });
 });

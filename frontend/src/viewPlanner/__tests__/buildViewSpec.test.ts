@@ -50,6 +50,7 @@ describe('buildViewSpec', () => {
       });
 
       expect(spec.mapRegionLayer).toEqual({
+        coordinateColumns: ['lon', 'lat'],
         regionField: country,
         colorField: population,
         xFacetFields: [],

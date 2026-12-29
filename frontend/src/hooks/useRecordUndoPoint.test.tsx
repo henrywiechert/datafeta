@@ -52,13 +52,23 @@ test('records the state as it was before the change it precedes', () => {
   expect(result.current.undoRedo.undo()).toMatchObject({ independentDomains: { x: false } });
 });
 
-test('keeps a global-filter delta on the undo entry', () => {
+test('keeps the global-filter deltas on the undo entry', () => {
   const { result } = renderRecordUndoPoint();
-  const delta = { fieldId: 'region', field: null, config: null };
+  const deltas = [{ fieldId: 'lon', field: null, config: null }, { fieldId: 'lat', field: null, config: null }];
 
   act(() => {
-    result.current.recordUndoPoint(delta);
+    result.current.recordUndoPoint(deltas);
   });
 
-  expect(result.current.undoRedo.undo()?.sessionFilterUndo).toEqual(delta);
+  expect(result.current.undoRedo.undo()?.sessionFilterUndo).toEqual(deltas);
+});
+
+test('an empty list of global-filter deltas leaves a plain sheet entry', () => {
+  const { result } = renderRecordUndoPoint();
+
+  act(() => {
+    result.current.recordUndoPoint([]);
+  });
+
+  expect(result.current.undoRedo.undo()).not.toHaveProperty('sessionFilterUndo');
 });

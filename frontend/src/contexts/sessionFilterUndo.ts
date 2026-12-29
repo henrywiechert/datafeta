@@ -1,11 +1,12 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Undo for one session (global) filter.
+ * Undo for session (global) filters.
  *
  * Sheet undo snapshots never include session filters — those are shared, and
- * storing them on the sheet would bring them back as a local filter. A tooltip
- * click that writes a global filter instead hangs a one-field delta on that
- * undo entry. Undo restores just that field; other global filters stay.
+ * storing them on the sheet would bring them back as a local filter. An action
+ * that writes global filters instead hangs a delta per filter on that undo
+ * entry: one for a tooltip click, two for a rectangle zoom on a map. Undo
+ * restores just those fields; other global filters stay.
  */
 import { useMemo, useRef } from 'react';
 import { useDataSourceSessionFilters } from './DataSourceContext';
@@ -19,12 +20,12 @@ export interface SessionFilterUndo {
 }
 
 export type UndoableState = VisualizationStateSnapshot & {
-  sessionFilterUndo?: SessionFilterUndo;
+  sessionFilterUndo?: SessionFilterUndo[];
 };
 
 export interface SessionFilterUndoApi {
-  capture: (fieldId: string) => SessionFilterUndo;
-  apply: (entry: SessionFilterUndo) => void;
+  capture: (fieldIds: string[]) => SessionFilterUndo[];
+  apply: (entries: SessionFilterUndo[]) => void;
 }
 
 export function captureSessionFilterUndo(
@@ -76,8 +77,8 @@ interface StackMove {
 }
 
 /**
- * Pop one undo or redo entry, restore its sheet state, and if it carried a
- * session-filter delta, restore that field and hang the state being left on
+ * Pop one undo or redo entry, restore its sheet state, and if it carried
+ * session-filter deltas, restore those fields and hang the state being left on
  * the entry pushed the other way.
  */
 export function moveUndoStack(args: StackMove): void {
@@ -87,7 +88,7 @@ export function moveUndoStack(args: StackMove): void {
   const currentSheet = args.getUndoableSnapshot();
   const undone = previous.sessionFilterUndo;
   const returnEntry: UndoableState = undone && args.sessionFilterUndo
-    ? { ...currentSheet, sessionFilterUndo: args.sessionFilterUndo.capture(undone.fieldId) }
+    ? { ...currentSheet, sessionFilterUndo: args.sessionFilterUndo.capture(undone.map((entry) => entry.fieldId)) }
     : currentSheet;
   if (undone && args.sessionFilterUndo) args.sessionFilterUndo.apply(undone);
 
@@ -132,18 +133,18 @@ export function useSessionFilterUndoApi(): SessionFilterUndoApi {
   };
 
   return useMemo(() => ({
-    capture: (fieldId: string) => {
+    capture: (fieldIds: string[]) => {
       const store = current.current;
-      return captureSessionFilterUndo(
+      return fieldIds.map((fieldId) => captureSessionFilterUndo(
         fieldId,
         store.sessionFilterFields,
         store.sessionAppliedFilterConfigurations,
         store.sessionFilterConfigurations,
-      );
+      ));
     },
-    apply: (entry: SessionFilterUndo) => {
+    apply: (entries: SessionFilterUndo[]) => {
       const store = current.current;
-      applySessionFilterUndo(entry, store);
+      entries.forEach((entry) => applySessionFilterUndo(entry, store));
     },
   }), []);
 }

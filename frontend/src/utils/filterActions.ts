@@ -438,6 +438,44 @@ export function updateExistingContinuousFilter(
   dispatch({ type: 'APPLY_FILTERS' });
 }
 
+/** The filter a zoom on `columnName` wrote, if there is one. */
+export function findZoomFilter(
+  configs: Record<string, FilterConfig>,
+  columnName: string,
+): { fieldId: string; config: FilterConfig } | null {
+  for (const [fieldId, config] of Object.entries(configs)) {
+    if (config.columnName === columnName && config.isZoomFilter) return { fieldId, config };
+  }
+  return null;
+}
+
+/**
+ * Zoom to ranges of several fields in one step: their zoom filters are added or
+ * narrowed together, so the chart queries once.
+ */
+export function applyRangeZoomFilters(
+  ranges: Array<{ field: Field; min: number; max: number }>,
+  currentFilterFields: Field[],
+  appliedConfigurations: Record<string, FilterConfig>,
+  dispatch: Dispatch,
+): void {
+  const zooms = ranges.map(({ field, min, max }) => {
+    const existing = findZoomFilter(appliedConfigurations, field.columnName);
+    const fieldId = existing?.fieldId ?? uuidv4();
+    return {
+      added: existing ? null : { ...field, id: fieldId, flavour: 'continuous' as const },
+      fieldId,
+      config: buildZoomFilterConfig(
+        fieldId, field.columnName, { type: 'continuous', min, max }, undefined, undefined, existing?.config,
+      ),
+    };
+  });
+  const added = zooms.flatMap((zoom) => zoom.added ?? []);
+  if (added.length > 0) dispatch({ type: 'SET_FILTER_FIELDS', payload: [...currentFilterFields, ...added] });
+  zooms.forEach(({ fieldId, config }) => dispatch({ type: 'SET_FILTER_CONFIGURATION', payload: { fieldId, config } }));
+  dispatch({ type: 'APPLY_FILTERS' });
+}
+
 /**
  * Create a new discrete zoom filter from an axis field (band/categorical axis)
  * and immediately configure + apply it. Used by the chart zoom brush.

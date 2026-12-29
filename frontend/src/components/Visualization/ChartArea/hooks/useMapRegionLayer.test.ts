@@ -17,7 +17,9 @@ const year: Field = { id: 'year', columnName: 'year', type: 'dimension', flavour
 const population: Field = {
   id: 'population', columnName: 'population', type: 'measure', flavour: 'continuous', dataType: 'float', aggregation: 'sum',
 };
-const layer: MapRegionLayerSpec = { regionField: country, colorField: population, xFacetFields: [], yFacetFields: [year] };
+const layer: MapRegionLayerSpec = {
+  coordinateColumns: ['lon', 'lat'], regionField: country, colorField: population, xFacetFields: [], yFacetFields: [year],
+};
 const filters: Record<string, FilterConfig> = {
   continent: { fieldId: 'continent', columnName: 'continent', type: 'discrete', selectedValues: ['Europe'] } as FilterConfig,
 };
@@ -30,6 +32,20 @@ describe('buildMapRegionLayerQuery', () => {
     expect(query.dimensions?.map((d) => d.field).sort()).toEqual(['country', 'year']);
     expect(query.measures?.map((m) => [m.field, m.aggregation])).toEqual([['population', 'sum']]);
     expect(query.filters?.map((f) => f.field)).toEqual(['continent']);
+  });
+
+  it('leaves out a zoom to a part of the map, but not a coordinate filter of the user or another zoom', () => {
+    const range = (columnName: string, isZoomFilter: boolean) =>
+      ({ fieldId: columnName, columnName, type: 'continuous', min: 1, max: 2, isZoomFilter }) as FilterConfig;
+    const query = buildMapRegionLayerQuery({
+      layer,
+      selectedTable: 't',
+      selectedDatabase: null,
+      filterConfigurations: { a: range('lon', true), b: range('lat', true), c: range('lat', false), d: range('depth', true) },
+      virtualTable: null,
+      virtualColumns: [],
+    })!;
+    expect(query.filters?.map((f) => f.field)).toEqual(['lat', 'lat', 'depth', 'depth']);
   });
 });
 

@@ -268,6 +268,30 @@ export function axisFrame(
   };
 }
 
+/**
+ * The part of a map axis between two client positions, in map space, or null
+ * for an axis that isn't one. Reads the live view, which a pan or zoom changes
+ * before the map is drawn again.
+ */
+export function mapRangeBetween(
+  plotElement: Element | undefined,
+  options: Plot.PlotOptions | undefined,
+  axis: 'x' | 'y',
+  [from, to]: [number, number],
+  controller?: ViewportController,
+): ViewportRange | null {
+  const axes = getViewportAxes(options);
+  const geo = axes?.[axis]?.geo;
+  const frame = axisFrame(plotElement, axis, options);
+  const size = plotSvgSize(plotElement);
+  if (!geo || !frame || !size) return null;
+  const viewOf = (column: string | undefined) => (column === undefined ? undefined : controller?.get(column));
+  const shown = geo.fit?.(size.width, size.height, viewOf(axes?.x?.column), viewOf(axes?.y?.column))
+    ?? geo.drawn(size.width, size.height);
+  const values = [from, to].map((client) => valueAt(frame, frame.toSvg(client, client), shown));
+  return { min: Math.min(...values), max: Math.max(...values) };
+}
+
 function valueAt(frame: AxisFrame, svgPx: number, range: ViewportRange): number {
   const t = (svgPx - frame.r0) / (frame.r1 - frame.r0);
   return range.min + t * (range.max - range.min);

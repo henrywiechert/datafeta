@@ -21,6 +21,8 @@ import { pickMapAxisFields } from '../utils/mapUtils';
 import type { BuildViewSpecInput } from './types';
 
 export interface MapRegionLayerSpec {
+  /** Columns of the points' lon and lat, whose zoom the layer leaves out (mapRegionLayerFilters). */
+  coordinateColumns: string[];
   regionField: Field;
   /** Fills the regions (the Fill by field); null fills them in one colour. */
   colorField: Field | null;
@@ -40,11 +42,26 @@ export function planMapRegionLayer(input: BuildViewSpecInput): MapRegionLayerSpe
   const isFacet = (field: Field) =>
     field.flavour === 'discrete' && field.id !== picked.lonField.id && field.id !== picked.latField.id;
   return {
+    coordinateColumns: [picked.lonField.columnName, picked.latField.columnName],
     regionField: input.regionField,
     colorField: input.regionFillField ?? null,
     xFacetFields: input.xAxisFields.filter(isFacet),
     yFacetFields: input.yAxisFields.filter(isFacet),
   };
+}
+
+/**
+ * The filters of the layer: all but a zoom to a part of the map. That would
+ * leave a region cut by the rectangle with a smaller value.
+ */
+export function mapRegionLayerFilters(
+  layer: MapRegionLayerSpec,
+  filterConfigurations: Record<string, FilterConfig>,
+): Record<string, FilterConfig> {
+  return Object.fromEntries(
+    Object.entries(filterConfigurations)
+      .filter(([, config]) => !(config.isZoomFilter && layer.coordinateColumns.includes(config.columnName))),
+  );
 }
 
 /** The view input of the points: without the fields the region layer draws. */

@@ -1,7 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React, { useEffect, useRef } from 'react';
 import { render, fireEvent } from '@testing-library/react';
-import BrushOverlay from './BrushOverlay';
+import BrushOverlay, { rectangleDragSelection } from './BrushOverlay';
 
 /**
  * Stands in for an Observable Plot SVG with a pointer interaction (crosshair):
@@ -241,5 +241,141 @@ describe('BrushOverlay', () => {
     fireEvent.pointerDown(plot, { button: 0, clientX: 100, clientY: 50, ctrlKey: true });
     expect(flag()).toBe(false);
     fireEvent.pointerUp(document, { clientX: 100, clientY: 50 });
+  });
+});
+
+describe('BrushOverlay rectangle', () => {
+  function setupRectangle() {
+    const onBrushEnd = jest.fn();
+    const onRectangleEnd = jest.fn();
+    const utils = render(
+      <BrushOverlay onBrushEnd={onBrushEnd} onRectangleEnd={onRectangleEnd}><div data-testid="plot" /></BrushOverlay>,
+    );
+    const plot = utils.getByTestId('plot');
+    jest.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+      left: 10, top: 20, right: 410, bottom: 220, width: 400, height: 200, x: 10, y: 20, toJSON: () => ({}),
+    });
+    const dragTo = (x: number, y: number, release = true, from: [number, number] = [110, 120]) => {
+      fireEvent.pointerDown(plot, { button: 0, clientX: from[0], clientY: from[1], ctrlKey: true });
+      fireEvent.pointerMove(document, { clientX: x, clientY: y });
+      if (release) fireEvent.pointerUp(document, { clientX: x, clientY: y });
+    };
+    return { ...utils, onBrushEnd, onRectangleEnd, dragTo };
+  }
+
+  beforeAll(() => {
+    Object.defineProperty(navigator, 'platform', { value: 'Linux x86_64', configurable: true });
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  test('reports both axes, whatever direction it is dragged in', () => {
+    const { onBrushEnd, onRectangleEnd, dragTo } = setupRectangle();
+    dragTo(60, 180);
+    expect(onRectangleEnd).toHaveBeenCalledWith({ clientX: [60, 110], clientY: [120, 180], global: false });
+    expect(onBrushEnd).not.toHaveBeenCalled();
+  });
+
+  test('ends at the edge of the cell', () => {
+    const { onRectangleEnd, dragTo } = setupRectangle();
+    dragTo(900, -50);
+    expect(onRectangleEnd).toHaveBeenCalledWith({ clientX: [110, 410], clientY: [20, 120], global: false });
+  });
+
+  test('Shift at release applies the rectangle to all sheets, and the preview says so', () => {
+    const { onRectangleEnd, dragTo, getByText, queryByText } = setupRectangle();
+    dragTo(160, 150, false);
+    expect(queryByText('All sheets')).toBeNull();
+
+    fireEvent.keyDown(window, { key: 'Shift', shiftKey: true });
+    expect(getByText('All sheets')).toBeInTheDocument();
+
+    fireEvent.pointerUp(document, { clientX: 160, clientY: 150, shiftKey: true });
+    expect(onRectangleEnd).toHaveBeenCalledWith({ clientX: [110, 160], clientY: [120, 150], global: true });
+  });
+
+  test('shows the rectangle while dragging', () => {
+    const { getByTestId, dragTo } = setupRectangle();
+    dragTo(160, 150, false);
+    expect(getByTestId('brush-band')).toHaveStyle({ left: '100px', top: '100px', width: '50px', height: '30px' });
+  });
+
+  test('ignores a drag cancelled with Escape', () => {
+    const { onBrushEnd, onRectangleEnd, dragTo } = setupRectangle();
+    dragTo(200, 180, false);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.pointerUp(document, { clientX: 200, clientY: 180 });
+    expect(onRectangleEnd).not.toHaveBeenCalled();
+    expect(onBrushEnd).not.toHaveBeenCalled();
+  });
+
+  test('a drag along the bottom border selects a range of x over the whole height', () => {
+    const { onBrushEnd, onRectangleEnd, dragTo, getByTestId } = setupRectangle();
+    // The cell is 200 px high: its bottom strip starts 24 px above the border, at client y 196.
+    dragTo(260, 200, false, [110, 210]);
+    expect(getByTestId('brush-band')).toHaveStyle({ left: '100px', top: '0px', width: '150px', height: '100%' });
+
+    fireEvent.pointerUp(document, { clientX: 260, clientY: 200, shiftKey: true });
+    expect(onBrushEnd).toHaveBeenCalledWith(expect.objectContaining({ axis: 'x', startPx: 100, endPx: 250, gesture: 'zoom', global: true }));
+    expect(onRectangleEnd).not.toHaveBeenCalled();
+  });
+
+  test('a drag along the left border selects a range of y', () => {
+    const { onBrushEnd, onRectangleEnd, dragTo } = setupRectangle();
+    dragTo(25, 180, true, [20, 80]);
+    expect(onBrushEnd).toHaveBeenCalledWith(expect.objectContaining({ axis: 'y', startPx: 60, endPx: 160 }));
+    expect(onRectangleEnd).not.toHaveBeenCalled();
+  });
+
+  test('leaving the strip along the border turns the band into a rectangle, coming back makes it a band again', () => {
+    const { onBrushEnd, onRectangleEnd, getByTestId, dragTo } = setupRectangle();
+    dragTo(260, 200, false, [110, 210]);
+    fireEvent.pointerMove(document, { clientX: 260, clientY: 150 });
+    expect(getByTestId('brush-band')).toHaveStyle({ left: '100px', top: '130px', width: '150px', height: '60px' });
+    fireEvent.pointerMove(document, { clientX: 260, clientY: 205 });
+    expect(getByTestId('brush-band')).toHaveStyle({ top: '0px', height: '100%' });
+
+    fireEvent.pointerMove(document, { clientX: 260, clientY: 150 });
+    fireEvent.pointerUp(document, { clientX: 260, clientY: 150 });
+    expect(onRectangleEnd).toHaveBeenCalledWith({ clientX: [110, 260], clientY: [150, 210], global: false });
+    expect(onBrushEnd).not.toHaveBeenCalled();
+  });
+
+  test('a drag without height selects a range of x, as its rectangle would be empty', () => {
+    const { onBrushEnd, onRectangleEnd, dragTo } = setupRectangle();
+    dragTo(200, 122);
+    expect(onBrushEnd).toHaveBeenCalledWith(expect.objectContaining({ axis: 'x', startPx: 100, endPx: 190 }));
+    expect(onRectangleEnd).not.toHaveBeenCalled();
+  });
+
+  test('a band ends at the edge of the cell, too', () => {
+    const { onBrushEnd, dragTo } = setupRectangle();
+    dragTo(900, 215, true, [110, 210]);
+    expect(onBrushEnd).toHaveBeenCalledWith(expect.objectContaining({ axis: 'x', startPx: 100, endPx: 400 }));
+  });
+});
+
+describe('rectangleDragSelection', () => {
+  const cell = { width: 400, height: 200 };
+
+  test('is undecided until the drag is long enough', () => {
+    expect(rectangleDragSelection({ x: 100, y: 100 }, { x: 103, y: 104 }, cell)).toBeNull();
+  });
+
+  test('in a corner the direction of the drag decides, until it leaves one of the two strips', () => {
+    expect(rectangleDragSelection({ x: 5, y: 195 }, { x: 20, y: 188 }, cell)).toBe('x');
+    expect(rectangleDragSelection({ x: 5, y: 195 }, { x: 12, y: 180 }, cell)).toBe('y');
+    expect(rectangleDragSelection({ x: 5, y: 195 }, { x: 200, y: 185 }, cell)).toBe('x');
+    expect(rectangleDragSelection({ x: 5, y: 195 }, { x: 200, y: 100 }, cell)).toBe('rectangle');
+  });
+
+  test('a drag from one border strip to the opposite one is a rectangle', () => {
+    expect(rectangleDragSelection({ x: 100, y: 5 }, { x: 300, y: 195 }, cell)).toBe('rectangle');
+  });
+
+  test('the strips are narrower in a small cell', () => {
+    // 15% of 80 px: 12 px.
+    const small = { width: 300, height: 80 };
+    expect(rectangleDragSelection({ x: 100, y: 70 }, { x: 200, y: 76 }, small)).toBe('x');
+    expect(rectangleDragSelection({ x: 100, y: 62 }, { x: 200, y: 68 }, small)).toBe('rectangle');
   });
 });

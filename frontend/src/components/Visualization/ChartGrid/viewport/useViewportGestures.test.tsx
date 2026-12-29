@@ -1,7 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React, { useRef } from 'react';
 import { act, render } from '@testing-library/react';
-import { lockedViewportAxes, resolveCellViewportAxes, useViewportGestures } from './useViewportGestures';
+import { lockedViewportAxes, mapRangeBetween, resolveCellViewportAxes, useViewportGestures } from './useViewportGestures';
 import AxisZoomGutter from './AxisZoomGutter';
 import { createViewportController, ViewportController } from './viewportController';
 import { applyChartViewport, declareViewportAxis } from '../../../../observable-plot-generator/viewport/chartViewport';
@@ -365,6 +365,34 @@ describe('map (geo) viewport axes', () => {
     applyChartViewport([{ options }], {});
     return options;
   }
+
+  test('mapRangeBetween reads the part of the map between two positions', () => {
+    const plot = makePlotElement();
+    (plot as any).scale = () => undefined;
+    expect(mapRangeBetween(plot, mapOptions(), 'x', [50, 100])).toEqual({ min: -90, max: 0 });
+    // y runs from the bottom to the top.
+    expect(mapRangeBetween(plot, mapOptions(), 'y', [0, 25])).toEqual({ min: 45, max: 90 });
+    expect(mapRangeBetween(plot, makeOptions(), 'x', [50, 100])).toBeNull();
+  });
+
+  test('mapRangeBetween follows a pan that is not drawn yet', () => {
+    const plot = makePlotElement();
+    (plot as any).scale = () => undefined;
+    const options: any = {};
+    const geo = (axis: 'x' | 'y') => ({
+      drawn: () => ({ min: -180, max: 180 }),
+      home: () => ({ min: -180, max: 180 }),
+      fit: (_w: number, _h: number, x: any, y: any) => (axis === 'x' ? x : y) ?? { min: -180, max: 180 },
+    });
+    declareViewportAxis(options, 'x', { column: 'lon@map', extent: [-180, 180], geo: geo('x') });
+    declareViewportAxis(options, 'y', { column: 'lat@map', extent: [-180, 180], geo: geo('y') });
+    const controller = createViewportController(50);
+    controller.set({ 'lon@map': { min: 0, max: 20 }, 'lat@map': { min: 40, max: 50 } });
+
+    expect(mapRangeBetween(plot, options, 'x', [100, 200], controller)).toEqual({ min: 10, max: 20 });
+    expect(mapRangeBetween(plot, options, 'y', [50, 100], controller)).toEqual({ min: 40, max: 45 });
+    controller.dispose();
+  });
 
   test('stay pannable when the facet axes are independent', () => {
     const options = mapOptions();

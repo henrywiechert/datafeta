@@ -199,7 +199,7 @@ export function useFilterActions({
 
         const sessionMatch = findRangeFilterFor(sourceField, sessionFields, sessionConfigs);
         const fieldId = sessionMatch?.id ?? uuidv4();
-        recordUndoPoint(captureSessionFilterUndo(fieldId, sessionFields, sessionApplied, sessionConfigs));
+        recordUndoPoint([captureSessionFilterUndo(fieldId, sessionFields, sessionApplied, sessionConfigs)]);
         if (!sessionMatch) addSessionField({ ...sourceField, id: fieldId, flavour: 'continuous' });
         const existing = sessionMatch
           ? sessionConfigs[sessionMatch.id] as ContinuousFilterConfig | MeasureFilterConfig
@@ -312,7 +312,7 @@ export function useFilterActions({
 
         // Sheet snapshot plus the previous state of this one global filter.
         // Undo on this tile restores both; other global filters are left alone.
-        recordUndoPoint(captureSessionFilterUndo(target.id, sessionFields, sessionApplied, sessionConfigs));
+        recordUndoPoint([captureSessionFilterUndo(target.id, sessionFields, sessionApplied, sessionConfigs)]);
         if (!sessionMatch) addSessionField(target);
         applySessionConfig(target.id, { ...config, scope: 'session' });
 

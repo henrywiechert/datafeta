@@ -1,5 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { applySessionFilterUndo, captureSessionFilterUndo } from './sessionFilterUndo';
+import { applySessionFilterUndo, captureSessionFilterUndo, moveUndoStack } from './sessionFilterUndo';
 import type { Field, FilterConfig } from '../types';
 
 const region: Field = {
@@ -77,5 +77,34 @@ describe('session filter undo', () => {
     );
     expect(addSessionFilterField).toHaveBeenCalledWith(region);
     expect(setAndApplySessionFilterConfiguration).toHaveBeenCalledWith('region', kept);
+  });
+
+  it('undoes an action on several global filters in one step and hands all of them to redo', () => {
+    const entries = [
+      { fieldId: 'lon', field: null, config: null },
+      { fieldId: 'lat', field: null, config: null },
+    ];
+    const state = { lon: 'lon now', lat: 'lat now' } as Record<string, string>;
+    const applied: string[] = [];
+    const pushed: any[] = [];
+    moveUndoStack({
+      pop: () => ({ xAxisFields: [], sessionFilterUndo: entries }) as any,
+      push: (entry) => pushed.push(entry),
+      getUndoableSnapshot: () => ({ xAxisFields: [] }) as any,
+      dispatch: jest.fn(),
+      bandThicknessScale: 1,
+      sessionFilterUndo: {
+        capture: (fieldIds) => fieldIds.map((fieldId) => ({ fieldId, field: null, config: { marker: state[fieldId] } as any })),
+        apply: (undone) => undone.forEach((entry) => {
+          applied.push(entry.fieldId);
+          delete state[entry.fieldId];
+        }),
+      },
+    });
+
+    expect(applied).toEqual(['lon', 'lat']);
+    // Captured before the undo changed them.
+    expect(pushed[0].sessionFilterUndo.map((entry: any) => [entry.fieldId, entry.config.marker]))
+      .toEqual([['lon', 'lon now'], ['lat', 'lat now']]);
   });
 });

@@ -22,6 +22,8 @@ import { useViewportController } from './hooks/useViewportController';
 import { useMapRegionLayer } from './hooks/useMapRegionLayer';
 import { useEventLayer } from './hooks/useEventLayer';
 import { mapRegionKey } from '../../../viewPlanner/mapBinning';
+import { pickMapAxisFields } from '../../../utils/mapUtils';
+import { binWidthOf } from '../../../utils/binningUtils';
 import { planEventLayer } from '../../../viewPlanner/eventLayer';
 import { useFilterActions } from './hooks/useFilterActions';
 import { useTableRowsFilterActions } from './hooks/useTableRowsFilterActions';
@@ -346,8 +348,17 @@ export function useChartPipeline(
     viewportController.flush();
   }, [viewportController]);
 
+  const mapFields = useMemo(() => {
+    const picked = globalChartType === 'map' ? pickMapAxisFields(xAxisFields, yAxisFields, virtualColumns) : null;
+    return picked && {
+      ...picked,
+      lonBinWidth: binWidthOf(picked.lonField, virtualColumns),
+      latBinWidth: binWidthOf(picked.latField, virtualColumns),
+    };
+  }, [globalChartType, xAxisFields, yAxisFields, virtualColumns]);
   const {
     handleBrushEnd,
+    handleMapRectangle,
     handleZoomOut: handleFilterZoomOut,
     handleZoomReset: handleFilterZoomReset,
     hasActiveZoomFilters: hasActiveFilterZoom,
@@ -355,6 +366,7 @@ export function useChartPipeline(
     dispatch,
     onClearViewport: viewportController.clear,
     onZoomViewport: handleViewportBrushZoom,
+    mapFields,
     valueAxisShowsShares: stackPercent && canShowShares({
       chartType: globalChartType ?? detectDefaultUserChartType(plannedX, plannedY, channels.color.field),
       lineVariant,
@@ -596,10 +608,11 @@ export function useChartPipeline(
   );
   const brushProps = useMemo<ChartGridBrushProps>(
     () => ({
-      disabled: globalChartType === 'map',
+      disabled: globalChartType === 'map' && !mapFields,
       onBrushEnd: handleBrushEnd,
+      onMapRectangle: mapFields ? handleMapRectangle : undefined,
     }),
-    [handleBrushEnd, globalChartType],
+    [handleBrushEnd, handleMapRectangle, globalChartType, mapFields],
   );
   const labelStylesProps = useMemo<ChartGridLabelStyles>(
     () => ({ axisLabelStyles, facetLabelStyles, categoryTickStyles }),

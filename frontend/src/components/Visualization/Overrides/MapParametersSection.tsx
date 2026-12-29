@@ -58,7 +58,10 @@ const MapParametersSection: React.FC = () => {
     if (binWidth === null) setWidthText('');
   };
 
-  const isPointMap = !!pickMapAxisFields(state.xAxisFields, state.yAxisFields, virtualColumns);
+  const coordinates = pickMapAxisFields(state.xAxisFields, state.yAxisFields, virtualColumns);
+  const isPointMap = !!coordinates;
+  const lonColumn = coordinates?.lonField.columnName;
+  const latColumn = coordinates?.latField.columnName;
   const regionField = state.regionField;
   const removeRegionField = () => {
     recordUndoPoint();
@@ -100,10 +103,10 @@ const MapParametersSection: React.FC = () => {
     [state.appliedFilterConfigurations, sessionAppliedFilterConfigurations, state.disabledFilterIds],
   );
   const regionValuesLayer = useMemo<MapRegionLayerSpec | undefined>(
-    () => (shapesDialogOpen && isPointMap && regionField
-      ? { regionField, colorField: null, xFacetFields: [], yFacetFields: [] }
+    () => (shapesDialogOpen && lonColumn && latColumn && regionField
+      ? { coordinateColumns: [lonColumn, latColumn], regionField, colorField: null, xFacetFields: [], yFacetFields: [] }
       : undefined),
-    [shapesDialogOpen, isPointMap, regionField],
+    [shapesDialogOpen, lonColumn, latColumn, regionField],
   );
   const regionValueRows = useMapRegionLayer({
     layer: regionValuesLayer,

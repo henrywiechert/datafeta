@@ -14,7 +14,7 @@ import { useMemo } from 'react';
 import { buildQuery } from '../../../../queryBuilder/queryBuilder';
 import type { FilterConfig, QueryDescription, VirtualColumnDefinition, VirtualTableDefinition } from '../../../../types';
 import { buildViewSpec } from '../../../../viewPlanner';
-import { mapRegionLayerViewInput, type MapRegionLayerSpec } from '../../../../viewPlanner/mapRegionLayer';
+import { mapRegionLayerFilters, mapRegionLayerViewInput, type MapRegionLayerSpec } from '../../../../viewPlanner/mapRegionLayer';
 import type { LayerRows } from '../../../../observable-plot-generator/layers/types';
 import { useLayerQuery } from './useLayerQuery';
 
@@ -36,7 +36,8 @@ export function buildMapRegionLayerQuery(args: {
   virtualTable: VirtualTableDefinition | null;
   virtualColumns: VirtualColumnDefinition[];
 }): QueryDescription | null {
-  const { layer, selectedTable, selectedDatabase, filterConfigurations, virtualTable, virtualColumns } = args;
+  const { layer, selectedTable, selectedDatabase, virtualTable, virtualColumns } = args;
+  const filterConfigurations = mapRegionLayerFilters(layer, args.filterConfigurations);
   const viewSpec = buildViewSpec(mapRegionLayerViewInput(layer, filterConfigurations, virtualColumns));
   if (viewSpec.queryFields.length === 0) return null;
   return buildQuery({
