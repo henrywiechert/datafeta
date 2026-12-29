@@ -440,6 +440,26 @@ describe('ChartArea', () => {
     expect(mockRecordUndoPoint.mock.invocationCallOrder[0]).toBeLessThan(dispatch.mock.invocationCallOrder[0]);
   });
 
+  test('offers the start hint only while the sheet has nothing to draw', () => {
+    const hintWith = (state: object) => {
+      mockUseVisualizationContext.mockReturnValue({
+        sheetId: 'sheet-1',
+        state: { ...initialState, ...state } as any,
+        dispatch: jest.fn(),
+        startOperation: jest.fn(),
+        completeOperation: jest.fn(),
+        getUndoableSnapshot: jest.fn(() => ({ snapshot: true })),
+      } as any);
+      const { unmount } = render(<ChartArea />);
+      const { showStartHint } = mockRendererProps.mock.calls[mockRendererProps.mock.calls.length - 1][0];
+      unmount();
+      return showStartHint;
+    };
+    expect(hintWith({})).toBe(true);
+    // A map of regions needs no field on X or Y; the hint would hide it, and its cells would never report as drawn.
+    expect(hintWith({ globalChartType: 'map', regionField: { id: 'r', columnName: 'ags', type: 'dimension' } })).toBe(false);
+  });
+
   test('suppresses legends in the raw-rows table view even with rows and channels set', () => {
     mockUseVisualizationContext.mockReturnValue({
       sheetId: 'sheet-1',

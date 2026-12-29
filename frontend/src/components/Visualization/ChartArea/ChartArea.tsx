@@ -196,7 +196,8 @@ const ChartArea: React.FC<ChartAreaProps> = ({
                       <GeoScatterWarning />
                       <ChartRenderer
                         {...renderer}
-                        showStartHint
+                        // A map with a region field draws without fields on X or Y.
+                        showStartHint={!state.regionField}
                         cellSizeOverrides={cellSizeOverrides}
                         valueAxisActions={valueAxisActions}
                         categoryAxisActions={categoryAxisActions}
