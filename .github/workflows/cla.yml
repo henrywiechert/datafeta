@@ -7,6 +7,7 @@ on:
     types: [opened, synchronize, closed, reopened]
 
 permissions:
+  actions: write
   contents: write
   pull-requests: write
   statuses: write
@@ -22,6 +23,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           path-to-signatures: .github/cla-signatures.json
-          path-to-document: CLA.md
+          path-to-document: https://github.com/henrywiechert/datafeta/blob/master/CLA.md
           branch: cla-signatures
           allowlist: dependabot[bot],renovate[bot],copilot-swe-agent[bot]
