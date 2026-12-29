@@ -10,6 +10,7 @@ import CategoryColorPicker from '../Color/CategoryColorPicker';
 import ContextMenu from '../ContextMenu';
 import menuStyles from '../ContextMenu.module.css';
 import { formatPercent } from '../../../utils/valueFormat';
+import { formatDateCategoryOf } from '../../../observable-plot-generator/utils/dateFormatUtils';
 import styles from './LegendPanel.module.css';
 
 /** Action the user can perform on the selected legend items. */
@@ -85,7 +86,7 @@ const LegendPanel: React.FC<LegendPanelProps> = ({
   const valueFormat = colorField?.valueFormat;
   const formatValue = useCallback((value: any): string => {
     if (value === null || value === undefined) return 'NULL';
-    if (value instanceof Date) return value.toLocaleString();
+    if (value instanceof Date) return formatDateCategoryOf(value, colorField);
     if (typeof value === 'number') {
       if (valueFormat === 'percent') return formatPercent(value);
       const formatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
@@ -95,7 +96,7 @@ const LegendPanel: React.FC<LegendPanelProps> = ({
       return value;
     }
     return String(value);
-  }, [valueFormat]);
+  }, [valueFormat, colorField]);
 
   /** Raw domain values from the colour scale (categorical only). */
   const domainValues = useMemo(() => {

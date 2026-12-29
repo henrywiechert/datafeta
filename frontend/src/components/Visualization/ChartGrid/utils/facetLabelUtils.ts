@@ -1,10 +1,8 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React from 'react';
-import { formatDateCategory } from '../../../../observable-plot-generator/utils/dateFormatUtils';
+import { formatDateCategoryOf } from '../../../../observable-plot-generator/utils/dateFormatUtils';
 import { FacetLabelAlign, FacetLabelStyles } from '../../../../contexts/VisualizationContext/types';
 import { formatBin } from '../../../../utils/binningUtils';
-import { timelinePartOf } from '../../../../datetime/datetimeSemantics';
-import { formatTimelineValue } from '../../../../datetime/datetimeDisplayFormat';
 import { Field, UserChartType } from '../../../../types';
 
 /**
@@ -13,8 +11,7 @@ import { Field, UserChartType } from '../../../../types';
  */
 export function formatFacetValue(val: any, field?: Field): string {
   if (val instanceof Date) {
-    const timelinePart = timelinePartOf(field);
-    return (timelinePart && formatTimelineValue(val, timelinePart)) || formatDateCategory(val);
+    return formatDateCategoryOf(val, field);
   }
   return (field?.binWidth !== undefined ? formatBin(val, field.binWidth) : null) ?? String(val);
 }

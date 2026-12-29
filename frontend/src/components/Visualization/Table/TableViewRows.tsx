@@ -130,7 +130,7 @@ const TableViewRows: React.FC<TableViewRowsProps> = ({
             return String(params.value);
           }
           if (typeof params.value === 'number') return params.value.toLocaleString();
-          if (params.value instanceof Date) return params.value.toLocaleString();
+          if (params.value instanceof Date) return formatDatetimeValue(params.value, false) ?? String(params.value);
           return String(params.value);
         },
       };

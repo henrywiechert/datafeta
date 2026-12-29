@@ -4,7 +4,8 @@
  * Provides concise, readable date labels instead of verbose Date.toString() output.
  */
 
-import { formatDateTimeDisplay, parseDateTimeText } from '../../datetime/datetimeDisplayFormat';
+import { formatDateTimeDisplay, formatTimelineValue, parseDateTimeText } from '../../datetime/datetimeDisplayFormat';
+import { timelinePartOf, type DateTimeCarrier } from '../../datetime/datetimeSemantics';
 
 /**
  * Format a date for axis tick labels.
@@ -25,6 +26,16 @@ export function formatDateCategory(date: Date): string {
   return date.getUTCMilliseconds() === 0
     ? formatDateTick(date)
     : formatDateTimeDisplay(date, { precision: 'ms' }) ?? String(date);
+}
+
+/**
+ * Label of a date that is a category of `field`, in UTC like everywhere in the
+ * app: a period of a timeline cut to its unit ("2025-01" for a month), any
+ * other date as `formatDateCategory` writes it.
+ */
+export function formatDateCategoryOf(date: Date, field?: DateTimeCarrier | null): string {
+  const timelinePart = timelinePartOf(field);
+  return (timelinePart && formatTimelineValue(date, timelinePart)) || formatDateCategory(date);
 }
 
 const DAY_MS = 86_400_000;

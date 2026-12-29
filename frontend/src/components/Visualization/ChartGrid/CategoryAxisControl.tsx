@@ -16,6 +16,7 @@ import { categoryValueKey } from '../../../observable-plot-generator/utils/categ
 import type { CategoryAxisActions } from '../../../utils/categoryAxisActions';
 import { getFieldDisplayName, getResultColumnName } from '../../../utils/fieldUtils';
 import { formatBin } from '../../../utils/binningUtils';
+import { formatDateCategoryOf } from '../../../observable-plot-generator/utils/dateFormatUtils';
 import type { Field } from '../../../types';
 import { useTabletUi } from '../../../hooks/useTabletUi';
 import { T } from '../../../theme/tokens';
@@ -51,7 +52,7 @@ function categoryLabel(value: any, field: Field): string {
   if (value === null || value === undefined) return 'NULL';
   const bin = field.binWidth !== undefined ? formatBin(value, field.binWidth) : null;
   if (bin !== null) return bin;
-  return value instanceof Date ? value.toLocaleString() : String(value);
+  return value instanceof Date ? formatDateCategoryOf(value, field) : String(value);
 }
 
 interface CategoryAxisControlProps {

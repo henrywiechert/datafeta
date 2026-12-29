@@ -34,6 +34,7 @@ import {
   SIZE_DEFAULTS_BY_CHART_TYPE,
 } from '../../config/chartLayoutConfig';
 import { Field } from '../../types';
+import { formatDateCategoryOf } from '../utils/dateFormatUtils';
 import { getResultColumnName, getFieldDisplayName } from '../../utils/fieldUtils';
 import { deriveColorScaleInfo, ColorScaleInfo, getContrastTextColor, resolveColorForRow, resolveContextColorChannel } from '../utils/colorSchemeUtils';
 import { createSizeScale, HEATMAP_MANUAL_SIZE_MAX, normalizeHeatmapCellScale } from '../utils/sizeUtils';
@@ -337,7 +338,7 @@ export function buildHeatmapOptions(input: HeatmapOptionsInput): Plot.PlotOption
       Plot.text(useScaledRectMark ? sizedHeatmapData : data, {
         x: useScaledRectMark ? HEATMAP_X_INDEX_COL : xCol ?? xValueOf,
         y: useScaledRectMark ? HEATMAP_Y_INDEX_COL : yCol ?? yValueOf,
-        text: (d: any) => formatHeatmapLabel(d?.[labelCol]),
+        text: (d: any) => formatHeatmapLabel(d?.[labelCol], primaryLabelField),
         fill: getLabelFill,
         fontSize: labelFontSize ?? 11,
         frameAnchor: 'middle',
@@ -361,7 +362,7 @@ export function buildHeatmapOptions(input: HeatmapOptionsInput): Plot.PlotOption
           domain: [-0.5, Math.max(0.5, xDomainValues.length - 0.5)],
           ticks: xTickPositions,
           tickFormat: (value: any) => {
-            const label = formatHeatmapLabel(xDomainValues[Math.round(Number(value))]);
+            const label = formatHeatmapLabel(xDomainValues[Math.round(Number(value))], xField);
             return xTickFormat ? xTickFormat(label) : label;
           },
         }
@@ -369,7 +370,7 @@ export function buildHeatmapOptions(input: HeatmapOptionsInput): Plot.PlotOption
           type: 'band', 
           label: getFieldDisplayName(xField), 
           domain: xDomainValues,
-          ...(xTickFormat ? { tickFormat: (val: any) => xTickFormat(formatHeatmapLabel(val)) } : {})
+          ...(xTickFormat ? { tickFormat: (val: any) => xTickFormat(formatHeatmapLabel(val, xField)) } : {})
         },
     y: !yField
       ? blankAxisOptions(useScaledRectMark)
@@ -380,7 +381,7 @@ export function buildHeatmapOptions(input: HeatmapOptionsInput): Plot.PlotOption
           domain: [-0.5, Math.max(0.5, yDomainValues.length - 0.5)],
           ticks: yTickPositions,
           tickFormat: (value: any) => {
-            const label = formatHeatmapLabel(yDomainValues[Math.round(Number(value))]);
+            const label = formatHeatmapLabel(yDomainValues[Math.round(Number(value))], yField);
             return yTickFormat ? yTickFormat(label) : label;
           },
         }
@@ -388,7 +389,7 @@ export function buildHeatmapOptions(input: HeatmapOptionsInput): Plot.PlotOption
           type: 'band', 
           label: getFieldDisplayName(yField), 
           domain: yDomainValues,
-          ...(yTickFormat ? { tickFormat: (val: any) => yTickFormat(formatHeatmapLabel(val)) } : {})
+          ...(yTickFormat ? { tickFormat: (val: any) => yTickFormat(formatHeatmapLabel(val, yField)) } : {})
         },
     ...(colorOption ? { color: colorOption } : {}),
     marks,
@@ -419,13 +420,14 @@ export function buildHeatmapOptions(input: HeatmapOptionsInput): Plot.PlotOption
  * Format a value for display as a heatmap cell label.
  *
  * Numeric values use `toLocaleString` so large measures get thousands
- * separators; everything else falls back to `String(...)`. Null / undefined
- * render as an empty label so empty cells stay visually clean.
+ * separators, dates are written in UTC like on the other charts, everything
+ * else falls back to `String(...)`. Null / undefined render as an empty label
+ * so empty cells stay visually clean.
  */
-function formatHeatmapLabel(value: any): string {
+function formatHeatmapLabel(value: any, field?: Field | null): string {
   if (value === null || value === undefined) return '';
   if (typeof value === 'number' && Number.isFinite(value)) return value.toLocaleString();
-  if (value instanceof Date) return value.toLocaleString();
+  if (value instanceof Date) return formatDateCategoryOf(value, field);
   return String(value);
 }
 

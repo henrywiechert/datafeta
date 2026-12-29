@@ -20,6 +20,8 @@ import { useRecordUndoPoint } from '../../../hooks/useRecordUndoPoint';
 import { getFieldDisplayName, normalizeTimelineData } from '../../../utils/fieldUtils';
 import { deriveColorScaleInfo } from '../../../observable-plot-generator/utils/colorSchemeUtils';
 import { categoryValueKey, NULL_CATEGORY_KEY } from '../../../observable-plot-generator/utils/categoryColors';
+import { formatDateCategoryOf } from '../../../observable-plot-generator/utils/dateFormatUtils';
+import type { Field } from '../../../types';
 import { DEFAULT_CATEGORICAL_SCHEME, PREDEFINED_COLORS, getSchemeById } from '../../../config/colorSchemes';
 import { T } from '../../../theme/tokens';
 import CategoryColorPicker from './CategoryColorPicker';
@@ -38,8 +40,10 @@ interface Entry {
   present: boolean;
 }
 
-const labelOf = (value: unknown) =>
-  value === null || value === undefined ? 'NULL' : value instanceof Date ? value.toLocaleString() : String(value);
+const labelOf = (value: unknown, field: Field) => {
+  if (value === null || value === undefined) return 'NULL';
+  return value instanceof Date ? formatDateCategoryOf(value, field) : String(value);
+};
 
 /**
  * All values of the sheet's discrete color field with their colors; each can
@@ -78,7 +82,7 @@ const CategoryColorsDialog: React.FC<CategoryColorsDialogProps> = ({ open, onClo
       keys.add(key);
       return {
         key,
-        label: labelOf(value),
+        label: labelOf(value, field),
         color: chartColor.get(key) ?? manual[key] ?? palette[slot % palette.length],
         manual: Boolean(manual[key]),
         present: true,
