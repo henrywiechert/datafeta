@@ -123,7 +123,7 @@ class TestClickHouseConnectorJoinSettings:
     """Unmatched JOIN rows must be NULL, but views with a JOIN of their own must keep working."""
 
     JOIN_SETTINGS = {'join_use_nulls': 1, 'cast_keep_nullable': 1}
-    JOIN_QUERY = 'SELECT * FROM `a` LEFT JOIN `b` ON `a`.`id`=`b`.`id`'
+    JOIN_QUERY = 'SELECT CAST(`b`.`x` AS Float64) FROM `a` LEFT JOIN `b` ON `a`.`id`=`b`.`id`'
     VIEW_ERROR = DatabaseError(
         'Code: 80. DB::Exception: Query from view d.v returned Nullable column having '
         'not Nullable type in structure. (INCORRECT_QUERY)'
@@ -174,15 +174,34 @@ class TestClickHouseConnectorJoinSettings:
         client.query_arrow.assert_called_once_with(query)
         client.set_client_setting.assert_not_called()
 
-    def test_a_joined_view_that_fails_with_the_settings_is_read_without_them(self):
+    @pytest.mark.parametrize('column', [
+        '`b`.`x`',
+        # As written for the measures of a UNION.
+        'CAST(CAST(`b`.`x` AS Nullable(Date)) AS Nullable(Float64))',
+    ])
+    def test_the_cast_setting_is_sent_only_if_a_cast_needs_it(self, column):
+        """It breaks views that cast a Nullable column."""
         connector, client = self._connect()
-        client.query_arrow.side_effect = [self.VIEW_ERROR, pa.table({'x': [1]})]
+        query = f'SELECT {column} FROM `a` LEFT JOIN `b` ON `a`.`id`=`b`.`id`'
+
+        connector.fetch_data_arrow(query)
+
+        client.query_arrow.assert_called_once_with(query, settings={'join_use_nulls': 1})
+
+    def test_a_view_that_fails_with_the_settings_is_read_with_fewer(self):
+        connector, client = self._connect()
+        client.query_arrow.side_effect = [
+            self.VIEW_ERROR,
+            DatabaseError('Code: 349. (CANNOT_INSERT_NULL_IN_ORDINARY_COLUMN)'),
+            pa.table({'x': [1]}),
+        ]
 
         table = connector.fetch_data_arrow(self.JOIN_QUERY)
 
         assert table.num_rows == 1
         assert client.query_arrow.call_args_list == [
             call(self.JOIN_QUERY, settings=self.JOIN_SETTINGS),
+            call(self.JOIN_QUERY, settings={'join_use_nulls': 1}),
             call(self.JOIN_QUERY),
         ]
 

@@ -62,8 +62,9 @@ class DistinctPairStrategy(OptimizationStrategy):
         Returns:
             Modified query with DISTINCT applied
         """
-        # If we have an estimator, get actual reduction estimate
-        if self.estimator:
+        # If we have an estimator, get actual reduction estimate. It reads only the
+        # primary table, so it can tell nothing about joined rows.
+        if self.estimator and not query_desc.virtual_table:
             try:
                 self.actual_reduction = self.estimator.estimate_distinct_reduction(
                     query, query_desc, table

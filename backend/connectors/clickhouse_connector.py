@@ -27,9 +27,8 @@ logger = logging.getLogger(__name__)
 _clickhouse_dialect = ClickHouseDialect()
 
 # Make a JOIN behave as in the other engines. Sent only with queries that need it
-# (`_OUTER_JOIN`): ClickHouse also applies the settings inside the views a query
-# reads, and a view that contains a JOIN itself then fails, because its columns were
-# declared without them.
+# (`_settings_for`): ClickHouse also applies the settings inside the views a query
+# reads, and a view with a JOIN then fails if they make one of its columns Nullable.
 _JOIN_SETTINGS = {
     # Unmatched rows get NULL. By default they get 0, '' or 1970-01-01, which
     # aggregates count as real values.
@@ -40,6 +39,8 @@ _JOIN_SETTINGS = {
 
 # The joins that have unmatched rows.
 _OUTER_JOIN = re.compile(r'\b(?:LEFT|RIGHT|FULL)\s+(?:OUTER\s+)?JOIN\b', re.IGNORECASE)
+_CAST = re.compile(r'\bCAST\s*\(|::', re.IGNORECASE)
+_CAST_TO_NULLABLE = re.compile(r'\bAS\s+Nullable\(', re.IGNORECASE)
 
 
 def _friendly_clickhouse_error(e: Exception, database: str, table: str | None = None) -> str:
@@ -159,20 +160,38 @@ class ClickHouseConnector(BaseConnector):
         return accepted
 
     def _run_query(self, run: Callable[..., Any], query: str) -> Any:
-        """Call a query method of the client, with the join settings if the query needs them."""
-        if not self._join_settings or not _OUTER_JOIN.search(query):
-            return run(query)
-        try:
-            return run(query, settings=self._join_settings)
-        except DatabaseError as e:
-            # One of the joined tables is a view with a JOIN of its own.
-            if 'INCORRECT_QUERY' not in str(e) or 'Query from view' not in str(e):
-                raise
-            logger.warning(
-                "A joined view does not work with the join settings, running the query "
-                f"without them. Unmatched rows may not come back as NULL: {e}"
-            )
-            return run(query)
+        """Call a query method of the client, with the join settings if the query needs them.
+
+        If a view does not work with them, the query runs again with fewer settings.
+        """
+        settings = self._settings_for(query)
+        view_failed = False
+        while settings:
+            try:
+                return run(query, settings=dict(settings))
+            except DatabaseError as e:
+                view_failed = view_failed or (
+                    'INCORRECT_QUERY' in str(e) and 'Query from view' in str(e)
+                )
+                if not view_failed:
+                    raise
+                dropped, _ = settings.popitem()
+                logger.warning(
+                    f"A joined view does not work with the setting {dropped}, running the "
+                    f"query without it. Unmatched rows may not come back as NULL: {e}"
+                )
+        return run(query)
+
+    def _settings_for(self, query: str) -> Dict[str, Any]:
+        """The join settings this query needs, the one to give up first at the end."""
+        if not _OUTER_JOIN.search(query):
+            return {}
+        # A cast to a Nullable type keeps the NULL by itself.
+        casts = len(_CAST.findall(query)) - len(_CAST_TO_NULLABLE.findall(query))
+        return {
+            name: value for name, value in self._join_settings.items()
+            if name != 'cast_keep_nullable' or casts > 0
+        }
 
     def disconnect(self) -> None:
         with self._client_lock:

@@ -50,6 +50,7 @@ from backend.services.query_components.field_reference_parser import (
 from backend.services.query_components.field_term_resolver import FieldTermResolver
 from backend.services.query_components.schema_type_provider import SchemaTypeProvider
 from backend.services.query_components.distinct_applier import DistinctApplier
+from backend.services.query_components.unused_join_pruner import prune_unused_joins
 from backend.services.query_components.cdf_query_builder import build_cdf_sql
 from backend.services.query_components.box_plot_query_builder import build_box_plot_sql
 from backend.services.query_components.window_calc_builder import apply_window_calcs
@@ -890,6 +891,7 @@ class QueryService:
         # Apply DISTINCT for discrete-only dimension queries (e.g., filter panels)
         distinct_applier = DistinctApplier()
         q = distinct_applier.apply_if_needed(q, query_desc, use_category_dedup)
+        q = prune_unused_joins(q, query_desc)
         
         q = self._apply_grouping(
             q,
