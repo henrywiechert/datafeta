@@ -1,6 +1,6 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import * as Plot from '@observablehq/plot';
-import { estimateAxisNumberPx } from './layoutUtils';
+import { DEFAULT_CATEGORY_FONT_PX, estimateAxisNumberPx } from './layoutUtils';
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -54,18 +54,23 @@ function ticksOf({ ms, interval }: TickStep, start: number, stop: number): Date[
   return ticks;
 }
 
+type TickFormat = (value: Date, index: number, ticks: Date[]) => unknown;
+
 /** Whether no label reaches into the one before it. Labels are centred on their ticks and can have several lines. */
 function labelsFit(
   ticks: Date[],
   positionOf: (tick: Date) => number,
-  format: (value: Date, index: number, ticks: Date[]) => unknown,
+  format: TickFormat,
+  fontSizePx: number,
 ): boolean {
+  // The estimate is for Plot's own font size.
+  const fontScale = fontSizePx / DEFAULT_CATEGORY_FONT_PX;
   const lineEnds: number[] = [];
   return ticks.every((tick, index) => {
     const center = positionOf(tick);
     return String(format(tick, index, ticks) ?? '').split('\n').every((line, row) => {
       if (!line) return true;
-      const half = estimateAxisNumberPx(line) / 2;
+      const half = (estimateAxisNumberPx(line) * fontScale) / 2;
       const fits = lineEnds[row] === undefined || center - half >= lineEnds[row] + LABEL_GAP_PX;
       lineEnds[row] = center + half;
       return fits;
@@ -74,23 +79,12 @@ function labelsFit(
 }
 
 /**
- * The ticks of a continuous time axis on X that is `widthPx` wide: the ones
+ * The ticks between two times on an X axis that is `widthPx` wide: the ones
  * d3 would choose, or the next coarser ones whose labels do not overlap. d3
  * takes the step nearest to the wanted distance, which can put ticks at less
  * than half of it, closer than a date is wide.
- *
- * Undefined for any other axis, and for one that sets its ticks or leaves its
- * labels to Plot.
  */
-export function fittingTimeTicks(scale: any, widthPx: number): Date[] | undefined {
-  if (!scale || scale.ticks !== undefined || typeof scale.tickFormat !== 'function') return undefined;
-  if (scale.type !== undefined && scale.type !== 'utc') return undefined;
-  const domain = scale.domain;
-  if (!Array.isArray(domain) || domain.length !== 2 || !domain.every((end) => end instanceof Date)) return undefined;
-  const start = Math.min(+domain[0], +domain[1]);
-  const stop = Math.max(+domain[0], +domain[1]);
-  if (!(stop > start) || !(widthPx > 0)) return undefined;
-
+function ticksBetween(start: number, stop: number, widthPx: number, format: TickFormat, fontSizePx: number): Date[] {
   const positionOf = (tick: Date) => ((+tick - start) / (stop - start)) * widthPx;
   let ticks: Date[] = [];
   for (let index = d3StepIndex(((stop - start) * X_TICK_SPACING_PX) / widthPx); index < STEPS.length; index++) {
@@ -98,7 +92,48 @@ export function fittingTimeTicks(scale: any, widthPx: number): Date[] | undefine
     // No tick of this step lies in the range: one label is all there is room for.
     if (coarser.length === 0) return ticks.slice(0, 1);
     ticks = coarser;
-    if (labelsFit(ticks, positionOf, scale.tickFormat)) break;
+    if (labelsFit(ticks, positionOf, format, fontSizePx)) break;
   }
   return ticks;
+}
+
+/** Whether the labels of a scale are dates that this module can make room for. */
+function hasOwnTimeLabels(scale: any): boolean {
+  return !!scale && scale.ticks === undefined && typeof scale.tickFormat === 'function';
+}
+
+/**
+ * The ticks of a continuous time axis on X that is `widthPx` wide, with room
+ * for its labels (see `ticksBetween`).
+ *
+ * Undefined for any other axis, and for one that sets its ticks or leaves its
+ * labels to Plot.
+ */
+export function fittingTimeTicks(scale: any, widthPx: number): Date[] | undefined {
+  if (!hasOwnTimeLabels(scale) || (scale.type !== undefined && scale.type !== 'utc')) return undefined;
+  const domain = scale.domain;
+  if (!Array.isArray(domain) || domain.length !== 2 || !domain.every((end) => end instanceof Date)) return undefined;
+  const start = Math.min(+domain[0], +domain[1]);
+  const stop = Math.max(+domain[0], +domain[1]);
+  if (!(stop > start) || !(widthPx > 0)) return undefined;
+  return ticksBetween(start, stop, widthPx, scale.tickFormat, DEFAULT_CATEGORY_FONT_PX);
+}
+
+/**
+ * The same for a time axis that Plot scales to its data, as the Zoom facet
+ * dialog has: what the axis shows is only known when Plot asks for its ticks,
+ * which it does of an interval. Given the width of the axis, the result is such
+ * an interval for the `ticks` of the scale. Labels are `fontSizePx` high.
+ */
+export function fittingTimeTickInterval(
+  scale: any,
+  fontSizePx: number,
+): ((widthPx: number) => Plot.RangeIntervalImplementation<Date>) | undefined {
+  if (!hasOwnTimeLabels(scale) || scale.type !== 'utc') return undefined;
+  const same = (date: Date) => date;
+  return (widthPx) => ({
+    floor: same,
+    offset: same,
+    range: (start, stop) => ticksBetween(+start, +stop, Math.max(1, widthPx), scale.tickFormat, fontSizePx),
+  });
 }

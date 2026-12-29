@@ -1,6 +1,6 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { formatDateAxisTick } from '../../../../observable-plot-generator/utils/dateFormatUtils';
-import { fittingTimeTicks } from './timeAxisTicks';
+import { fittingTimeTickInterval, fittingTimeTicks } from './timeAxisTicks';
 
 // The real library for its time intervals. Its UMD build, which Jest can load, asks for d3 under this name.
 jest.mock('d3@7.9.2/dist/d3.min.js', () => jest.requireActual('../../../../../node_modules/d3/dist/d3.js'), { virtual: true });
@@ -97,5 +97,33 @@ describe('fittingTimeTicks', () => {
   it('keeps one label where two have no room', () => {
     const ticks = fittingTimeTicks(axis(utc('2025-03-03T00:00:00'), utc('2025-03-12T00:00:00')), 60);
     expect(days(ticks)).toEqual(['2025-03-09']);
+  });
+});
+
+describe('fittingTimeTickInterval', () => {
+  const scale = { type: 'utc', tickFormat: formatDateAxisTick };
+
+  it('leaves other axes alone', () => {
+    expect(fittingTimeTickInterval(undefined, 14)).toBeUndefined();
+    expect(fittingTimeTickInterval({ tickFormat: formatDateAxisTick }, 14)).toBeUndefined();
+    expect(fittingTimeTickInterval({ ...scale, type: 'band' }, 14)).toBeUndefined();
+    expect(fittingTimeTickInterval({ ...scale, ticks: 5 }, 14)).toBeUndefined();
+    expect(fittingTimeTickInterval({ type: 'utc' }, 14)).toBeUndefined();
+  });
+
+  it('gives the ticks for the range Plot asks for, with room for labels of the font size', () => {
+    // Seen in the Zoom facet dialog: a date every second day, 89 px wide in 14 px, 77 px apart.
+    const [start, stop] = [utc('2025-03-24T06:00:00'), utc('2025-04-27T18:00:00')];
+    const stepsAt = (fontSizePx: number) => new Set(stepsInDays(fittingTimeTickInterval(scale, fontSizePx)!(1400).range(start, stop)));
+    expect(stepsAt(10)).toEqual(new Set([2]));
+    expect(stepsAt(14)).toEqual(new Set([7]));
+  });
+
+  it('takes the whole range of the axis as Plot gives it', () => {
+    const interval = fittingTimeTickInterval(scale, 14)!(1400);
+    const date = utc('2025-03-24T06:00:00');
+    expect(interval.floor(date)).toBe(date);
+    expect(interval.offset(date)).toBe(date);
+    expect(interval.range(date, date)).toEqual([date]);
   });
 });

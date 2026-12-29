@@ -18,6 +18,7 @@ import {
 import { getCategoryAxes } from '../../../observable-plot-generator/domains/categoryAxis';
 import { formatBin } from '../../../utils/binningUtils';
 import { rescaleZoomPlotAxes } from './utils/rescaleZoomAxes';
+import { fittingTimeTickInterval } from './utils/timeAxisTicks';
 import { useFullscreenPortalTarget } from '../../../hooks/useFullscreenPortalTarget';
 import type { CellSourceSize } from './PlotArea';
 
@@ -32,6 +33,11 @@ function withCompactNumericTicks(axisOptions: any): any {
   if (!isContinuousNumericDomain(axisOptions.domain, axisOptions.type)) return axisOptions;
   return { ...axisOptions, tickFormat: formatNumericTick };
 }
+
+/** Font size of the dialog's chart, axis labels included. */
+const ZOOM_FONT_PX = 14;
+/** What Plot leaves free right of the frame when no margin is set. */
+const PLOT_MARGIN_RIGHT_PX = 20;
 
 const ESC_UNLOCK_FALLBACK_MS = 1000;
 /** Cancels a scheduled Esc unlock (so a re-opened dialog keeps its lock). */
@@ -183,6 +189,8 @@ const FacetZoomDialog: React.FC<FacetZoomDialogProps> = ({
       || (getValueAxes(restOptions)?.[axis]?.range && clipsAxis(restOptions, axis)))
     .reduce(clipMarks, flatMarks(restOptions));
 
+  const timeTicksOfX = bandX ? undefined : fittingTimeTickInterval(xAxis, ZOOM_FONT_PX);
+
   const zoomedOptions: Plot.PlotOptions = {
     ...restOptions,
     ...(xAxis ? { x: bandX ? { ...xAxis, axis: null, tickFormat: undefined } : xAxis } : {}),
@@ -190,7 +198,11 @@ const FacetZoomDialog: React.FC<FacetZoomDialogProps> = ({
     marks: [...marks, ...bandAxisMarks],
     marginLeft,
     marginBottom,
-    style: { ...(restOptions.style ?? {}), fontSize: '14px' },
+    style: { ...(restOptions.style ?? {}), fontSize: `${ZOOM_FONT_PX}px` },
+    // Dates on X need more room than Plot's ticks leave them, as in the grid (see XAxes).
+    ...(timeTicksOfX
+      ? { __forFrame: (width: number) => ({ x: { ...xAxis, ticks: timeTicksOfX(width - marginLeft - PLOT_MARGIN_RIGHT_PX) } }) }
+      : {}),
   };
 
   return (

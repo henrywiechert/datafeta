@@ -3,6 +3,7 @@ import React from 'react';
 import { cleanup, render } from '@testing-library/react';
 import FacetZoomDialog from './FacetZoomDialog';
 import { GridResultModel } from '../../../observable-plot-generator/gridModel';
+import { formatDateAxisTick } from '../../../observable-plot-generator/utils/dateFormatUtils';
 import { formatNumericTick } from '../../../observable-plot-generator/utils/numericTickFormat';
 
 const mockReceivedOptions: any[] = [];
@@ -59,6 +60,14 @@ function buildGrid(): GridResultModel {
   };
 }
 
+/** The options the dialog draws a grid's cell with. */
+function mockOptionsFor(grid: GridResultModel): any {
+  mockReceivedOptions.length = 0;
+  render(<FacetZoomDialog grid={grid} plotId="facet-1" onClose={() => {}} />);
+  cleanup();
+  return mockReceivedOptions[0];
+}
+
 describe('FacetZoomDialog', () => {
   afterEach(() => {
     mockReceivedOptions.length = 0;
@@ -88,6 +97,21 @@ describe('FacetZoomDialog', () => {
     expect(opts.y.tickFormat).toBe(formatNumericTick);
     expect(opts.marks[0].data).toBe(options.marks[0].data);
     expect(opts.marks[0].render !== options.marks[0].render).toBe(overflows);
+  });
+
+  it('asks for the ticks of a time axis on X once the width is known', () => {
+    const grid = buildGrid();
+    const options = (grid.cells[0].content as any).options;
+    expect(mockOptionsFor(grid).__forFrame).toBeUndefined();
+
+    options.x = { label: 'day', type: 'utc', domain: [new Date('2025-03-01T00:00:00Z'), new Date('2025-06-01T00:00:00Z')], tickFormat: formatDateAxisTick };
+    options.marks[0].data = [{ cat: new Date('2025-03-24T06:00:00Z'), value: 12 }, { cat: new Date('2025-04-27T18:00:00Z'), value: 8 }];
+    options.__customTooltip.data = options.marks[0].data;
+    // Plot scales the axis to the cell and asks this interval for the ticks of what it shows (see timeAxisTicks).
+    const { x } = mockOptionsFor(grid).__forFrame(1500);
+    expect(x.domain).toBeUndefined();
+    expect(x.tickFormat).toBe(formatDateAxisTick);
+    expect(typeof x.ticks.range).toBe('function');
   });
 
   describe('Esc in browser fullscreen', () => {
