@@ -123,6 +123,8 @@ class FilterBuilder:
                     operator_func(self._as_text(field, definition, resolver, dialect), value)
                 )
             elif definition.operator in {"in", "not in"}:
+                if dialect.name == "clickhouse" and self._filters_timeline(definition):
+                    field, value = self._timeline_instants(field, value)
                 criteria.extend(
                     self._handle_membership_filter(
                         operator=definition.operator,
@@ -256,6 +258,28 @@ class FilterBuilder:
     def _filters_whole_date(definition: Any, resolver: FieldTermResolver) -> bool:
         """True for a filter on a ClickHouse Date column itself, not on a part of it."""
         return not definition.date_part and resolver.is_clickhouse_date(definition.field)
+
+    @staticmethod
+    def _filters_timeline(definition: Any) -> bool:
+        """True for a filter on the periods of a timeline, such as January 2025."""
+        return bool(definition.date_part) and definition.date_mode == "timeline"
+
+    @staticmethod
+    def _timeline_instants(field: Any, value: Any) -> tuple[Any, Any]:
+        """The periods of a timeline and the values of an IN list as the same type.
+
+        The type of a period depends on its part and on the column, ClickHouse needs
+        exactly that type in an IN list, and it cannot read a time zone in text.
+        """
+        def instant(entry: Any) -> Any:
+            if not isinstance(entry, str):
+                return entry
+            return CustomFunction("parseDateTime64BestEffort", [entry, DATETIME64_PRECISION, "UTC"])
+
+        if not isinstance(value, list):
+            return field, value
+        field = CustomFunction("toDateTime64", [field, DATETIME64_PRECISION, "UTC"])
+        return field, [instant(entry) for entry in value]
 
     @staticmethod
     def _dates_without_time(value: Any) -> Any:

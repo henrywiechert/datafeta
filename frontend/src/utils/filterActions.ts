@@ -19,7 +19,7 @@ import {
 import { VisualizationAction } from '../contexts/VisualizationContext';
 import { getResultColumnName } from './fieldUtils';
 import { categoryValueKey } from '../observable-plot-generator/utils/categoryColors';
-import { filtersWholeDates } from './filterType';
+import { filtersDatePart, filtersDates } from './filterType';
 import { dateFilterValueKey, toFilterValues } from './filterValueKey';
 
 // Re-export for convenience so callers don't need an extra import
@@ -103,9 +103,10 @@ export function zoomFilterColumn(field: Field, selection: ZoomSelection): string
  * update, or undefined when a new filter must be added.
  *
  * One column can sit on the filter shelf several times with different datetime
- * parts (e.g. month and weekday of the same timestamp), so the part must match.
- * A source without a part carries the full value, which converts into any part,
- * so it falls back to the first discrete filter on the column.
+ * parts (e.g. month and weekday of the same timestamp), so the part must match,
+ * and with it the mode: "every January" and "January 2025" are different filters.
+ * A source without a part carries the full value, which converts into the number
+ * of any part, so it falls back to the first such filter or one on whole dates.
  */
 export function findDiscreteFilterFor(
   sourceField: Field,
@@ -117,9 +118,11 @@ export function findDiscreteFilterFor(
       f.columnName === sourceField.columnName &&
       filterConfigurations[f.id]?.type === 'discrete',
   );
-  const samePart = candidates.find((f) => f.dateTimePart === sourceField.dateTimePart);
+  const samePart = candidates.find(
+    (f) => f.dateTimePart === sourceField.dateTimePart && filtersDatePart(f) === filtersDatePart(sourceField),
+  );
   if (samePart || sourceField.dateTimePart) return samePart;
-  return candidates[0];
+  return candidates.find((f) => !f.dateTimePart || filtersDatePart(f));
 }
 
 /** An aggregated measure filters its aggregate (HAVING), anything else its rows. */
@@ -253,7 +256,7 @@ export function buildCategoryFilterConfig(
 ): DiscreteFilterConfig | null {
   const values = toFilterValues(pickedValues);
   // `existing` may hold dates as text, from the filter panel or a saved sheet.
-  const keyOf = filtersWholeDates(target) ? dateFilterValueKey : categoryValueKey;
+  const keyOf = filtersDates(target) ? dateFilterValueKey : categoryValueKey;
   const base = {
     fieldId: target.id,
     columnName: target.columnName,
@@ -298,8 +301,6 @@ export interface CategoryFilterRequest {
   action: CategoryFilterAction;
   values: any[];
   visibleValues?: any[];
-  /** Date mode of the filter when `values` were converted for it; default: that of the field. */
-  dateTimeMode?: Field['dateTimeMode'];
   filterFields: Field[];
   filterConfigurations: Record<string, FilterConfig>;
 }
@@ -308,11 +309,10 @@ export interface CategoryFilterRequest {
 function resolveCategoryFilterRequest(request: CategoryFilterRequest) {
   const { sourceField, action, values, visibleValues, filterFields, filterConfigurations } = request;
   const existingField = findDiscreteFilterFor(sourceField, filterFields, filterConfigurations);
-  const dateTimeMode = request.dateTimeMode ?? (existingField ?? sourceField).dateTimeMode;
   const target: Field = existingField
-    ?? { ...sourceField, id: uuidv4(), flavour: 'discrete', dateTimeMode, binWidth: undefined };
+    ?? { ...sourceField, id: uuidv4(), flavour: 'discrete', binWidth: undefined };
   const config = buildCategoryFilterConfig(
-    { ...target, dateTimeMode },
+    target,
     action,
     values,
     existingField && (filterConfigurations[existingField.id] as DiscreteFilterConfig),

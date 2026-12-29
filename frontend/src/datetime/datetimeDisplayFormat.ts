@@ -11,6 +11,8 @@
  * rendering and never shifts values by the viewer's timezone.
  */
 
+import type { DateTimePart } from '../types';
+
 export type DisplayTimeZone = 'UTC' | 'local';
 export type DisplayPrecision = 'second' | 'ms' | 'us' | 'auto';
 
@@ -245,6 +247,23 @@ function extractComponents(date: Date, timeZone: DisplayTimeZone): Components {
     minutes: date.getUTCMinutes(),
     seconds: date.getUTCSeconds(),
   };
+}
+
+/** Length of "YYYY-MM-DD HH:mm:ss" that tells the periods of a timeline apart. */
+const TIMELINE_TEXT_LENGTH: Partial<Record<DateTimePart, number>> = {
+  year: 4,
+  month: 7,
+  week: 10,
+  day: 10,
+  weekday: 10,
+  hour: 16,
+  minute: 16,
+  second: 19,
+};
+
+/** The start of a period on a timeline, without what is the same for every period: "2025-01" for a month. */
+export function formatTimelineValue(value: unknown, part: DateTimePart): string | null {
+  return formatDateTimeDisplay(value, { precision: 'auto' })?.slice(0, TIMELINE_TEXT_LENGTH[part]) ?? null;
 }
 
 /** Narrowest precision that still shows everything the value carries. */

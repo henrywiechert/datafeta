@@ -300,7 +300,7 @@ describe('useFilterActions tooltip bridge with several datetime parts of one col
     }]);
   });
 
-  it('excludes a timeline value by its date part', () => {
+  it('excludes exactly the period of a timeline', () => {
     const monthAxis = makeField('reviewed_at', {
       id: 'axis-month', dataType: 'datetime', dateTimePart: 'month', dateTimeMode: 'timeline',
     });
@@ -320,9 +320,12 @@ describe('useFilterActions tooltip bridge with several datetime parts of one col
       onFilterAction('exclude', { label: 'month', value: march, rawValue: march, sourceField: monthAxis });
     });
 
-    expect(payloadsOf(dispatch, 'SET_FILTER_FIELDS')[0][0].dateTimeMode).toBe('distinct');
+    expect(payloadsOf(dispatch, 'SET_FILTER_FIELDS')[0][0].dateTimeMode).toBe('timeline');
     expect(payloadsOf(dispatch, 'SET_FILTER_CONFIGURATION')[0].config).toEqual(expect.objectContaining({
-      excludedValues: [3], selectionMode: 'exclude', dateTimePart: 'month', dateTimeMode: 'distinct',
+      excludedValues: [new Date(Date.UTC(2026, 2, 1))],
+      selectionMode: 'exclude',
+      dateTimePart: 'month',
+      dateTimeMode: 'timeline',
     }));
   });
 
@@ -390,14 +393,35 @@ describe('useFilterActions category axis', () => {
     );
   });
 
-  it('compares date parts, each once', () => {
+  it('compares date parts by number, each once', () => {
     const { result } = actionsFor();
-    const month = makeField('day', { dataType: 'datetime', dateTimePart: 'month', dateTimeMode: 'timeline' });
+    const month = makeField('day', { dataType: 'datetime', dateTimePart: 'month', dateTimeMode: 'distinct' });
     const dates = [new Date(Date.UTC(2025, 2, 1)), new Date(Date.UTC(2026, 2, 1)), new Date(Date.UTC(2026, 3, 1))];
     act(() => result.current.categoryFilterActions.onFilter('keep', month, dates));
     expect(payloadsOf(dispatch, 'SET_FILTER_CONFIGURATION')[0].config).toEqual(
       expect.objectContaining({ selectedValues: [3, 4], dateTimePart: 'month', dateTimeMode: 'distinct' }),
     );
+  });
+
+  it('compares the periods of a timeline by date, each once', () => {
+    const { result } = actionsFor();
+    const month = makeField('day', { dataType: 'datetime', dateTimePart: 'month', dateTimeMode: 'timeline' });
+    const march = (year: number) => new Date(Date.UTC(year, 2, 1));
+    act(() => result.current.categoryFilterActions.onFilter('keep', month, [march(2025), march(2026), march(2026)]));
+    expect(payloadsOf(dispatch, 'SET_FILTER_CONFIGURATION')[0].config).toEqual(
+      expect.objectContaining({ selectedValues: [march(2025), march(2026)], dateTimePart: 'month', dateTimeMode: 'timeline' }),
+    );
+  });
+
+  it('leaves a filter on every January alone when January 2026 is picked on a timeline', () => {
+    const everyJanuary = makeField('day', { id: 'f', dataType: 'datetime', dateTimePart: 'month', dateTimeMode: 'distinct' });
+    const config = { fieldId: 'f', columnName: 'day', type: 'discrete', selectedValues: [1], dateTimePart: 'month', dateTimeMode: 'distinct' };
+    const { result } = actionsFor([everyJanuary], { f: config });
+    const month = makeField('day', { dataType: 'datetime', dateTimePart: 'month', dateTimeMode: 'timeline' });
+    act(() => result.current.categoryFilterActions.onFilter('keep', month, [new Date(Date.UTC(2026, 0, 1))]));
+    const [fields] = payloadsOf(dispatch, 'SET_FILTER_FIELDS');
+    expect(fields).toEqual([everyJanuary, expect.objectContaining({ dateTimeMode: 'timeline' })]);
+    expect(payloadsOf(dispatch, 'SET_FILTER_CONFIGURATION')[0].fieldId).toBe(fields[1].id);
   });
 
   it('knows when Exclude would leave the filter without a value', () => {

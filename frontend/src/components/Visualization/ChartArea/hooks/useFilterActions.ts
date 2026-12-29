@@ -17,7 +17,9 @@ import { useDataSourceSessionFilters } from '../../../../contexts/DataSourceCont
 import { captureSessionFilterUndo } from '../../../../contexts/sessionFilterUndo';
 import { useVisualizationContext } from '../../../../contexts/VisualizationContext';
 import { useRecordUndoPoint } from '../../../../hooks/useRecordUndoPoint';
-import { toDatePartInteger } from '../utils/dateTimeConversion';
+import { toDatePartInteger, toTimelineDate } from '../utils/dateTimeConversion';
+import { filtersDatePart } from '../../../../utils/filterType';
+import { dateFilterValueKey } from '../../../../utils/filterValueKey';
 import {
   applyCategoryFilterAction,
   buildCategoryFilterConfig,
@@ -33,7 +35,6 @@ import {
 import { getResultColumnName } from '../../../../utils/fieldUtils';
 import type {
   ContinuousFilterConfig,
-  DateTimePart,
   DiscreteFilterConfig,
   Field,
   FilterScope,
@@ -48,18 +49,26 @@ import type { GridResultModel } from '../../../../observable-plot-generator/grid
 
 /**
  * Values picked in the chart, and all values of the field in the result, as the
- * filter compares them: a filter on a date part holds its integers.
+ * filter compares them: a filter on a date part holds its integers, one on a
+ * timeline the start of each period.
  */
 function resolveFilterValues(
   field: Field,
   picked: any[] | 'visible',
   rows: any[] | undefined,
-  dateTimePart: DateTimePart | undefined,
+  filter: Pick<Field, 'dateTimePart' | 'dateTimeMode'>,
 ): { values: any[]; visibleValues: any[] } {
   const columnName = getResultColumnName(field);
-  const distinct = (values: any[]) => Array.from(new Set(
-    dateTimePart ? values.map((value) => toDatePartInteger(value, dateTimePart)) : values,
-  ));
+  const { dateTimePart } = filter;
+  const toFilterValue = (value: any) => {
+    if (!dateTimePart) return value;
+    return filtersDatePart(filter) ? toDatePartInteger(value, dateTimePart) : toTimelineDate(value);
+  };
+  // Two Dates of the same moment are different objects.
+  const keyOf = (value: any) => (value instanceof Date ? dateFilterValueKey(value) : value);
+  const distinct = (values: any[]) => Array.from(
+    new Map(values.map(toFilterValue).map((value) => [keyOf(value), value])).values(),
+  );
   const visibleValues = distinct((rows ?? []).map((row) => row[columnName]));
   return { values: picked === 'visible' ? visibleValues : distinct(picked), visibleValues };
 }
@@ -247,13 +256,11 @@ export function useFilterActions({
   const sheetFilterRequest = useCallback(
     (sourceField: Field, action: CategoryFilterAction, pickedValues: any[] | 'visible'): CategoryFilterRequest => {
       const { filterFields, filterConfigurations, queryResult } = latest.current;
-      const dateTimePart = findDiscreteFilterFor(sourceField, filterFields, filterConfigurations)?.dateTimePart
-        ?? sourceField.dateTimePart;
+      const filter = findDiscreteFilterFor(sourceField, filterFields, filterConfigurations) ?? sourceField;
       return {
         sourceField,
         action,
-        ...resolveFilterValues(sourceField, pickedValues, queryResult?.rows, dateTimePart),
-        dateTimeMode: dateTimePart ? 'distinct' : undefined,
+        ...resolveFilterValues(sourceField, pickedValues, queryResult?.rows, filter),
         filterFields,
         filterConfigurations,
       };
@@ -289,20 +296,15 @@ export function useFilterActions({
         } = sessionLatest.current;
 
         // A session filter on this column wins. The sheet's own filter on the same
-        // column and part is removed afterwards so the two do not AND.
+        // column, part and mode is removed afterwards so the two do not AND.
         const sessionMatch = findDiscreteFilterFor(sourceField, sessionFields, sessionConfigs);
         const sheetMatch = findDiscreteFilterFor(sourceField, filterFields, filterConfigurations);
-        const target: Field = sessionMatch ?? {
-          ...sourceField,
-          id: uuidv4(),
-          flavour: 'discrete',
-          dateTimeMode: sourceField.dateTimePart ? 'distinct' : sourceField.dateTimeMode,
-        };
+        const target: Field = sessionMatch ?? { ...sourceField, id: uuidv4(), flavour: 'discrete' };
         const { values, visibleValues } = resolveFilterValues(
-          sourceField, pickedValues, queryResult?.rows, target.dateTimePart,
+          sourceField, pickedValues, queryResult?.rows, target,
         );
         const config = buildCategoryFilterConfig(
-          target.dateTimePart ? { ...target, dateTimeMode: 'distinct' } : target,
+          target,
           filterAction,
           values,
           sessionMatch && (sessionConfigs[sessionMatch.id] as DiscreteFilterConfig),

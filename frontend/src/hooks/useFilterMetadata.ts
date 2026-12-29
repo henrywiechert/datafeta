@@ -7,7 +7,7 @@ import { isCancelled } from '../services/api/apiClient';
 import { isMeasureNamesField } from '../utils/syntheticFields';
 import { buildCascadingFiltersForField } from '../utils/cascadingFilters';
 import { convertFilterConfigsToFilters } from '../queryBuilder/queryBuilder';
-import { filtersWholeDates, resolveFilterType } from '../utils/filterType';
+import { filtersDates, resolveFilterType } from '../utils/filterType';
 import { asListedDates } from '../utils/filterValueKey';
 
 interface ConnectionDetails {
@@ -434,7 +434,7 @@ export function useFilterMetadata({
 
                 // Initialize/reset configuration when missing or no longer compatible
                 const configured = filterConfigurations[field.id];
-                const existing = configured?.type === 'discrete' && filtersWholeDates(field)
+                const existing = configured?.type === 'discrete' && filtersDates(field)
                     ? {
                         ...configured,
                         selectedValues: asListedDates(configured.selectedValues, values),

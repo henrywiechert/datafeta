@@ -1,9 +1,13 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import type { Field, FilterConfig } from '../types';
 
-/** The filter compares whole dates, not a part of them such as the month. */
-export const filtersWholeDates = (field: Partial<Pick<Field, 'dataType' | 'dateTimePart'>>): boolean =>
-  field.dataType === 'datetime' && !field.dateTimePart;
+/** The filter compares the number of a date part, such as 1 for every January. */
+export const filtersDatePart = (field: Partial<Pick<Field, 'dateTimePart' | 'dateTimeMode'>>): boolean =>
+  Boolean(field.dateTimePart) && field.dateTimeMode === 'distinct';
+
+/** The filter compares dates: whole ones, or the start of a period on a timeline (January 2025). */
+export const filtersDates = (field: Partial<Pick<Field, 'dataType' | 'dateTimePart' | 'dateTimeMode'>>): boolean =>
+  field.dataType === 'datetime' && !filtersDatePart(field);
 
 /** The kind of filter a field gets, and with it its control and its metadata. */
 export function resolveFilterType(field: Field, config: FilterConfig | undefined): FilterConfig['type'] {

@@ -337,3 +337,27 @@ describe('FilterControl for whole dates picked in the chart', () => {
     expect(screen.queryByText('Pattern mode')).not.toBeInTheDocument();
   });
 });
+
+describe('FilterControl for the periods of a timeline', () => {
+  test('names the months, and ticks the one picked in the chart', () => {
+    render(
+      <FilterControl
+        field={{ ...field, dataType: 'datetime', dateTimePart: 'month', dateTimeMode: 'timeline' } as Field}
+        filterConfig={{
+          ...baseConfig,
+          selectedValues: [new Date(Date.UTC(2025, 0, 1))],
+          dateTimePart: 'month',
+          dateTimeMode: 'timeline',
+        }}
+        filterMetadata={{ ...metadata, availableValues: ['2024-01-01T00:00:00', '2025-01-01T00:00:00', null] }}
+        onConfigChange={jest.fn()}
+        onRefetchValues={jest.fn().mockResolvedValue(undefined)}
+        onValueListModeChange={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByLabelText('2025-01')).toBeChecked();
+    expect(screen.getByLabelText('2024-01')).not.toBeChecked();
+    expect(screen.getByLabelText('(null)')).not.toBeChecked();
+  });
+});

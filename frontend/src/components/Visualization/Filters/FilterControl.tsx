@@ -18,8 +18,9 @@ import { T } from '../../../theme/tokens';
 import { getResultColumnName } from '../../../utils/fieldUtils';
 import { getWindowCalcSpec, isWindowCalcAlias } from '../../../utils/windowCalcUtils';
 import { resolveValueListMode } from '../../../utils/cascadingFilters';
-import { filtersWholeDates, resolveFilterType } from '../../../utils/filterType';
-import { asListedDates } from '../../../utils/filterValueKey';
+import { filtersDatePart, filtersDates, resolveFilterType } from '../../../utils/filterType';
+import { asListedDates, displayFilterValue } from '../../../utils/filterValueKey';
+import { formatTimelineValue } from '../../../datetime/datetimeDisplayFormat';
 import type { FilterValueListFetchOptions } from '../../../hooks/useFilterMetadata';
 
 interface BaseFilterControlProps {
@@ -85,15 +86,20 @@ const FilterControl: React.FC<FilterControlProps> = (props) => {
     : 'include';
   const discreteExcludedValues = filterConfig?.type === 'discrete' ? filterConfig.excludedValues : undefined;
   // The ticked values: the selection when including, the exclusion list when excluding.
-  const wholeDates = filtersWholeDates(field);
+  const listsDates = filtersDates(field);
   const discreteCheckedValues = useMemo<any[]>(() => {
     if (filterConfig?.type !== 'discrete') return [];
     const checked = discreteSelectionMode === 'exclude' ? discreteExcludedValues ?? [] : filterConfig.selectedValues;
     // Dates picked in the chart are written differently in the list.
-    return wholeDates && filterMetadata?.type === 'discrete'
+    return listsDates && filterMetadata?.type === 'discrete'
       ? asListedDates(checked, filterMetadata.availableValues)
       : checked;
-  }, [filterConfig, discreteSelectionMode, discreteExcludedValues, wholeDates, filterMetadata]);
+  }, [filterConfig, discreteSelectionMode, discreteExcludedValues, listsDates, filterMetadata]);
+  const timelinePart = listsDates && !filtersDatePart(field) ? field.dateTimePart : undefined;
+  const formatValue = useCallback(
+    (value: unknown) => (timelinePart && formatTimelineValue(value, timelinePart)) || displayFilterValue(value),
+    [timelinePart],
+  );
 
   // Memoize these handlers to keep callbacks stable for child components (CheckboxItem memoization)
   const emitDiscreteSelection = useCallback((values: any[], selectionMode: DiscreteSelectionMode) => {
@@ -369,6 +375,7 @@ const FilterControl: React.FC<FilterControlProps> = (props) => {
         <DiscreteValueList
           metadata={filterMetadata}
           selectedValues={selectedValues}
+          formatValue={formatValue}
           onChange={handleDiscreteChange}
         />
       );
@@ -378,6 +385,7 @@ const FilterControl: React.FC<FilterControlProps> = (props) => {
       <DiscreteFilterControl
         metadata={filterMetadata}
         selectedValues={selectedValues}
+        formatValue={formatValue}
         matchMode={filterConfig && filterConfig.type === 'discrete' ? filterConfig.matchMode : 'selection'}
         pattern={filterConfig && filterConfig.type === 'discrete' ? filterConfig.pattern : ''}
         patternOperator={filterConfig && filterConfig.type === 'discrete' ? filterConfig.patternOperator : 'like'}
@@ -386,8 +394,8 @@ const FilterControl: React.FC<FilterControlProps> = (props) => {
         selectionMode={discreteSelectionMode}
         onSelectionModeChange={handleSelectionModeChange}
         onChange={handleDiscreteChange}
-        // Databases cannot compare a date with a LIKE pattern.
-        onPatternChange={wholeDates ? undefined : handleDiscretePatternChange}
+        // Databases cannot compare a date with a LIKE pattern. Periods of a timeline are compared as text.
+        onPatternChange={listsDates && !timelinePart ? undefined : handleDiscretePatternChange}
         onValueListModeChange={props.onValueListModeChange}
         onRefetchValues={props.onRefetchValues}
       />

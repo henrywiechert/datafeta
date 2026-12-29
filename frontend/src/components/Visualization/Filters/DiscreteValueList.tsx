@@ -14,6 +14,8 @@ import styles from './DiscreteFilterControl.module.css';
 interface DiscreteValueListProps {
   metadata: DiscreteFilterMetadata;
   selectedValues: any[];
+  /** Text shown for a value. */
+  formatValue?: (value: unknown) => string;
   onChange: (selectedValues: any[]) => void;
 }
 
@@ -23,7 +25,12 @@ interface DiscreteValueListProps {
  * mode and the other list options stay in the Filters panel
  * (DiscreteFilterControl).
  */
-const DiscreteValueList: React.FC<DiscreteValueListProps> = ({ metadata, selectedValues, onChange }) => {
+const DiscreteValueList: React.FC<DiscreteValueListProps> = ({
+  metadata,
+  selectedValues,
+  formatValue = displayFilterValue,
+  onChange,
+}) => {
   const values = useMemo(() => sortFilterValues(metadata.availableValues), [metadata.availableValues]);
   const selectedKeys = useMemo(() => new Set(selectedValues.map(filterValueKey)), [selectedValues]);
 
@@ -63,7 +70,7 @@ const DiscreteValueList: React.FC<DiscreteValueListProps> = ({ metadata, selecte
             <CheckboxItem
               key={key}
               value={value}
-              valueStr={displayFilterValue(value)}
+              valueStr={formatValue(value)}
               isChecked={selectedKeys.has(key)}
               onToggle={handleToggle}
             />

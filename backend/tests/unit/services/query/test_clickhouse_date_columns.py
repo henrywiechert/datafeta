@@ -159,3 +159,26 @@ def test_table_calculations_compute_with_days():
     assert "toDateTime64" not in sql("difference")
     # Only hides values, so what is left has to be a timestamp.
     assert "toDateTime64(MAX(`day`),0,'UTC') `m`" in sql("first_only")
+
+
+@pytest.mark.parametrize("operator", ["in", "not in"])
+def test_list_of_periods_on_a_timeline_is_compared_as_timestamps(operator):
+    """ClickHouse needs the type of the period in the list and cannot read its time zone."""
+    sql = _sql(
+        filters=[Filter(field="day", operator=operator, value=["2025-01-01T00:00:00.000Z", None],
+                        date_part="month", date_mode="timeline")],
+        data_type="DateTime",
+    )
+
+    assert "toDateTime64(toDateTime64(toStartOfMonth(" in sql
+    assert "IN (parseDateTime64BestEffort('2025-01-01T00:00:00.000Z', 6, 'UTC'))" in sql
+
+
+def test_list_of_date_part_numbers_is_compared_as_is():
+    sql = _sql(
+        filters=[Filter(field="day", operator="in", value=[1], date_part="month", date_mode="distinct")],
+        data_type="DateTime",
+    )
+
+    assert "IN (1)" in sql
+    assert "parseDateTime64BestEffort" not in sql

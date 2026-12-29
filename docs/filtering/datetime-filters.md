@@ -26,6 +26,10 @@ A date range picker opens.
 filter by a list of dates instead of a range. The filter then shows a checkbox list. To get the date range picker, right-click
 the filter's field and choose **Continuous**.
 
+On a **timeline** (month, day, hour and so on), both apply to exactly the period you picked: **Keep only** on January 2025
+keeps January 2025, not January of every year. The filter lists the periods as dates, for example `2025-01`. To filter by
+every January, use the field with the month as a date part (1–12) instead.
+
 ---
 
 ## Time component

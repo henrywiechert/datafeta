@@ -301,23 +301,6 @@ describe('applyCategoryFilterAction', () => {
       config: expect.objectContaining({ fieldId: created.id, excludedValues: ['DE'], selectionMode: 'exclude' }),
     });
   });
-
-  it('applies the date mode of converted values to an existing filter too', () => {
-    const dispatch = jest.fn();
-    const month = makeField('day', { id: 'f', flavour: 'discrete', dateTimePart: 'month', dateTimeMode: 'timeline' });
-    applyCategoryFilterAction({
-      sourceField: month,
-      action: 'keep',
-      values: [3],
-      dateTimeMode: 'distinct',
-      filterFields: [month],
-      filterConfigurations: { f: { fieldId: 'f', columnName: 'day', type: 'discrete', selectedValues: [] } },
-      dispatch,
-    });
-    expect(dispatch.mock.calls[0][0].payload.config).toEqual(expect.objectContaining({
-      selectedValues: [3], dateTimePart: 'month', dateTimeMode: 'distinct',
-    }));
-  });
 });
 
 describe('whole dates, which a filter may hold as text', () => {
@@ -330,6 +313,13 @@ describe('whole dates, which a filter may hold as text', () => {
     const existing = config({ selectedValues: ['2025-01-01', '2025-01-02'] });
     expect(buildCategoryFilterConfig(day, 'exclude', [picked('2025-01-02')], existing)?.selectedValues).toEqual(['2025-01-01']);
     expect(buildCategoryFilterConfig(day, 'exclude', [picked('2025-01-01'), picked('2025-01-02')], existing)).toBeNull();
+  });
+
+  it('takes a picked month out of a selection made in the panel', () => {
+    const month = { ...day, dateTimePart: 'month' as const, dateTimeMode: 'timeline' as const };
+    const existing = config({ selectedValues: ['2025-01-01T00:00:00', '2026-01-01T00:00:00'] });
+    expect(buildCategoryFilterConfig(month, 'exclude', [picked('2026-01-01')], existing)?.selectedValues)
+      .toEqual(['2025-01-01T00:00:00']);
   });
 
   it('does not list an excluded date twice', () => {

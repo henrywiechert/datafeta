@@ -35,6 +35,8 @@ const LOADING_OVERLAY_DELAY_MS = 400;
 interface DiscreteFilterControlProps {
   metadata: DiscreteFilterMetadata;
   selectedValues: any[];
+  /** Text shown for a value. */
+  formatValue?: (value: unknown) => string;
   matchMode?: DiscreteFilterMatchMode;
   pattern?: string;
   patternOperator?: DiscretePatternOperator;
@@ -88,6 +90,7 @@ export const CheckboxItem = React.memo<CheckboxItemProps>(({ value, valueStr, is
 const DiscreteFilterControl: React.FC<DiscreteFilterControlProps> = ({
   metadata,
   selectedValues,
+  formatValue = displayFilterValue,
   matchMode = 'selection',
   pattern = '',
   patternOperator = 'like',
@@ -159,7 +162,7 @@ const DiscreteFilterControl: React.FC<DiscreteFilterControlProps> = ({
     const hasSearch = term.length > 0;
     setRegexError(null);
     const matchesSearch = (value: any) => {
-      const displayValue = displayFilterValue(value);
+      const displayValue = formatValue(value);
       if (!hasSearch) return true;
       if (useRegex) {
         try {
@@ -181,7 +184,7 @@ const DiscreteFilterControl: React.FC<DiscreteFilterControlProps> = ({
       pinnedValues: sortFilterValues(filteredSelected),
       unpinnedValues: sortFilterValues(filteredUnselected),
     };
-  }, [metadata.availableValues, selectedKeysSet, listFilterTerm, useRegex]);
+  }, [metadata.availableValues, selectedKeysSet, listFilterTerm, useRegex, formatValue]);
 
   // The pinned list has its own max-height and scrolls, so it starts expanded: a collapsed
   // group hides most of the filter's values. Grouping only makes sense when both groups
@@ -251,7 +254,7 @@ const DiscreteFilterControl: React.FC<DiscreteFilterControlProps> = ({
       <CheckboxItem
         key={key}
         value={value}
-        valueStr={displayFilterValue(value)}
+        valueStr={formatValue(value)}
         isChecked={selectedKeysSet.has(key)}
         onToggle={handleToggle}
       />

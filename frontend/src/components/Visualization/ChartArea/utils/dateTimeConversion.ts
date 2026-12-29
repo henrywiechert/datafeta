@@ -13,6 +13,26 @@ import { epochToPreciseDate, parseDateTimeText } from '../../../../datetime/date
 /** Convert an epoch-like number to a Date using magnitude heuristics (s/ms/µs/ns). */
 export const epochToDate = epochToPreciseDate;
 
+/** A Date, epoch number, BigInt or ISO string as a Date; null for anything else. */
+function toValidDate(val: any): Date | null {
+  let d: Date | null = null;
+  if (val instanceof Date) {
+    d = val;
+  } else if (typeof val === 'bigint') {
+    // Same epoch heuristic as normalizeTimelineData
+    const num = Number(val);
+    if (Number.isFinite(num)) d = epochToDate(num);
+  } else if (typeof val === 'number' && Number.isFinite(val)) {
+    d = epochToDate(val);
+  } else if (typeof val === 'string') {
+    d = parseDateTimeText(val);
+  }
+  return d && !isNaN(d.getTime()) ? d : null;
+}
+
+/** A value of a timeline as a Date, unchanged if it is none (NULL). */
+export const toTimelineDate = (val: any): any => toValidDate(val) ?? val;
+
 /**
  * Convert a value (potentially a Date, epoch number, BigInt, or ISO string)
  * to the integer that the backend's DISTINCT extraction function expects
@@ -26,20 +46,8 @@ export function toDatePartInteger(val: any, part: DateTimePart): any {
     return val;
   }
 
-  // Convert to Date using the same epoch heuristic as normalizeTimelineData
-  let d: Date | null = null;
-  if (val instanceof Date) {
-    d = val;
-  } else if (typeof val === 'bigint') {
-    const num = Number(val);
-    if (Number.isFinite(num)) d = epochToDate(num);
-  } else if (typeof val === 'number' && Number.isFinite(val)) {
-    d = epochToDate(val);
-  } else if (typeof val === 'string') {
-    d = parseDateTimeText(val);
-  }
-
-  if (!d || isNaN(d.getTime())) return val;
+  const d = toValidDate(val);
+  if (!d) return val;
 
   switch (part) {
     case 'year': return d.getUTCFullYear();
