@@ -12,24 +12,23 @@ import { useQueryExecution } from './useQueryExecution';
 
 const mockExecuteQuery = jest.fn();
 const mockQueryInProgressRef = { current: false };
+const mockBuilt: { queryDescription: object | null; overlaysNeedAllRows: boolean } = {
+  queryDescription: null, overlaysNeedAllRows: false,
+};
 const mockDataSource: { availableFields: Field[] } = { availableFields: [] };
 
 jest.mock('../../../../contexts/VisualizationContext', () => ({ useVisualizationContext: jest.fn() }));
 jest.mock('../../../../contexts/ConnectionContext', () => ({ useConnection: () => ({ connectionDetails: null }) }));
 jest.mock('../../../../contexts/DataSourceContext', () => ({ useDataSource: () => ({ dataSource: mockDataSource }) }));
 jest.mock('../../../../hooks/useBoundSheet', () => ({ useBoundSheet: () => ({ sheetId: null }) }));
-const mockDuckdbService = { isReady: true, isInitializing: false, initialize: jest.fn(() => Promise.resolve()) };
-jest.mock('../../../../services/duckdbService', () => ({
-  get duckdbService() { return mockDuckdbService; },
-}));
 jest.mock('./useQueryBuilder', () => ({
   useQueryBuilder: () => ({
-    queryDescription: null, optimizationHints: null, viewSpec: null, queryPending: false, mapRegionKey: '',
+    ...mockBuilt, optimizationHints: null, viewSpec: null, queryPending: false, mapRegionKey: '',
   }),
 }));
 jest.mock('./useQueryExecutor', () => ({
   useQueryExecutor: () => ({
-    executeQuery: mockExecuteQuery, lastQueryDecision: null, queryInProgressRef: mockQueryInProgressRef,
+    executeQuery: mockExecuteQuery, queryInProgressRef: mockQueryInProgressRef,
   }),
 }));
 
@@ -123,51 +122,42 @@ describe('useQueryExecution: filling the measure group', () => {
   });
 });
 
-describe('useQueryExecution: starting DuckDB WASM', () => {
-  const settings = (forceRemote: boolean) => ({ ...initialState.optimizationSettings, forceRemote });
-
-  function mount(forceRemote: boolean) {
-    return renderHook(
-      (props: { forceRemote: boolean }) => {
-        const [state, dispatch] = useReducer(visualizationReducer, initialState);
-        (useVisualizationContext as jest.Mock).mockReturnValue({
-          state, dispatch, startOperation: jest.fn(), completeOperation: jest.fn(),
-        });
-        useQueryExecution({
-          selectedTable: 't',
-          selectedDatabase: null,
-          xAxisFields: state.xAxisFields,
-          yAxisFields: state.yAxisFields,
-          channels,
-          filterConfigurations: state.filterConfigurations,
-          optimizationSettings: settings(props.forceRemote),
-        });
-      },
-      { initialProps: { forceRemote } },
-    );
-  }
+describe('useQueryExecution: overlays that need all rows', () => {
+  const settle = (result: ReturnType<typeof setup>, overlaysNeedAllRows: boolean) => {
+    mockBuilt.overlaysNeedAllRows = overlaysNeedAllRows;
+    // Any state change renders the hook again; this one does not bump queryVersion.
+    act(() => result.current.dispatch({ type: 'SET_INDEPENDENT_DOMAIN', payload: { axis: 'x', independent: overlaysNeedAllRows } }));
+  };
 
   beforeEach(() => {
-    mockDuckdbService.isReady = false;
-    mockDuckdbService.initialize.mockClear();
+    mockExecuteQuery.mockReset();
+    mockBuilt.queryDescription = {};
   });
   afterEach(() => {
-    mockDuckdbService.isReady = true;
+    mockBuilt.queryDescription = null;
+    mockBuilt.overlaysNeedAllRows = false;
   });
 
-  it('does not start it while every query goes to the backend', () => {
-    mount(true);
-    expect(mockDuckdbService.initialize).not.toHaveBeenCalled();
+  it('runs the query again once when they are needed, and once when they are not any more', () => {
+    const result = setup();
+    settle(result, true);
+    expect(mockExecuteQuery).toHaveBeenCalledTimes(1);
+    act(() => result.current.dispatch({ type: 'SET_INDEPENDENT_DOMAIN', payload: { axis: 'y', independent: true } }));
+    expect(mockExecuteQuery).toHaveBeenCalledTimes(1);
+    settle(result, false);
+    expect(mockExecuteQuery).toHaveBeenCalledTimes(2);
   });
 
-  it('starts it when the sheet is in local mode', () => {
-    mount(false);
-    expect(mockDuckdbService.initialize).toHaveBeenCalledTimes(1);
+  it('runs one query when the fields change with them', () => {
+    const result = setup();
+    mockBuilt.overlaysNeedAllRows = true;
+    act(() => result.current.dispatch({ type: 'SET_X_AXIS_FIELDS', payload: [measures[0]] }));
+    expect(mockExecuteQuery).toHaveBeenCalledTimes(1);
   });
 
-  it('starts it when the sheet is switched to local mode', () => {
-    const { rerender } = mount(true);
-    rerender({ forceRemote: false });
-    expect(mockDuckdbService.initialize).toHaveBeenCalledTimes(1);
+  it('does not query on its own when a sheet with such an overlay is opened', () => {
+    mockBuilt.overlaysNeedAllRows = true;
+    setup();
+    expect(mockExecuteQuery).not.toHaveBeenCalled();
   });
 });

@@ -1,14 +1,15 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { formatPercent } from '../../utils/valueFormat';
+import { formatBin } from '../../utils/binningUtils';
 import type * as Plot from '@observablehq/plot';
-import { getAggregationSpec } from '../../aggregations';
 import { TooltipField, Field } from '../../types';
 import type { ChartGenerationContext } from '../types';
 import { resolveContextColorChannel } from './colorSchemeUtils';
 import { getResultColumnName, getFieldDisplayName } from '../../utils/fieldUtils';
 import { getFieldColumnName } from '../helpers/fields';
+import { showsTimestamps } from '../helpers/dateMeasure';
 import { formatDateTimeDisplay } from '../../datetime/datetimeDisplayFormat';
-import { resolveDateTime } from '../../datetime/datetimeSemantics';
+import { originalValue } from '../../datetime/dateTimeValueModel';
 
 /**
  * Class name for a transparent hover-dot mark whose circles stand in for the
@@ -77,22 +78,6 @@ function enrichLabelWithAggregation(label: string, sourceField?: Field): string 
 }
 
 /**
- * Whether a field's tooltip value represents a full timestamp that should be
- * rendered as a human-readable date/time.
- *
- * Datetime fields extracted as a distinct part (e.g. hour 0-23, weekday 1-7)
- * carry small integer values, not timestamps, so they are excluded.
- */
-function isDateTimeDisplayField(field?: Field): boolean {
-  if (!resolveDateTime(field).isTemporalValue) return false;
-  // An aggregate only stays a timestamp if it keeps the column's type: MEDIAN or
-  // MIN of a datetime is still a date, COUNT of one is an integer.
-  const spec = getAggregationSpec(field!.aggregation);
-  if (spec && !spec.preservesColumnType) return false;
-  return true;
-}
-
-/**
  * Format a value for tooltip display with appropriate precision and formatting.
  *
  * Datetime values (Date instances, or raw timestamps on datetime fields) are
@@ -101,12 +86,14 @@ function isDateTimeDisplayField(field?: Field): boolean {
  */
 export function formatTooltipValue(val: any, sourceField?: Field, valueFormat = sourceField?.valueFormat): string {
   if (val == null) return 'null';
+  const bin = sourceField?.binWidth !== undefined ? formatBin(val, sourceField.binWidth) : null;
+  if (bin !== null) return bin;
   // 'auto' shows only the precision the value actually carries: whole seconds
   // stay as-is, while a DateTime64(6) column keeps its microseconds.
   if (val instanceof Date) {
     return formatDateTimeDisplay(val, { precision: 'auto' }) ?? String(val);
   }
-  if (isDateTimeDisplayField(sourceField)) {
+  if (showsTimestamps(sourceField)) {
     const formatted = formatDateTimeDisplay(val, { precision: 'auto' });
     if (formatted != null) return formatted;
   }
@@ -166,7 +153,7 @@ export function createTooltipFieldsGetter(
       facetFields.forEach((f) => {
         const colName = getFieldColumnName(f);
         if (!exclude.has(colName)) {
-          const value = d[colName];
+          const value = originalValue(d, colName);
           fields.push({
             label: getFieldDisplayName(f),
             value: value,
@@ -182,7 +169,7 @@ export function createTooltipFieldsGetter(
     // Add main fields (e.g., X, Y, dimension, etc.)
     mainFields.forEach(({ label, column, sourceField, valueFormat }) => {
       if (!exclude.has(column)) {
-        const value = d[column];
+        const value = originalValue(d, column);
         fields.push({ 
           label: enrichLabelWithAggregation(label, sourceField), 
           value: value,
@@ -199,7 +186,7 @@ export function createTooltipFieldsGetter(
     if (colorField) {
       const colorColumnName = getResultColumnName(colorField);
       if (!exclude.has(colorColumnName)) {
-        const value = d[colorColumnName];
+        const value = originalValue(d, colorColumnName);
         fields.push({ 
           label: tooltipLabel(colorField), 
           value: value,
@@ -215,7 +202,7 @@ export function createTooltipFieldsGetter(
     if (sizeField) {
       const sizeColumnName = getResultColumnName(sizeField);
       if (!exclude.has(sizeColumnName)) {
-        const value = d[sizeColumnName];
+        const value = originalValue(d, sizeColumnName);
         fields.push({ 
           label: tooltipLabel(sizeField), 
           value: value,
@@ -232,7 +219,7 @@ export function createTooltipFieldsGetter(
       if (!encodingField) continue;
       const columnName = getResultColumnName(encodingField);
       if (!exclude.has(columnName)) {
-        const value = d[columnName];
+        const value = originalValue(d, columnName);
         fields.push({
           label: tooltipLabel(encodingField),
           value: value,
@@ -249,7 +236,7 @@ export function createTooltipFieldsGetter(
       tooltipFields.forEach(tf => {
         const colName = getResultColumnName(tf);
         if (colName && !exclude.has(colName)) {
-          const value = d[colName];
+          const value = originalValue(d, colName);
           fields.push({ 
             label: tooltipLabel(tf), 
             value: value,

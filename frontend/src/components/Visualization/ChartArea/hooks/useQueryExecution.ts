@@ -4,7 +4,6 @@
  * 
  * Thin coordinator that composes query building and execution hooks.
  * Responsibilities:
- * - Initialize DuckDB WASM when the sheet runs in local mode
  * - Coordinate version tracking and execution triggers
  * - Handle unpivot detection
  * - Check sheet render cache before executing queries
@@ -21,8 +20,6 @@ import { useConnection } from '../../../../contexts/ConnectionContext';
 import { requiresUnpivoting } from '../../../../queryBuilder/syntheticQueryBuilder';
 import { useDataSource } from '../../../../contexts/DataSourceContext';
 import { createMembersFromAllMeasures, isMeasureNamesField, isMeasureValuesField } from '../../../../utils/syntheticFields';
-import { duckdbService } from '../../../../services/duckdbService';
-import { QueryDecision } from '../../../../services/queryDecisionEngine';
 import { useQueryBuilder } from './useQueryBuilder';
 import { useQueryExecutor } from './useQueryExecutor';
 import { sheetRenderCacheStore } from '../../../../stores';
@@ -55,32 +52,8 @@ export interface UseQueryExecutionReturn {
   optimizationHints: OptimizationHints | null;
   /** Canonical internal description of the planned view. */
   viewSpec: ViewSpec | null;
-  /** Last query decision from the decision engine */
-  lastQueryDecision: QueryDecision | null;
-}
-
-/**
- * Initialize DuckDB WASM service once a sheet runs in local mode. Sheets that
- * send every query to the backend (the default, and all dashboard tiles) never
- * download or start it.
- * Extracted as a simple effect to keep the main hook clean.
- */
-function useDuckDBInit(localMode: boolean): void {
-  useEffect(() => {
-    if (!localMode) return;
-    const initDuckDB = async () => {
-      if (!duckdbService.isReady && !duckdbService.isInitializing) {
-        try {
-          devLog('🦆 Initializing DuckDB WASM for local data caching...');
-          await duckdbService.initialize();
-          devLog('✅ DuckDB WASM ready for local caching');
-        } catch (error) {
-          console.warn('⚠️ DuckDB WASM initialization failed, local caching disabled:', error);
-        }
-      }
-    };
-    initDuckDB();
-  }, [localMode]);
+  /** An overlay needs the rows that occur several times. */
+  overlaysNeedAllRows: boolean;
 }
 
 /** 2 with MeasureValues on an axis, 1 with only MeasureNames, else 0. */
@@ -141,9 +114,6 @@ export const useQueryExecution = ({
   const cacheRestoredRef = useRef(false);
   const mountCheckedRef = useRef(false);
 
-  // Initialize DuckDB WASM (same condition as the executor's local path)
-  useDuckDBInit(!optimizationSettings?.forceRemote);
-
   // Check for cached data on mount (before first query)
   useEffect(() => {
     if (mountCheckedRef.current) return;
@@ -193,7 +163,7 @@ export const useQueryExecution = ({
   }, []); // Only run once on mount
 
   // Build query description and optimization hints
-  const { queryDescription, optimizationHints, viewSpec, queryPending, mapRegionKey } = useQueryBuilder({
+  const { queryDescription, optimizationHints, viewSpec, queryPending, mapRegionKey, overlaysNeedAllRows } = useQueryBuilder({
     selectedTable,
     selectedDatabase,
     xAxisFields,
@@ -215,6 +185,9 @@ export const useQueryExecution = ({
     optimizationSettings,
     globalChartType: vizState.globalChartType ?? undefined,
     distributionVariant: vizState.chartTypeParams.distribution.variant,
+    lineVariant: vizState.chartTypeParams.line.variant,
+    lineColorMode: vizState.chartTypeParams.line.colorMode,
+    overlays: vizState.overlays,
     mapParams: vizState.chartTypeParams.map,
     viewportController,
   });
@@ -232,9 +205,11 @@ export const useQueryExecution = ({
   // A map's bins can change without a queryVersion bump (zooming past a width
   // step, or out of the queried region): that also runs the query.
   const lastExecutedMapRegionKeyRef = useRef<string>(mapRegionKey);
+  // So can an overlay that needs every row, or stops needing them.
+  const lastExecutedAllRowsRef = useRef<boolean>(overlaysNeedAllRows);
 
   // Get query executor
-  const { executeQuery, lastQueryDecision, queryInProgressRef } = useQueryExecutor({
+  const { executeQuery, queryInProgressRef } = useQueryExecutor({
     selectedTable,
     selectedDatabase,
     xAxisFields,
@@ -248,7 +223,6 @@ export const useQueryExecution = ({
     virtualColumns,
     availableFields: dataSource.availableFields,
     measureGroupMembers: vizState.measureGroup.members,
-    mapRegionActive: mapRegionKey !== '',
     optimizationHints,
     optimizationSettings,
     distributionVariant: vizState.chartTypeParams.distribution.variant,
@@ -289,15 +263,18 @@ export const useQueryExecution = ({
       return;
     }
 
-    // Only execute when queryVersion advances, or a zoomed map's bins changed
+    // Only execute when queryVersion advances, a zoomed map's bins changed, or
+    // overlays need other rows
     const previousVersion = lastExecutedVersionRef.current;
     const mapRegionChanged = lastExecutedMapRegionKeyRef.current !== mapRegionKey;
-    if (previousVersion === queryVersion && !mapRegionChanged) {
+    const neededRowsChanged = lastExecutedAllRowsRef.current !== overlaysNeedAllRows;
+    if (previousVersion === queryVersion && !mapRegionChanged && !neededRowsChanged) {
       return;
     }
     // Update refs BEFORE async call to prevent double execution in Strict Mode
     lastExecutedVersionRef.current = queryVersion;
     lastExecutedMapRegionKeyRef.current = mapRegionKey;
+    lastExecutedAllRowsRef.current = overlaysNeedAllRows;
 
     if (needsUnpivot) {
       // Tableau semantics: dropping MeasureValues with an empty group pulls in all measures.
@@ -322,7 +299,7 @@ export const useQueryExecution = ({
     }
     // REASON: queryVersion is the canonical trigger; other listed deps are read for branching only. Adding executeQuery / dispatch / vizState would cause execution storms.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [queryVersion, connectionDetails, queryDescription, xAxisFields, yAxisFields, querySettledTick, queryPending, mapRegionKey]);
+  }, [queryVersion, connectionDetails, queryDescription, xAxisFields, yAxisFields, querySettledTick, queryPending, mapRegionKey, overlaysNeedAllRows]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -336,6 +313,6 @@ export const useQueryExecution = ({
     queryDescription,
     optimizationHints,
     viewSpec,
-    lastQueryDecision,
+    overlaysNeedAllRows,
   };
 };

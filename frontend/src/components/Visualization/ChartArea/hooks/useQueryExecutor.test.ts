@@ -7,7 +7,6 @@ import type { QueryDescription } from '../../../../types';
 import { useQueryExecutor } from './useQueryExecutor';
 
 jest.mock('../../../../apiService', () => ({ apiService: { executeQueryArrow: jest.fn() } }));
-jest.mock('../../../../services/duckdbService', () => ({ duckdbService: { isReady: false } }));
 
 const queryDesc = {
   target_table: 't',
@@ -15,6 +14,45 @@ const queryDesc = {
   measures: [],
   filters: [],
 } as unknown as QueryDescription;
+
+function setup(dispatch: jest.Mock, startOperation: jest.Mock = jest.fn()) {
+  return renderHook(() => useQueryExecutor({
+    selectedTable: 't',
+    selectedDatabase: null,
+    xAxisFields: [],
+    yAxisFields: [],
+    encodingFields: {} as any,
+    filterConfigurations: {},
+    appliedFilterConfigurations: {},
+    labelFields: [],
+    tooltipFields: [],
+    virtualTable: null,
+    virtualColumns: [],
+    availableFields: [],
+    optimizationHints: null,
+    optimizationSettings: initialState.optimizationSettings,
+    dispatch,
+    startOperation,
+    completeOperation: jest.fn(),
+  })).result;
+}
+
+beforeEach(() => {
+  (apiService.executeQueryArrow as jest.Mock).mockReset();
+});
+
+describe('useQueryExecutor: a failing query', () => {
+  it('reports the error without sending the query a second time', async () => {
+    (apiService.executeQueryArrow as jest.Mock).mockRejectedValue(new Error('boom'));
+    const dispatch = jest.fn();
+    const result = setup(dispatch);
+
+    await act(() => result.current.executeQuery(queryDesc));
+
+    expect(apiService.executeQueryArrow).toHaveBeenCalledTimes(1);
+    expect(dispatch).toHaveBeenLastCalledWith({ type: 'SET_QUERY_ERROR', payload: 'boom' });
+  });
+});
 
 describe('useQueryExecutor: cancelling', () => {
   it('hands the loading dialog a handler that aborts the running request', async () => {
@@ -31,25 +69,7 @@ describe('useQueryExecutor: cancelling', () => {
       });
     });
 
-    const { result } = renderHook(() => useQueryExecutor({
-      selectedTable: 't',
-      selectedDatabase: null,
-      xAxisFields: [],
-      yAxisFields: [],
-      encodingFields: {} as any,
-      filterConfigurations: {},
-      appliedFilterConfigurations: {},
-      labelFields: [],
-      tooltipFields: [],
-      virtualTable: null,
-      virtualColumns: [],
-      availableFields: [],
-      optimizationHints: null,
-      optimizationSettings: initialState.optimizationSettings,
-      dispatch,
-      startOperation,
-      completeOperation: jest.fn(),
-    }));
+    const result = setup(dispatch, startOperation);
 
     let running: Promise<void>;
     act(() => { running = result.current.executeQuery(queryDesc); });
@@ -64,7 +84,6 @@ describe('useQueryExecutor: cancelling', () => {
     });
 
     expect(requestSignal?.aborted).toBe(true);
-    // The fallback to the backend is for failures, not for a cancel.
     expect(apiService.executeQueryArrow).toHaveBeenCalledTimes(1);
     // A cancelled query is not an error and draws no result.
     expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'SET_QUERY_RESULT' }));

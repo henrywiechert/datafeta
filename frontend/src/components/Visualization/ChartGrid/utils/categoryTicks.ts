@@ -5,10 +5,14 @@ import {
   buildCategoryTickFormatter,
   CATEGORY_CHAR_WIDTH_EM,
 } from '../../../../observable-plot-generator/utils/categoryTickFormatter';
-import { DEFAULT_CATEGORY_FONT_PX, isCategoricalAxis } from './layoutUtils';
+import { getCategoryAxes } from '../../../../observable-plot-generator/domains/categoryAxis';
+import { formatBin } from '../../../../utils/binningUtils';
+import { categoryLabelsOf, DEFAULT_CATEGORY_FONT_PX, estimateTextPxForFont, isCategoricalAxis } from './layoutUtils';
 
 /** Space beside a label for the tick mark. */
 const TICK_ALLOWANCE_PX = 8;
+/** What the gutters are at least wider than the longest label they are sized for. */
+const GUTTER_PADDING_PX = 10;
 const MIN_LINE_WIDTH_EM = { x: 2, y: 3 } as const;
 
 export interface CategoryTicks {
@@ -16,6 +20,26 @@ export interface CategoryTicks {
   tickFormat?: (value: unknown) => string;
   /** Options of the axis mark. */
   mark: { fontSize: number; textOverflow: 'ellipsis'; lineWidth: number };
+}
+
+/** Bins as ranges ("20–30") if the axis has room for all of them, otherwise as their starts. */
+function binTickFormat(
+  options: any,
+  axis: 'x' | 'y',
+  binWidth: number,
+  gutterPx: number,
+  fontSize: number,
+  fit: (value: unknown) => string,
+): (value: unknown) => string {
+  const labels = categoryLabelsOf(options, axis) ?? [];
+  const roomPx = gutterPx - GUTTER_PADDING_PX;
+  if (labels.some((label) => estimateTextPxForFont(String(label ?? ''), fontSize) > roomPx)) return fit;
+  // The ticks of sized heatmap cells are positions, which their own format turns into values.
+  const { type, tickFormat } = options[axis];
+  return (value) => {
+    const bin = type !== 'band' && tickFormat ? tickFormat(value) : value;
+    return formatBin(bin, binWidth) ?? fit(bin);
+  };
 }
 
 /**
@@ -35,8 +59,11 @@ export function categoryTicksFor(
   const fit = buildCategoryTickFormatter(axis, undefined, gutterPx, fontSize);
   // Plot writes dates better than String does.
   const hasDates = Array.isArray(domain) && domain.some((value) => value instanceof Date);
+  const binWidth = getCategoryAxes(options)?.[axis]?.field.binWidth;
   return {
-    tickFormat: tickFormat ? (value) => fit(tickFormat(value)) : hasDates ? undefined : fit,
+    tickFormat: binWidth !== undefined
+      ? binTickFormat(options, axis, binWidth, gutterPx, fontSize, fit)
+      : tickFormat ? (value) => fit(tickFormat(value)) : hasDates ? undefined : fit,
     mark: {
       fontSize,
       textOverflow: 'ellipsis',

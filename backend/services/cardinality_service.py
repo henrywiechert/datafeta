@@ -17,10 +17,11 @@ from backend.services.validation_service import ValidationService
 from backend.services.query_components.cast_field_applier import get_field_with_cast
 from backend.services.query_components.column_source_resolver import (
     build_column_expression,
+    databases_with_column,
     resolve_column_source,
 )
 from backend.services.query_components.field_reference_parser import FieldReferenceParser
-from backend.services.query_components.filter_builder import FilterBuilder
+from backend.services.query_components.filter_builder import FilterBuilder, needs_column_type
 from backend.services.query_components.filter_table_scope import scope_filters_to_table
 from backend.services.query_components.schema_type_provider import SchemaTypeProvider
 
@@ -92,9 +93,9 @@ class CardinalityService:
         
         # Special handling for source tracking virtual columns (UNION queries only)
         if field == '_source_table':
-            return self._count_source_tables(union_tables)
+            return self._count_source_tables(union_tables, table)
         if field == '_source_database':
-            return self._count_source_databases(union_tables)
+            return self._count_source_databases(union_tables, database)
         
         # Build and execute the count query
         sql = self._build_count_query(
@@ -112,11 +113,13 @@ class CardinalityService:
         
         return self._execute_count_query(sql, field)
     
-    def _count_source_tables(self, union_tables: Optional[str]) -> int:
-        """Count the number of tables (single table or UNION query)."""
+    def _count_source_tables(self, union_tables: Optional[str], table: str) -> int:
+        """Count the table names (single table or UNION query)."""
         if union_tables:
+            # A reference is "db/table" or "table". The same table of another
+            # database has the same name, so it is not another value.
             union_table_list = [t.strip() for t in union_tables.split(',') if t.strip()]
-            count = 1 + len(union_table_list)  # primary + union tables
+            count = len({table, *(t.split('/', 1)[-1] for t in union_table_list)})
             logger.info(f"_source_table distinct count: {count} tables")
             return count
         else:
@@ -124,12 +127,13 @@ class CardinalityService:
             logger.info("_source_table distinct count: 1 (single table)")
             return 1
     
-    def _count_source_databases(self, union_tables: Optional[str]) -> int:
+    def _count_source_databases(self, union_tables: Optional[str], database: Optional[str]) -> int:
         """Count the number of unique databases (single table or UNION query)."""
         if union_tables:
             # Parse union_tables which may be in format "db1/table1,db2/table2,..."
             # Using '/' separator to avoid conflicts with column names that contain dots
-            databases = set()
+            # The primary table's database counts too.
+            databases = {database} if database else set()
             union_table_list = [t.strip() for t in union_tables.split(',') if t.strip()]
             for table_ref in union_table_list:
                 if '/' in table_ref:
@@ -209,6 +213,7 @@ class CardinalityService:
                 db_table=db_table,
                 known_tables=known_tables,
                 resolved_table_name=resolved_table_name,
+                database=database,
                 vc_builder=vc_builder,
                 strip_resolved_prefix=not field_prefix_is_column_name,
             )
@@ -237,14 +242,22 @@ class CardinalityService:
         if self._dialect.name == 'clickhouse' and database:
             should_wrap = not (virtual_table and virtual_table.joined_tables) or resolved_from_join
             if should_wrap:
-                table_ref = f'{quote_identifier(database, quote_char)}.{quote_identifier(resolved_table_name, quote_char)}'
                 expr_sql = field_expr.get_sql(quote_char=quote_char)
                 expr_alias = f"{quote_char}_expr{quote_char}"
                 # Sibling filters reference other columns — keep them on the inner FROM.
                 inner_where = ''
                 if filter_criteria_sql:
                     inner_where = ' WHERE ' + ' AND '.join(filter_criteria_sql)
-                subquery = f'(SELECT {expr_sql} AS {expr_alias} FROM {table_ref}{inner_where}) AS _sub'
+                # One database, or every database of a UNION whose tables repeat the JOINs.
+                sources = ' UNION ALL '.join(
+                    f'SELECT {expr_sql} AS {expr_alias} FROM '
+                    f'{quote_identifier(source_database, quote_char)}.'
+                    f'{quote_identifier(resolved_table_name, quote_char)}{inner_where}'
+                    for source_database in databases_with_column(
+                        resolved, virtual_table, database, self._type_provider
+                    )
+                )
+                subquery = f'({sources}) AS _sub'
                 sql = f'SELECT COUNT(DISTINCT {expr_alias}) AS "count" FROM {subquery}'
                 
                 # Re-apply regex filter against the projected expression
@@ -264,6 +277,7 @@ class CardinalityService:
         db_table: Any,
         known_tables: set,
         resolved_table_name: str,
+        database: Optional[str],
         vc_builder: Optional[Any],
         strip_resolved_prefix: bool = True,
     ) -> Tuple[Query, List[str]]:
@@ -299,6 +313,11 @@ class CardinalityService:
             default_table=db_table,
             dialect=self._dialect,
             primary_table=db_table,
+            column_types=(
+                self._type_provider.get_types(database, resolved_table_name)
+                if any(needs_column_type(definition) for definition in resolvable)
+                else None
+            ),
         )
         quote_char = self._dialect.quote_char
         criterion_sql: List[str] = []

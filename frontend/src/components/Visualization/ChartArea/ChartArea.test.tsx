@@ -35,7 +35,7 @@ jest.mock('../../../contexts/AppConfigContext', () => ({
       snapshots: { enabled: true, writable: true, mode: 'writable' },
       debugUiEnabled: true,
       connectors: { restricted: false, allowed: [] },
-      demoDatasets: { enabled: false, available: false },
+      demoDatasets: { enabled: false },
     },
     isLoading: false,
     error: null,
@@ -323,7 +323,7 @@ describe('ChartArea', () => {
     mockUseAdditionalFields.mockReturnValue({ additionalColorFields: [], additionalSizeFields: [], additionalLabelFields: [] });
     mockUseDataProcessing.mockReturnValue({} as any);
     mockUseTableRowsQuery.mockReturnValue({ rows: [], columns: [], totalRows: 0, page: 0, pageSize: 25, setPage: jest.fn(), setPageSize: jest.fn(), sortModel: null, setSortModel: jest.fn(), loading: false, error: null } as any);
-    mockUseQueryExecution.mockReturnValue({ queryDescription: {}, optimizationHints: {}, viewSpec: {}, lastQueryDecision: null } as any);
+    mockUseQueryExecution.mockReturnValue({ queryDescription: {}, optimizationHints: {}, viewSpec: {} } as any);
     mockUseChartGeneration.mockReturnValue({
       grid: { pagination: null },
       chartInfo: {},

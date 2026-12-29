@@ -1,5 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { adjustDateTime, getStartOf, parseISODateTime } from './datetimeFormatUtils';
+import { adjustDateTime, getStartOf, parseISODateTime, toRangeEnd, toRangeStart } from './datetimeFormatUtils';
 
 describe('getStartOf', () => {
   test('week starts on Monday (ISO)', () => {
@@ -42,5 +42,31 @@ describe('adjustDateTime', () => {
     expect(startParts).not.toBeNull();
     expect(startParts!.date).toBe('2024-07-31');
     expect(startParts!.time).toBe('19:30:00');
+  });
+});
+
+describe('parseISODateTime', () => {
+  test('reads a plain date as midnight', () => {
+    expect(parseISODateTime('2024-01-18')).toEqual({ date: '2024-01-18', time: '00:00:00', milliseconds: '000' });
+  });
+
+  test.each(['', 'yesterday', '2024-01'])('rejects %p', (text) => {
+    expect(parseISODateTime(text)).toBeNull();
+  });
+});
+
+describe('bounds of a range', () => {
+  test.each([
+    ['from the picker', '2024-01-18T10:00:00.123Z', '2024-01-18T10:00:00.123000Z', '2024-01-18T10:00:00.123999Z'],
+    ['with microseconds', '2024-01-18T10:00:00.123789', '2024-01-18T10:00:00.123000Z', '2024-01-18T10:00:00.123999Z'],
+    ['with a UTC offset', '2024-01-18T10:00:00+00:00', '2024-01-18T10:00:00.000000Z', '2024-01-18T10:00:00.000999Z'],
+    ['a plain date', '2024-01-18', '2024-01-18T00:00:00.000000Z', '2024-01-18T00:00:00.000999Z'],
+  ])('%s: in UTC, and the end takes in its whole millisecond', (_, text, start, end) => {
+    expect(toRangeStart(text)).toBe(start.replace('000Z', 'Z'));
+    expect(toRangeEnd(text)).toBe(end);
+  });
+
+  test('leaves text that is no date', () => {
+    expect([toRangeStart('soon'), toRangeEnd('soon')]).toEqual(['soon', 'soon']);
   });
 });

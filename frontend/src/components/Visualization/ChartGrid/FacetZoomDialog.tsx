@@ -8,7 +8,9 @@ import { clipsAxis, getValueAxes } from '../../../observable-plot-generator/doma
 import { clipMarks, flatMarks } from '../../../observable-plot-generator/utils/plotMarks';
 import ObservablePlot from '../ObservablePlot';
 import { formatNumericTick, isContinuousNumericDomain } from '../../../observable-plot-generator/utils/numericTickFormat';
-import { computeZoomBandXAxis, computeZoomBandYAxis } from './utils/layoutUtils';
+import { categoryLabelsOf, computeZoomBandXAxis, computeZoomBandYAxis, computeZoomRotatedLabels } from './utils/layoutUtils';
+import { getCategoryAxes } from '../../../observable-plot-generator/domains/categoryAxis';
+import { formatBin } from '../../../utils/binningUtils';
 import { rescaleZoomPlotAxes } from './utils/rescaleZoomAxes';
 import { useFullscreenPortalTarget } from '../../../hooks/useFullscreenPortalTarget';
 import type { CellSourceSize } from './PlotArea';
@@ -117,7 +119,7 @@ const FacetZoomDialog: React.FC<FacetZoomDialogProps> = ({
 
   // Band Y (horizontal charts): size left margin from longest label + ellipsis.
   const yIsBand = yAxis?.type === 'band' && Array.isArray(yAxis?.domain);
-  const bandY = yIsBand ? computeZoomBandYAxis(yAxis.domain) : null;
+  const bandY = yIsBand ? computeZoomBandYAxis(categoryLabelsOf({ ...restOptions, y: yAxis }, 'y')) : null;
   const marginLeft = bandY ? bandY.marginPx : 80;
 
   // Band X (vertical charts): horizontal labels with single-line ellipsis.
@@ -126,15 +128,27 @@ const FacetZoomDialog: React.FC<FacetZoomDialogProps> = ({
   const bandX = xIsBand
     ? computeZoomBandXAxis(Array.isArray(xAxis.domain) ? xAxis.domain.length : 1)
     : null;
-  const marginBottom = bandX ? bandX.marginBottomPx : 50;
+  const xIsBins = getCategoryAxes(restOptions)?.x?.field.binWidth !== undefined;
+  const rotatedX = bandX && xIsBins
+    ? computeZoomRotatedLabels(categoryLabelsOf({ ...restOptions, x: xAxis }, 'x'))
+    : undefined;
+  const marginBottom = rotatedX?.marginBottom ?? (bandX ? bandX.marginBottomPx : 50);
 
   const bandAxisMarks: Plot.Markish[] = [];
+  const bandLabelOf = (axis: 'x' | 'y') => {
+    const binWidth = getCategoryAxes(restOptions)?.[axis]?.field.binWidth;
+    return (value: unknown) => (binWidth !== undefined ? formatBin(value, binWidth) : null) ?? String(value ?? '');
+  };
+  // Without a format, a number axis would write its bins as plain numbers.
+  const binTicks = (axis: 'x' | 'y') =>
+    (getCategoryAxes(restOptions)?.[axis]?.field.binWidth !== undefined ? { tickFormat: bandLabelOf(axis) } : {});
   if (bandY) {
     bandAxisMarks.push(
       Plot.axisY({
         textOverflow: 'ellipsis',
         lineWidth: bandY.lineWidthEm,
-        title: (d: unknown) => String(d ?? ''),
+        title: bandLabelOf('y'),
+        ...binTicks('y'),
       } as any),
     );
   }
@@ -144,7 +158,9 @@ const FacetZoomDialog: React.FC<FacetZoomDialogProps> = ({
         textOverflow: 'ellipsis',
         lineWidth: bandX.lineWidthEm,
         marginBottom: bandX.marginBottomPx,
-        title: (d: unknown) => String(d ?? ''),
+        title: bandLabelOf('x'),
+        ...binTicks('x'),
+        ...rotatedX,
       } as any),
     );
   }

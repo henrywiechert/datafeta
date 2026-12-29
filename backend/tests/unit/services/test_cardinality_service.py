@@ -5,8 +5,10 @@ import pytest
 from unittest.mock import Mock, MagicMock
 from backend.services.cardinality_service import CardinalityService, CountDistinct
 from backend.models.data_source import (
+    Column,
     ConnectionDetails,
     TableJoinDefinition,
+    UnionTableDefinition,
     VirtualColumnDefinition,
     VirtualTableDefinition,
 )
@@ -129,6 +131,32 @@ class TestCardinalityService:
         # Should not execute query
         assert not self.mock_connector.fetch_data.called
     
+    def test_get_distinct_count_source_table_counts_a_name_once(self):
+        """The same table of another database is not another _source_table value."""
+        service = CardinalityService(self.mock_connector, self.clickhouse_details)
+
+        count = service.get_distinct_count(
+            field="_source_table",
+            table="orders",
+            union_tables="prod_eu/orders,prod_eu/returns",
+            database="prod_us",
+        )
+
+        assert count == 2
+
+    def test_get_distinct_count_source_database_includes_the_primary_database(self):
+        service = CardinalityService(self.mock_connector, self.clickhouse_details)
+
+        count = service.get_distinct_count(
+            field="_source_database",
+            table="orders",
+            union_tables="prod_eu/orders,prod_us/returns",
+            database="prod_us",
+        )
+
+        assert count == 2
+        assert not self.mock_connector.fetch_data.called
+
     def test_get_distinct_count_source_table_no_unions(self):
         """Should handle _source_table without union tables."""
         service = CardinalityService(self.mock_connector, self.clickhouse_details)
@@ -456,6 +484,65 @@ class TestCardinalityService:
         assert "`f1_db`.`races`" in sql
         # Should count the status column
         assert "status" in sql
+
+    def _union_with_joins(self):
+        return VirtualTableDefinition(
+            primary_table="orders",
+            mode="union",
+            joined_tables=[
+                TableJoinDefinition(
+                    table_name="customers",
+                    join_type="LEFT",
+                    on_conditions=["orders.customer_id = customers.id"],
+                )
+            ],
+            union_tables=[UnionTableDefinition(table_name="orders", database="prod_eu")],
+        )
+
+    def test_get_distinct_count_union_with_joins_counts_over_every_database(self):
+        """The joined table exists in each database of the union; values are counted once."""
+        service = CardinalityService(self.mock_connector, self.clickhouse_details)
+        self.mock_connector.fetch_data.return_value = (["count"], [[3]])
+        self.mock_connector.list_columns.return_value = [
+            Column(name="segment", data_type="String"),
+            Column(name="tier", data_type="String"),
+        ]
+
+        count = service.get_distinct_count(
+            field="customers.segment",
+            table="orders",
+            database="prod_us",
+            virtual_table=self._union_with_joins(),
+            filters=[Filter(field="customers.tier", operator="=", value="gold")],
+        )
+
+        assert count == 3
+        sql = self.mock_connector.fetch_data.call_args[0][0]
+        assert sql == (
+            'SELECT COUNT(DISTINCT `_expr`) AS "count" FROM ('
+            "SELECT `segment` AS `_expr` FROM `prod_us`.`customers` WHERE `tier`='gold'"
+            " UNION ALL "
+            "SELECT `segment` AS `_expr` FROM `prod_eu`.`customers` WHERE `tier`='gold'"
+            ") AS _sub"
+        )
+
+    def test_get_distinct_count_union_with_joins_leaves_out_a_database_without_the_column(self):
+        service = CardinalityService(self.mock_connector, self.clickhouse_details)
+        self.mock_connector.fetch_data.return_value = (["count"], [[2]])
+        self.mock_connector.list_columns.side_effect = lambda database, table: [
+            Column(name="segment" if database == "prod_us" else "tier", data_type="String")
+        ]
+
+        service.get_distinct_count(
+            field="customers.segment",
+            table="orders",
+            database="prod_us",
+            virtual_table=self._union_with_joins(),
+        )
+
+        sql = self.mock_connector.fetch_data.call_args[0][0]
+        assert "`prod_us`.`customers`" in sql
+        assert "prod_eu" not in sql
 
     def test_get_distinct_count_non_joined_table_with_dots_in_column_name(self):
         """Should handle column names containing dots when NOT joined.

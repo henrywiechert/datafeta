@@ -107,6 +107,11 @@ WINDOW_CALC_BUILDERS: Dict[str, Callable[[str, str, "SqlDialect"], str]] = {
 }
 
 
+def computes_with_value(measure: "Measure") -> bool:
+    """True when a table calculation turns the measure's value into another number."""
+    return measure.window_calc is not None and measure.window_calc.function != "first_only"
+
+
 def has_window_calcs(query_desc: "QueryDescription") -> bool:
     """Whether any measure carries a window calculation."""
     return any(m.window_calc for m in (query_desc.measures or []))

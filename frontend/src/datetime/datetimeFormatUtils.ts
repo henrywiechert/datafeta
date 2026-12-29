@@ -21,6 +21,7 @@ export interface DateTimeComponents {
  * Supports both ISO 8601 and database formats:
  * - "2024-01-15T14:30:00.123Z" (ISO 8601)
  * - "2024-01-15 14:30:00.123" (Database format)
+ * - "2024-01-15" (plain date column), read as midnight
  * 
  * Note: This function does NOT perform timezone conversion. 
  * Use parseUTCToLocal() if you need to convert UTC to local timezone.
@@ -40,6 +41,9 @@ export function parseISODateTime(dateTimeString: string | null): DateTimeCompone
       ? normalized.split('T')
       : normalized.split(' ');
     
+    if (!timePart && /^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
+      return { date: datePart, time: '00:00:00', milliseconds: '000' };
+    }
     if (!datePart || !timePart) return null;
     
     // Split time part by '.' to get time and milliseconds
@@ -154,6 +158,25 @@ export function formatISODateTime(components: DateTimeComponents): string {
   const ms = milliseconds.padStart(3, '0').substring(0, 3);
   
   return `${date}T${time}.${ms}Z`;
+}
+
+/**
+ * The bounds of a datetime range as the backend compares them: in UTC, and with
+ * the end up to the last microsecond of its millisecond.
+ *
+ * The range picker and the zoom know milliseconds only, so without that a
+ * column with microseconds would lose the rows at the end of the range. Text
+ * without a time zone, as some columns return it, would be read by ClickHouse
+ * in the time zone of the server.
+ */
+export function toRangeStart(dateTimeString: string): string {
+  const components = parseISODateTime(dateTimeString);
+  return components ? formatISODateTime(components) : dateTimeString;
+}
+
+export function toRangeEnd(dateTimeString: string): string {
+  const components = parseISODateTime(dateTimeString);
+  return components ? formatISODateTime(components).replace('Z', '999Z') : dateTimeString;
 }
 
 /**

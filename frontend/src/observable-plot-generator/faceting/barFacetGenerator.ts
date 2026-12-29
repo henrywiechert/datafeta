@@ -9,7 +9,7 @@ import type { ValueAxisInfo } from '../domains/axisRange';
 import { declareCategoryAxis } from '../domains/categoryAxis';
 import { CellGenerator, CellResult, PositionedPlot } from './facetCoordinator';
 import { BarBuildParams, buildBarOptions, computeBandPaddingFromSizeField, createStackOrder, resolveMeasureAlias, SINGLE_CATEGORY_COLUMN } from '../chartTypes/barCore';
-import { BarLayoutMarkStyle, stacksRows } from '../helpers/chartTypeResolver';
+import { BarLayoutMarkStyle, markStyleOf, stacksRows } from '../helpers/chartTypeResolver';
 import { getResultColumnName, getFieldDisplayName } from '../../utils/fieldUtils';
 import { createLegacyLabelMark, prepareLabelData, LabelRenderConfig } from '../utils/labelUtils';
 import { createTooltipFieldsGetter } from '../utils/tooltipUtils';
@@ -49,6 +49,7 @@ type MarkEncoding = Pick<BarBuildParams, 'shapeField' | 'manualShape' | 'scaleRo
  * @param labelCfg - Label configuration for data labels
  * @param manualColor - Manual color override when no color field is present
  * @param tooltipFields - Additional fields to show in tooltips
+ * @param barStepPx - Pixels per category
  * @returns A CellGenerator function for use with the facet coordinator
  */
 export function createBarCellGenerator(
@@ -68,6 +69,7 @@ export function createBarCellGenerator(
   sizeRange?: [number, number],
   manualSize?: number,
   areaFillOpacity?: number,
+  barStepPx: number = BAR_STEP_PX,
 ): CellGenerator {
   return (cellData, cellContext, sharedDomains, facetPosition, facetCellContext): CellResult => {
     // Combine row and column facet fields for tooltip display
@@ -126,13 +128,14 @@ export function createBarCellGenerator(
 
     // Calculate base dimensions based on category count (scaled for band thickness)
     const thicknessScale = cellContext.bandThicknessScale ?? 1;
+    const minBarStep = Math.min(MIN_BAR_STEP_PX, barStepPx);
     const baseRowHeight = categoryAxis === 'y' 
-      ? Math.max(BAR_STEP_PX * MIN_BAND_TRACKS, categories.length * BAR_STEP_PX) * thicknessScale
+      ? Math.max(barStepPx * MIN_BAND_TRACKS, categories.length * barStepPx) * thicknessScale
       : 'fr';
     const baseColWidth = categoryAxis === 'x' 
-      ? Math.max(BAR_STEP_PX * MIN_BAND_TRACKS, categories.length * BAR_STEP_PX) * thicknessScale
+      ? Math.max(barStepPx * MIN_BAND_TRACKS, categories.length * barStepPx) * thicknessScale
       : 'fr';
-    const minBandSize = Math.max(MIN_BAR_STEP_PX * MIN_BAND_TRACKS, categories.length * MIN_BAR_STEP_PX) * thicknessScale;
+    const minBandSize = Math.max(minBarStep * MIN_BAND_TRACKS, categories.length * minBarStep) * thicknessScale;
     
     // Calculate grid dimensions for multi-series layouts
     const baseColsPerFacet = barOrientation === 'barX' ? Math.max(MIN_SERIES_PANES, seriesFields.length) : 1;
@@ -434,7 +437,7 @@ function buildMeasureBarOptions(
   
   // Add labels if configured
   if (labelCfg) {
-    addBarLabels(options, cellData, measureName, barOrientation, categoryColumnName, colorColumnName, labelCfg, sharedDomains.colorScale, markStyle, markEncoding.line?.lineStyle?.field, markEncoding.percent);
+    addBarLabels(options, cellData, measureName, barOrientation, categoryColumnName, colorColumnName, labelCfg, sharedDomains.colorScale, markStyleOf(measureField, markStyle), markEncoding.line?.lineStyle?.field, markEncoding.percent);
   }
   
   return options;

@@ -15,6 +15,25 @@
   display: inline-block;
 }
 
+/* Fields panel with "show the end of long names" on: the symbol stays put and
+   only the name is cut, at its start. */
+.nameEndLabel {
+  display: flex;
+  width: 100%;
+  white-space: nowrap;
+}
+
+.nameEndLabel .symbol {
+  flex-shrink: 0;
+}
+
+.nameEndText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  direction: rtl;
+}
+
 .symbol {
   font-weight: bold;
   margin-right: 4px;

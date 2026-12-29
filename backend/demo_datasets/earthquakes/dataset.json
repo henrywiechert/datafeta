@@ -1,0 +1,6 @@
+{
+  "label": "Earthquakes",
+  "description": "12,836 earthquakes of magnitude 5.5 and up, worldwide since 2000. Data courtesy of the U.S. Geological Survey.",
+  "tags": ["Map", "Binned map", "Range filter", "Event lines", "Links in tooltips"],
+  "table": "earthquakes"
+}

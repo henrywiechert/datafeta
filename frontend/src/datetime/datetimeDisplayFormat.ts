@@ -156,6 +156,14 @@ export function epochToDate(num: number): Date | null {
   return epochToPreciseDate(num);
 }
 
+/** Like `toISOString()`, but with the microseconds of a PreciseDate. */
+export function toPreciseISOString(date: Date): string {
+  const iso = date.toISOString();
+  return date instanceof PreciseDate
+    ? `${iso.slice(0, -1)}${String(date.subMillisecondMicros).padStart(3, '0')}Z`
+    : iso;
+}
+
 const DATE_TIME_WITHOUT_ZONE_RE = /^\s*(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)\s*$/;
 
 /**
@@ -168,6 +176,13 @@ export function parseDateTimeText(text: string): Date | null {
   const match = DATE_TIME_WITHOUT_ZONE_RE.exec(text);
   const date = new Date(match ? `${match[1]}T${match[2]}Z` : text);
   return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/** `parseDateTimeText` that keeps microseconds (see PreciseDate). */
+export function parsePreciseDateTimeText(text: string): Date | null {
+  const date = parseDateTimeText(text);
+  const micros = /:\d{2}\.\d{3}(\d{1,3})/.exec(text)?.[1];
+  return date && micros ? preciseDate(date.getTime(), Number(micros.padEnd(3, '0'))) : date;
 }
 
 /**

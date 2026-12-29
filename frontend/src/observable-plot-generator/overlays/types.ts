@@ -185,7 +185,20 @@ export const OVERLAY_META: readonly OverlayMeta[] = [
 /** Overlays that still make sense on stacked series: they mark positions, not the series' own values. */
 export const WORKS_ON_STACKED_SERIES: ReadonlySet<OverlayType> = new Set<OverlayType>(['crosshair', 'referenceLines']);
 
+/** Overlays computed from how often a value occurs. The others mark positions or single points. */
+const COUNTS_ROWS: ReadonlySet<OverlayType> = new Set<OverlayType>([
+  'linearRegression', 'movingAverage', 'density', 'hexbin', 'referenceLines',
+]);
+
 // --- Helpers ----------------------------------------------------------------
+
+/** Whether an enabled overlay is wrong without the rows that occur several times. */
+export function countsRows(overlay: OverlayConfig): boolean {
+  if (!overlay.enabled || !COUNTS_ROWS.has(overlay.type)) return false;
+  // The smallest, the largest and a fixed value are the same without them.
+  return overlay.type !== 'referenceLines'
+    || (overlay.params.refStats ?? []).some((stat) => stat !== 'min' && stat !== 'max');
+}
 
 /** Map internal CellChartType to user-facing UserChartType for overlay applicability checks */
 export function cellChartTypeToUserType(ct: CellChartType): UserChartType {

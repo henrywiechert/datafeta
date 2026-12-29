@@ -61,6 +61,21 @@ See [Export & Import](./export-import.md#swapping-the-data-source-same-schema) f
 
 ---
 
+## Linking to a sample dataset
+
+A [sample dataset](../getting-started/connecting-data.md#sample-datasets) has a link of its own. It opens
+the sample with its original sheets, without a password or a file:
+
+```
+http://your-dataslicer-host/?demo=penguins
+http://your-dataslicer-host/?demo=flights
+http://your-dataslicer-host/?demo=earthquakes
+```
+
+Changes you make to a sample are not part of this link. Save them as a snapshot and share that instead.
+
+---
+
 ## What is and isn't included in the URL
 
 The URL contains the **snapshot ID** (and optionally a ClickHouse `database` override) — not the full configuration inline. This means:

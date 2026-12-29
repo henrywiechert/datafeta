@@ -8,6 +8,7 @@ This module provides centralized datetime functionality including:
 - Support for ClickHouse, DuckDB, PostgreSQL, and other SQL databases
 """
 
+import re
 from typing import TYPE_CHECKING, Any, Dict, Callable, Optional, Union
 from pypika.terms import Function
 
@@ -57,6 +58,21 @@ class DateTimeService:
     # timezone/date_trunc functions.
     _NUMERIC_TYPE_TOKENS = ('INT', 'DOUBLE', 'FLOAT', 'REAL', 'DECIMAL', 'NUMERIC')
 
+    # ClickHouse Date / Date32, also inside Nullable(...) / LowCardinality(...).
+    # Neither DateTime nor containers such as Array(Date).
+    _CLICKHOUSE_DATE_TYPE = re.compile(r'(?:(?:Nullable|LowCardinality)\()*Date(?:32)?\)*')
+
+    # DateTime (whole seconds), also inside Nullable(...) / LowCardinality(...).
+    _CLICKHOUSE_DATETIME_TYPE = re.compile(
+        r'(?:(?:Nullable|LowCardinality)\()*DateTime(?:\([^)]*\))?\)*'
+    )
+    # Parts whose ClickHouse functions accept DateTime64 only.  The distinct
+    # second (toSecond) accepts both.
+    _CLICKHOUSE_DATETIME64_PARTS = {
+        'timeline': {'second', 'millisecond', 'microsecond', 'nanosecond'},
+        'distinct': {'millisecond', 'microsecond', 'nanosecond'},
+    }
+
     @staticmethod
     def resolve_source_type(
         field_name: str,
@@ -78,7 +94,7 @@ class DateTimeService:
         return None
 
     @staticmethod
-    def _is_string_source_type(source_type: Optional[str]) -> bool:
+    def is_string_source_type(source_type: Optional[str]) -> bool:
         """Return True when the column's physical type stores datetimes as text."""
         if not source_type:
             return False
@@ -92,6 +108,24 @@ class DateTimeService:
             return False
         upper = source_type.upper()
         return any(token in upper for token in DateTimeService._NUMERIC_TYPE_TOKENS)
+
+    @staticmethod
+    def is_clickhouse_date_type(source_type: Optional[str]) -> bool:
+        """Return True when the ClickHouse column holds dates without a time."""
+        return bool(source_type and DateTimeService._CLICKHOUSE_DATE_TYPE.fullmatch(source_type))
+
+    @classmethod
+    def _needs_clickhouse_datetime64(
+        cls, source_type: Optional[str], date_part: str, date_mode: str
+    ) -> bool:
+        """Return True when the column has to become a DateTime64 to take this part."""
+        if cls.is_clickhouse_date_type(source_type):
+            return True
+        return bool(
+            source_type
+            and cls._CLICKHOUSE_DATETIME_TYPE.fullmatch(source_type)
+            and date_part in cls._CLICKHOUSE_DATETIME64_PARTS.get(date_mode, ())
+        )
 
     @staticmethod
     def _parse_string_to_datetime(field_term: Any, normalized_db_type: str) -> Any:
@@ -128,9 +162,9 @@ class DateTimeService:
         return Function('toTimeZone', field_term, 'UTC')
 
     @staticmethod
-    def _to_datetime64_utc_clickhouse(expr: Any) -> Any:
+    def to_datetime64_utc_clickhouse(expr: Any) -> Any:
         """
-        Wrap a Date-typed truncation result as DateTime64(0, 'UTC').
+        Convert a Date or DateTime term to DateTime64(0, 'UTC').
 
         ClickHouse toStartOfYear/toStartOfMonth return the Date type. The Arrow
         output format serializes Date as raw UInt16 days-since-epoch, which the
@@ -172,17 +206,17 @@ class DateTimeService:
     
     # TIMELINE MODE: Truncate to preserve timeline (e.g., "2024-01-15 14:00:00")
     # Note: year/month/week truncations return the ClickHouse Date type and must be
-    # wrapped to DateTime64 (see _to_datetime64_utc_clickhouse). The other parts
+    # wrapped to DateTime64 (see to_datetime64_utc_clickhouse). The other parts
     # already return DateTime/DateTime64.
     CLICKHOUSE_TIMELINE_MAP: Dict[str, Callable[[Any], Any]] = {
-        'year': lambda f: DateTimeService._to_datetime64_utc_clickhouse(
+        'year': lambda f: DateTimeService.to_datetime64_utc_clickhouse(
             Function('toStartOfYear', DateTimeService._to_utc_clickhouse(f))
         ),
-        'month': lambda f: DateTimeService._to_datetime64_utc_clickhouse(
+        'month': lambda f: DateTimeService.to_datetime64_utc_clickhouse(
             Function('toStartOfMonth', DateTimeService._to_utc_clickhouse(f))
         ),
         # toMonday returns Date (Monday of ISO week); wrap like year/month for Arrow.
-        'week': lambda f: DateTimeService._to_datetime64_utc_clickhouse(
+        'week': lambda f: DateTimeService.to_datetime64_utc_clickhouse(
             Function('toMonday', DateTimeService._to_utc_clickhouse(f))
         ),
         'day': lambda f: Function('toStartOfDay', DateTimeService._to_utc_clickhouse(f)),
@@ -250,10 +284,15 @@ class DateTimeService:
         # Parse text columns to datetime before applying datetime functions. This
         # makes UI "treat as DateTime" overrides on text or epoch-number columns
         # work instead of raising an illegal-argument error from the database.
-        if cls._is_string_source_type(source_type):
+        if cls.is_string_source_type(source_type):
             field_term = cls._parse_string_to_datetime(field_term, normalized)
         elif cls._is_numeric_source_type(source_type):
             field_term = cls._parse_epoch_to_datetime(field_term, normalized)
+        elif date_part and normalized == 'clickhouse' and cls._needs_clickhouse_datetime64(
+            source_type, date_part, date_mode
+        ):
+            # toTimeZone rejects Date, and the sub-minute functions reject DateTime.
+            field_term = cls.to_datetime64_utc_clickhouse(field_term)
 
         # "Full DateTime": a datetime field with a mode but no specific part is the
         # parsed timestamp itself (no extraction/truncation). Returning it here also

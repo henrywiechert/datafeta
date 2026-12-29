@@ -1,0 +1,6 @@
+{
+  "label": "Penguins",
+  "description": "344 penguins of three species, measured on three Antarctic islands.",
+  "tags": ["Scatter plot", "Facets", "Trend lines", "Box plot", "Beeswarm", "Histogram"],
+  "table": "penguins"
+}

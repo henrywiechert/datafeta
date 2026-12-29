@@ -46,6 +46,10 @@ Binning groups a continuous numeric field into discrete buckets. This is useful 
 
 For a histogram, place the bins on X and a Measure with the aggregation **count** on Y.
 
+- The axis, the tooltip and the facet headers show bins as ranges, for example `20–30`. If the axis has no room for them, it shows where each bin starts.
+- Bins without rows keep their place, so gaps in the data stay visible. If one far outlier would add too many empty bins, they are left out, and a note in the chart says how many.
+- To make the bars touch, set the **Size** to its maximum.
+- Bars sorted by value or by hand are an ordinary bar chart, without the empty bins.
 - The preview includes joined and stacked tables, but no filters.
 - To change the width later, click the bins under **Virtual Columns**. The change applies to all sheets that use them.
 

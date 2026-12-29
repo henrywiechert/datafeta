@@ -43,7 +43,8 @@ interface DiscreteFilterControlProps {
   /** What the ticked values mean; `selectedValues` holds the ticked values in either mode. */
   selectionMode?: DiscreteSelectionMode;
   onChange: (selectedValues: any[]) => void;
-  onPatternChange: (config: {
+  /** Without it, there is no pattern mode. */
+  onPatternChange?: (config: {
     matchMode: DiscreteFilterMatchMode;
     pattern: string;
     patternOperator: DiscretePatternOperator;
@@ -263,7 +264,7 @@ const DiscreteFilterControl: React.FC<DiscreteFilterControlProps> = ({
     patternOperator: DiscretePatternOperator;
     isInversePattern: boolean;
   }>) => {
-    onPatternChange({
+    onPatternChange?.({
       matchMode,
       pattern,
       patternOperator,
@@ -335,27 +336,29 @@ const DiscreteFilterControl: React.FC<DiscreteFilterControlProps> = ({
       )}
 
       <Box className={styles.toggleRow}>
-        <Tooltip
-          title="Filter by a SQL LIKE pattern instead of a value list. A pattern stays meaningful when the dataset changes."
-          placement="top"
-          enterDelay={400}
-        >
-          <span className={styles.toggleWrap}>
-            <FormControlLabel
-              className={styles.compactToggle}
-              control={
-                <Switch
-                  size="small"
-                  checked={isPatternMode}
-                  onChange={(e) =>
-                    updatePatternConfig({ matchMode: e.target.checked ? 'pattern' : 'selection' })
-                  }
-                />
-              }
-              label="Pattern mode"
-            />
-          </span>
-        </Tooltip>
+        {onPatternChange && (
+          <Tooltip
+            title="Filter by a SQL LIKE pattern instead of a value list. A pattern stays meaningful when the dataset changes."
+            placement="top"
+            enterDelay={400}
+          >
+            <span className={styles.toggleWrap}>
+              <FormControlLabel
+                className={styles.compactToggle}
+                control={
+                  <Switch
+                    size="small"
+                    checked={isPatternMode}
+                    onChange={(e) =>
+                      updatePatternConfig({ matchMode: e.target.checked ? 'pattern' : 'selection' })
+                    }
+                  />
+                }
+                label="Pattern mode"
+              />
+            </span>
+          </Tooltip>
+        )}
 
         {/* Only affects the checkbox list, which pattern mode hides. */}
         {onSelectionModeChange && !isPatternMode && (

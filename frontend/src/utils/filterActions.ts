@@ -19,6 +19,8 @@ import {
 import { VisualizationAction } from '../contexts/VisualizationContext';
 import { getResultColumnName } from './fieldUtils';
 import { categoryValueKey } from '../observable-plot-generator/utils/categoryColors';
+import { filtersWholeDates } from './filterType';
+import { dateFilterValueKey, toFilterValues } from './filterValueKey';
 
 // Re-export for convenience so callers don't need an extra import
 export type Dispatch = React.Dispatch<VisualizationAction>;
@@ -48,7 +50,7 @@ export function buildZoomFilterConfig(
         fieldId,
         columnName,
         type: 'discrete',
-        selectedValues: selection.selectedValues,
+        selectedValues: toFilterValues(selection.selectedValues),
         matchMode: 'selection',
         isZoomFilter: true,
         dateTimePart,
@@ -176,6 +178,21 @@ export interface CategoryFilterActions {
   canExclude: (field: Field, values: any[]) => boolean;
 }
 
+/**
+ * The values of `column` behind the categories picked on an axis or in a legend.
+ * Charts draw timestamps of the same millisecond as one category, so it can
+ * stand for several values.
+ */
+export function valuesOfCategories(picked: any[], rows: any[] | undefined, column: string): any[] {
+  if (!rows || !picked.some((value) => value instanceof Date)) return picked;
+  const keys = new Set(picked.map(categoryValueKey));
+  return unionValues(
+    picked,
+    rows.map((row) => row[column]).filter((value) => value instanceof Date && keys.has(categoryValueKey(value))),
+    dateFilterValueKey,
+  );
+}
+
 /** Whether a discrete filter currently lets every value through (mirrors the query builder). */
 function passesEverything(config: DiscreteFilterConfig): boolean {
   if (config.matchMode === 'pattern') return !config.pattern?.trim();
@@ -185,22 +202,22 @@ function passesEverything(config: DiscreteFilterConfig): boolean {
 }
 
 /** `values` followed by those of `added` it does not contain yet; undefined counts as NULL. */
-function unionValues(values: any[], added: any[]): any[] {
+function unionValues(values: any[], added: any[], keyOf = categoryValueKey): any[] {
   const byKey = new Map<string, any>();
   for (const value of [...values, ...added]) {
-    const key = categoryValueKey(value);
+    const key = keyOf(value);
     if (!byKey.has(key)) byKey.set(key, value ?? null);
   }
   return Array.from(byKey.values());
 }
 
-function withoutValues(values: any[], removed: any[]): any[] {
-  const removedKeys = new Set(removed.map(categoryValueKey));
-  return values.filter((value) => !removedKeys.has(categoryValueKey(value)));
+function withoutValues(values: any[], removed: any[], keyOf = categoryValueKey): any[] {
+  const removedKeys = new Set(removed.map(keyOf));
+  return values.filter((value) => !removedKeys.has(keyOf(value)));
 }
 
 /**
- * Discrete filter config for "Keep only" / "Exclude" on `values`.
+ * Discrete filter config for "Keep only" / "Exclude" on `pickedValues`.
  *
  * Keep replaces whatever the filter held by a selection. Exclude stores an
  * exclusion list, so values that appear later are still shown, unless
@@ -213,12 +230,15 @@ function withoutValues(values: any[], removed: any[]): any[] {
  * builders read an empty selection as "no filter", which would bring all values back.
  */
 export function buildCategoryFilterConfig(
-  target: Pick<Field, 'id' | 'columnName' | 'dateTimePart' | 'dateTimeMode'>,
+  target: Pick<Field, 'id' | 'columnName' | 'dateTimePart' | 'dateTimeMode'> & Partial<Pick<Field, 'dataType'>>,
   action: CategoryFilterAction,
-  values: any[],
+  pickedValues: any[],
   existing?: DiscreteFilterConfig,
   visibleValues?: any[],
 ): DiscreteFilterConfig | null {
+  const values = toFilterValues(pickedValues);
+  // `existing` may hold dates as text, from the filter panel or a saved sheet.
+  const keyOf = filtersWholeDates(target) ? dateFilterValueKey : categoryValueKey;
   const base = {
     fieldId: target.id,
     columnName: target.columnName,
@@ -231,18 +251,18 @@ export function buildCategoryFilterConfig(
   const selection = (selectedValues: any[]): DiscreteFilterConfig | null =>
     selectedValues.length > 0 ? { ...base, selectedValues } : null;
 
-  if (action === 'keep') return selection(values);
+  if (action === 'keep') return selection(unionValues(values, [], keyOf));
 
   const restricts = existing !== undefined && !passesEverything(existing);
   if (restricts && existing.matchMode === 'pattern') {
-    if (visibleValues) return selection(withoutValues(visibleValues, values));
+    if (visibleValues) return selection(withoutValues(toFilterValues(visibleValues), values, keyOf));
   } else if (restricts && existing.selectionMode !== 'exclude' && existing.selectedValues.length > 0) {
-    const remaining = selection(withoutValues(existing.selectedValues, values));
+    const remaining = selection(withoutValues(existing.selectedValues, values, keyOf));
     return remaining && {
       ...remaining,
       // The filter panel stores the unticked values too, for a shorter NOT IN query.
       excludedValues: existing.excludedValues?.length
-        ? unionValues(existing.excludedValues, values)
+        ? unionValues(existing.excludedValues, values, keyOf)
         : undefined,
       totalAvailableCount: existing.totalAvailableCount,
     };
@@ -252,7 +272,7 @@ export function buildCategoryFilterConfig(
   return {
     ...base,
     selectedValues: [],
-    excludedValues: unionValues(alreadyExcluded, values),
+    excludedValues: unionValues(alreadyExcluded, values, keyOf),
     selectionMode: 'exclude',
   };
 }
@@ -274,7 +294,8 @@ function resolveCategoryFilterRequest(request: CategoryFilterRequest) {
   const { sourceField, action, values, visibleValues, filterFields, filterConfigurations } = request;
   const existingField = findDiscreteFilterFor(sourceField, filterFields, filterConfigurations);
   const dateTimeMode = request.dateTimeMode ?? (existingField ?? sourceField).dateTimeMode;
-  const target: Field = existingField ?? { ...sourceField, id: uuidv4(), flavour: 'discrete', dateTimeMode };
+  const target: Field = existingField
+    ?? { ...sourceField, id: uuidv4(), flavour: 'discrete', dateTimeMode, binWidth: undefined };
   const config = buildCategoryFilterConfig(
     { ...target, dateTimeMode },
     action,
@@ -329,7 +350,7 @@ export function updateExistingDiscreteFilter(
     fieldId: existingFilterFieldId,
     columnName,
     type: 'discrete',
-    selectedValues: newSelectedValues,
+    selectedValues: toFilterValues(newSelectedValues),
     matchMode: 'selection',
     dateTimePart,
     dateTimeMode,

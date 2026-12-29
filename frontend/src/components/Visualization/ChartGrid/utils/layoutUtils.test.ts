@@ -16,6 +16,7 @@ import {
   computeDynamicXLabelRowPx,
   computeDynamicYAxisGutterPx,
   computeZoomBandXAxis,
+  computeZoomRotatedLabels,
   computeZoomBandYAxis,
   computeTotalContentWidth,
   generateColumnTemplate,
@@ -416,7 +417,7 @@ describe('layoutUtils', () => {
               marks: [Plot.axisY(tickFormat ? { tickFormat: tickFormat as any } : {})],
             });
             const lines = Array.from(svg.querySelectorAll('text'))
-              .flatMap((text) => (text.children.length > 0 ? Array.from(text.children) : [text]))
+              .flatMap((text): Element[] => (text.children.length > 0 ? Array.from(text.children) : [text]))
               .map((line) => line.textContent ?? '');
             expect(lines.length).toBeGreaterThan(0);
             const longest = Math.max(...lines.map((line) => {
@@ -572,6 +573,12 @@ describe('computeZoomBandYAxis', () => {
     expect(computeZoomBandYAxis([]).marginPx).toBe(48);
     expect(computeZoomBandYAxis(undefined).marginPx).toBe(48);
   });
+});
+
+test('computeZoomRotatedLabels turns labels only if they do not fit next to each other', () => {
+  expect(computeZoomRotatedLabels(['0–10', '10–20'])).toBeUndefined();
+  const many = Array.from({ length: 60 }, (_, i) => `${i * 10}–${i * 10 + 10}`);
+  expect(computeZoomRotatedLabels(many)).toMatchObject({ tickRotate: -90, fontSize: 10 });
 });
 
 describe('computeZoomBandXAxis', () => {

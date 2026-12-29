@@ -13,6 +13,7 @@ import { buildCdfOptions } from './cdfChart';
 import { buildDensityOptions } from './densityChart';
 import { buildHeatmapOptions } from './heatmapChart';
 import { CellChartType, resolveBarLayoutMarkStyle, resolveChartTypeForPair } from '../helpers/chartTypeResolver';
+import { isDateMeasure } from '../helpers/dateMeasure';
 import { buildBarOptions, deriveCategories, resolveMeasureAlias, computeBandPaddingFromSizeField, Orientation } from './barCore';
 import { deriveColorScaleInfo } from '../utils/colorSchemeUtils';
 import { declareValueAxis, ValueAxisInfo } from '../domains/axisRange';
@@ -29,6 +30,8 @@ export type { Domains, ChartContext, ChartHandler, PairChartRequest } from './ce
 // ---------- Value Axes ------------------------------------------------------
 
 function valueAxisOf(measure: Field, ctx: ChartContext): ValueAxisInfo | undefined {
+  // A range and a start at zero are for numbers.
+  if (isDateMeasure(measure)) return undefined;
   const start = ctx.valueAxisStartOf?.(measure);
   if (ctx.axisRangeOf) return { fieldId: measure.id, range: ctx.axisRangeOf(measure), start };
   return start && { fieldId: measure.id, start, noRange: true };

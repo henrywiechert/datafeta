@@ -43,10 +43,10 @@ import {
   geoBoundsToMapSpace,
   MAP_SINGLE_PLOT_ID,
   MAP_WORLD_SPACE_BOUNDS,
-  mapBinWidth,
   pickMapAxisFields,
 } from '../../utils/mapUtils';
 import type { MapSpaceBounds } from '../../utils/mapUtils';
+import { binWidthOf } from '../../utils/binningUtils';
 import { getMapTileConfig, type MapTileConfig } from '../../utils/mapTiles';
 import { applyScatterPointBudget } from './scatterChart';
 import { cellViewportKey } from '../viewport/chartViewport';
@@ -462,8 +462,8 @@ function createMapCellGenerator(
   planned: boolean,
 ): CellGenerator {
   const queryWidth = queryBinWidth(context);
-  const lonBinWidth = queryWidth ?? mapBinWidth(lonField, context.virtualColumns);
-  const latBinWidth = queryWidth ?? mapBinWidth(latField, context.virtualColumns);
+  const lonBinWidth = queryWidth ?? binWidthOf(lonField, context.virtualColumns);
+  const latBinWidth = queryWidth ?? binWidthOf(latField, context.virtualColumns);
   const binNote = mapBinNote(lonBinWidth, latBinWidth);
   const regionLayer = pointsRegionLayer(context);
   const regionLayerNote = regionLayer && 'note' in regionLayer ? regionLayer.note : undefined;

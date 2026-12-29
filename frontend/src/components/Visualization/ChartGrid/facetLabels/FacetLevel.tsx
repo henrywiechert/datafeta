@@ -59,8 +59,9 @@ const FacetLevel: React.FC<FacetLevelProps> = ({ actions, baseSpan, ...props }) 
     <FacetValueLevel
       {...cells}
       levelIdx={levelIdx}
+      field={level.field}
       segments={segments}
-      onClick={(event, { value }) => onEditStyle(event, levelIdx, formatFacetValue(value))}
+      onClick={(event, { value }) => onEditStyle(event, levelIdx, formatFacetValue(value, level.field))}
     />
   );
 };
@@ -147,6 +148,7 @@ const SelectableLevel: React.FC<SelectableLevelProps> = ({
       <FacetValueLevel
         {...cells}
         levelIdx={levelIdx}
+        field={field}
         segments={segments}
         selectedKeys={selectedKeys}
         dropLine={siblings.length > 0
@@ -173,9 +175,9 @@ const SelectableLevel: React.FC<SelectableLevelProps> = ({
           anchorRect: () => activeElement.getBoundingClientRect(),
         } : null}
         drag={drag}
-        labelOf={formatFacetValue}
+        labelOf={(value) => formatFacetValue(value, field)}
         onEditLabels={activeSegment && activeElement
-          ? () => onEditStyle({ currentTarget: activeElement }, levelIdx, formatFacetValue(activeSegment.value))
+          ? () => onEditStyle({ currentTarget: activeElement }, levelIdx, formatFacetValue(activeSegment.value, field))
           : undefined}
       />
     </>

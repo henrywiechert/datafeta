@@ -4,8 +4,8 @@ import { dateTimeOutputName, resolveDateTime } from '../datetime/datetimeSemanti
 
 /**
  * Backend aliases datetime parts as `${field}_${date_part}_${date_mode}`.
- * Local DuckDB tables preserve those output column names, so any local SQL must
- * refer to the aliased output name, not the raw base column.
+ * Code that reads a result column must use the aliased output name, not the raw
+ * base column.
  *
  * Part-only by rule: "Full DateTime" keeps the plain column name.
  */

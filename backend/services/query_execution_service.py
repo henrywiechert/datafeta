@@ -41,8 +41,7 @@ class QueryExecutionService:
         """
         Count the total rows in a table with optional filters applied.
         
-        Used for probing dataset size to determine query strategy
-        (raw-column caching for small datasets vs pre-aggregation for large ones).
+        Used for the row counts in the table list and for paging the table view.
         
         Args:
             request: Validated row-count request
@@ -132,7 +131,7 @@ class QueryExecutionService:
         
         Args:
             query_desc: Query description to translate
-            force_raw: If True, disable sampling/optimization for raw slice caching
+            force_raw: If True, disable sampling/optimization (table view rows)
             
         Returns:
             Tuple of (sql_query, extended_metadata)
@@ -160,6 +159,9 @@ class QueryExecutionService:
             )
             return sql_query, extended_metadata
             
+        except AppException:
+            # Already worded for the user, e.g. why a union cannot be queried.
+            raise
         except ValueError as e:
             raise QueryGenerationError(f"Query generation error: {e}")
         except Exception as e:

@@ -8,6 +8,7 @@ import type { FacetDataIndex } from './facetDataIndex';
 import type { FacetSpace } from './facetSpace';
 import type { FacetCoordinatorConfig } from './facetTypes';
 import { resolveContextColorChannel } from '../utils/colorSchemeUtils';
+import { binsBetweenObserved } from '../utils/binCategories';
 import { withMeasureLayersDomain } from '../grid/cellChartType';
 
 export interface FacetDomainContext {
@@ -147,15 +148,18 @@ function buildCompactCategoryDomains(
   combos: any[][],
   getRows: (combo: any[]) => any[]
 ): SharedDomains['categorical'][] | null {
-  const { categoryField, sharedCategoryDomain, compactCategoryAxis } = config;
+  const { categoryField, sharedCategoryDomain, compactCategoryAxis, completeBins } = config;
   if (compactCategoryAxis !== axis || !categoryField || !sharedCategoryDomain) return null;
 
   const { queryResult, xFields, yFields } = config.context;
   const hasValueToDraw = createValueToDrawTest(queryResult.rows, xFields, yFields);
   const column = getFieldColumnName(categoryField);
-  return combos.map((combo) => ({
-    [column]: observedDomainValues(sharedCategoryDomain, getRows(combo).filter(hasValueToDraw), categoryField),
-  }));
+  return combos.map((combo) => {
+    const observed = observedDomainValues(sharedCategoryDomain, getRows(combo).filter(hasValueToDraw), categoryField);
+    return {
+      [column]: completeBins ? binsBetweenObserved(sharedCategoryDomain, observed, categoryField.binWidth!) : observed,
+    };
+  });
 }
 
 export function buildSampleDomains(

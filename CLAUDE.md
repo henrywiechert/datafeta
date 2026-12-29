@@ -7,7 +7,7 @@ Follow the project rules shared with Cursor:
 
 ## Layout
 
-- `frontend/`: React + TypeScript (CRA), Observable Plot, DuckDB WASM. See [frontend/README.md](frontend/README.md).
+- `frontend/`: React + TypeScript (CRA), Observable Plot. See [frontend/README.md](frontend/README.md).
 - `backend/`: FastAPI + PyPika SQL generation. See [backend/README.md](backend/README.md).
 - `docs/`: user manual (MkDocs). `doc/plans/`: design notes and open items per feature.
 

@@ -71,6 +71,8 @@ export interface ConnectionDetails {
   // Multi-part files (e.g. workbook sheets): parts loaded per original filename
   // (no entry = every selectable part). Saved so a restore loads the same parts.
   file_parts?: Record<string, string[]>;
+  // Id of the sample dataset this connection opened, instead of the user's own data.
+  demo_dataset?: string;
 }
 
 // A selectable part of a multi-part file (e.g. a workbook sheet), as listed by /stage-files

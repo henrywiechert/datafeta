@@ -6,7 +6,8 @@
  *
  * Shape: discrete dimension on X, discrete dimension on Y, optional measure (or
  * any field) on the color shelf for the fill encoding. Empty (xField, yField,
- * fill) is supported but produces a degenerate single-color grid.
+ * fill) is supported but produces a degenerate single-color grid. With a
+ * discrete field on one axis only, the cells form a single strip.
  *
  * Notes:
  * - X/Y axes use `band` scales so they line up with discrete categories.
@@ -52,8 +53,9 @@ import { T } from '../../theme/tokens';
 
 export interface HeatmapOptionsInput {
   data: any[];
-  xField: Field;
-  yField: Field;
+  /** Null on one of the two axes: a strip of cells along the other one. */
+  xField: Field | null;
+  yField: Field | null;
   xDomain?: any[];
   yDomain?: any[];
   xTickFormat?: (d: any) => string;
@@ -89,6 +91,8 @@ export interface HeatmapOptionsInput {
 const HEATMAP_X_INDEX_COL = '__heatmapXIndex';
 const HEATMAP_Y_INDEX_COL = '__heatmapYIndex';
 const HEATMAP_SCALE_COL = '__heatmapCellScale';
+/** The only category of an axis without a field, as in bar charts without a category. */
+const BLANK_CATEGORY = ' ';
 
 function domainValueKey(value: any): string {
   if (value instanceof Date) return `date:${value.getTime()}`;
@@ -109,12 +113,24 @@ function getOrderedDistinctValues(data: any[], column: string): any[] {
   return values.sort(compareCategoryValues);
 }
 
-function computeHeatmapCellSizing(data: any[], xField: Field, yField: Field): {
+/** Scale of an axis without a field: one unlabelled category, no ticks. */
+function blankAxisOptions(indexed: boolean): Plot.ScaleOptions {
+  return {
+    ...(indexed ? { type: 'linear', domain: [-0.5, 0.5] } : { type: 'band', domain: [BLANK_CATEGORY] }),
+    label: null,
+    ticks: [],
+    tickFormat: () => '',
+  } as Plot.ScaleOptions;
+}
+
+function computeHeatmapCellSizing(data: any[], xField: Field | null, yField: Field | null): {
   minWidth: number;
   minHeight: number;
 } {
-  const xCount = Math.max(1, getOrderedDistinctValues(data, getResultColumnName(xField)).length);
-  const yCount = Math.max(1, getOrderedDistinctValues(data, getResultColumnName(yField)).length);
+  const countOf = (field: Field | null) =>
+    field ? Math.max(1, getOrderedDistinctValues(data, getResultColumnName(field)).length) : 1;
+  const xCount = countOf(xField);
+  const yCount = countOf(yField);
 
   return {
     minWidth: Math.max(MIN_CELL_WIDTH_PX, xCount * HEATMAP_MIN_CELL_SIZE_PX),
@@ -145,8 +161,11 @@ export function buildHeatmapOptions(input: HeatmapOptionsInput): Plot.PlotOption
   const colorField = color.field ?? undefined;
   const manualColor = color.manual || undefined;
 
-  const xCol = getResultColumnName(xField);
-  const yCol = getResultColumnName(yField);
+  const xCol = xField ? getResultColumnName(xField) : undefined;
+  const yCol = yField ? getResultColumnName(yField) : undefined;
+  const xValueOf = (row: any) => (xCol === undefined ? BLANK_CATEGORY : row?.[xCol]);
+  const yValueOf = (row: any) => (yCol === undefined ? BLANK_CATEGORY : row?.[yCol]);
+  const cellKeyOf = (row: any) => `${domainValueKey(xValueOf(row))}||${domainValueKey(yValueOf(row))}`;
   const fillCol = colorField ? getResultColumnName(colorField) : undefined;
 
   const colorScale = colorField
@@ -198,10 +217,9 @@ export function buildHeatmapOptions(input: HeatmapOptionsInput): Plot.PlotOption
   // Tooltip plumbing — mirrors other chart types so tooltip-driven filtering
   // continues to work.
   const baseTooltipGetter = createTooltipFieldsGetter(
-    [
-      { label: getFieldDisplayName(xField), column: xCol, sourceField: xField },
-      { label: getFieldDisplayName(yField), column: yCol, sourceField: yField },
-    ],
+    [xField, yField]
+      .filter((field): field is Field => field !== null)
+      .map((field) => ({ label: getFieldDisplayName(field), column: getResultColumnName(field), sourceField: field })),
     colorField || undefined,
     sizeField || undefined,
     tooltipFields,
@@ -218,7 +236,7 @@ export function buildHeatmapOptions(input: HeatmapOptionsInput): Plot.PlotOption
     // Group distinct values per (xVal, yVal, col).
     const cellSets = new Map<string, Set<string>>();
     data.forEach((row) => {
-      const cellKey = `${domainValueKey(row?.[xCol])}||${domainValueKey(row?.[yCol])}`;
+      const cellKey = cellKeyOf(row);
       tooltipOnlyFields.forEach((tf) => {
         const col = getResultColumnName(tf);
         const mapKey = `${cellKey}||${col}`;
@@ -235,7 +253,7 @@ export function buildHeatmapOptions(input: HeatmapOptionsInput): Plot.PlotOption
   const tooltipGetter = (d: any) => {
     const fields = baseTooltipGetter(d);
     if (multiValueMap.size === 0) return fields;
-    const cellKey = `${domainValueKey(d?.[xCol])}||${domainValueKey(d?.[yCol])}`;
+    const cellKey = cellKeyOf(d);
     return fields.map((f) => {
       if (!f.sourceField) return f;
       const col = getResultColumnName(f.sourceField);
@@ -252,8 +270,12 @@ export function buildHeatmapOptions(input: HeatmapOptionsInput): Plot.PlotOption
   const hasExplicitManualSize = Number.isFinite(manualSize as number) && (manualSize as number) > 0;
   const useScaledRectMark = !!sizeField || hasExplicitManualSize;
   const sizeCol = sizeField ? getResultColumnName(sizeField) : undefined;
-  const xDomainValues = Array.isArray(xDomain) ? xDomain : getOrderedDistinctValues(data, xCol);
-  const yDomainValues = Array.isArray(yDomain) ? yDomain : getOrderedDistinctValues(data, yCol);
+  const xDomainValues = xCol === undefined
+    ? [BLANK_CATEGORY]
+    : Array.isArray(xDomain) ? xDomain : getOrderedDistinctValues(data, xCol);
+  const yDomainValues = yCol === undefined
+    ? [BLANK_CATEGORY]
+    : Array.isArray(yDomain) ? yDomain : getOrderedDistinctValues(data, yCol);
   const xIndexByValue = new Map(xDomainValues.map((value, index) => [domainValueKey(value), index]));
   const yIndexByValue = new Map(yDomainValues.map((value, index) => [domainValueKey(value), index]));
   const effectiveSizeRange = sizeRange ?? [4, 20];
@@ -269,8 +291,8 @@ export function buildHeatmapOptions(input: HeatmapOptionsInput): Plot.PlotOption
       : (manualSize ?? heatmapDefaultManualSize);
     return {
       ...row,
-      [HEATMAP_X_INDEX_COL]: xIndexByValue.get(domainValueKey(row?.[xCol])) ?? 0,
-      [HEATMAP_Y_INDEX_COL]: yIndexByValue.get(domainValueKey(row?.[yCol])) ?? 0,
+      [HEATMAP_X_INDEX_COL]: xIndexByValue.get(domainValueKey(xValueOf(row))) ?? 0,
+      [HEATMAP_Y_INDEX_COL]: yIndexByValue.get(domainValueKey(yValueOf(row))) ?? 0,
       [HEATMAP_SCALE_COL]: normalizeHeatmapCellScale(scaledSize, HEATMAP_MANUAL_SIZE_MAX),
     };
   });
@@ -289,8 +311,8 @@ export function buildHeatmapOptions(input: HeatmapOptionsInput): Plot.PlotOption
         inset: 0,
       } as Plot.RectOptions)
     : Plot.cell(data, {
-        x: xCol,
-        y: yCol,
+        x: xCol ?? xValueOf,
+        y: yCol ?? yValueOf,
         ...(fillCol
           ? { fill: continuousBiasFill ?? fillCol }
           : { fill: effectiveManualFill }),
@@ -313,8 +335,8 @@ export function buildHeatmapOptions(input: HeatmapOptionsInput): Plot.PlotOption
     };
     marks.push(
       Plot.text(useScaledRectMark ? sizedHeatmapData : data, {
-        x: useScaledRectMark ? HEATMAP_X_INDEX_COL : xCol,
-        y: useScaledRectMark ? HEATMAP_Y_INDEX_COL : yCol,
+        x: useScaledRectMark ? HEATMAP_X_INDEX_COL : xCol ?? xValueOf,
+        y: useScaledRectMark ? HEATMAP_Y_INDEX_COL : yCol ?? yValueOf,
         text: (d: any) => formatHeatmapLabel(d?.[labelCol]),
         fill: getLabelFill,
         fontSize: labelFontSize ?? 11,
@@ -330,7 +352,9 @@ export function buildHeatmapOptions(input: HeatmapOptionsInput): Plot.PlotOption
   const yTickPositions = yDomainValues.map((_, index) => index);
 
   const options: Plot.PlotOptions = {
-    x: useScaledRectMark
+    x: !xField
+      ? blankAxisOptions(useScaledRectMark)
+      : useScaledRectMark
       ? {
           type: 'linear',
           label: getFieldDisplayName(xField),
@@ -347,7 +371,9 @@ export function buildHeatmapOptions(input: HeatmapOptionsInput): Plot.PlotOption
           domain: xDomainValues,
           ...(xTickFormat ? { tickFormat: (val: any) => xTickFormat(formatHeatmapLabel(val)) } : {})
         },
-    y: useScaledRectMark
+    y: !yField
+      ? blankAxisOptions(useScaledRectMark)
+      : useScaledRectMark
       ? {
           type: 'linear',
           label: getFieldDisplayName(yField),
@@ -448,20 +474,23 @@ function createHeatmapMessage(message: string): PlotResult {
  * We don't restrict to discrete dims because Plot's `band` scale renders any
  * field reasonably, and constraining the input would make the chart silently
  * disappear for borderline configurations.
+ *
+ * One axis may be empty if the other one has a discrete field: the cells then
+ * form a strip. A continuous field alone has no categories to make cells of.
  */
 function pickHeatmapAxisFields(
   context: ChartGenerationContext,
-): { xField: Field; yField: Field } | null {
-  const xField = context.xFields[context.xFields.length - 1];
-  const yField = context.yFields[context.yFields.length - 1];
-  if (!xField || !yField) return null;
+): { xField: Field | null; yField: Field | null } | null {
+  const xField = context.xFields[context.xFields.length - 1] ?? null;
+  const yField = context.yFields[context.yFields.length - 1] ?? null;
+  if ((!xField || !yField) && (xField ?? yField)?.flavour !== 'discrete') return null;
   return { xField, yField };
 }
 
 function createHeatmapCellGenerator(
   context: ChartGenerationContext,
-  xField: Field,
-  yField: Field,
+  xField: Field | null,
+  yField: Field | null,
 ): CellGenerator {
   const sizing = computeHeatmapCellSizing(context.queryResult.rows, xField, yField);
 
@@ -476,15 +505,13 @@ function createHeatmapCellGenerator(
     const facetFields = facetCellContext
       ? [...facetCellContext.rowFacetFields, ...facetCellContext.colFacetFields]
       : [];
-    const xColumnName = getResultColumnName(xField);
-    const yColumnName = getResultColumnName(yField);
 
     const options = buildHeatmapOptions({
       data: cellData,
       xField,
       yField,
-      xDomain: sharedDomains.categorical?.[xColumnName],
-      yDomain: sharedDomains.categorical?.[yColumnName],
+      xDomain: xField ? sharedDomains.categorical?.[getResultColumnName(xField)] : undefined,
+      yDomain: yField ? sharedDomains.categorical?.[getResultColumnName(yField)] : undefined,
       color,
       sizeField: context.sizeField || null,
       sizeRange: context.sizeRange,
@@ -523,26 +550,26 @@ function createHeatmapCellGenerator(
  */
 function filterHeatmapFacetPlan(
   plan: FacetPlan | null,
-  xField: Field,
-  yField: Field,
+  xField: Field | null,
+  yField: Field | null,
 ): FacetPlan | null {
   if (!plan) return null;
   const filtered: FacetPlan = {
-    rowFacetFields: plan.rowFacetFields.filter((f) => f.id !== yField.id),
-    colFacetFields: plan.colFacetFields.filter((f) => f.id !== xField.id),
+    rowFacetFields: plan.rowFacetFields.filter((f) => f.id !== yField?.id),
+    colFacetFields: plan.colFacetFields.filter((f) => f.id !== xField?.id),
   };
   return filtered;
 }
 
 /**
  * Public entry point for the `'heatmap'` global chart type. Bypasses the
- * default cartesian / cell-pair pipeline because heatmaps consume two
- * discrete dimensions as their own band axes (rather than as facets).
+ * default cartesian / cell-pair pipeline because heatmaps consume the innermost
+ * discrete dimension of each axis as a band axis (rather than as a facet).
  */
 export function generateHeatmapGrid(context: ChartGenerationContext): PlotResult {
   const picked = pickHeatmapAxisFields(context);
   if (!picked) {
-    return createHeatmapMessage('Heatmap needs one field on X and one on Y.');
+    return createHeatmapMessage('Heatmap needs a discrete field on X or Y.');
   }
   const { xField, yField } = picked;
 

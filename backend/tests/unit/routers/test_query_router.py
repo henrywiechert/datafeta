@@ -13,12 +13,13 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from backend.dependencies import get_active_connector, get_connection_details
-from backend.exceptions import QueryExecutionError
+from backend.exceptions import QueryExecutionError, QueryGenerationError
 from backend.models.data_source import ConnectionDetails
 from backend.models.query import (
     FieldProfileRequest,
     FieldProfileResponse,
     FilterConfigEntry,
+    QueryDescription,
     QueryResult,
     RowCountRequest,
 )
@@ -222,6 +223,32 @@ class TestCountRowsService:
             service.count_rows(RowCountRequest(table='t'))
         assert "internal secret detail" not in str(exc_info.value.detail)
         assert "Failed to count rows" in str(exc_info.value.detail)
+
+
+class TestTranslateQueryErrors:
+    """Tests for QueryExecutionService.translate_query."""
+
+    def test_error_worded_for_the_user_is_passed_on(self):
+        service = QueryExecutionService(Mock(), ConnectionDetails(type='clickhouse'))
+        query_desc = QueryDescription(
+            target_table='orders',
+            target_database='prod_us',
+            measures=[{'field': '*', 'aggregation': 'count', 'alias': 'n'}],
+            virtual_table={
+                'primary_table': 'orders',
+                'mode': 'union',
+                'joined_tables': [{
+                    'table_name': 'customers',
+                    'on_conditions': ['orders.customer_id = customers.id'],
+                }],
+                'union_tables': [{'table_name': 'orders_2025', 'database': 'prod_eu'}],
+            },
+        )
+
+        with pytest.raises(QueryGenerationError) as exc_info:
+            service.translate_query(query_desc)
+
+        assert "not with: orders_2025" in str(exc_info.value.detail)
 
 
 class TestFilterConfigEntryEquivalence:

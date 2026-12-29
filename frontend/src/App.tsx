@@ -30,7 +30,8 @@ import {
 import { apiService } from './apiService';
 import { SavedConfiguration, SavedConnectionMetadata, SnapshotMetadata } from './types';
 import { useCurrentSnapshot, CurrentSnapshotIdentity } from './hooks/useCurrentSnapshot';
-import { rewriteUnionTablesForDatabase } from './utils/schemaValidation';
+import { useOpenSampleDataset } from './hooks/useOpenSampleDataset';
+import { joinsApplyToUnion, rewriteUnionTablesForDatabase } from './utils/schemaValidation';
 import { resolveSnapshotDatabaseOverride } from './utils/snapshotDatabaseOverride';
 import { schemaCheckBus } from './services/schemaCheckBus';
 import { sheetSyncBus } from './services/sheetSyncBus';
@@ -84,7 +85,7 @@ function AppContent() {
     loadHivePartition,
     restoreSessionFilters,
   } = useDataSource();
-  const { connectionDetails, connect, disconnect, isConnected } = useConnection();
+  const { connectionDetails, connect, connectDemoDataset, disconnect, isConnected } = useConnection();
   
   // Track data source version for sheet render cache invalidation
   // When any of these change, all sheet caches become invalid
@@ -209,6 +210,25 @@ function AppContent() {
   // REASON: snapshot URL is read once when config finishes loading; setSearchParams and handleLoadConfiguration are stable enough that re-running on their identity would re-trigger the dialog.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAppConfigLoading, appConfig.snapshots.enabled]);
+
+  // Open a sample dataset from the URL (?demo=<id>) on mount; a snapshot link wins.
+  const openSampleDataset = useOpenSampleDataset(
+    (config, options) => handleLoadConfiguration(config, options),
+  );
+  const sampleOpenedRef = React.useRef(false);
+  useEffect(() => {
+    const sampleId = searchParams.get('demo');
+    if (isAppConfigLoading || !sampleId || searchParams.get('snapshot') || sampleOpenedRef.current) return;
+    sampleOpenedRef.current = true;
+    // Replaced, so that Back does not return to a link that is already used up.
+    setSearchParams({}, { replace: true });
+    openSampleDataset(sampleId).catch((err) => {
+      console.error('Failed to open sample dataset from URL:', err);
+      alert('Failed to open the sample dataset: ' + (err instanceof Error ? err.message : 'Unknown error'));
+    });
+  // REASON: as for the snapshot above, the URL is read once when the config has loaded.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAppConfigLoading]);
 
   // Warn before an accidental page reload would lose work: either unsaved edits
   // to the open configuration, or an active connection that would be dropped.
@@ -476,6 +496,18 @@ function AppContent() {
         if (searchParams.get('snapshot')) setSearchParams({});
       }
       
+      const sampleId = config.connection?.demo_dataset;
+      if (sampleId && !options?.preserveConnection) {
+        try {
+          await connectDemoDataset(sampleId);
+          restoreConfigurationState(config);
+          return;
+        } catch (err) {
+          // This server does not have the sample: ask for the data below.
+          console.warn('Could not reopen the sample dataset:', err);
+        }
+      }
+
       // If there's connection metadata, show the connection restore dialog
       if (config.connection && !options?.preserveConnection) {
         setPendingConfig(config);
@@ -611,12 +643,13 @@ function AppContent() {
     if (saved.joinedTables && saved.joinedTables.length > 0) {
       // Restore joinedTables string[] so useEffect sees them as joined
       setJoinedTables(saved.joinedTables.map((jt) => jt.table_name));
-      // Recreate the virtual table with join mode
+      // Recreate the virtual table: join mode, or a union whose tables repeat the joins
+      const repeatedInUnion = !!unionTables?.length && joinsApplyToUnion(saved.selectedTable, unionTables);
       setVirtualTable({
         primary_table: saved.selectedTable,
-        mode: 'join',
+        mode: repeatedInUnion ? 'union' : 'join',
         joined_tables: saved.joinedTables,
-        union_tables: [],
+        union_tables: repeatedInUnion ? unionTables : [],
       });
     }
     // Restore custom relationships if present (manual FK mode)

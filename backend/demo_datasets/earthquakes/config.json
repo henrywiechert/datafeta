@@ -1,0 +1,426 @@
+{
+  "version": "1.3.0",
+  "exportedAt": "2026-12-28T00:00:00.000Z",
+  "appName": "data-slicer",
+  "connection": {
+    "type": "csv",
+    "demo_dataset": "earthquakes"
+  },
+  "dataSource": {
+    "selectedDatabase": "",
+    "selectedTable": "earthquakes",
+    "fullTableName": "earthquakes",
+    "virtualColumns": [
+      {
+        "name": "Magnitude_bin",
+        "expression": "FLOOR(\"Magnitude\" / 0.5) * 0.5",
+        "output_type": "numeric",
+        "description": "Binned: Magnitude (width: 0.5)",
+        "binConfig": {
+          "name": "Magnitude_bin",
+          "sourceField": "Magnitude",
+          "binWidth": 0.5
+        }
+      },
+      {
+        "name": "Below_surface_km",
+        "expression": "0 - \"Depth (km)\"",
+        "output_type": "numeric",
+        "description": "Depth as a negative number, so that deep is down"
+      },
+      {
+        "name": "USGS_page",
+        "expression": "CONCAT('https://earthquake.usgs.gov/earthquakes/eventpage/', \"USGS id\")",
+        "output_type": "text",
+        "description": "Link to the page of the earthquake",
+        "link": true
+      }
+    ]
+  },
+  "sheets": [
+    {
+      "id": "earthquakes-1",
+      "name": "World map",
+      "createdAt": 1766880000000,
+      "lastModified": 1766880000000,
+      "visualizationState": {
+        "filterFields": [
+          {
+            "id": "e1-mag",
+            "columnName": "Magnitude",
+            "type": "dimension",
+            "flavour": "continuous",
+            "dataType": "float"
+          }
+        ],
+        "filterConfigurations": {
+          "e1-mag": {
+            "fieldId": "e1-mag",
+            "columnName": "Magnitude",
+            "type": "continuous",
+            "min": 6,
+            "max": null
+          }
+        },
+        "appliedFilterConfigurations": {
+          "e1-mag": {
+            "fieldId": "e1-mag",
+            "columnName": "Magnitude",
+            "type": "continuous",
+            "min": 6,
+            "max": null
+          }
+        },
+        "colorField": {
+          "id": "e1-color",
+          "columnName": "Depth (km)",
+          "type": "dimension",
+          "flavour": "continuous",
+          "dataType": "float"
+        },
+        "colorScheme": "plasma",
+        "colorBias": 0,
+        "sizeField": {
+          "id": "e1-size",
+          "columnName": "Magnitude",
+          "type": "dimension",
+          "flavour": "continuous",
+          "dataType": "float"
+        },
+        "sizeRange": [
+          1,
+          9
+        ],
+        "manualSize": 4,
+        "globalChartType": "map",
+        "chartCaption": "**Earthquakes draw the edges of the plates.** Every earthquake of magnitude 6 and up since 2000. Larger dots are stronger, the color shows the depth.\n\n*Try it:* click a dot and open its page at the US Geological Survey.",
+        "showChartCaption": true,
+        "xAxisFields": [
+          {
+            "id": "e1-x",
+            "columnName": "Longitude",
+            "type": "dimension",
+            "flavour": "continuous",
+            "dataType": "float"
+          }
+        ],
+        "yAxisFields": [
+          {
+            "id": "e1-y",
+            "columnName": "Latitude",
+            "type": "dimension",
+            "flavour": "continuous",
+            "dataType": "float"
+          }
+        ],
+        "tooltipFields": [
+          {
+            "id": "e1-t1",
+            "columnName": "Region",
+            "type": "dimension",
+            "flavour": "discrete",
+            "dataType": "string"
+          },
+          {
+            "id": "e1-t2",
+            "columnName": "Time (UTC)",
+            "type": "dimension",
+            "flavour": "continuous",
+            "dataType": "datetime"
+          },
+          {
+            "id": "e1-t3",
+            "columnName": "USGS_page",
+            "type": "dimension",
+            "flavour": "discrete",
+            "dataType": "string",
+            "is_virtual": true
+          }
+        ],
+        "shownFilterIds": [
+          "e1-mag"
+        ]
+      }
+    },
+    {
+      "id": "earthquakes-2",
+      "name": "Hot spots",
+      "createdAt": 1766880000000,
+      "lastModified": 1766880000000,
+      "visualizationState": {
+        "filterFields": [],
+        "filterConfigurations": {},
+        "appliedFilterConfigurations": {},
+        "colorField": {
+          "id": "e2-color",
+          "columnName": "Magnitude",
+          "type": "measure",
+          "flavour": "continuous",
+          "dataType": "float",
+          "aggregation": "max"
+        },
+        "colorScheme": "viridis",
+        "colorBias": 0,
+        "sizeField": {
+          "id": "e2-size",
+          "columnName": "USGS id",
+          "type": "measure",
+          "flavour": "continuous",
+          "dataType": "string",
+          "aggregation": "count"
+        },
+        "sizeRange": [
+          2,
+          24
+        ],
+        "manualSize": 4,
+        "globalChartType": "map",
+        "chartCaption": "**Where the ground shakes most often.** The map groups all earthquakes into squares: the size is their number, the color the strongest one.\n\n*Try it:* zoom into Japan with the mouse wheel. The squares get finer.",
+        "showChartCaption": true,
+        "xAxisFields": [
+          {
+            "id": "e2-x",
+            "columnName": "Longitude",
+            "type": "dimension",
+            "flavour": "continuous",
+            "dataType": "float"
+          }
+        ],
+        "yAxisFields": [
+          {
+            "id": "e2-y",
+            "columnName": "Latitude",
+            "type": "dimension",
+            "flavour": "continuous",
+            "dataType": "float"
+          }
+        ]
+      }
+    },
+    {
+      "id": "earthquakes-3",
+      "name": "Sinking plate",
+      "createdAt": 1766880000000,
+      "lastModified": 1766880000000,
+      "visualizationState": {
+        "filterFields": [
+          {
+            "id": "e3-lat",
+            "columnName": "Latitude",
+            "type": "dimension",
+            "flavour": "continuous",
+            "dataType": "float"
+          },
+          {
+            "id": "e3-lon",
+            "columnName": "Longitude",
+            "type": "dimension",
+            "flavour": "continuous",
+            "dataType": "float"
+          }
+        ],
+        "filterConfigurations": {
+          "e3-lat": {
+            "fieldId": "e3-lat",
+            "columnName": "Latitude",
+            "type": "continuous",
+            "min": 36,
+            "max": 46
+          },
+          "e3-lon": {
+            "fieldId": "e3-lon",
+            "columnName": "Longitude",
+            "type": "continuous",
+            "min": 128,
+            "max": 148
+          }
+        },
+        "appliedFilterConfigurations": {
+          "e3-lat": {
+            "fieldId": "e3-lat",
+            "columnName": "Latitude",
+            "type": "continuous",
+            "min": 36,
+            "max": 46
+          },
+          "e3-lon": {
+            "fieldId": "e3-lon",
+            "columnName": "Longitude",
+            "type": "continuous",
+            "min": 128,
+            "max": 148
+          }
+        },
+        "colorField": {
+          "id": "e3-color",
+          "columnName": "Magnitude",
+          "type": "dimension",
+          "flavour": "continuous",
+          "dataType": "float"
+        },
+        "colorScheme": "viridis",
+        "colorBias": 0,
+        "sizeField": null,
+        "sizeRange": [
+          4,
+          20
+        ],
+        "manualSize": 4,
+        "globalChartType": "scatter",
+        "chartCaption": "**A look below Japan.** Seen from the south, the earthquakes trace the Pacific plate as it sinks to the west, down to 600 km.\n\n*Try it:* move the cut to Chile: set the **Latitude** filter to -30 to -18 and **Longitude** to -72 to -60. There the plate sinks to the east.",
+        "showChartCaption": true,
+        "xAxisFields": [
+          {
+            "id": "e3-x",
+            "columnName": "Longitude",
+            "type": "dimension",
+            "flavour": "continuous",
+            "dataType": "float"
+          }
+        ],
+        "yAxisFields": [
+          {
+            "id": "e3-y",
+            "columnName": "Below_surface_km",
+            "type": "dimension",
+            "flavour": "continuous",
+            "dataType": "float",
+            "is_virtual": true
+          }
+        ],
+        "tooltipFields": [
+          {
+            "id": "e3-t1",
+            "columnName": "Region",
+            "type": "dimension",
+            "flavour": "discrete",
+            "dataType": "string"
+          },
+          {
+            "id": "e3-t2",
+            "columnName": "Time (UTC)",
+            "type": "dimension",
+            "flavour": "continuous",
+            "dataType": "datetime"
+          },
+          {
+            "id": "e3-t3",
+            "columnName": "USGS_page",
+            "type": "dimension",
+            "flavour": "discrete",
+            "dataType": "string",
+            "is_virtual": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "earthquakes-4",
+      "name": "How strong",
+      "createdAt": 1766880000000,
+      "lastModified": 1766880000000,
+      "visualizationState": {
+        "filterFields": [],
+        "filterConfigurations": {},
+        "appliedFilterConfigurations": {},
+        "colorField": null,
+        "colorScheme": "tableau10",
+        "colorBias": 0,
+        "sizeField": null,
+        "sizeRange": [
+          4,
+          20
+        ],
+        "manualSize": 45,
+        "globalChartType": null,
+        "chartCaption": "**Half a magnitude more, about three times rarer.** The number of earthquakes per half step of magnitude.\n\n*Try it:* click **Magnitude_bin** under **Virtual Columns** and choose a finer width.",
+        "showChartCaption": true,
+        "xAxisFields": [
+          {
+            "id": "e4-x",
+            "columnName": "Magnitude_bin",
+            "type": "dimension",
+            "flavour": "discrete",
+            "dataType": "float",
+            "is_virtual": true
+          }
+        ],
+        "yAxisFields": [
+          {
+            "id": "e4-y",
+            "columnName": "Magnitude",
+            "type": "measure",
+            "flavour": "continuous",
+            "dataType": "float",
+            "aggregation": "count"
+          }
+        ],
+        "bandThicknessScale": 2,
+        "labelsEnabled": true,
+        "labelFields": [
+          {
+            "id": "e4-label",
+            "columnName": "Magnitude",
+            "type": "measure",
+            "flavour": "continuous",
+            "dataType": "float",
+            "aggregation": "count"
+          }
+        ]
+      }
+    },
+    {
+      "id": "earthquakes-5",
+      "name": "Aftershocks",
+      "createdAt": 1766880000000,
+      "lastModified": 1766880000000,
+      "visualizationState": {
+        "filterFields": [],
+        "filterConfigurations": {},
+        "appliedFilterConfigurations": {},
+        "colorField": null,
+        "colorScheme": "tableau10",
+        "colorBias": 0,
+        "sizeField": null,
+        "sizeRange": [
+          4,
+          20
+        ],
+        "manualSize": 4,
+        "globalChartType": "line",
+        "chartCaption": "**One great earthquake is followed by many more.** Earthquakes per month, with the four strongest marked as events.\n\n*Try it:* open **Field Overrides**. The field next to the flag icon draws the marked lines.",
+        "showChartCaption": true,
+        "xAxisFields": [
+          {
+            "id": "e5-x",
+            "columnName": "Time (UTC)",
+            "type": "dimension",
+            "flavour": "continuous",
+            "dataType": "datetime",
+            "dateTimePart": "month",
+            "dateTimeMode": "timeline"
+          }
+        ],
+        "yAxisFields": [
+          {
+            "id": "e5-y",
+            "columnName": "Magnitude",
+            "type": "measure",
+            "flavour": "continuous",
+            "dataType": "float",
+            "aggregation": "count"
+          }
+        ],
+        "eventField": {
+          "id": "e5-event",
+          "columnName": "Strongest earthquakes",
+          "type": "dimension",
+          "flavour": "discrete",
+          "dataType": "string"
+        }
+      }
+    }
+  ],
+  "activeSheetId": "earthquakes-1",
+  "nextSheetNumber": 6
+}

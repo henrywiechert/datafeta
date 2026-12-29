@@ -13,6 +13,10 @@ DataSlicer automatically selects the most appropriate chart type based on the fi
 - Sort bars by the measure value (ascending or descending) using the sort controls in the Properties panel.
 - A bar split by a Color Dimension is stacked. **Stacking** in the Properties panel switches between the values and
   **100%**, where each part shows its share of the bar's total.
+- A date as a Measure, such as the latest date per customer, is drawn as dots on an axis that fits the dates. Bars have
+  to start at zero, and there is no zero for dates. Right-click the date field, choose **Measure**, then **Continuous**.
+- For a histogram, create bins of a numeric field and place them on X, with a count on Y. See
+  [Numeric Binning](../advanced/virtual-columns.md#numeric-binning).
 
 ---
 
@@ -71,6 +75,12 @@ DataSlicer automatically selects the most appropriate chart type based on the fi
   axis each row becomes a point.
 - Add a Dimension to **Color** to distinguish groups.
 - Add a Measure to **Size** to create a bubble chart.
+- On larger tables, rows with the same position are loaded only once, as their points cover each other. If you switch on
+  an overlay that counts rows (**Linear Regression**, **Density**, **Hexbin**, or **Reference Lines** such as the mean),
+  DataSlicer loads all rows, so its numbers are right.
+- Above 50,000 rows (20,000 with a discrete Color field), such an overlay is computed from a random sample, and the **S**
+  next to the number of rows lights up. Rare points can then be missing in the chart; they come back when you switch the
+  overlay off. The limits are in the **Query optimization settings** in the chart toolbar.
 
 <video src="../../assets/snippets/scatter-plot.webm" poster="../../assets/snippets/scatter-plot.png" controls loop muted playsinline width="100%"></video>
 
@@ -130,9 +140,10 @@ stays small almost everywhere, so the few points from an error burst stand out a
 
 ## Cell Chart (Heatmap)
 
-**Best for:** showing a value at the intersection of two categorical dimensions.
+**Best for:** showing a value at the intersection of two categorical dimensions, or along a single one.
 
 - Place a Dimension on X and a Dimension on Y.
+- With a discrete Dimension on only one of them, the cells form a single row or column.
 - Add a Measure to **Color** — the cell is filled with a colour gradient.
 
 ---

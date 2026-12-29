@@ -35,6 +35,10 @@ CLICKHOUSE_TYPE_MAPPING = {
 }
 
 
+# Measures are numbers unless the caller says otherwise.
+_NUMBER_CASTS = ('Float64',)
+
+
 def extract_base_clickhouse_type(ch_type: str) -> str:
     """
     Strip Nullable(...) and LowCardinality(...) wrappers from a ClickHouse type
@@ -108,6 +112,7 @@ def build_null_only_query(
     dialect: "SqlDialect",
     virtual_columns: Optional[List] = None,
     column_types: Optional[Dict[str, str]] = None,
+    measure_casts: Optional[Dict[str, Tuple[str, ...]]] = None,
     logger: Optional[logging.Logger] = None,
 ) -> str:
     """
@@ -121,6 +126,8 @@ def build_null_only_query(
         dialect: SQL dialect for database-specific syntax
         virtual_columns: Optional list of VirtualColumnDefinition objects for type hints
         column_types: Optional mapping of column name → DB data type from other tables
+        measure_casts: Optional mapping of measure key → ClickHouse types to cast to,
+            one after the other (default Float64)
         logger: Optional logger instance
         
     Returns:
@@ -128,6 +135,7 @@ def build_null_only_query(
     """
     logger = logger or logging.getLogger(__name__)
     column_types = column_types or {}
+    measure_casts = measure_casts or {}
     quote_char = dialect.quote_char
     
     if database:
@@ -154,7 +162,9 @@ def build_null_only_query(
     
     # Add NULL for all measures (in order)
     for field_key, measure in missing_measure_keys:
-        select_items.append(build_null_column(field_key, True, dialect))
+        select_items.append(
+            build_null_column(field_key, True, dialect, measure_casts.get(field_key, _NUMBER_CASTS)[-1])
+        )
     
     # Determine query type:
     # - If any dimensions: return 0 rows (dimensions without values don't make sense)
@@ -225,6 +235,7 @@ def rebuild_select_with_nulls(
     vc_source_map: Optional[Dict[str, List[str]]] = None,
     can_compute_virtual_column_fn: Optional[callable] = None,
     column_types: Optional[Dict[str, str]] = None,
+    measure_casts: Optional[Dict[str, Tuple[str, ...]]] = None,
     logger: Optional[logging.Logger] = None,
 ) -> str:
     """
@@ -241,6 +252,8 @@ def rebuild_select_with_nulls(
         vc_source_map: Map of virtual column name -> source field names
         can_compute_virtual_column_fn: Function to check if virtual column can be computed
         column_types: Optional mapping of column name → DB data type from other tables
+        measure_casts: Optional mapping of measure key → ClickHouse types to cast to,
+            one after the other (default Float64)
         logger: Optional logger instance
         
     Returns:
@@ -248,6 +261,7 @@ def rebuild_select_with_nulls(
     """
     logger = logger or logging.getLogger(__name__)
     column_types = column_types or {}
+    measure_casts = measure_casts or {}
     quote_char = dialect.quote_char
     
     # Build a lookup map for virtual column output types
@@ -354,13 +368,15 @@ def rebuild_select_with_nulls(
                 expr = quote_identifier(field_key, quote_char)
             
             if dialect.name == 'clickhouse':
-                select_items.append(
-                    f"CAST({expr} AS Nullable(Float64)) AS {quote_identifier(field_key, quote_char)}"
-                )
+                for type_name in measure_casts.get(field_key, _NUMBER_CASTS):
+                    expr = f"CAST({expr} AS Nullable({type_name}))"
+                select_items.append(f"{expr} AS {quote_identifier(field_key, quote_char)}")
             else:
                 select_items.append(f"{expr} AS {quote_identifier(field_key, quote_char)}")
         else:
-            select_items.append(build_null_column(field_key, True, dialect))
+            select_items.append(
+                build_null_column(field_key, True, dialect, measure_casts.get(field_key, _NUMBER_CASTS)[-1])
+            )
     
     # Rebuild the complete SQL with ordered SELECT
     rebuilt_sql = f"SELECT {', '.join(select_items)} FROM{from_and_rest}"

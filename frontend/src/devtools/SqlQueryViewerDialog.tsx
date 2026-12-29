@@ -4,7 +4,6 @@ import {
   AppBar,
   Box,
   Button,
-  Chip,
   Dialog,
   Divider,
   IconButton,
@@ -13,7 +12,6 @@ import {
   ListItemText,
   TextField,
   ToggleButton,
-  ToggleButtonGroup,
   Toolbar,
   Typography,
 } from '@mui/material';
@@ -29,10 +27,7 @@ import {
   type SqlQueryLogEntry,
 } from './queryLogImpl';
 
-import { duckdbService } from '../services/duckdbService';
 import { T } from '../theme/tokens';
-
-type OriginFilter = 'all' | 'remote' | 'local';
 
 function safeStringify(value: any): string {
   return JSON.stringify(
@@ -55,13 +50,9 @@ function formatTime(ts: number): string {
 export default function SqlQueryViewerDialog(props: { open: boolean; onClose: () => void }) {
   const { open, onClose } = props;
 
-  const [originFilter, setOriginFilter] = useState<OriginFilter>('all');
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [formatEnabled, setFormatEnabled] = useState(true);
-  const [localPreview, setLocalPreview] = useState<{ columns: string[]; rows: any[]; rowCount: number; error?: string } | null>(null);
-  const [scratchSql, setScratchSql] = useState('');
-  const [scratchResult, setScratchResult] = useState<{ columns: string[]; rows: any[]; rowCount: number; error?: string } | null>(null);
 
   // Subscribe to the dev-only store.
   const [version, setVersion] = useState(0);
@@ -76,12 +67,11 @@ export default function SqlQueryViewerDialog(props: { open: boolean; onClose: ()
   const filteredEntries = useMemo(() => {
     const q = search.trim().toLowerCase();
     return allEntries.filter((e) => {
-      if (originFilter !== 'all' && e.origin !== originFilter) return false;
       if (!q) return true;
       const hay = `${e.label || ''}\n${e.sql}`.toLowerCase();
       return hay.includes(q);
     });
-  }, [allEntries, originFilter, search]);
+  }, [allEntries, search]);
 
   const selected: SqlQueryLogEntry | null = useMemo(() => {
     if (!selectedId) return filteredEntries[0] || null;
@@ -95,26 +85,6 @@ export default function SqlQueryViewerDialog(props: { open: boolean; onClose: ()
       setSelectedId(filteredEntries[0].id);
     }
   }, [open, filteredEntries, selectedId]);
-
-  // Keep scratchpad SQL in sync with selection (user can still edit).
-  useEffect(() => {
-    if (!open) return;
-    if (selected?.origin === 'local' && selected.sql) {
-      setScratchSql(selected.sql);
-    }
-  }, [open, selected?.id, selected?.origin, selected?.sql]);
-
-  const originChip = (origin: 'remote' | 'local') => {
-    return (
-      <Chip
-        size="small"
-        label={origin === 'remote' ? 'REMOTE' : 'LOCAL'}
-        color={origin === 'remote' ? 'info' : 'success'}
-        variant="filled"
-        sx={{ fontWeight: 700, letterSpacing: 0.5 }}
-      />
-    );
-  };
 
   const handleCopy = useCallback(async (text: string) => {
     try {
@@ -131,8 +101,6 @@ export default function SqlQueryViewerDialog(props: { open: boolean; onClose: ()
     return formatEnabled ? formatSql(selected.sql) : selected.sql;
   }, [selected, formatEnabled]);
 
-  const detailBg = selected?.origin === 'remote' ? T.statusInfoSurface : T.statusSuccessSurface;
-
   return (
     <Dialog fullScreen open={open} onClose={onClose} aria-labelledby="sql-query-viewer-title">
       <AppBar position="sticky" color="default" elevation={1}>
@@ -143,16 +111,6 @@ export default function SqlQueryViewerDialog(props: { open: boolean; onClose: ()
           <Typography id="sql-query-viewer-title" variant="h6" sx={{ flex: 1 }}>
             SQL Query Log (dev)
           </Typography>
-          <ToggleButtonGroup
-            exclusive
-            value={originFilter}
-            onChange={(_e, v) => v && setOriginFilter(v)}
-            size="small"
-          >
-            <ToggleButton value="all">All</ToggleButton>
-            <ToggleButton value="remote">Remote</ToggleButton>
-            <ToggleButton value="local">Local</ToggleButton>
-          </ToggleButtonGroup>
           <TextField
             size="small"
             placeholder="Search SQL…"
@@ -193,7 +151,6 @@ export default function SqlQueryViewerDialog(props: { open: boolean; onClose: ()
                 onClick={() => setSelectedId(e.id)}
                 alignItems="flex-start"
               >
-                <Box sx={{ pt: 0.5, pr: 1 }}>{originChip(e.origin)}</Box>
                 <ListItemText
                   primary={
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
@@ -229,35 +186,9 @@ export default function SqlQueryViewerDialog(props: { open: boolean; onClose: ()
         {/* Right detail */}
         <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
           <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: 'divider', display: 'flex', gap: 1, alignItems: 'center' }}>
-            {selected ? originChip(selected.origin) : null}
             <Typography variant="subtitle1" sx={{ flex: 1, fontWeight: 700 }} noWrap>
               {selected?.label || 'SQL'}
             </Typography>
-            {selected?.origin === 'local' && (
-              <Button
-                variant="outlined"
-                color="inherit"
-                disabled={!duckdbService.isReady}
-                onClick={async () => {
-                  if (!selected) return;
-                  setLocalPreview(null);
-                  try {
-                    const res = await duckdbService.query(selected.sql);
-                    // Show up to first 20 rows to keep the UI snappy.
-                    setLocalPreview({ columns: res.columns, rows: res.rows.slice(0, 20), rowCount: res.rowCount });
-                  } catch (e: any) {
-                    setLocalPreview({
-                      columns: [],
-                      rows: [],
-                      rowCount: 0,
-                      error: e?.message || String(e),
-                    });
-                  }
-                }}
-              >
-                Run locally
-              </Button>
-            )}
             <Button
               startIcon={<ContentCopyIcon />}
               variant="outlined"
@@ -268,114 +199,7 @@ export default function SqlQueryViewerDialog(props: { open: boolean; onClose: ()
             </Button>
           </Box>
 
-          <Box sx={{ p: 2, overflow: 'auto', flex: 1, bgcolor: detailBg }}>
-            {/* Local scratchpad */}
-            <Typography variant="subtitle2" sx={{ mb: 1 }}>
-              Local scratchpad (DuckDB)
-            </Typography>
-            <Box sx={{ display: 'flex', gap: 1, mb: 1 }}>
-              <Button
-                variant="outlined"
-                color="inherit"
-                disabled={!duckdbService.isReady || !scratchSql.trim()}
-                onClick={async () => {
-                  setScratchResult(null);
-                  try {
-                    const res = await duckdbService.query(scratchSql);
-                    setScratchResult({ columns: res.columns, rows: res.rows.slice(0, 50), rowCount: res.rowCount });
-                  } catch (e: any) {
-                    setScratchResult({
-                      columns: [],
-                      rows: [],
-                      rowCount: 0,
-                      error: e?.message || String(e),
-                    });
-                  }
-                }}
-              >
-                Run
-              </Button>
-              <Button
-                variant="text"
-                color="inherit"
-                disabled={!selected?.sql}
-                onClick={() => {
-                  if (selected?.sql) setScratchSql(selected.sql);
-                }}
-              >
-                Reset to selected
-              </Button>
-            </Box>
-            <TextField
-              value={scratchSql}
-              onChange={(e) => setScratchSql(e.target.value)}
-              placeholder='Example: SELECT * FROM "cache_..." USING SAMPLE 10 ROWS'
-              multiline
-              minRows={3}
-              maxRows={10}
-              fullWidth
-              sx={{ bgcolor: 'background.paper', mb: 2 }}
-            />
-            {scratchResult && (
-              <>
-                <Box
-                  component="pre"
-                  sx={{
-                    m: 0,
-                    p: 1.5,
-                    borderRadius: 1,
-                    bgcolor: 'background.paper',
-                    border: '1px solid',
-                    borderColor: 'divider',
-                    overflow: 'auto',
-                    fontSize: 12,
-                    mb: 2,
-                  }}
-                >
-                  {scratchResult.error
-                    ? scratchResult.error
-                    : safeStringify({
-                        rowCount: scratchResult.rowCount,
-                        columns: scratchResult.columns,
-                        firstRow: scratchResult.rows[0] ?? null,
-                        rowsPreview: scratchResult.rows,
-                      })}
-                </Box>
-                <Divider sx={{ mb: 2 }} />
-              </>
-            )}
-
-            {localPreview && (
-              <>
-                <Typography variant="subtitle2" sx={{ mb: 1 }}>
-                  Local result preview {localPreview.error ? '(error)' : ''}
-                </Typography>
-                <Box
-                  component="pre"
-                  sx={{
-                    m: 0,
-                    p: 1.5,
-                    borderRadius: 1,
-                    bgcolor: 'background.paper',
-                    border: '1px solid',
-                    borderColor: 'divider',
-                    overflow: 'auto',
-                    fontSize: 12,
-                    mb: 2,
-                  }}
-                >
-                  {localPreview.error
-                    ? localPreview.error
-                    : safeStringify({
-                        rowCount: localPreview.rowCount,
-                        columns: localPreview.columns,
-                        firstRow: localPreview.rows[0] ?? null,
-                        rowsPreview: localPreview.rows,
-                      })}
-                </Box>
-                <Divider sx={{ mb: 2 }} />
-              </>
-            )}
+          <Box sx={{ p: 2, overflow: 'auto', flex: 1, bgcolor: T.statusInfoSurface }}>
             {selected?.meta && (
               <>
                 <Typography variant="subtitle2" sx={{ mb: 1 }}>

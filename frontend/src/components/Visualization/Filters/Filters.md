@@ -1,6 +1,6 @@
 # Filters Module
 
-The **Filters** module provides the UI and logic for filtering data in the visualization. It supports three filter types (discrete, continuous, datetime) and a two-tier filter architecture (base vs. refinement) for efficient local filtering.
+The **Filters** module provides the UI and logic for filtering data in the visualization. It supports three filter types (discrete, continuous, datetime). Every filter is part of the backend query.
 
 ---
 
@@ -28,7 +28,6 @@ Filters/
 FilterPanel
 └── FilterDropZone
     └── FilterFieldChip (per field)
-        ├── Lock/Unlock Toggle (base vs refinement tier)
         ├── FieldChip (reuses unified chip component)
         ├── Expand/Collapse Button
         └── Collapse
@@ -69,12 +68,11 @@ ShownFilters                      (in ChartArea's LegendStack)
 
 | Aspect | Description |
 |--------|-------------|
-| Role | Expandable filter container with tier toggle and embedded controls |
+| Role | Expandable filter container with embedded controls |
 | Props | `field`, `filterConfig`, `filterMetadata`, callbacks |
-| State | `expanded` (collapse state), `isBaseFilter` (tier toggle) |
+| State | `expanded` (collapse state) |
 
 **Key features**:
-- **Lock icon**: Toggle between base (🔒) and refinement (🔓) filter
 - **Summary text**: Shows selection count or range in chip label
 - **Options menu**: Show filter / Hide filter, Disable on this sheet, Remove
 - **Reuses `FieldChip`**: Consistent styling with axis/panel chips
@@ -195,7 +193,7 @@ changes (`useSessionFilterRefresh`).
 │  │  ┌──────────────────────────────────────────────────────┐│ │  │
 │  │  │              FilterFieldChip × N                      ││ │  │
 │  │  │  ┌─────────────────────────────────────────────────┐ ││ │  │
-│  │  │  │ [🔒/🔓] [FieldChip: "price (5 selected)"] [▼]   │ ││ │  │
+│  │  │  │ [FieldChip: "price (5 selected)"] [▼]           │ ││ │  │
 │  │  │  ├─────────────────────────────────────────────────┤ ││ │  │
 │  │  │  │ DiscreteFilterControl / ContinuousFilterControl │ ││ │  │
 │  │  │  └─────────────────────────────────────────────────┘ ││ │  │
@@ -243,35 +241,16 @@ While the refresh is in flight the loading placeholder carries the previous valu
 
 ---
 
-## Filter Tier Architecture
-
-The module supports a **two-tier filter system** managed by `filterTierManager`:
-
-| Tier | Icon | Behavior | Cache Impact |
-|------|------|----------|--------------|
-| **Base** | 🔒 | Sent to backend, affects query | Invalidates cache, triggers re-fetch |
-| **Refinement** | 🔓 | Applied locally via DuckDB WASM | Instant, no network, uses cached data |
-
-**Benefits**:
-- Users can refine locally after initial data fetch
-- No network round-trip for exploration filters
-- Base filters can be "locked" for expensive server-side operations
-
-**API** (`filterTierManager`):
-- `isBaseFilter(columnName)` — check tier
-- `categorizeFilters(configs)` — split into base/refinement
-- `buildRefinementWhereClause(refinementFilters)` — generate DuckDB SQL
-- `getBaseFilterHash()` — cache key component
-
----
-
 ## Filter Type Detection
 
-`FilterControl`'s `getFilterType()` determines which control to render:
+`resolveFilterType()` (`utils/filterType.ts`) determines which control to render and which metadata to load:
 
 ```
 field.dataType === 'datetime' && field.dateTimePart
   → 'discrete' (datetime parts like "month" become categorical)
+
+field.dataType === 'datetime' && field.flavour === 'discrete' && the config is a discrete one
+  → 'discrete' ("Keep only" / "Exclude" on whole dates in the chart)
 
 field.dataType === 'datetime'
   → 'datetime' (full datetime range picker)
@@ -282,6 +261,19 @@ field.flavour === 'discrete'
 else
   → 'continuous' (slider/range)
 ```
+
+The same date is written in different ways: the chart picks `Date` objects, a saved sheet holds
+`2025-01-02T00:00:00.000Z`, the value list has `2025-01-02` or `2025-01-02T00:00:00`. Compare values of
+such a filter with `dateFilterValueKey` or bring them into the list's form with `asListedDates`
+(`utils/filterValueKey.ts`). It has no pattern mode: the text of a date differs between databases.
+
+Timestamps picked in the chart are stored with their microseconds (`toFilterValues`), as JSON would cut them
+to milliseconds and the database would find no row. Charts draw timestamps of the same millisecond as one
+category, so a filter from an axis or a legend takes all of them (`valuesOfCategories`). Bar charts need text
+on their category axis; tooltips read the date behind it with `originalValue`. A datetime range holds milliseconds, as the picker does.
+The query gets its bounds from `toRangeStart` and `toRangeEnd`: in UTC, with the end up to the last microsecond.
+Pattern mode works on numbers too: the backend converts
+the column to text, written like in the value list (`5`, not `5.0`).
 
 An aggregated measure gets min/max inputs, applied as HAVING. HAVING runs before table
 calculations, so a measure with a `windowCalc` gets a note instead, and
@@ -296,7 +288,6 @@ calculations, so a measure with a `windowCalc` gets a note instead, and
 | `VisualizationContext` | ↔ | Reads `filterFields`, `filterConfigurations`, `filterMetadata`; dispatches `UPDATE_FIELD` |
 | `FilterControlsContext` | ← | Gives `ShownFilters` the effective filter state and the edit/apply/hide operations (no value refetch: the list variant never asks for one). Provided by `VisualizationPage` and by a dashboard's filter panel, which gives no hide |
 | `useFilterStoreDispatch` | → | Routes `useFilterMetadata`'s per-field writes to the store that wins the merge — session store for global filters, sheet reducer otherwise |
-| `filterTierManager` | → | Checks/sets base vs. refinement tier per column |
 | `FieldChip` module | → | Reuses unified chip component for consistent styling |
 | `DateTime` module | → | Uses `DateTimeRangeFilter` for part-based datetime filtering |
 | Parent (`useFilterOperations`) | ← | Receives callbacks: `onDrop`, `onRemove`, `onConfigChange`, `onApplyFilters`, `onRefetchValues` |

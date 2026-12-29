@@ -43,9 +43,7 @@ def get_row_count(
     """
     Get the total row count for a table with optional filters applied.
     
-    This endpoint is used for probing dataset size to determine query strategy:
-    - Small datasets: Fetch raw columns for local caching
-    - Large datasets: Fetch pre-aggregated data
+    Used for the row counts in the table list and for paging the table view.
     """
     service = QueryExecutionService(connector, conn_details)
     return CountResponse(count=service.count_rows(request))

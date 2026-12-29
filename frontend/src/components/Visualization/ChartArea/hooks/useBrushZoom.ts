@@ -35,7 +35,7 @@ import { getWindowCalcSpec } from '../../../../utils/windowCalcUtils';
  * literal digits that match exactly, then append 'Z' so ClickHouse's
  * parseDateTime64BestEffort interprets them as UTC.  Using Date.toISOString()
  * achieves the same result in the UTC-only path but breaks when the epoch
- * was silently shifted (e.g. by a non-UTC DuckDB WASM session).  Building
+ * was silently shifted.  Building
  * the string from explicit UTC getters makes intent clear and avoids
  * accidental double-conversion.
  */

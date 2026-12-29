@@ -72,4 +72,11 @@ describe('moveCategories', () => {
     expect(moveCategories({ all: [9, 10, null], shown: [9, 10, null], moved: [null], to: 0, stored: ['10', '9'] }))
       .toEqual(['__NULL__', '9', '10']);
   });
+
+  it('drops next to a bin that no row has', () => {
+    const all = [0, 10, 40];
+    const shown = [0, 10, 20, 30, 40];
+    expect(moveCategories({ all, shown, moved: [0], to: 3 })).toEqual(moveCategories({ all, shown: all, moved: [0], to: 2 }));
+    expect(moveCategories({ all, shown, moved: [40], to: 0 })).toEqual(moveCategories({ all, shown: all, moved: [40], to: 0 }));
+  });
 });

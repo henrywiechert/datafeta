@@ -129,7 +129,8 @@ class VirtualTableDefinition(BaseModel):
     """Defines a virtual merged table composed of multiple physical tables."""
     primary_table: str
     mode: Literal['join', 'union'] = 'join'  # How to combine tables
-    joined_tables: List[TableJoinDefinition] = []  # For JOIN mode
+    # For JOIN mode. In UNION mode every union table repeats them in its own database.
+    joined_tables: List[TableJoinDefinition] = []
     union_tables: List[UnionTableDefinition] = []  # For UNION ALL mode
     name: Optional[str] = None  # Optional name for the virtual table
 

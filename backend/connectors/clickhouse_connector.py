@@ -12,6 +12,7 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import clickhouse_connect
 from clickhouse_connect.driver.client import Client
+from clickhouse_connect.driver.exceptions import ProgrammingError
 
 from backend.models.data_source import Database, Table, Column, ForeignKeyRelationship
 from backend.dialects import SqlDialect, ClickHouseDialect
@@ -24,6 +25,15 @@ from backend.utils.logging_utils import redact_sensitive
 logger = logging.getLogger(__name__)
 
 _clickhouse_dialect = ClickHouseDialect()
+
+# Make a JOIN behave as in the other engines.
+_SESSION_SETTINGS = {
+    # Unmatched rows get NULL. By default they get 0, '' or 1970-01-01, which
+    # aggregates count as real values.
+    'join_use_nulls': 1,
+    # CAST(x AS Float64) keeps the NULL of such a row instead of failing on it.
+    'cast_keep_nullable': 1,
+}
 
 
 def _friendly_clickhouse_error(e: Exception, database: str, table: str | None = None) -> str:
@@ -111,13 +121,30 @@ class ClickHouseConnector(BaseConnector):
                 conn_params.setdefault('send_receive_timeout', 30)
                 logger.info(f"Using connection params: {redact_sensitive(conn_params)}")
                 self.client = clickhouse_connect.get_client(**conn_params)
-            
+
+            self._apply_session_settings()
+
             # Test connection
             with self._client_lock:
                 self.client.query('SELECT 1')
         except Exception as e:
             self.client = None
             raise DataSourceConnectionError(f"Failed to connect: {e}")
+
+    def _apply_session_settings(self) -> None:
+        """Send `_SESSION_SETTINGS` with every query, as far as this user may change them."""
+        for name, value in _SESSION_SETTINGS.items():
+            # A setting the server does not list would make it reject every query.
+            if name not in self.client.server_settings:
+                logger.warning(f"ClickHouse does not list the setting {name}, it is not applied")
+                continue
+            try:
+                self.client.set_client_setting(name, value)
+            except ProgrammingError:
+                logger.warning(
+                    f"This ClickHouse user may not change the setting {name}, "
+                    "so unmatched rows of a JOIN may not come back as NULL"
+                )
 
     def disconnect(self) -> None:
         with self._client_lock:

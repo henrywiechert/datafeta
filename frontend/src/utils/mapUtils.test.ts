@@ -1,6 +1,6 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { Field, VirtualColumnDefinition } from '../types';
-import { createBinnedFieldDefinition } from './binningUtils';
+import { binWidthOf, createBinnedFieldDefinition } from './binningUtils';
 import {
   boundsToProjectionDomain,
   centreMapBins,
@@ -8,7 +8,6 @@ import {
   filterValidGeoRows,
   MAP_BIN_CENTRE_LAT,
   MAP_BIN_CENTRE_LON,
-  mapBinWidth,
   isMapAllowed,
   isValidGeoCoordinate,
   formatMapPlotId,
@@ -62,11 +61,11 @@ describe('mapUtils', () => {
       { name: 'ratio', expression: 'a / b', output_type: 'numeric' },
     ];
 
-    test('mapBinWidth reads the bin width of a binned virtual column only', () => {
-      expect(mapBinWidth(binnedDim('lon_bin'), virtualColumns)).toBe(2);
-      expect(mapBinWidth(binnedDim('ratio'), virtualColumns)).toBeNull();
-      expect(mapBinWidth(contDim('longitude'), virtualColumns)).toBeNull();
-      expect(mapBinWidth(binnedDim('lon_bin'))).toBeNull();
+    test('binWidthOf reads the bin width of a binned virtual column only', () => {
+      expect(binWidthOf(binnedDim('lon_bin'), virtualColumns)).toBe(2);
+      expect(binWidthOf(binnedDim('ratio'), virtualColumns)).toBeNull();
+      expect(binWidthOf(contDim('longitude'), virtualColumns)).toBeNull();
+      expect(binWidthOf(binnedDim('lon_bin'))).toBeNull();
     });
 
     test('pickMapAxisFields accepts binned (discrete) fields, other discrete numbers not', () => {

@@ -337,7 +337,7 @@ const ChartTypeControl: React.FC<ChartTypeControlProps> = ({
                 <>
                   <ExperimentalBadge /><br/>
                   Heatmap<br/>
-                  Discrete dimensions on <b>X</b> and <b>Y</b>, measure on <b>Color</b>.
+                  Discrete dimensions on <b>X</b>, <b>Y</b> or both, measure on <b>Color</b>.
                 </>
               )}
               placement="top"

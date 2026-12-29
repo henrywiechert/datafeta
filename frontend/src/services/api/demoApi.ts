@@ -1,23 +1,24 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { fetchWithErrorHandling, API_BASE_PREFIX } from './apiClient';
+import type { SavedConfiguration } from '../../types';
 
 export interface DemoDataset {
   id: string;
   label: string;
   description: string;
-  database: string;
+  /** Features the ready-made sheets show. */
+  tags?: string[];
   table: string;
-  snapshotId?: string;
 }
 
 export interface DemoDatasetConnectResponse {
   message: string;
   dataset: {
     id: string;
-    database: string;
     table: string;
-    snapshotId?: string | null;
   };
+  /** The sample's ready-made sheets. */
+  configuration: SavedConfiguration;
 }
 
 export const demoApi = {

@@ -435,6 +435,18 @@ const VisualizationPageContent = ({ fileMenu }: VisualizationPageProps) => {
         removeUnionTableBase(database, tableName);
     }, [removeUnionTableBase]);
 
+    // Before a union that keeps the joins: the backend rejects it, naming what is
+    // missing, when a database lacks the joined tables or their keys.
+    const { customRelationships } = dataSourceContext.dataSource;
+    const checkJoinedUnion = React.useCallback(
+        async (nextUnionTables: Array<{ database: string; table_name: string }>) => {
+            await apiService.getMergedColumns(
+                selectedDatabase, selectedTable, joinedTables, nextUnionTables, false, customRelationships,
+            );
+        },
+        [selectedDatabase, selectedTable, joinedTables, customRelationships],
+    );
+
     const { state: sheetState } = useSheetContext();
     const [schemaCheckResult, setSchemaCheckResult] = React.useState<SchemaCheckResult | null>(null);
     const [schemaCheckOpen, setSchemaCheckOpen] = React.useState(false);
@@ -586,20 +598,22 @@ const VisualizationPageContent = ({ fileMenu }: VisualizationPageProps) => {
             // Check for Ctrl (Windows/Linux) or Cmd (Mac)
             const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
             const modifierKey = isMac ? event.metaKey : event.ctrlKey;
+            // With Shift or Caps Lock the key is reported as "Z".
+            const key = event.key.toLowerCase();
             
-            if (modifierKey && event.key === 'z' && !event.shiftKey) {
+            if (modifierKey && key === 'z' && !event.shiftKey) {
                 // Undo: Ctrl+Z or Cmd+Z
                 event.preventDefault();
                 handleUndo();
-            } else if (modifierKey && event.key === 'z' && event.shiftKey) {
+            } else if (modifierKey && key === 'z' && event.shiftKey) {
                 // Redo: Ctrl+Shift+Z or Cmd+Shift+Z
                 event.preventDefault();
                 handleRedo();
-            } else if (modifierKey && event.key === 'b') {
+            } else if (modifierKey && key === 'b') {
                 // Toggle left panel: Ctrl+B or Cmd+B
                 event.preventDefault();
                 toggleLeftPanel();
-            } else if (modifierKey && event.key === 'j') {
+            } else if (modifierKey && key === 'j') {
                 // Toggle middle panel: Ctrl+J or Cmd+J
                 event.preventDefault();
                 toggleMiddlePanel();
@@ -742,6 +756,7 @@ const VisualizationPageContent = ({ fileMenu }: VisualizationPageProps) => {
                                         onAddUnionTable={addUnionTable}
                                         onRemoveUnionTable={removeUnionTable}
                                         onAddUnionTables={addUnionTables}
+                                        onCheckJoinedUnion={checkJoinedUnion}
                                         onRemoveUnionTables={removeUnionTables}
                                         tablesCache={tablesCache}
                                         onLoadTablesForDatabase={handleLoadTablesForDatabase}

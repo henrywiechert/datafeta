@@ -1,0 +1,556 @@
+{
+  "version": "1.3.0",
+  "exportedAt": "2026-12-28T00:00:00.000Z",
+  "appName": "data-slicer",
+  "connection": {
+    "type": "csv",
+    "demo_dataset": "flights"
+  },
+  "dataSource": {
+    "selectedDatabase": "",
+    "selectedTable": "flights",
+    "fullTableName": "flights",
+    "joinedTables": [
+      {
+        "table_name": "airlines",
+        "join_type": "LEFT",
+        "on_conditions": [
+          "flights.Carrier = airlines.Carrier"
+        ],
+        "enforce_unique_keys": true,
+        "dedup_key_columns": [
+          "Carrier"
+        ],
+        "enforce_unique_primary_keys": false
+      },
+      {
+        "table_name": "weather",
+        "join_type": "LEFT",
+        "on_conditions": [
+          "flights.Origin = weather.Origin",
+          "flights.Departure hour = weather.Hour"
+        ],
+        "enforce_unique_keys": true,
+        "dedup_key_columns": [
+          "Origin",
+          "Hour"
+        ],
+        "enforce_unique_primary_keys": false
+      }
+    ],
+    "customRelationships": [
+      {
+        "from_table": "flights",
+        "from_columns": [
+          "Carrier"
+        ],
+        "to_table": "airlines",
+        "to_columns": [
+          "Carrier"
+        ],
+        "relationship_type": "many_to_one"
+      },
+      {
+        "from_table": "flights",
+        "from_columns": [
+          "Origin",
+          "Departure hour"
+        ],
+        "to_table": "weather",
+        "to_columns": [
+          "Origin",
+          "Hour"
+        ],
+        "relationship_type": "many_to_one"
+      },
+      {
+        "from_table": "flights",
+        "from_columns": [
+          "Tail number"
+        ],
+        "to_table": "planes",
+        "to_columns": [
+          "Tail number"
+        ],
+        "relationship_type": "many_to_one"
+      }
+    ],
+    "virtualColumns": [
+      {
+        "name": "Status",
+        "expression": "CASE WHEN \"flights.Departure delay (min)\" > -1000 THEN 'Departed' ELSE 'Cancelled' END",
+        "output_type": "text",
+        "description": "Flights without a departure delay never left"
+      },
+      {
+        "name": "Weather",
+        "expression": "CASE WHEN \"weather.Precipitation (in)\" > 0 THEN 'Rain or snow' WHEN \"weather.Precipitation (in)\" <= 0 THEN 'Dry' ELSE 'No reading' END",
+        "output_type": "text",
+        "description": "Rain or snow in the hour of departure"
+      }
+    ]
+  },
+  "sheets": [
+    {
+      "id": "flights-1",
+      "name": "Day by day",
+      "createdAt": 1766880000000,
+      "lastModified": 1766880000000,
+      "visualizationState": {
+        "filterFields": [],
+        "filterConfigurations": {},
+        "appliedFilterConfigurations": {},
+        "colorField": {
+          "id": "f1-color",
+          "columnName": "Status",
+          "type": "dimension",
+          "flavour": "discrete",
+          "dataType": "string",
+          "is_virtual": true
+        },
+        "colorScheme": "tableau10",
+        "colorBias": 0,
+        "sizeField": null,
+        "sizeRange": [
+          4,
+          20
+        ],
+        "manualSize": 4,
+        "globalChartType": "line",
+        "chartCaption": "**Every flight scheduled to leave New York in 2013, per day.** Saturdays are quiet. On February 8 and 9 a blizzard cancelled 865 flights.\n\n*Try it:* open **Field Overrides** and drag **flights.Origin** to Color to compare the three airports.",
+        "showChartCaption": true,
+        "xAxisFields": [
+          {
+            "id": "f1-x",
+            "columnName": "flights.Departure hour",
+            "type": "dimension",
+            "flavour": "continuous",
+            "dataType": "datetime",
+            "dateTimePart": "day",
+            "dateTimeMode": "timeline"
+          }
+        ],
+        "yAxisFields": [
+          {
+            "id": "f1-y",
+            "columnName": "flights.Flight",
+            "type": "measure",
+            "flavour": "continuous",
+            "dataType": "string",
+            "aggregation": "count"
+          }
+        ],
+        "categoryColors": {
+          "Status": {
+            "Departed": "#4e79a7",
+            "Cancelled": "#e15759"
+          }
+        }
+      }
+    },
+    {
+      "id": "flights-2",
+      "name": "Delay heatmap",
+      "createdAt": 1766880000000,
+      "lastModified": 1766880000000,
+      "visualizationState": {
+        "filterFields": [
+          {
+            "id": "f2-filter",
+            "columnName": "Status",
+            "type": "dimension",
+            "flavour": "discrete",
+            "dataType": "string",
+            "is_virtual": true
+          }
+        ],
+        "filterConfigurations": {
+          "f2-filter": {
+            "fieldId": "f2-filter",
+            "columnName": "Status",
+            "type": "discrete",
+            "selectedValues": [
+              "Departed"
+            ]
+          }
+        },
+        "appliedFilterConfigurations": {
+          "f2-filter": {
+            "fieldId": "f2-filter",
+            "columnName": "Status",
+            "type": "discrete",
+            "selectedValues": [
+              "Departed"
+            ]
+          }
+        },
+        "colorField": {
+          "id": "f2-color",
+          "columnName": "flights.Departure delay (min)",
+          "type": "measure",
+          "flavour": "continuous",
+          "dataType": "integer",
+          "aggregation": "avg"
+        },
+        "colorScheme": "viridis",
+        "colorBias": 0,
+        "sizeField": null,
+        "sizeRange": [
+          4,
+          20
+        ],
+        "manualSize": 50,
+        "globalChartType": "heatmap",
+        "chartCaption": "**Fly early.** Average departure delay in minutes by weekday (1 = Monday) and hour. Delays build up over the day, and Saturdays are the calmest.\n\n*Try it:* drag **flights.Origin** to the Y axis to compare the three airports.",
+        "showChartCaption": true,
+        "xAxisFields": [
+          {
+            "id": "f2-x",
+            "columnName": "flights.Departure hour",
+            "type": "dimension",
+            "flavour": "discrete",
+            "dataType": "datetime",
+            "dateTimePart": "hour",
+            "dateTimeMode": "distinct"
+          }
+        ],
+        "yAxisFields": [
+          {
+            "id": "f2-y",
+            "columnName": "flights.Departure hour",
+            "type": "dimension",
+            "flavour": "discrete",
+            "dataType": "datetime",
+            "dateTimePart": "weekday",
+            "dateTimeMode": "distinct"
+          }
+        ]
+      }
+    },
+    {
+      "id": "flights-3",
+      "name": "Airlines (join)",
+      "createdAt": 1766880000000,
+      "lastModified": 1766880000000,
+      "visualizationState": {
+        "filterFields": [],
+        "filterConfigurations": {},
+        "appliedFilterConfigurations": {},
+        "colorField": null,
+        "colorScheme": "tableau10",
+        "colorBias": 0,
+        "sizeField": null,
+        "sizeRange": [
+          4,
+          20
+        ],
+        "manualSize": 30,
+        "globalChartType": null,
+        "chartCaption": "**Average departure delay by airline.** The names come from a second table, *airlines*, joined on the carrier code.\n\n*Try it:* join a third table: click the link icon next to *flights* under **Selected Tables** and pick **planes**. Its fields, such as **planes.Manufacturer**, then appear under **Fields**.",
+        "showChartCaption": true,
+        "xAxisFields": [
+          {
+            "id": "f3-x",
+            "columnName": "flights.Departure delay (min)",
+            "type": "measure",
+            "flavour": "continuous",
+            "dataType": "integer",
+            "aggregation": "avg",
+            "barSortOrder": "desc"
+          }
+        ],
+        "yAxisFields": [
+          {
+            "id": "f3-y",
+            "columnName": "airlines.Airline",
+            "type": "dimension",
+            "flavour": "discrete",
+            "dataType": "string"
+          }
+        ],
+        "bandThicknessScale": 0.6
+      }
+    },
+    {
+      "id": "flights-4",
+      "name": "Weather (join)",
+      "createdAt": 1766880000000,
+      "lastModified": 1766880000000,
+      "visualizationState": {
+        "filterFields": [
+          {
+            "id": "f4-status",
+            "columnName": "Status",
+            "type": "dimension",
+            "flavour": "discrete",
+            "dataType": "string",
+            "is_virtual": true
+          },
+          {
+            "id": "f4-weather",
+            "columnName": "Weather",
+            "type": "dimension",
+            "flavour": "discrete",
+            "dataType": "string",
+            "is_virtual": true
+          }
+        ],
+        "filterConfigurations": {
+          "f4-status": {
+            "fieldId": "f4-status",
+            "columnName": "Status",
+            "type": "discrete",
+            "selectedValues": [
+              "Departed"
+            ]
+          },
+          "f4-weather": {
+            "fieldId": "f4-weather",
+            "columnName": "Weather",
+            "type": "discrete",
+            "selectedValues": [
+              "Dry",
+              "Rain or snow"
+            ]
+          }
+        },
+        "appliedFilterConfigurations": {
+          "f4-status": {
+            "fieldId": "f4-status",
+            "columnName": "Status",
+            "type": "discrete",
+            "selectedValues": [
+              "Departed"
+            ]
+          },
+          "f4-weather": {
+            "fieldId": "f4-weather",
+            "columnName": "Weather",
+            "type": "discrete",
+            "selectedValues": [
+              "Dry",
+              "Rain or snow"
+            ]
+          }
+        },
+        "colorField": {
+          "id": "f4-color",
+          "columnName": "Weather",
+          "type": "dimension",
+          "flavour": "discrete",
+          "dataType": "string",
+          "is_virtual": true
+        },
+        "colorScheme": "tableau10",
+        "colorBias": 0,
+        "sizeField": null,
+        "sizeRange": [
+          4,
+          20
+        ],
+        "manualSize": 4,
+        "globalChartType": "line",
+        "chartCaption": "**Rain and snow make the evening worse.** Average departure delay by hour. The weather is joined on airport and hour.\n\n*Try it:* click **Weather** under **Virtual Columns** to see how the groups are made.",
+        "showChartCaption": true,
+        "xAxisFields": [
+          {
+            "id": "f4-x",
+            "columnName": "flights.Departure hour",
+            "type": "dimension",
+            "flavour": "discrete",
+            "dataType": "datetime",
+            "dateTimePart": "hour",
+            "dateTimeMode": "distinct"
+          }
+        ],
+        "yAxisFields": [
+          {
+            "id": "f4-y",
+            "columnName": "flights.Departure delay (min)",
+            "type": "measure",
+            "flavour": "continuous",
+            "dataType": "integer",
+            "aggregation": "avg"
+          }
+        ],
+        "bandThicknessScale": 0.8
+      }
+    },
+    {
+      "id": "flights-5",
+      "name": "Running total",
+      "createdAt": 1766880000000,
+      "lastModified": 1766880000000,
+      "visualizationState": {
+        "filterFields": [
+          {
+            "id": "f5-filter",
+            "columnName": "airlines.Airline",
+            "type": "dimension",
+            "flavour": "discrete",
+            "dataType": "string"
+          }
+        ],
+        "filterConfigurations": {
+          "f5-filter": {
+            "fieldId": "f5-filter",
+            "columnName": "airlines.Airline",
+            "type": "discrete",
+            "selectedValues": [
+              "United Air Lines",
+              "JetBlue Airways",
+              "ExpressJet Airlines",
+              "Delta Air Lines",
+              "American Airlines"
+            ]
+          }
+        },
+        "appliedFilterConfigurations": {
+          "f5-filter": {
+            "fieldId": "f5-filter",
+            "columnName": "airlines.Airline",
+            "type": "discrete",
+            "selectedValues": [
+              "United Air Lines",
+              "JetBlue Airways",
+              "ExpressJet Airlines",
+              "Delta Air Lines",
+              "American Airlines"
+            ]
+          }
+        },
+        "colorField": {
+          "id": "f5-color",
+          "columnName": "airlines.Airline",
+          "type": "dimension",
+          "flavour": "discrete",
+          "dataType": "string"
+        },
+        "colorScheme": "tableau10",
+        "colorBias": 0,
+        "sizeField": null,
+        "sizeRange": [
+          4,
+          20
+        ],
+        "manualSize": 4,
+        "globalChartType": "line",
+        "chartCaption": "**Who flies the most?** Flights added up over the year for the five largest airlines.\n\n*Try it:* tick more airlines in the filter next to the chart.",
+        "showChartCaption": true,
+        "xAxisFields": [
+          {
+            "id": "f5-x",
+            "columnName": "flights.Departure hour",
+            "type": "dimension",
+            "flavour": "continuous",
+            "dataType": "datetime",
+            "dateTimePart": "day",
+            "dateTimeMode": "timeline"
+          }
+        ],
+        "yAxisFields": [
+          {
+            "id": "f5-y",
+            "columnName": "flights.Flight",
+            "type": "measure",
+            "flavour": "continuous",
+            "dataType": "string",
+            "aggregation": "count",
+            "windowCalc": "running_sum"
+          }
+        ],
+        "shownFilterIds": [
+          "f5-filter"
+        ]
+      }
+    }
+  ],
+  "activeSheetId": "flights-1",
+  "nextSheetNumber": 6,
+  "sessionFilters": {
+    "fields": [
+      {
+        "id": "fg-origin",
+        "columnName": "flights.Origin",
+        "type": "dimension",
+        "flavour": "discrete",
+        "dataType": "string"
+      }
+    ],
+    "configurations": {
+      "fg-origin": {
+        "fieldId": "fg-origin",
+        "columnName": "flights.Origin",
+        "type": "discrete",
+        "selectedValues": [
+          "EWR",
+          "JFK",
+          "LGA"
+        ],
+        "scope": "session"
+      }
+    }
+  },
+  "dashboards": [
+    {
+      "id": "flights-dashboard",
+      "name": "Overview",
+      "root": {
+        "type": "split",
+        "id": "fd-root",
+        "orientation": "vertical",
+        "sizes": [
+          45,
+          55
+        ],
+        "children": [
+          {
+            "type": "split",
+            "id": "fd-top",
+            "orientation": "horizontal",
+            "sizes": [
+              80,
+              20
+            ],
+            "children": [
+              {
+                "type": "tile",
+                "id": "fd-1",
+                "sheetId": "flights-1"
+              },
+              {
+                "type": "tile",
+                "id": "fd-f",
+                "sheetId": null,
+                "globalFilters": true
+              }
+            ]
+          },
+          {
+            "type": "split",
+            "id": "fd-bottom",
+            "orientation": "horizontal",
+            "sizes": [
+              55,
+              45
+            ],
+            "children": [
+              {
+                "type": "tile",
+                "id": "fd-2",
+                "sheetId": "flights-2"
+              },
+              {
+                "type": "tile",
+                "id": "fd-3",
+                "sheetId": "flights-3"
+              }
+            ]
+          }
+        ]
+      },
+      "createdAt": 1766880000000,
+      "lastModified": 1766880000000
+    }
+  ]
+}

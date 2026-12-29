@@ -128,30 +128,6 @@ export default function OptimizationSettingsDialog({
           '&.MuiDialogContent-root': { pt: 0.5 },
         }}
       >
-        <FormControlLabel
-          control={
-            <Switch
-              size="small"
-              checked={settings.forceRemote}
-              onChange={(e) => onSettingsChange({ ...settings, forceRemote: e.target.checked })}
-            />
-          }
-          label="Force remote query (skip DuckDB cache)"
-          sx={{
-            mx: 0,
-            '& .MuiFormControlLabel-label': { fontSize: '0.75rem' },
-          }}
-        />
-
-        <NumberRow
-          label="Large dataset threshold (rows)"
-          hint="Above this row count, prefer backend aggregation."
-          value={settings.sizeThreshold}
-          onChange={(v) => updateNumberSetting('sizeThreshold', v)}
-        />
-
-        <Divider sx={{ my: 0.25 }} />
-
         <NumberRow
           label="Max points (single chart)"
           value={settings.maxPointsSingle}

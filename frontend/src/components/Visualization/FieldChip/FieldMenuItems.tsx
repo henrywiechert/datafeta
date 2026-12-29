@@ -68,9 +68,9 @@ const FieldMenuItems: React.FC<FieldMenuItemsProps> = ({
   const isInAxisDropZone = source === 'X_AXIS' || source === 'Y_AXIS';
   const isDateTime = field.dataType === 'datetime';
   const hasCasting = field.castType !== undefined;
-  // Binning is available for numeric fields (integer or float) that are not virtual/binned
+  // Binning is available for numeric fields (integer or float) that are columns of the table
   const isNumeric = field.dataType === 'integer' || field.dataType === 'float';
-  const canCreateBins = isNumeric && !field.is_virtual && menuConfig.allowCreateBins && onCreateBins;
+  const canCreateBins = isNumeric && !field.is_virtual && !isSyntheticField(field) && menuConfig.allowCreateBins && onCreateBins;
   // Allow casting for any field - user can configure it regardless of type
   // Backend will handle the casting attempt
   const canCastField = !isInAxisDropZone && menuConfig.allowCasting;

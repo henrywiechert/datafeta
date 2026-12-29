@@ -22,6 +22,18 @@ function addFields(set: Set<string>, fields: Field[] | undefined): void {
   fields?.forEach((field) => addColumnName(set, field));
 }
 
+/**
+ * Whether joins stay active next to these union tables. They do when every
+ * union table is the primary table of another database: each database then
+ * repeats the joins with its own tables. Any other union table turns them off.
+ */
+export function joinsApplyToUnion(
+  primaryTable: string | null | undefined,
+  unionTables: UnionTableRef[],
+): boolean {
+  return unionTables.every((ut) => ut.table_name === primaryTable);
+}
+
 /** True when union tables reference a database other than the primary. */
 export function hasCrossDatabaseUnion(
   primaryDatabase: string,

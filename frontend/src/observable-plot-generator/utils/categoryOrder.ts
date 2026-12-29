@@ -73,7 +73,8 @@ export function sortedUniqueValues(rows: any[], column: string, order?: Category
 
 /**
  * Categories in the order chosen with "sort by value": by the category totals
- * of the first of `measures` that has a sort order. Unchanged without one.
+ * of the first of `measures` that has a sort order, or by their latest date if
+ * it is a date measure. Unchanged without one.
  */
 export function sortCategoriesByMeasure(
   categories: any[],
@@ -88,8 +89,9 @@ export function sortCategoriesByMeasure(
   const totals = new Map<any, number>();
   for (const row of data) {
     const value = row[measureName];
-    if (typeof value !== 'number' || !isFinite(value)) continue;
     const key = categoryIdentity(row[categoryColumn]);
+    if (value instanceof Date) totals.set(key, Math.max(totals.get(key) ?? -Infinity, value.valueOf()));
+    if (typeof value !== 'number' || !isFinite(value)) continue;
     totals.set(key, (totals.get(key) ?? 0) + value);
   }
   const totalOf = (category: any) => totals.get(categoryIdentity(category)) ?? 0;
@@ -115,11 +117,13 @@ export function moveCategories({ stored = [], all, shown, moved, to }: {
 }): string[] {
   const movedKeys = new Set(moved.map(categoryValueKey));
   const allKeys = all.map(categoryValueKey);
+  // The scale can have bins that no row has; they are not part of the order.
+  const known = new Set(allKeys);
   const shownKeys = shown.map(categoryValueKey);
   const block = allKeys.filter((key) => movedKeys.has(key));
   const rest = allKeys.filter((key) => !movedKeys.has(key));
 
-  const stays = (key: string) => !movedKeys.has(key);
+  const stays = (key: string) => !movedKeys.has(key) && known.has(key);
   const next = shownKeys.slice(to).find(stays);
   const previous = shownKeys.slice(0, to).filter(stays).pop();
   const target = next !== undefined ? rest.indexOf(next) : previous !== undefined ? rest.indexOf(previous) + 1 : 0;

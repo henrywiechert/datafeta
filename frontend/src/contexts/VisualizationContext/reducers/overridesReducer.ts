@@ -135,7 +135,7 @@ export function overridesReducer(state: VisualizationState, action: Visualizatio
         },
       };
     }
-    // --- Overlay actions (visual-only, no query version bump) ---
+    // --- Overlay actions (no query version bump: useQueryExecution sees when one needs other rows) ---
     case 'SET_OVERLAYS':
       return { ...state, overlays: action.payload };
     case 'TOGGLE_OVERLAY':

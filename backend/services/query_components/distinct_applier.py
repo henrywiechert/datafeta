@@ -42,7 +42,7 @@ class DistinctApplier:
         if query_desc.measures:
             return False
 
-        # Force raw rows: never apply DISTINCT (used for local caching slices)
+        # Force raw rows: never apply DISTINCT (used by the table view)
         if getattr(query_desc, "force_raw_rows", False):
             return False
         

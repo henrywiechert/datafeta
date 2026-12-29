@@ -71,6 +71,25 @@ export function binStart(index: number, binWidth: number): number {
   return Number((index * binWidth).toFixed(decimalsOf(binWidth)));
 }
 
+/** The number of a bin given its start, as a query returns it, or null if no bin starts there. */
+export function binIndexOfStart(start: unknown, binWidth: number): number | null {
+  const isNumber = typeof start === 'number' || (typeof start === 'string' && start.trim() !== '');
+  const value = isNumber ? Number(start) : NaN;
+  if (!Number.isFinite(value)) return null;
+  const index = Math.round(value / binWidth);
+  // Older bins have fractional starts with float noise.
+  return Math.abs(value - index * binWidth) <= binWidth * 1e-6 ? index : null;
+}
+
+/** A bin as its range, e.g. "20–30", given its start. Null for anything else, such as an empty value. */
+export function formatBin(start: unknown, binWidth: number): string | null {
+  const index = binIndexOfStart(start, binWidth);
+  if (index === null) return null;
+  const [from, to] = [binStart(index, binWidth), binStart(index + 1, binWidth)];
+  // Next to a minus sign the dash needs space: "-20 – -10".
+  return from < 0 ? `${from} – ${to}` : `${from}–${to}`;
+}
+
 /**
  * Round a number to a "nice" value for human-readable bin widths.
  * Nice values follow the pattern: 1, 2, 5, 10, 20, 50, 100, 200, 500, etc.
@@ -209,6 +228,26 @@ export function createBinnedFieldDefinition(
  */
 export function isBinnedField(vc: VirtualColumnDefinition): boolean {
   return vc.binConfig !== undefined;
+}
+
+/** Bin width of a binned virtual column (its values are bin lower edges), or null. */
+export function binWidthOf(field: Field, virtualColumns?: VirtualColumnDefinition[]): number | null {
+  const column = virtualColumns?.find(
+    (vc) => vc.name === field.columnName || vc.binConfig?.name === field.columnName,
+  );
+  const width = column?.binConfig?.binWidth;
+  return width !== undefined && Number.isFinite(width) && width > 0 ? width : null;
+}
+
+/** Marks the fields that are bins with their width. A function that returns the same field when there is nothing to mark. */
+export function createBinWidthMarker(
+  virtualColumns?: VirtualColumnDefinition[],
+): <T extends Field | null | undefined>(field: T) => T {
+  return (field) => {
+    if (!field) return field;
+    const binWidth = field.type === 'dimension' ? binWidthOf(field, virtualColumns) ?? undefined : undefined;
+    return field.binWidth === binWidth ? field : { ...field, binWidth };
+  };
 }
 
 /**

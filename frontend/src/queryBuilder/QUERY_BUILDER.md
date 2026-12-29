@@ -130,7 +130,7 @@ aggregations) into rows.
 | File | Function Used |
 |------|---------------|
 | `useQueryBuilder.ts` | `buildQuery()` |
-| `useQueryExecutor.ts` | `buildRawQuery()`, `buildUnpivotedQuery()` |
+| `useQueryExecutor.ts` | `buildUnpivotedQuery()` |
 | `useQueryExecution.ts` | `requiresUnpivoting()` |
 
 ### Dependencies

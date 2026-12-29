@@ -1,6 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { DistributionVariant, Field, fillsToZero, LineVariant, UserChartType } from '../../types/field';
 import { analyzeFields } from '../analysis/fieldAnalysis';
+import { isDateMeasure } from './dateMeasure';
 export { isCdfAllowed } from '../../utils/cdfUtils';
 
 // Cell-level chart types for a pair of fields
@@ -25,6 +26,11 @@ export function resolveBarLayoutMarkStyle(
   if (chartType === 'scatter' || chartType === 'dot') return 'dot';
   if (chartType === 'line') return lineVariant === 'stackedArea' ? 'area' : 'line';
   return 'bar';
+}
+
+/** The mark a measure gets where the sheet draws `markStyle`. */
+export function markStyleOf(measure: Field | null | undefined, markStyle: BarLayoutMarkStyle): BarLayoutMarkStyle {
+  return isDateMeasure(measure) ? 'dot' : markStyle;
 }
 
 /**
@@ -89,12 +95,19 @@ export function detectDefaultChartTypeForPair(xField: Field, yField: Field): Cel
 /**
  * Resolve chart type applying optional overrides (per field or global).
  * If both fields have overrides, prioritize the measure's override; otherwise prefer Y, then X.
+ * A date measure is never drawn as a bar or line (see isDateMeasure).
  */
 export function resolveChartTypeForPair(
   xField: Field,
   yField: Field,
   overrides?: ChartTypeOverrides
 ): CellChartType {
+  const chartType = pickChartTypeForPair(xField, yField, overrides);
+  const drawsValues = chartType === 'line' || chartType === 'barX' || chartType === 'barY';
+  return drawsValues && (isDateMeasure(xField) || isDateMeasure(yField)) ? 'scatter' : chartType;
+}
+
+function pickChartTypeForPair(xField: Field, yField: Field, overrides?: ChartTypeOverrides): CellChartType {
   if (overrides) {
     const byId = overrides.byFieldId || {};
     const xOverride = byId[xField.id];
@@ -237,7 +250,7 @@ export function mapUserChartTypeToCellChartType(
  *    dimension) → fall through to `detectDefaultChartTypeForPair` on the first
  *    candidate of each axis, mapped from `CellChartType` to `UserChartType`.
  * 3. No measures but has a continuous dimension somewhere → `'tick'`.
- * 4. Has measures → `'bar'`.
+ * 4. Has measures → `'bar'`, or `'scatter'` if all of them are dates.
  * 5. Otherwise → `'scatter'`.
  *
  * Note: this is an auto-detection helper. The user's explicit toggle selection
@@ -271,7 +284,7 @@ export function detectDefaultUserChartType(
   const xCandidates = xs.filter((f) => f.flavour === 'continuous');
   const yCandidates = ys.filter((f) => f.flavour === 'continuous');
   if (xCandidates.length > 0 && yCandidates.length > 0) {
-    const cellType = detectDefaultChartTypeForPair(xCandidates[0], yCandidates[0]);
+    const cellType = resolveChartTypeForPair(xCandidates[0], yCandidates[0]);
     if (cellType === 'barX' || cellType === 'barY') return 'bar';
     if (cellType === 'tickX' || cellType === 'tickY') return 'tick';
     if (cellType === 'dot') return 'scatter';
@@ -287,6 +300,7 @@ export function detectDefaultUserChartType(
   const hasMeasures = analysis.hasMeasure;
 
   if (!hasMeasures && (xHasContinuousDim || yHasContinuousDim)) return 'tick';
+  if (hasMeasures && [...xCandidates, ...yCandidates].every(isDateMeasure)) return 'scatter';
   if (hasMeasures) return 'bar';
   return 'scatter';
 }

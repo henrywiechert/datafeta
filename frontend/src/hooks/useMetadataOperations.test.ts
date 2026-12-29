@@ -346,4 +346,96 @@ describe('useMetadataOperations — axis chips with no table selected', () => {
     await waitFor(() => expect(mockApi.listDatabases).toHaveBeenCalled());
     expect(validateCalls()).toHaveLength(0);
   });
+
+  describe('merged columns of a union while tables are joined', () => {
+    const mountJoined = (unionTable: { database: string; table_name: string }) => {
+      mockApi.getMergedColumns.mockResolvedValue({
+        columns: [{ name: 'orders.id', data_type: 'Int64', table_name: 'orders' }],
+        virtual_table: { primary_table: 'orders', mode: 'union', joined_tables: [], union_tables: [] },
+      } as any);
+      mountWith(
+        { selectedTable: 'orders', joinedTables: ['customers'], unionTables: [unionTable] },
+        [],
+      );
+    };
+
+    // Every database repeats the joins, so the request carries them.
+    it('asks for the joins too when the union is the primary table of another database', async () => {
+      const unionTable = { database: 'archive', table_name: 'orders' };
+      mountJoined(unionTable);
+
+      await waitFor(() => expect(mockApi.getMergedColumns).toHaveBeenCalled());
+      expect(mockApi.getMergedColumns).toHaveBeenCalledWith(
+        'analytics', 'orders', ['customers'], [unionTable], false, null,
+      );
+    });
+
+    it('leaves the joins out when another table is unioned', async () => {
+      const unionTable = { database: 'analytics', table_name: 'orders_2025' };
+      mountJoined(unionTable);
+
+      await waitFor(() => expect(mockApi.getMergedColumns).toHaveBeenCalled());
+      expect(mockApi.getMergedColumns).toHaveBeenCalledWith(
+        'analytics', 'orders', undefined, [unionTable], false, undefined,
+      );
+    });
+  });
+});
+
+describe('fields of a single table that arrive after tables were joined', () => {
+  const connectionDetails = { type: 'csv' as const };
+  const single: DataSourceState = {
+    databases: [],
+    tables: [{ name: 'orders' }, { name: 'customers' }],
+    selectedDatabase: '',
+    selectedTable: 'orders',
+    availableFields: [],
+    isLoadingMetadata: false,
+    metadataError: null,
+    joinedTables: [],
+    unionTables: [],
+    virtualTable: null,
+    fieldDisplayAliases: {},
+    customRelationships: null,
+  };
+
+  // Opening a saved view with joins selects the table first and joins right
+  // after. The slower answer for the single table must not win: its fields
+  // have no table prefix, so every chip of the view would turn invalid.
+  it('are ignored', async () => {
+    jest.clearAllMocks();
+    const answerColumns: Array<(value: any) => void> = [];
+    mockApi.listTables.mockResolvedValue({ tables: [] } as any);
+    mockApi.getSuggestedJoins.mockResolvedValue({ suggested_tables: [] } as any);
+    mockApi.listColumns.mockImplementation(() => new Promise((resolve) => { answerColumns.push(resolve); }));
+    mockApi.getMergedColumns.mockResolvedValue({
+      columns: [{ name: 'orders.id', data_type: 'BIGINT' }],
+      virtual_table: { primary_table: 'orders', mode: 'join', joined_tables: [], union_tables: [] },
+    } as any);
+    const setAvailableFields = jest.fn();
+    const dispatch = jest.fn();
+    const setVirtualTable = jest.fn();
+    const setters: any = new Proxy({ setAvailableFields, setVirtualTable }, {
+      get: (target: any, name) => target[name] ?? (() => undefined),
+    });
+
+    const { rerender } = renderHook(
+      ({ dataSource }) => useMetadataOperations({
+        connectionDetails, dataSource, dataSourceSetters: setters,
+        xAxisFields: [], yAxisFields: [], virtualColumns: [], dispatch,
+      }),
+      { initialProps: { dataSource: single } },
+    );
+    await waitFor(() => expect(answerColumns.length).toBeGreaterThan(0));
+
+    rerender({ dataSource: { ...single, joinedTables: ['customers'] } });
+    const names = () => setAvailableFields.mock.calls.map(([fields]) => fields.map((f: any) => f.columnName));
+    await waitFor(() => expect(names().flat()).toContain('orders.id'));
+    await act(async () => { answerColumns.forEach((answer) => answer({ columns: [{ name: 'id', data_type: 'BIGINT' }] })); });
+
+    expect(names().flat()).not.toContain('id');
+    // Without the virtual table the queries would leave the joined tables out.
+    expect(setVirtualTable.mock.calls.at(-1)[0]).toMatchObject({ mode: 'join' });
+    expect(dispatch.mock.calls.at(-1)[0].payload.validNames).toContain('orders.id');
+  });
 });

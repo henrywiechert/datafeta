@@ -19,7 +19,7 @@ from backend.services.query_components.aggregation_builder import (
     requires_order_arg,
 )
 from backend.services.query_components.field_term_resolver import FieldTermResolver
-from backend.services.query_components.terms import CustomFunction
+from backend.services.query_components.terms import CastField, CustomFunction
 
 if TYPE_CHECKING:
     from backend.dialects import SqlDialect
@@ -43,6 +43,31 @@ OPERATOR_MAP: Dict[str, Callable[[Any, Any], Criterion]] = {
     "is null": lambda f, v: f.isnull(),
     "is not null": lambda f, v: f.notnull(),
 }
+
+
+PATTERN_OPERATORS = frozenset({"like", "ilike", "not like", "not ilike"})
+
+_DATE_WITH_TIME = re.compile(r'\d{4}-\d{2}-\d{2}[T ]')
+_TIME_WITH_ZONE = re.compile(r'\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}.*(?:Z|[+-]\d{2}:\d{2})')
+
+
+def needs_column_type(definition: Any) -> bool:
+    """True for a filter whose SQL depends on the physical type of its column.
+
+    Date parts are parsed by type, a pattern matches text only, and ClickHouse
+    compares timestamps with a Date or DateTime column in their own ways.
+    """
+    if definition.date_part or definition.date_mode or definition.operator in PATTERN_OPERATORS:
+        return True
+    values = definition.value if isinstance(definition.value, list) else [definition.value]
+    return any(isinstance(entry, str) and _DATE_WITH_TIME.match(entry) for entry in values)
+
+
+def text_term(term: Any, dialect: "SqlDialect") -> Any:
+    """The term converted to text."""
+    if dialect.name == "clickhouse":
+        return CustomFunction('toString', [term])
+    return Cast(term, 'VARCHAR')
 
 
 class FilterBuilder:
@@ -88,15 +113,21 @@ class FilterBuilder:
 
             field = self._resolve_field_definition(definition, resolver=resolver)
             value = definition.value
+            if self._filters_whole_date(definition, resolver):
+                value = self._dates_without_time(value)
 
             if definition.operator in {"is null", "is not null"}:
                 criteria.append(operator_func(field, None))
+            elif definition.operator in PATTERN_OPERATORS:
+                criteria.append(
+                    operator_func(self._as_text(field, definition, resolver, dialect), value)
+                )
             elif definition.operator in {"in", "not in"}:
                 criteria.extend(
                     self._handle_membership_filter(
                         operator=definition.operator,
                         field=field,
-                        value=value,
+                        value=self._instants_of_column_type(value, definition, resolver),
                     )
                 )
             else:
@@ -213,9 +244,72 @@ class FilterBuilder:
         *,
         resolver: FieldTermResolver,
     ) -> Any:
+        if self._filters_whole_date(definition, resolver):
+            # Converted like in the SELECT, the column could not use its primary
+            # key or partitions.
+            return resolver.resolve_column(definition.field)
         return resolver.resolve(
             definition.field, definition.date_part, definition.date_mode
         )
+
+    @staticmethod
+    def _filters_whole_date(definition: Any, resolver: FieldTermResolver) -> bool:
+        """True for a filter on a ClickHouse Date column itself, not on a part of it."""
+        return not definition.date_part and resolver.is_clickhouse_date(definition.field)
+
+    @staticmethod
+    def _dates_without_time(value: Any) -> Any:
+        """Cut the time off the value, or off each value of an IN list.
+
+        Clients get a Date column as timestamps and send them back. ClickHouse cannot
+        read '2024-01-18T00:00:00' as a Date, and compares a Date with a timestamp as
+        midnight in the time zone of the server, which moves a range by a day.
+        """
+        def cut(entry: Any) -> Any:
+            return entry[:10] if isinstance(entry, str) and _DATE_WITH_TIME.match(entry) else entry
+
+        return [cut(entry) for entry in value] if isinstance(value, list) else cut(value)
+
+    @staticmethod
+    def _instants_of_column_type(
+        value: Any, definition: Any, resolver: FieldTermResolver
+    ) -> Any:
+        """Convert the timestamps of an IN list to the type of a ClickHouse column.
+
+        ClickHouse cannot read a time zone in text, and an IN list needs the exact
+        type of the column.
+        """
+        column_type = resolver.clickhouse_timestamp_type(definition.field)
+        if definition.date_part or column_type is None or not isinstance(value, list):
+            return value
+        return [
+            CastField(
+                CustomFunction("parseDateTime64BestEffort", [entry, DATETIME64_PRECISION]),
+                column_type,
+            )
+            if isinstance(entry, str) and _TIME_WITH_ZONE.fullmatch(entry)
+            else entry
+            for entry in value
+        ]
+
+    @staticmethod
+    def _as_text(
+        field: Any, definition: Any, resolver: FieldTermResolver, dialect: "SqlDialect"
+    ) -> Any:
+        """The field as the text a pattern is compared with, since LIKE takes text only."""
+        name = definition.field
+        if definition.date_part or definition.date_mode:
+            return text_term(field, dialect)
+        if resolver.is_text_column(name):
+            # Unconverted, the column can use its index.
+            return field
+        text = text_term(resolver.resolve_column(name), dialect)
+        if dialect.name == "duckdb" and resolver.is_decimal_column(name):
+            # '5.0' and '5.50' as the value list shows them: 5 and 5.5
+            return CustomFunction(
+                "regexp_replace", [text, r"\.0+$|(\.\d*[1-9])0+$", r"\1"]
+            )
+        return text
 
     def _handle_membership_filter(
         self,
@@ -279,11 +373,7 @@ class FilterBuilder:
             field_expr, dim.field, dim.date_part, dim.date_mode
         )
 
-        # Cast to string for LIKE - use dialect-specific conversion
-        if dialect.name == "clickhouse":
-            string_expr = CustomFunction('toString', [field_expr])
-        else:
-            string_expr = Cast(field_expr, 'VARCHAR')
+        string_expr = text_term(field_expr, dialect)
 
         like_pattern = f"%{query_desc.distinct_value_regex}%"
         logger.info("Applied LIKE filter for distinct values: %s", like_pattern)

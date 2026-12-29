@@ -15,7 +15,7 @@ export const remapCastExpressionColumns = (result: any, fields?: any[]): any => 
 
   // Build a map of result-column names -> expected aliases.
   // Historically this was only used for CAST(...) expression columns, but we also need it for
-  // qualified aggregation aliases coming from backend/local execution (e.g. COUNT(tbl.col) vs COUNT(col)).
+  // qualified aggregation aliases coming from the backend (e.g. COUNT(tbl.col) vs COUNT(col)).
   const castExpressionMap: Record<string, string> = {};
   
   fields.forEach(field => {

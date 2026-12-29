@@ -2,7 +2,7 @@
 import { ChartGenerationContext, LabelConfig, PlotResult } from '../types';
 import { getFieldColumnName } from '../helpers/fields';
 import { resolveMeasureAlias, buildBarOptions, computeBandPaddingFromSizeField, createStackOrder, SINGLE_CATEGORY_COLUMN } from './barCore';
-import { BarLayoutMarkStyle, keepsZero, resolveBarLayoutMarkStyle, stacksRows } from '../helpers/chartTypeResolver';
+import { BarLayoutMarkStyle, keepsZero, markStyleOf, resolveBarLayoutMarkStyle, stacksRows } from '../helpers/chartTypeResolver';
 import { deriveColorScaleInfo, resolveContextColorChannel } from '../utils/colorSchemeUtils';
 import { getResultColumnName, getFieldDisplayName } from '../../utils/fieldUtils';
 import { BAR_STEP_PX, MIN_BAR_STEP_PX, BAND_PADDING } from '../../config/chartLayoutConfig';
@@ -12,7 +12,7 @@ import { createLegacyLabelMark, prepareLabelData, LabelRenderConfig, HIDDEN_LABE
 import { tickStrip } from './tickStrip';
 import { boxPlot } from './boxPlot';
 import { Field } from '../../types';
-import { computeSharedMeasureDomains } from '../domains/measureDomains';
+import { computeSharedMeasureDomains, ValueDomain } from '../domains/measureDomains';
 import { createAxisRangeLookup, createValueAxisStartLookup } from '../utils/fieldOverrides';
 import { compareCategoryValues, sortCategoriesByMeasure } from '../utils/categoryOrder';
 import { SHARE_COLUMN } from '../utils/shareAxis';
@@ -86,10 +86,10 @@ export function barUnified(
   // Dynamic band padding with consistent fallback for all cases
   const bandPadding = computeBandPaddingFromSizeField(data, sizeField, { manualSize }) ?? BAND_PADDING;
 
-  const markStyle = resolveBarLayoutMarkStyle(context.globalChartType, context.lineVariant);
+  const sheetMarkStyle = resolveBarLayoutMarkStyle(context.globalChartType, context.lineVariant);
   const valueAxisStartOf = createValueAxisStartLookup(context);
   const axisRangeOf = createAxisRangeLookup(context);
-  const fitsData = (measure: Field) => valueAxisStartOf(measure) === 'fit' && !keepsZero(markStyle, context.lineVariant);
+  const fitsData = (measure: Field) => valueAxisStartOf(measure) === 'fit' && !keepsZero(sheetMarkStyle, context.lineVariant);
 
   // Shared value domains across measures for consistent scaling (stack-aware)
   const sharedDomains = computeBarUnifiedMeasureDomains(
@@ -99,7 +99,7 @@ export function barUnified(
     categoryDims as Field[],
     categoryAccessor,
     context.facetFields,
-    markStyle,
+    sheetMarkStyle,
     fitsData,
   );
 
@@ -112,6 +112,7 @@ export function barUnified(
 
   const plots = measures.map((measure, idx) => {
     const measureName = resolveMeasureAlias(measure as any);
+    const markStyle = markStyleOf(measure, sheetMarkStyle);
 
     // Build aggregated dataset mapping composite category when present
     const aggregated = categoryColumn
@@ -143,7 +144,7 @@ export function barUnified(
       // When there's no color field, use the global manualColor as the bar fill
       manualColor: colorField ? undefined : manualColor,
       measureField: measure,
-      markStyle,
+      markStyle: sheetMarkStyle,
       sizeField,
       sizeRange: context.sizeRange,
       manualSize,
@@ -365,7 +366,7 @@ function computeBarUnifiedMeasureDomains(
   facetFields?: Field[],
   markStyle: BarLayoutMarkStyle = 'bar',
   fitsData?: (field: Field) => boolean,
-): Record<string, [number, number]> {
+): Record<string, ValueDomain> {
   const domainData =
     categoryDims.length > 1 && categoryAccessor
       ? data.map((row) => ({ ...row, __category: categoryAccessor(row) }))

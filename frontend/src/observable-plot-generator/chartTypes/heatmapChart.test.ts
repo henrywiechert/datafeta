@@ -207,19 +207,85 @@ describe('generateHeatmapGrid', () => {
     expect(cellMark.opts.fill).toBe('SUM(sales)');
   });
 
-  test('returns a guidance message when one of the axes is empty', () => {
-    const ctx = buildCtx({
-      xFields: [dim('region')],
-      yFields: [],
-      queryResult: { rows: SAMPLE_ROWS, columns: [], row_count: SAMPLE_ROWS.length } as any,
-    });
+  const REGION_ROWS = [
+    { region: 'North', 'SUM(sales)': 100 },
+    { region: 'South', 'SUM(sales)': 50 },
+  ];
 
-    const result = generateHeatmapGrid(ctx);
+  test.each([
+    ['x', 'y'],
+    ['y', 'x'],
+  ] as const)('draws a strip of cells along %s when %s is empty', (axis, emptyAxis) => {
+    const result = generateHeatmapGrid(buildCtx({
+      [`${axis}Fields`]: [dim('region')],
+      color: color(meas('sales')),
+      queryResult: { rows: REGION_ROWS, columns: [], row_count: REGION_ROWS.length } as any,
+    }));
+
+    expect(result.plots).toHaveLength(1);
+    const options = result.plots[0].options as any;
+    const mark = options.marks[0];
+    expect(mark.type).toBe('cell');
+    expect(mark.data).toEqual(REGION_ROWS);
+    expect(options[axis].domain).toEqual(['North', 'South']);
+    expect(mark.opts[axis]).toBe('region');
+
+    // The empty axis is one band that all cells are on, without label or ticks.
+    expect(options[emptyAxis]).toMatchObject({ type: 'band', label: null, ticks: [] });
+    expect(options[emptyAxis].domain).toEqual([mark.opts[emptyAxis](REGION_ROWS[0])]);
+    expect(Object.keys(options.__categoryAxes)).toEqual([axis]);
+    expect(options.__customTooltip.getFields(REGION_ROWS[0]).map((f: any) => f.label)).toEqual([
+      'region',
+      'sales(sum)',
+    ]);
+  });
+
+  test('scales the squares of a strip around the center of the empty axis', () => {
+    const result = generateHeatmapGrid(buildCtx({
+      xFields: [dim('region')],
+      manualSize: 25,
+      queryResult: { rows: REGION_ROWS, columns: [], row_count: REGION_ROWS.length } as any,
+    }));
+
+    const options = result.plots[0].options as any;
+    const mark = options.marks[0];
+    expect(mark.type).toBe('rect');
+    expect(options.y).toMatchObject({ type: 'linear', domain: [-0.5, 0.5], ticks: [] });
+    mark.data.forEach((row: any, index: number) => {
+      expect((mark.opts.x1(row) + mark.opts.x2(row)) / 2).toBe(index);
+      expect(mark.opts.y1(row)).toBe(-mark.opts.y2(row));
+      expect(mark.opts.y2(row)).toBeGreaterThan(0);
+    });
+  });
+
+  test('facets a strip by the outer fields of its axis', () => {
+    const rows = [
+      { country: 'US', region: 'North', 'SUM(sales)': 10 },
+      { country: 'CA', region: 'South', 'SUM(sales)': 200 },
+    ];
+    const result = generateHeatmapGrid(buildCtx({
+      xFields: [dim('country'), dim('region')],
+      color: color(meas('sales')),
+      queryResult: { rows, columns: [], row_count: rows.length } as any,
+    }));
+
+    expect(result.layout.columns).toBe(2);
+    expect(result.layout.rows).toBe(1);
+    result.plots.forEach((plot) => {
+      expect((plot.options.x as any).domain).toEqual(['North', 'South']);
+      expect((plot.options.color as any).domain).toEqual([10, 200]);
+    });
+  });
+
+  test('returns a guidance message for a continuous field alone', () => {
+    const result = generateHeatmapGrid(buildCtx({
+      xFields: [meas('sales')],
+      queryResult: { rows: SAMPLE_ROWS, columns: [], row_count: SAMPLE_ROWS.length } as any,
+    }));
 
     expect(result.plots).toHaveLength(1);
     expect(result.plots[0].id).toBe('heatmap-message');
-    const textMark = (result.plots[0].options as any).marks[0];
-    expect(textMark.type).toBe('text');
+    expect((result.plots[0].options as any).marks[0].type).toBe('text');
   });
 
   test('uses the *innermost* (last) field on each axis as the heatmap axes', () => {

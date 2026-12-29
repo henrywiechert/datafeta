@@ -60,7 +60,7 @@ class TestFilterValues:
 
     def test_clickhouse_like(self):
         sql = _sql(_filtered([Filter(field="name", operator="like", value=HOSTILE)]), "clickhouse")
-        assert "`name` LIKE 'x\\\\'' OR 1=1 -- '" in sql
+        assert "toString(`t`.`name`) LIKE 'x\\\\'' OR 1=1 -- '" in sql
 
     def test_clickhouse_datetime_wrapper(self):
         value = "2024-01-01 00:00:00.000\\' OR 1=1 -- "

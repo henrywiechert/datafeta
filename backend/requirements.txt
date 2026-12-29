@@ -40,7 +40,7 @@ clickhouse-connect==1.14.0
     # via -r requirements.in
 duckdb==1.5.6
     # via -r requirements.in
-fastapi==0.168.3
+fastapi==0.168.5
     # via -r requirements.in
 fastjsonschema==2.21.2
     # via nbformat
@@ -75,9 +75,9 @@ jupyter-core==5.9.1
     # via nbformat
 jupytext==1.19.2
     # via kaggle
-kaggle==2.2.5
+kaggle==2.2.6
     # via -r requirements.in
-kagglesdk==0.1.38
+kagglesdk==0.1.40
     # via kaggle
 lz4==4.4.5
     # via clickhouse-connect
@@ -126,7 +126,7 @@ python-dotenv==1.2.2
     # via
     #   kaggle
     #   uvicorn
-python-multipart==0.0.36
+python-multipart==0.0.37
     # via -r requirements.in
 python-slugify==8.0.4
     # via kaggle

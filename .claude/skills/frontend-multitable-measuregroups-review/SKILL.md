@@ -17,7 +17,7 @@ description: >-
 A correctness-, safety-, and parity-focused review of the three features that change the
 *shape* of the data before it ever reaches a chart. They are grouped because they share a
 failure mode: each one constructs a derived table/column on BOTH the frontend (for cache
-keying, local DuckDB execution, and UI) and the backend (PyPika SQL), and any divergence
+keying and UI) and the backend (PyPika SQL), and any divergence
 silently produces wrong numbers.
 
 The three pillars:
@@ -32,7 +32,7 @@ The three pillars:
    pivot, and the `measureGroupLongForm` grain → aggregated query.
 3. **Virtual columns** — user-authored SQL expressions compiled to PyPika. Risks: **SQL
    injection** (the validation is a forbidden-keyword *denylist*), expression parity
-   between DuckDB and the backend dialects, type/cast handling, and no-virtual-column-
+   between the DuckDB and ClickHouse dialects, type/cast handling, and no-virtual-column-
    references-virtual-column.
 
 The unifying risk: a derived shape computed two ways (FE/BE) that disagrees, or a
@@ -92,7 +92,7 @@ as the top finding. (OWASP A03 — Injection.)
 
 ### Step 3 — Virtual columns: FE↔BE expression parity + type
 
-- A virtual column may be evaluated **locally in DuckDB** (refinement/cache path) AND on the **backend** (PyPika → ClickHouse/DuckDB dialect). Confirm the *same expression string* yields the same value on both — division/integer-vs-float, NULL propagation, string functions (`splitByString` is ClickHouse-specific — what's the DuckDB equivalent?).
+- A virtual column runs on the backend in the dialect of the source (ClickHouse or DuckDB). Confirm the *same expression string* yields the same value on both — division/integer-vs-float, NULL propagation, string functions (`splitByString` is ClickHouse-specific — what's the DuckDB equivalent?).
 - `output_type` (`numeric`/`text`/`datetime`) drives casts; the backend notes DuckDB's bare `NUMERIC` cast can truncate precision (BIGINT promotion). Confirm the FE and BE agree on the cast applied for each `output_type`.
 - **No virtual-column-references-virtual-column** — the backend raises on this. Confirm the FE prevents authoring such a reference (or that the BE error surfaces cleanly, not as a 500).
 - Binned virtual columns (`binConfig`) — confirm bin width/edges match between FE preview and BE.
@@ -115,11 +115,11 @@ In `UnionTableDefinition` / `UnionQueryBuilder`:
 ### Step 6 — Virtual-table identity in cache key
 
 A `VirtualTableDefinition` (its joins/unions/virtual columns) defines the *effective table*.
-The query-pipeline cache keys on `(database, table, baseFilterHash)` — confirm the
-virtual-table composition is part of that identity, so changing a join/union/virtual-column
-**invalidates** the cache. If two different virtual tables can collide on the same cache key,
-a `cache_hit` serves the wrong shape's data — **Critical**, and a cross-link to
-**frontend-query-pipeline-review** Step 3.
+The result caches (sheet render cache, layer queries, field profiles) are keyed by the
+query or a config hash — confirm the virtual-table composition is part of that identity, so
+changing a join/union/virtual column **invalidates** the cached result. If two different
+virtual tables can collide on one key, the cache serves the wrong shape's data —
+**Critical**, and a cross-link to **frontend-query-pipeline-review** Step 5.
 
 ### Step 7 — Measure Groups: compatibility + pivot
 
@@ -187,7 +187,7 @@ pillar (join | union | measureGroup | virtualColumn).
 - **The backend is the security boundary.** Client-side expression validation is UX; a crafted API call bypasses it. Denylists are bypassable — verify the *parser* rejects statements, not just keywords.
 - **Two builders, one shape.** Every join/union/virtual-column is constructed FE and BE; if they disagree, the chart is wrong. Diff intent against SQL.
 - **Joins multiply; aggregates lie.** A one-to-many join without dedup inflates SUM/COUNT. Always check fan-out before trusting an aggregate over a join.
-- **The virtual table IS the table.** Its composition must be part of the cache identity, or a `cache_hit` serves another shape's rows.
+- **The virtual table IS the table.** Its composition must be part of the cache identity, or a cache serves another shape's rows.
 - **MeasureValues is a pivot, not a field.** It melts N measures into long form; the grain must aggregate per measure-name, and the shared domain must span all members.
 - **Tag the pillar in every finding** so join/union/measureGroup/virtualColumn issues never blur together.
 

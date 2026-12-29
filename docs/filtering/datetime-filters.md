@@ -20,6 +20,14 @@ A date range picker opens.
 
 ---
 
+## Single dates
+
+**Keep only** and **Exclude** on dates in the chart (see [Discrete Filters](discrete-filters.md#keep-only-and-exclude-in-the-chart))
+filter by a list of dates instead of a range. The filter then shows a checkbox list. To get the date range picker, right-click
+the filter's field and choose **Continuous**.
+
+---
+
 ## Time component
 
 For DateTime fields (with hours/minutes/seconds), additional time inputs appear alongside the date pickers so you can set precise timestamps.

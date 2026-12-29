@@ -53,8 +53,3 @@ date_trunc('week', timestamp_utc)    -- Monday 00:00 of the ISO week
 ```
 
 Use this when you want time bucketing like “per-minute” / “per-hour” / “per-week” series.
-
-## Local vs remote execution
-
-- **Remote** (backend SQL) and **local** (DuckDB WASM) both follow the same semantics above.
-- For local execution, we cache the **base datetime column** and compute parts/bins inside DuckDB, so derived columns do not need to be present in the cache.

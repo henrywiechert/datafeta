@@ -60,3 +60,19 @@ describe('DateTimeRangeFilter preset reporting', () => {
     expect(lastPreset(onChange)).toBeUndefined();
   });
 });
+
+test('shows and reports the range of a plain date column', () => {
+  const onChange = jest.fn();
+  render(
+    <DateTimeRangeFilter
+      metadata={{ ...metadata, min: '2024-01-18', max: '2024-01-20' }}
+      startDateTime="2024-01-18"
+      endDateTime="2024-01-20"
+      onChange={onChange}
+    />,
+  );
+
+  expect(screen.getByLabelText('Start date').querySelector('input')).toHaveValue('2024-01-18');
+  expect(screen.getByLabelText('End date').querySelector('input')).toHaveValue('2024-01-20');
+  expect(onChange).toHaveBeenLastCalledWith('2024-01-18T00:00:00.000Z', '2024-01-20T00:00:00.000Z', undefined);
+});

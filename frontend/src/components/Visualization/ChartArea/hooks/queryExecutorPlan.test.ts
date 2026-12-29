@@ -122,3 +122,12 @@ describe('prepareBudgetedQuery limits the dots of a beeswarm', () => {
     expect(limitOf({ globalChartType: 'density' })).toBe(50_000);
   });
 });
+
+test('a result knows whether it was asked for duplicate rows', () => {
+  const keeps = (hints?: { enable_global_distinct: boolean }) => postProcessQueryResult({
+    result: { columns: [], rows: [], row_count: 0 } as any, fieldsForRemapping: [], samplingBudget: null, optimizationHints: hints as any,
+  }).keepsDuplicateRows;
+  expect(keeps({ enable_global_distinct: false })).toBe(true);
+  expect(keeps({ enable_global_distinct: true })).toBeUndefined();
+  expect(keeps()).toBeUndefined();
+});

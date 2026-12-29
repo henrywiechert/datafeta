@@ -17,6 +17,7 @@ import TableRowsPagination from '../../Table/TableRowsPagination';
 import BarSortControl from './BarSortControl';
 import ChartErrorBoundary from '../../ChartErrorBoundary';
 import ChartErrorMessage from '../../ChartErrorMessage';
+import EmptySheetHint from './EmptySheetHint';
 import { GridResultModel } from '../../../../observable-plot-generator/gridModel';
 import type { TableCellFilterAction } from '../../Table/TableViewRows';
 import { TableRowsSortModel } from '../../../../types';
@@ -31,6 +32,8 @@ interface ChartRendererProps {
   queryResult: any;
   xAxisFields: any[];
   yAxisFields: any[];
+  /** Says how to start while no field is on X or Y. Only the editor passes it. */
+  showStartHint?: boolean;
   onPlotRenderComplete?: (plotId: string) => void;
   /** Gantt-specific configuration (omit for non-Gantt charts). Forwarded to ChartGrid. */
   gantt?: ChartGridGanttProps;
@@ -85,6 +88,7 @@ const ChartRenderer: React.FC<ChartRendererProps> = ({
   cellSizeOverrides,
   xAxisFields,
   yAxisFields,
+  showStartHint = false,
   onPlotRenderComplete,
   gantt,
   viewport,
@@ -135,9 +139,12 @@ const ChartRenderer: React.FC<ChartRendererProps> = ({
     );
   }, [showTableRows, tableRowsData, onTableCellFilterAction]);
 
+  const isEmptySheet = showStartHint && xAxisFields.length === 0 && yAxisFields.length === 0;
+
   // Memoize chart/table content separately so table rows mode is unaffected by chart changes
   const content = useMemo(() => {
     if (tableRowsContent) return tableRowsContent;
+    if (isEmptySheet) return <EmptySheetHint />;
     const chartGridNode = renderingError && !grid ? <ChartErrorMessage detail={renderingError} /> : (
       <ChartGrid 
         grid={grid} 
@@ -169,7 +176,7 @@ const ChartRenderer: React.FC<ChartRendererProps> = ({
         />
       </Box>
     );
-  }, [tableRowsContent, grid, renderingError, cellSizeOverrides, onPlotRenderComplete, gantt, viewport, valueAxisActions, categoryAxisActions, brush, tableRefactorPagerData, onHeatmapSizeToolbarChange, labelStyles, globalChartType]);
+  }, [tableRowsContent, isEmptySheet, grid, renderingError, cellSizeOverrides, onPlotRenderComplete, gantt, viewport, valueAxisActions, categoryAxisActions, brush, tableRefactorPagerData, onHeatmapSizeToolbarChange, labelStyles, globalChartType]);
 
   // Crashed cells never report that they are drawn, and the loading state waits for them.
   const reportCellsComplete = useCallback(() => {

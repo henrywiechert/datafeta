@@ -2,7 +2,6 @@
 import {
   createChartAffectingConfig,
   createQueryAffectingConfig,
-  createRawQueryFieldsForCache,
   getQueryAffectingSingleFields,
 } from './queryAffectingConfig';
 import { Field, FilterConfig } from '../types';
@@ -31,6 +30,31 @@ describe('createQueryAffectingConfig', () => {
     expect(config.labelFields).toEqual([]);
     expect(config.tooltipFields).toEqual([]);
     expect(config.measureGroup).toBeNull();
+  });
+
+  it('includes facet background and measure group config in the normalized query config contract', () => {
+    const facetBackgroundField = makeField('segment', { id: 'segment-bg' });
+    const measureGroupField = makeField('MeasureValues', {
+      id: 'mv-1',
+      type: 'measure',
+      flavour: 'continuous',
+      dataType: 'float',
+    });
+    const filters: Record<string, FilterConfig> = {};
+
+    const config = createQueryAffectingConfig({
+      xAxisFields: [],
+      yAxisFields: [],
+      appliedFilterConfigurations: filters,
+      colorField: null,
+      sizeField: null,
+      facetBackgroundField,
+      measureGroup: { id: 'group-1', name: 'Measure Group', members: [measureGroupField] },
+    });
+
+    expect(config.facetBackgroundField?.columnName).toBe('segment');
+    expect(config.measureGroup?.members).toHaveLength(1);
+    expect(config.appliedFilterConfigurations).toBe(filters);
   });
 });
 
@@ -89,83 +113,5 @@ describe('getQueryAffectingSingleFields', () => {
       'category',
       'segment',
     ]);
-  });
-});
-
-describe('createRawQueryFieldsForCache', () => {
-  it('strips aggregation and datetime extraction from raw cache fields', () => {
-    const xField = makeField('created_at', {
-      flavour: 'continuous',
-      dataType: 'datetime',
-      dateTimePart: 'month',
-      dateTimeMode: 'timeline',
-    });
-    const sizeField = makeField('revenue', {
-      id: 'revenue-size',
-      type: 'measure',
-      flavour: 'continuous',
-      dataType: 'float',
-      aggregation: 'sum',
-    });
-
-    const result = createRawQueryFieldsForCache(createQueryAffectingConfig({
-      xAxisFields: [xField],
-      yAxisFields: [],
-      appliedFilterConfigurations: {},
-      colorField: null,
-      sizeField,
-      labelFields: [],
-      tooltipFields: [],
-    }));
-
-    expect(result).toHaveLength(2);
-    expect(result[0].aggregation).toBeUndefined();
-    expect(result[0].dateTimePart).toBeUndefined();
-    expect(result[0].dateTimeMode).toBeUndefined();
-    expect(result[1].aggregation).toBeUndefined();
-  });
-
-  it('deduplicates raw fields by query-relevant identity rather than chip id', () => {
-    const xField = makeField('country', { id: 'country-x' });
-    const colorField = makeField('country', { id: 'country-color' });
-    const tooltipField = makeField('country', { id: 'country-tooltip' });
-    const shapeField = makeField('region', { id: 'region-shape' });
-
-    const result = createRawQueryFieldsForCache(createQueryAffectingConfig({
-      xAxisFields: [xField],
-      yAxisFields: [],
-      appliedFilterConfigurations: {},
-      colorField,
-      sizeField: null,
-      shapeField,
-      tooltipFields: [tooltipField],
-    }));
-
-    expect(result.map(field => field.columnName)).toEqual(['country', 'region']);
-  });
-
-  it('includes facet background and measure group config in the normalized query config contract', () => {
-    const facetBackgroundField = makeField('segment', { id: 'segment-bg' });
-    const measureGroupField = makeField('MeasureValues', {
-      id: 'mv-1',
-      type: 'measure',
-      flavour: 'continuous',
-      dataType: 'float',
-    });
-    const filters: Record<string, FilterConfig> = {};
-
-    const config = createQueryAffectingConfig({
-      xAxisFields: [],
-      yAxisFields: [],
-      appliedFilterConfigurations: filters,
-      colorField: null,
-      sizeField: null,
-      facetBackgroundField,
-      measureGroup: { id: 'group-1', name: 'Measure Group', members: [measureGroupField] },
-    });
-
-    expect(config.facetBackgroundField?.columnName).toBe('segment');
-    expect(config.measureGroup?.members).toHaveLength(1);
-    expect(config.appliedFilterConfigurations).toBe(filters);
   });
 });

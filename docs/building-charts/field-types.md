@@ -149,6 +149,12 @@ The symbol `ƒ` on a chip indicates a **virtual / calculated column**.
 
 ---
 
+## Long field names
+
+A name that does not fit the panel is cut at its end. If your names share a long prefix, click the **→|** button in the **Dimensions** or **Measures** headline to cut the start instead, so the end stays visible. The button switches both lists, and the choice is remembered. Hover over a shortened name to see it in full.
+
+---
+
 ## Renaming fields
 
 Right-click a field in the Fields panel and choose **Rename** to give it a display alias. The original column name in the data is not changed.

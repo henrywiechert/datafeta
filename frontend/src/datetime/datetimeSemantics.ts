@@ -141,57 +141,8 @@ export function dateTimeOutputName(columnName: string, r: DateTimeResolution): s
   return r.hasDerivedAlias ? buildDateTimeAlias(columnName, r.part!, r.mode!) : columnName;
 }
 
-// date_trunc units for timeline mode (shared by backend/local SQL)
-export const TIMELINE_UNITS: Record<DateTimePart, string> = {
-  year: 'year',
-  month: 'month',
-  week: 'week',
-  day: 'day',
-  weekday: 'day', // weekday timeline bins at day resolution
-  hour: 'hour',
-  minute: 'minute',
-  second: 'second',
-  millisecond: 'millisecond',
-  microsecond: 'microsecond',
-  nanosecond: 'nanosecond',
-};
-
-// EXTRACT parts for distinct mode; weekday is normalized separately to ISO.
-export const DISTINCT_EXTRACT_PART: Record<DateTimePart, string> = {
-  year: 'YEAR',
-  month: 'MONTH',
-  week: 'WEEK',
-  day: 'DAY',
-  weekday: 'DOW', // caller applies ISO normalization: ((dow + 6) % 7) + 1
-  hour: 'HOUR',
-  minute: 'MINUTE',
-  second: 'SECOND',
-  millisecond: 'MILLISECOND',
-  microsecond: 'MICROSECOND',
-  nanosecond: 'NANOSECOND',
-};
-
-// Sub-second parts need modulo to drop the seconds component in some engines.
-export const SUBSECOND_MODULO: Partial<Record<DateTimePart, number>> = {
-  millisecond: 1000,
-  microsecond: 1000000,
-  nanosecond: 1000000000,
-};
-
-export function getModuloForPart(part: DateTimePart): number | undefined {
-  return SUBSECOND_MODULO[part];
-}
-
 export function isSubSecondPart(part: DateTimePart): boolean {
   return part === 'millisecond' || part === 'microsecond' || part === 'nanosecond';
-}
-
-export function getTimelineUnit(part: DateTimePart): string {
-  return TIMELINE_UNITS[part];
-}
-
-export function getDistinctExtractPart(part: DateTimePart): string {
-  return DISTINCT_EXTRACT_PART[part];
 }
 
 // Display formats by resolution (UTC-oriented, ISO-like).

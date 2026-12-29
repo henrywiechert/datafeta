@@ -2,9 +2,11 @@
 """Unit tests for ClickHouse connector metadata preview helpers."""
 
 from datetime import datetime, timedelta, timezone
-from unittest.mock import Mock
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 import pytest
+from clickhouse_connect.driver.exceptions import ProgrammingError
 
 from backend.connectors.clickhouse_connector import ClickHouseConnector
 from backend.exceptions import InvalidInputError
@@ -115,3 +117,49 @@ class TestClickHouseConnectorFetchDataDatetimes:
 
         assert rows[0]['min_date'] == '2025-11-12T14:53:49.227000+00:00'
         assert rows[0]['naive'] == '2025-11-12T14:53:49.227000'
+
+class TestClickHouseConnectorSessionSettings:
+    """Unmatched JOIN rows must be NULL, also when the user may not change settings."""
+
+    @staticmethod
+    def _connect(client, details):
+        connector = ClickHouseConnector()
+        with patch(
+            'backend.connectors.clickhouse_connector.clickhouse_connect.get_client',
+            return_value=client,
+        ):
+            connector.connect(details)
+        return connector
+
+    @staticmethod
+    def _client(listed=('join_use_nulls', 'cast_keep_nullable')):
+        client = Mock()
+        client.server_settings = {name: SimpleNamespace(value='0', readonly=0) for name in listed}
+        return client
+
+    @pytest.mark.parametrize('details', [
+        {'host': 'localhost'},
+        {'connection_string': 'clickhouse://localhost:8123/default'},
+    ])
+    def test_connect_applies_the_settings(self, details):
+        client = self._client()
+
+        self._connect(client, details)
+
+        applied = dict(call.args for call in client.set_client_setting.call_args_list)
+        assert applied == {'join_use_nulls': 1, 'cast_keep_nullable': 1}
+
+    def test_connect_works_for_a_read_only_user(self):
+        client = self._client()
+        client.set_client_setting.side_effect = ProgrammingError('Setting is readonly')
+
+        connector = self._connect(client, {'host': 'localhost'})
+
+        assert connector.client is client
+
+    def test_connect_skips_settings_the_server_does_not_list(self):
+        client = self._client(listed=())
+
+        self._connect(client, {'host': 'localhost'})
+
+        client.set_client_setting.assert_not_called()

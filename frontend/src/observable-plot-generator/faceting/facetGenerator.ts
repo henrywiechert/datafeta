@@ -1,5 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { BAND_PADDING, BAR_STEP_PX, MIN_BAND_TRACKS } from '../../config/chartLayoutConfig';
+import { BAND_PADDING, BAR_STEP_PX, histogramBarStepPx, MIN_BAND_TRACKS } from '../../config/chartLayoutConfig';
 import { Field } from '../../types';
 import { getFieldColumnName } from '../helpers/fields';
 import { ChartGenerationContext, PlotResult } from '../types';
@@ -9,7 +9,10 @@ import { SharedDomains } from './facetDomains';
 import { buildLabelConfig, buildCartesianPlotsConfig } from '../utils/configBuilder';
 import { coordinateFacetedGrid, CellGenerator, CellResult, FacetCellContext } from './facetCoordinator';
 import { computeBandPaddingFromSizeField } from '../chartTypes/barCore';
-import { sortCategoriesByMeasure } from '../utils/categoryOrder';
+import { categoryOrderOf, sortCategoriesByMeasure } from '../utils/categoryOrder';
+import { fillEmptyBins } from '../utils/binCategories';
+import { cellNoteMark } from '../utils/cellNote';
+import { formatBin } from '../../utils/binningUtils';
 import { keepsZero, resolveBarLayoutMarkStyle, stacksRows } from '../helpers/chartTypeResolver';
 import { createBarCellGenerator } from './barFacetGenerator';
 import { generateCartesianPlots } from '../grid/coreGridGenerator';
@@ -84,6 +87,13 @@ function deriveChartConfig(
   };
 }
 
+/** Number of different combinations of values the fields have; 1 without fields. */
+function countCombinations(rows: any[], fields: Field[]): number {
+  if (fields.length === 0) return 1;
+  const columns = fields.map(getFieldColumnName);
+  return new Set(rows.map((row) => JSON.stringify(columns.map((column) => row[column])))).size;
+}
+
 /**
  * Facet planner: If there are discrete fields present, facet the base chart by up to 2 fields
  * (first → rows, second → columns). For each facet combination, we regenerate the base chart
@@ -128,15 +138,30 @@ export function generateFacetedGrid(context: ChartGenerationContext, plan: Facet
           orientedFields.filter(f => f.type === 'measure'),
         )
       : sharedCategoryDomain || [];
+
+    // Bins stand for ranges of a scale only as long as they are in its order.
+    const binWidth = categoryField?.binWidth;
+    const bins = categoryField && binWidth !== undefined
+      && sortedCategoryDomain === sharedCategoryDomain
+      && categoryOrderOf(context.categoryOrders, categoryField)?.mode !== 'manual'
+      ? fillEmptyBins(sortedCategoryDomain, binWidth)
+      : undefined;
     
     // Create tick formatter based on available pixels
-    const tickFormat = categoryAxis ? buildCategoryTickFormatter(
+    const formatCategory = buildCategoryTickFormatter(
       categoryAxis,
       undefined,
       categoryAxis === 'x' ? context.xAxisTickHeightPx : context.yAxisTickWidthPx
-    ) : undefined;
+    );
+    const tickFormat = binWidth !== undefined
+      ? (value: unknown) => formatBin(value, binWidth) ?? formatCategory(value)
+      : formatCategory;
 
     const markStyle = resolveBarLayoutMarkStyle(context.globalChartType, context.lineVariant);
+    const facetsAlongBins = categoryAxis === 'x' ? effectiveColFacetFields : effectiveRowFacetFields;
+    const barStepPx = bins?.complete
+      ? histogramBarStepPx(categoryAxis, bins.categories.length * countCombinations(context.queryResult.rows, facetsAlongBins))
+      : undefined;
 
     // Create a specialized cell generator for multi-measure bar charts
     const barCellGen = createBarCellGenerator(
@@ -156,23 +181,42 @@ export function generateFacetedGrid(context: ChartGenerationContext, plan: Facet
       context.sizeRange,
       manualSize,
       context.areaFillOpacity,
+      barStepPx,
     );
     
     const valueAxisStartOf = createValueAxisStartLookup(context);
 
     // Use the coordinator for chart-type-agnostic faceting
-    return coordinateFacetedGrid({
+    const result = coordinateFacetedGrid({
       context,
       plan: { rowFacetFields: effectiveRowFacetFields, colFacetFields: effectiveColFacetFields },
       cellGenerator: barCellGen,
       categoryField,
-      sharedCategoryDomain: sortedCategoryDomain,
+      sharedCategoryDomain: bins?.categories ?? sortedCategoryDomain,
       compactCategoryAxis: categoryAxis,
+      completeBins: bins?.complete,
       // Rows sharing a category stack by color, or without one (e.g. one row per
       // tooltip dimension value).
       stacked: stacksRows(markStyle),
       fitsData: (field) => valueAxisStartOf(field) === 'fit' && !keepsZero(markStyle, context.lineVariant),
     });
+    const [firstPlot] = result.plots;
+    if (bins && bins.omitted > 0 && firstPlot) {
+      firstPlot.options = {
+        ...firstPlot.options,
+        marks: [
+          ...(firstPlot.options.marks ?? []),
+          cellNoteMark(
+            `${bins.omitted.toLocaleString('en-US')} empty bins not shown`,
+            'There are too many bins without rows. Choose a wider bin width, or filter out the outliers.',
+            0,
+            // Away from the start of the bars.
+            barOrientation === 'barY' ? 'top-left' : 'bottom-right',
+          ),
+        ],
+      };
+    }
+    return result;
   }
   
   // GENERIC PATH (scatter, line, etc.): Use coordinator with direct cartesian cell generator

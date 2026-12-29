@@ -3,6 +3,7 @@ import * as Plot from '@observablehq/plot';
 import { Field } from '../../types';
 import { T } from '../../theme/tokens';
 import { formatPercent } from '../../utils/valueFormat';
+import { formatDateCategory } from './dateFormatUtils';
 
 // ============================================================================
 // Generic Label Utilities (chart-agnostic)
@@ -78,7 +79,7 @@ export function formatValue(v: any, percent = false): string {
     if (!Number.isInteger(v)) return v.toFixed(2);
     return v.toString();
   }
-  if (v instanceof Date) return v.toISOString();
+  if (v instanceof Date) return formatDateCategory(v);
   return String(v);
 }
 

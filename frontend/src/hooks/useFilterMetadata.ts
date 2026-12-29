@@ -7,6 +7,8 @@ import { isCancelled } from '../services/api/apiClient';
 import { isMeasureNamesField } from '../utils/syntheticFields';
 import { buildCascadingFiltersForField } from '../utils/cascadingFilters';
 import { convertFilterConfigsToFilters } from '../queryBuilder/queryBuilder';
+import { filtersWholeDates, resolveFilterType } from '../utils/filterType';
+import { asListedDates } from '../utils/filterValueKey';
 
 interface ConnectionDetails {
     type: ConnectionType;
@@ -94,23 +96,6 @@ const releaseAbortController = (
     if (controllers.get(fieldId) === controller) {
         controllers.delete(fieldId);
     }
-};
-
-const resolveFilterType = (field: Field): 'discrete' | 'continuous' | 'datetime' | 'measure' => {
-    // Measure fields (aggregated) → HAVING filter, no API metadata needed
-    if (field.type === 'measure' && field.aggregation) {
-        return 'measure';
-    }
-    if (field.dataType === 'datetime') {
-        // Datetime parts with discrete flavour or distinct mode -> discrete filter
-        if (field.dateTimePart &&
-            (field.dateTimeMode === 'distinct' || field.flavour === 'discrete')) {
-            return 'discrete';
-        }
-        // Full datetime OR continuous timeline parts -> datetime range filter
-        return 'datetime';
-    }
-    return field.flavour === 'discrete' ? 'discrete' : 'continuous';
 };
 
 const getFilterFieldSignature = (field: Field): string => {
@@ -350,7 +335,7 @@ export function useFilterMetadata({
         const abortController = new AbortController();
         filterMetadataAbortControllers.current.set(field.id, abortController);
 
-        const filterType = resolveFilterType(field);
+        const filterType = resolveFilterType(field, filterConfigurations[field.id]);
 
         // Measure filters need no API metadata — initialize immediately with unbounded config
         if (filterType === 'measure') {
@@ -448,7 +433,14 @@ export function useFilterMetadata({
                 });
 
                 // Initialize/reset configuration when missing or no longer compatible
-                const existing = filterConfigurations[field.id];
+                const configured = filterConfigurations[field.id];
+                const existing = configured?.type === 'discrete' && filtersWholeDates(field)
+                    ? {
+                        ...configured,
+                        selectedValues: asListedDates(configured.selectedValues, values),
+                        excludedValues: configured.excludedValues && asListedDates(configured.excludedValues, values),
+                    }
+                    : configured;
                 if (
                     !existing ||
                     existing.type !== 'discrete' ||
@@ -819,7 +811,7 @@ export function useFilterMetadata({
 
         filterFields.forEach(field => {
             const metadata = filterMetadata[field.id];
-            const expectedType = resolveFilterType(field);
+            const expectedType = resolveFilterType(field, filterConfigurations[field.id]);
             const currentSignature = getFilterFieldSignature(field);
             const previousSignature = filterFieldSignaturesRef.current.get(field.id);
 
@@ -841,6 +833,7 @@ export function useFilterMetadata({
     }, [
         filterFields, 
         filterMetadata, 
+        filterConfigurations, // "Keep only" / "Exclude" turn the range of a date into a list
         fetchFilterMetadata,
         selectedTable,      // Re-run when table changes (e.g., after config load)
         selectedDatabase,   // Re-run when database changes (ClickHouse)

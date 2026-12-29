@@ -13,7 +13,7 @@ import {
   CartesianCellPredictionInput,
   predictCartesianCells,
 } from '../grid/cartesianCellPrediction';
-import { OVERLAY_META, OverlayType, WORKS_ON_STACKED_SERIES, cellChartTypeToUserType } from './types';
+import { OVERLAY_META, OverlayConfig, OverlayType, WORKS_ON_STACKED_SERIES, cellChartTypeToUserType, countsRows } from './types';
 
 export type OverlayAvailabilityInput = CartesianCellPredictionInput & {
   /** The line chart stacks several series (see `stacksLineSeries`). */
@@ -32,4 +32,12 @@ export function getAvailableOverlayTypes(input: OverlayAvailabilityInput): Set<O
     }
   }
   return available;
+}
+
+/** Whether the chart draws an overlay that needs every row, see `countsRows`. */
+export function drawsOverlayThatCountsRows(overlays: OverlayConfig[], input: OverlayAvailabilityInput): boolean {
+  const counting = overlays.filter(countsRows);
+  if (counting.length === 0) return false;
+  const available = getAvailableOverlayTypes(input);
+  return counting.some((overlay) => available.has(overlay.type));
 }

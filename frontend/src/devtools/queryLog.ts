@@ -7,10 +7,7 @@
  * the first time it is used.
  */
 
-export type SqlQueryOrigin = 'remote' | 'local';
-
 export type SqlQueryLogEvent = {
-  origin: SqlQueryOrigin;
   sql: string;
   /** Optional label shown in the UI list */
   label?: string;

@@ -5,7 +5,6 @@
  * Handles data query operations:
  * - Execute queries with JSON transport
  * - Execute queries with Arrow IPC transport (optimized)
- * - Execute queries returning raw Arrow tables (for DuckDB caching)
  */
 
 import { tableFromIPC, Table as ArrowTable } from 'apache-arrow';
@@ -53,7 +52,6 @@ export const queryApi = {
 
     if (result.query_sql) {
       logSqlQuery({
-        origin: 'remote',
         sql: result.query_sql,
         label: 'POST /data/query (JSON)',
         durationMs,
@@ -67,74 +65,6 @@ export const queryApi = {
     }
     
     return result;
-  },
-
-  /**
-   * Execute a query and return raw Arrow table (for DuckDB WASM caching).
-   * 
-   * Returns the Arrow table directly without converting to rows.
-   * More efficient for caching scenarios where we want to pass data to DuckDB WASM.
-   */
-  async executeQueryArrowRaw(
-    queryDesc: QueryDescription, 
-    signal?: AbortSignal
-  ): Promise<{
-    arrowTable: ArrowTable;
-    arrowBuffer: ArrayBuffer;
-    rowCount: number;
-    columnCount: number;
-    columns: { name: string; type: string }[];
-    querySql?: string;
-  }> {
-    const start = performance.now();
-    try {
-      const response = await postQuery('/query-arrow', queryDesc, signal);
-
-      const rowCount = parseInt(response.headers.get('X-Arrow-Row-Count') || '0', 10);
-      const columnCount = parseInt(response.headers.get('X-Arrow-Column-Count') || '0', 10);
-      const durationMs = Math.round(performance.now() - start);
-
-      const arrayBuffer = await response.arrayBuffer();
-      const arrowTable: ArrowTable = tableFromIPC(arrayBuffer);
-      const querySql = arrowTable.schema.metadata.get(QUERY_SQL_METADATA_KEY);
-
-      const columns = arrowTable.schema.fields.map(field => ({
-        name: field.name,
-        type: field.type.toString(),
-      }));
-
-      devLog(`📊 Arrow raw fetch: ${arrayBuffer.byteLength} bytes → ${arrowTable.numRows} rows × ${columnCount} columns`);
-
-      if (querySql) {
-        logSqlQuery({
-          origin: 'remote',
-          sql: querySql,
-          label: 'POST /data/query-arrow (Arrow raw)',
-          durationMs,
-          meta: {
-            transport: 'arrow',
-            raw: true,
-            target_table: (queryDesc as any).target_table,
-            target_database: (queryDesc as any).target_database,
-            arrow_rows: rowCount || arrowTable.numRows,
-            arrow_cols: columnCount || columns.length,
-            bytes: arrayBuffer.byteLength,
-          }
-        });
-      }
-
-      return {
-        arrowTable,
-        arrowBuffer: arrayBuffer,
-        rowCount: rowCount || arrowTable.numRows,
-        columnCount: columnCount || columns.length,
-        columns,
-        querySql,
-      };
-    } catch (error) {
-      // An abort while the body is read arrives as a raw AbortError.
-      throw isCancelled(error) ? cancelledError() : error;
-    }
   },
 
   /**
@@ -178,13 +108,11 @@ export const queryApi = {
 
       if (querySql) {
         logSqlQuery({
-          origin: 'remote',
           sql: querySql,
-          label: 'POST /data/query-arrow (Arrow rows)',
+          label: 'POST /data/query-arrow (Arrow)',
           durationMs,
           meta: {
             transport: 'arrow',
-            raw: false,
             target_table: (queryDesc as any).target_table,
             target_database: (queryDesc as any).target_database,
             arrow_rows: rowCount || numRows,

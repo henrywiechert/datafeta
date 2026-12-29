@@ -7,8 +7,6 @@
 
 import { useCallback } from 'react';
 import { moveUndoStack, type SessionFilterUndoApi } from '../../../../contexts/sessionFilterUndo';
-import { columnCacheManager } from '../../../../services/columnCacheManager';
-import { filterTierManager } from '../../../../services/filterTierManager';
 import { clearLayerQueryCache } from './useLayerQuery';
 import { useRecordUndoPoint } from '../../../../hooks/useRecordUndoPoint';
 import { QueryOptimizationSettings } from '../../../../types';
@@ -95,13 +93,11 @@ export function useChartActions({
     [dispatch, recordUndoPoint],
   );
 
-  const handleForceRefresh = useCallback(async () => {
+  const handleForceRefresh = useCallback(() => {
     if (!selectedTable) return;
-    await columnCacheManager.invalidateForTable(selectedTable, selectedDatabase || undefined);
-    filterTierManager.resetBaseFilterState(selectedTable, selectedDatabase || undefined);
     clearLayerQueryCache();
     dispatch({ type: 'FORCE_QUERY_REFRESH' });
-  }, [dispatch, selectedDatabase, selectedTable]);
+  }, [dispatch, selectedTable]);
 
   // Optimization settings are applied immediately without an undo point:
   // they are a performance hint, not user-authored chart configuration.

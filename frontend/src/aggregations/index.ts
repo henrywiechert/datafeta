@@ -3,25 +3,14 @@
  * The aggregation registry: one row per aggregation, read by every consumer.
  *
  * An aggregation surfaces in a lot of places -- the field menu, the chip label,
- * the result-column alias, the local DuckDB-WASM query, the client-side roll-up
- * behind cell charts and the table grid, and the decision to force a query to
- * the backend.  Each of those used to carry its own list, and the two builders
- * silently fell back to SUM for anything they did not recognise, so a missing
- * entry produced wrong numbers under a correct-looking label instead of an
- * error.
+ * the result-column alias and the client-side roll-up behind cell charts and the
+ * table grid.  Each of those used to carry its own list, so a missing entry
+ * produced wrong numbers under a correct-looking label instead of an error.
  *
  * `Aggregation` is derived from the keys below, so adding a row here is what
  * makes a new aggregation exist: every consumer either picks it up or fails to
  * compile.
  */
-
-/** Column expressions a local (DuckDB-WASM) aggregate can be built from. */
-export interface LocalColumnExprs {
-  /** Quoted column reference. */
-  raw: string;
-  /** Column coerced to a number, with NaN/Inf mapped to NULL. */
-  numeric: string;
-}
 
 /** How an already-aggregated column is combined when rolled up to a coarser grain. */
 export interface AggregationRollup {
@@ -50,11 +39,6 @@ export interface AggregationSpec {
    * count of one is a plain integer.
    */
   preservesColumnType: boolean;
-  /**
-   * Expression over the locally cached slice, or null when the aggregation
-   * cannot be computed in the browser and the query must go to the backend.
-   */
-  localSql: ((col: LocalColumnExprs) => string) | null;
   /** Client-side roll-up from a finer grain, or null when it cannot be derived. */
   rollup: AggregationRollup | null;
 }
@@ -73,10 +57,6 @@ export const AGGREGATIONS = {
     aliasPrefix: 'SUM',
     numericOnly: true,
     needsOrderingColumn: false,
-    // Guarded like the backend: DuckDB propagates NaN through SUM, and the
-    // cached slice is raw imported data where NaN is most likely.
-    localSql: (col) =>
-      `SUM(${col.numeric}) FILTER (WHERE isFinite(${col.numeric}))`,
     rollup: { combine: total, exact: true },
   },
   avg: {
@@ -85,8 +65,6 @@ export const AGGREGATIONS = {
     aliasPrefix: 'AVG',
     numericOnly: true,
     needsOrderingColumn: false,
-    localSql: (col) =>
-      `AVG(${col.numeric}) FILTER (WHERE isFinite(${col.numeric}))`,
     // A mean of per-group means weights every group equally.
     rollup: { combine: (values) => total(values) / values.length, exact: false },
   },
@@ -96,11 +74,6 @@ export const AGGREGATIONS = {
     aliasPrefix: 'MEDIAN',
     numericOnly: true,
     needsOrderingColumn: false,
-    // quantile_cont(x, 0.5) is what the backend and the box plot both use, so
-    // all three agree. The FILTER mirrors the backend's guard: a NaN sorts
-    // highest and would shift the median instead of making it obviously wrong.
-    localSql: (col) =>
-      `quantile_cont(${col.numeric}, 0.5) FILTER (WHERE isFinite(${col.numeric}))`,
     // A median of per-group medians is not the median.
     rollup: null,
   },
@@ -110,7 +83,6 @@ export const AGGREGATIONS = {
     aliasPrefix: 'MIN',
     numericOnly: false,
     needsOrderingColumn: false,
-    localSql: (col) => `MIN(${col.numeric})`,
     rollup: { combine: (values) => Math.min(...values), exact: true },
   },
   max: {
@@ -119,7 +91,6 @@ export const AGGREGATIONS = {
     aliasPrefix: 'MAX',
     numericOnly: false,
     needsOrderingColumn: false,
-    localSql: (col) => `MAX(${col.numeric})`,
     rollup: { combine: (values) => Math.max(...values), exact: true },
   },
   count: {
@@ -128,7 +99,6 @@ export const AGGREGATIONS = {
     aliasPrefix: 'COUNT',
     numericOnly: false,
     needsOrderingColumn: false,
-    localSql: (col) => `COUNT(${col.raw})`,
     // Per-group counts add up.
     rollup: { combine: total, exact: true },
   },
@@ -138,7 +108,6 @@ export const AGGREGATIONS = {
     aliasPrefix: 'COUNT_DISTINCT',
     numericOnly: false,
     needsOrderingColumn: false,
-    localSql: (col) => `COUNT(DISTINCT ${col.raw})`,
     // Distinct counts only add up when no value appears in two groups.
     rollup: { combine: total, exact: false },
   },
@@ -148,9 +117,6 @@ export const AGGREGATIONS = {
     aliasPrefix: 'LATEST',
     numericOnly: false,
     needsOrderingColumn: true,
-    // The ordering column is not projected into the local cache, so the value
-    // at its maximum cannot be recovered here.
-    localSql: null,
     rollup: null,
   },
   arg_min: {
@@ -159,7 +125,6 @@ export const AGGREGATIONS = {
     aliasPrefix: 'EARLIEST',
     numericOnly: false,
     needsOrderingColumn: true,
-    localSql: null,
     rollup: null,
   },
 } as const satisfies Record<string, AggregationSpec>;
@@ -200,9 +165,4 @@ export function aggregationAliasPrefix(value: string): string {
 /** Short display label for chips and menus, e.g. `latest` for arg_max. */
 export function aggregationLabel(value: string): string {
   return getAggregationSpec(value)?.label ?? value;
-}
-
-/** Whether the aggregation can be computed in the browser over the cached slice. */
-export function canComputeLocally(value: string | undefined): boolean {
-  return getAggregationSpec(value)?.localSql != null;
 }

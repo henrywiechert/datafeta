@@ -1,0 +1,6 @@
+{
+  "label": "Flights",
+  "description": "All 336,776 flights scheduled from New York City in 2013, with airlines, planes and hourly weather.",
+  "tags": ["Joined tables", "Timeline", "Heatmap", "Running total", "Shown filter", "Dashboard"],
+  "table": "flights"
+}

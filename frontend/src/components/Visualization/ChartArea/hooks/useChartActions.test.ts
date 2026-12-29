@@ -9,14 +9,6 @@ jest.mock('../../../../hooks/useRecordUndoPoint', () => ({
   useRecordUndoPoint: () => mockRecordUndoPoint,
 }));
 
-jest.mock('../../../../services/columnCacheManager', () => ({
-  columnCacheManager: { invalidateForTable: jest.fn() },
-}));
-
-jest.mock('../../../../services/filterTierManager', () => ({
-  filterTierManager: { resetBaseFilterState: jest.fn() },
-}));
-
 describe('useChartActions toolbar handlers', () => {
   const dispatch = jest.fn();
 

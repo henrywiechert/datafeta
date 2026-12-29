@@ -124,3 +124,33 @@ def test_joined_min_max_measure_on_dotted_column_is_table_qualified():
     assert "MIN(`dlBeamData`.`dlBeamData.x`) `min_value`" in sql_str
     assert "MAX(`dlBeamData`.`dlBeamData.x`) `max_value`" in sql_str
     assert "LEFT JOIN `dlLaAverageCqi`" in sql_str
+
+
+def test_source_columns_are_not_grouped_as_columns_of_the_primary_table():
+    """`_source_database` is a constant of the SELECT; `orders`.`_source_database` does not exist."""
+    desc = QueryDescription(
+        target_table="orders",
+        target_database="prod_us",
+        dimensions=[
+            Dimension(field="customers.name", flavour="discrete"),
+            Dimension(field="_source_database", flavour="discrete"),
+            Dimension(field="_source_table", flavour="discrete"),
+        ],
+        measures=[Measure(field="orders.amount", aggregation="sum", alias="total_amount")],
+        virtual_table=VirtualTableDefinition(
+            primary_table="orders",
+            joined_tables=[
+                TableJoinDefinition(
+                    table_name="customers",
+                    join_type="LEFT",
+                    on_conditions=["orders.customer_id = customers.id"],
+                )
+            ],
+        ),
+    )
+
+    sql, _ = QueryService().translate_to_sql(desc, "orders", db_type="clickhouse", with_optimization=False)
+
+    assert "'prod_us' `_source_database`" in sql
+    assert "'orders' `_source_table`" in sql
+    assert sql.endswith("GROUP BY `customers`.`name`")

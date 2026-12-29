@@ -298,3 +298,42 @@ describe('FilterControl continuous Apply to tables', () => {
     expect(screen.queryByRole('button', { name: /^Tables:/ })).not.toBeInTheDocument();
   });
 });
+
+describe('FilterControl for whole dates picked in the chart', () => {
+  const dateField = { ...field, columnName: 'day', dataType: 'datetime' } as Field;
+  const dateMetadata: DiscreteFilterMetadata = {
+    ...metadata, columnName: 'day', availableValues: ['2025-01-01', '2025-01-02', '2025-01-03'],
+  };
+  const renderDates = (config: Partial<DiscreteFilterConfig>) => {
+    const onConfigChange = jest.fn();
+    render(
+      <FilterControl
+        field={dateField}
+        filterConfig={{ ...baseConfig, columnName: 'day', ...config }}
+        filterMetadata={dateMetadata}
+        onConfigChange={onConfigChange}
+        onRefetchValues={jest.fn().mockResolvedValue(undefined)}
+      />,
+    );
+    return onConfigChange;
+  };
+
+  // In a saved sheet, a Date has become its ISO text.
+  test.each([['a Date', new Date('2025-01-02T00:00:00Z')], ['saved text', '2025-01-02T00:00:00.000Z']])(
+    'ticks an excluded date given as %s, and unticking it brings it back',
+    (_name, value) => {
+      const onConfigChange = renderDates({ selectionMode: 'exclude', excludedValues: [value] });
+
+      expect(screen.getByLabelText('2025-01-02')).toBeChecked();
+      expect(screen.getByLabelText('2025-01-01')).not.toBeChecked();
+      fireEvent.click(screen.getByLabelText('2025-01-02'));
+      expect(onConfigChange).toHaveBeenCalledWith(expect.objectContaining({ excludedValues: [], selectionMode: 'exclude' }));
+    },
+  );
+
+  test('has no pattern mode, as databases cannot match dates with LIKE', () => {
+    renderDates({ selectedValues: ['2025-01-02'] });
+    expect(screen.getByText('Exclude ticked')).toBeInTheDocument();
+    expect(screen.queryByText('Pattern mode')).not.toBeInTheDocument();
+  });
+});

@@ -5,7 +5,6 @@ import {
   mapBinField,
   mapBinningFields,
   mapBinVirtualColumns,
-  usesMapBinColumns,
   autoBinWidthForExtent,
   mapRegionFilters,
   mapRegionKey,
@@ -47,11 +46,6 @@ describe('bin columns', () => {
   it('replaces the field but keeps its id', () => {
     const f = mapBinField('lon', binning.lonField);
     expect(f).toMatchObject({ id: 'lon', columnName: MAP_BIN_LON_COLUMN, flavour: 'discrete', is_virtual: true });
-  });
-  it('detects bin columns in a query', () => {
-    expect(usesMapBinColumns(mapBinVirtualColumns(binning))).toBe(true);
-    expect(usesMapBinColumns([])).toBe(false);
-    expect(usesMapBinColumns(undefined)).toBe(false);
   });
 });
 

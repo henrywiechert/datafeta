@@ -9,8 +9,11 @@
 
 import { useMemo } from 'react';
 import { buildQuery } from '../../../../queryBuilder/queryBuilder';
-import { QueryDescription, Field, OptimizationHints, VirtualTableDefinition, VirtualColumnDefinition, QueryOptimizationSettings, UserChartType, DistributionVariant, MapChartParams, DEFAULT_MAP_PARAMS } from '../../../../types';
+import { QueryDescription, Field, OptimizationHints, VirtualTableDefinition, VirtualColumnDefinition, QueryOptimizationSettings, UserChartType, DistributionVariant, LineColorMode, LineVariant, MapChartParams, DEFAULT_MAP_PARAMS } from '../../../../types';
 import { needsDuplicateRows } from '../../../../utils/distributionUtils';
+import { stacksLineSeries } from '../../../../utils/lineColorEncoding';
+import { drawsOverlayThatCountsRows } from '../../../../observable-plot-generator/overlays/availability';
+import type { OverlayConfig } from '../../../../observable-plot-generator/overlays/types';
 import { generateOptimizationHintsFromFields } from '../../../../services/optimizationHintGenerator';
 import { buildViewSpec, BuildViewSpecInput, ViewSpec } from '../../../../viewPlanner';
 import { mapRegionKey, mapBinVirtualColumns, mapRegionFilters, MAP_POINTS_HOME_WIDTH } from '../../../../viewPlanner/mapBinning';
@@ -45,6 +48,10 @@ export interface UseQueryBuilderProps {
   /** Global chart type — used to detect CDF query mode */
   globalChartType?: UserChartType;
   distributionVariant?: DistributionVariant;
+  lineVariant?: LineVariant;
+  lineColorMode?: LineColorMode;
+  /** An enabled overlay may need rows that the chart itself does not. */
+  overlays?: OverlayConfig[];
   /** Map chart settings: lon/lat binning. */
   mapParams?: MapChartParams;
   /** Pan/zoom state: a zoomed-in binned map queries finer bins for its view. */
@@ -69,6 +76,12 @@ export interface UseQueryBuilderReturn {
    * queryVersion bump.
    */
   mapRegionKey: string;
+  /**
+   * An overlay needs the rows that occur several times. A change (switching the
+   * first such overlay on or the last one off) needs a re-query without a
+   * queryVersion bump.
+   */
+  overlaysNeedAllRows: boolean;
 }
 
 /**
@@ -96,6 +109,9 @@ export const useQueryBuilder = ({
   optimizationSettings,
   globalChartType,
   distributionVariant = 'tick-strip',
+  lineVariant,
+  lineColorMode,
+  overlays,
   mapParams,
   viewportController,
 }: UseQueryBuilderProps): UseQueryBuilderReturn => {
@@ -196,6 +212,23 @@ export const useQueryBuilder = ({
   // Color and size also steer optimization hints and query shape.
   const colorField = encodingFields.colorField ?? null;
 
+  const overlaysNeedAllRows = useMemo(() => {
+    // Aggregated rows have no duplicates, and overlays need both axes.
+    if (viewSpec?.queryMode !== 'raw' || !overlays) return false;
+    const lineStyleField = encodingFields.lineStyleField;
+    return drawsOverlayThatCountsRows(overlays, {
+      xFields: viewSpec.axes.x,
+      yFields: viewSpec.axes.y,
+      globalChartType: globalChartType ?? null,
+      colorField,
+      lineStyleField,
+      fieldOverrides,
+      measureValuesSourceFields,
+      distributionVariant,
+      stacksSeries: globalChartType === 'line' && stacksLineSeries({ lineVariant, colorField, lineColorMode, lineStyleField }),
+    });
+  }, [viewSpec, overlays, globalChartType, colorField, encodingFields, fieldOverrides, measureValuesSourceFields, distributionVariant, lineVariant, lineColorMode]);
+
   // Optimization hints use planner axes so they stay in sync with query/render
   // (and with axis-field disable once filtered inside buildViewSpec).
   const optimizationHints = useMemo((): OptimizationHints | null => {
@@ -221,8 +254,8 @@ export const useQueryBuilder = ({
         colorField,
         sizeField,
         userPreference: 'auto',
-        keepDuplicateRows: viewSpec.queryMode === 'raw' &&
-          needsDuplicateRows(plannedX, plannedY, globalChartType, distributionVariant),
+        keepDuplicateRows: overlaysNeedAllRows || (viewSpec.queryMode === 'raw' &&
+          needsDuplicateRows(plannedX, plannedY, globalChartType, distributionVariant)),
         roundingSettings: optimizationSettings
           ? {
               enabled: optimizationSettings.enableRounding,
@@ -246,7 +279,7 @@ export const useQueryBuilder = ({
       console.error('❌ Failed to generate optimization hints:', error);
       return null;
     }
-  }, [viewSpec, colorField, sizeField, optimizationSettings, globalChartType, distributionVariant]);
+  }, [viewSpec, colorField, sizeField, optimizationSettings, globalChartType, distributionVariant, overlaysNeedAllRows]);
 
   // Build the query description from the canonical view spec.
   const queryDescription = useMemo((): QueryDescription | null => {
@@ -372,6 +405,7 @@ export const useQueryBuilder = ({
     viewSpec,
     queryPending,
     mapRegionKey: mapRegionKey(mapBinning ?? viewSpec?.mapPoints),
+    overlaysNeedAllRows,
   };
 };
 

@@ -6,6 +6,7 @@ import { getWindowCalcSpec } from '../../../utils/windowCalcUtils';
 import styles from './FieldChipLabel.module.css';
 import { DragSource } from './types';
 import { useFieldDisplayName } from '../../../hooks/useFieldDisplayName';
+import { useFieldNameDisplayStore } from '../../../stores/fieldNameDisplayStore';
 
 interface FieldChipLabelProps {
   field: Field;
@@ -36,6 +37,27 @@ const FieldChipLabel = forwardRef<HTMLSpanElement, FieldChipLabelProps>(
       ? ` ${field.barSortOrder === 'asc' ? '↑' : '↓'}`
       : '';
     
+    const showNameEnd = useFieldNameDisplayStore((s) => s.showNameEnd) && source === 'AVAILABLE_FIELDS';
+    const symbol = (
+      <span className={`${styles.symbol} ${field.flavour === 'continuous' ? styles.continuousSymbol : styles.discreteSymbol}`}>
+        {isVirtual ? 'ƒ' : '#'}
+      </span>
+    );
+
+    if (showNameEnd) {
+      // The RTL box moves the ellipsis to the start. The LRI/PDI characters keep
+      // the name itself left-to-right; a <bdi> would do the same, but Safari then
+      // paints the ellipsis on top of the text.
+      return (
+        <span className={styles.nameEndLabel}>
+          {symbol}
+          <span ref={ref} className={styles.nameEndText}>
+            {`\u2066${fieldName}${aggregationText}${windowCalcText}\u2069`}
+          </span>
+        </span>
+      );
+    }
+
     return (
       <span
         ref={ref}
@@ -51,9 +73,7 @@ const FieldChipLabel = forwardRef<HTMLSpanElement, FieldChipLabelProps>(
           textAlign: source === 'AVAILABLE_FIELDS' ? 'left' : undefined,
         }}
       >
-        <span className={`${styles.symbol} ${field.flavour === 'continuous' ? styles.continuousSymbol : styles.discreteSymbol}`}>
-          {isVirtual ? 'ƒ' : '#'}
-        </span>
+        {symbol}
         {fieldName}
         {aggregationText}
         {windowCalcText}

@@ -2,6 +2,11 @@
 import { getResultColumnName } from '../../utils/fieldUtils';
 import { DOMAIN_PAD_RATIO } from '../../config/chartLayoutConfig';
 import { categoryIdentity } from '../utils/categoryOrder';
+import { isDateMeasure } from '../helpers/dateMeasure';
+import { computeSharedNumericDomains } from './numericDomains';
+
+/** Domain of a value axis: numbers, or dates for a date measure. */
+export type ValueDomain = [number, number] | [Date, Date];
 
 /**
  * The domain of a value axis fitted to its data (not started at zero): the
@@ -36,6 +41,8 @@ export function fitValueDomain(min: number, max: number, padRatio: number = DOMA
  * instead of starting at zero (`fitValueDomain`). Fields showing the same measure
  * share its domain, so it is fitted only when it is for all of them. Marks that really stack (two rows in one stack) keep
  * zero: cut off, their segments would no longer compare.
+ *
+ * A date measure gets the extent of its dates.
  */
 export function computeSharedMeasureDomains(
   data: any[],
@@ -46,7 +53,7 @@ export function computeSharedMeasureDomains(
   facetFields?: any[],
   stacked: boolean = !!colorField,
   fitsData: (field: any) => boolean = () => false
-): Record<string, [number, number]> {
+): Record<string, ValueDomain> {
   const measures: string[] = [];
   const keepsZero = new Set<string>();
 
@@ -61,8 +68,14 @@ export function computeSharedMeasureDomains(
   xCandidates.forEach(addMeasure);
   yCandidates.forEach(addMeasure);
 
-  const domains: Record<string, [number, number]> = {};
+  const dateDomains = computeSharedNumericDomains(data, [...xCandidates, ...yCandidates].filter(isDateMeasure), []);
+  const domains: Record<string, ValueDomain> = {};
   measures.forEach((measureName) => {
+    if (dateDomains[measureName]) {
+      domains[measureName] = dateDomains[measureName];
+      return;
+    }
+
     let minVal = Infinity;
     let maxVal = -Infinity;
     let rowsStack = false;

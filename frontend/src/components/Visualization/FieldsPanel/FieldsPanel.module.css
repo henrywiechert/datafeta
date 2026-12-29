@@ -138,6 +138,11 @@
   width: 100%;
 }
 
+.categoryHeader {
+  position: relative;
+  flex-shrink: 0;
+}
+
 .categoryTitle {
   flex-shrink: 0;
   margin-bottom: 4px;

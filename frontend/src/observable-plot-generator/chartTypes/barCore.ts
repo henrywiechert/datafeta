@@ -4,15 +4,18 @@ import { getResultColumnName } from '../../utils/fieldUtils';
 import { ColorScaleInfo } from '../utils/colorSchemeUtils';
 import { DEFAULT_AREA_FILL_OPACITY, DEFAULT_CHART_COLOR, BAND_PADDING, SIZE_DEFAULTS_BY_CHART_TYPE } from '../../config/chartLayoutConfig';
 import { CategoryOrder, Field } from '../../types';
-import { BarLayoutMarkStyle, keepsZero, stacksRows } from '../helpers/chartTypeResolver';
+import { BarLayoutMarkStyle, keepsZero, markStyleOf, stacksRows } from '../helpers/chartTypeResolver';
+import { DATE_DOT_RADIUS, isDateMeasure } from '../helpers/dateMeasure';
 import { createTooltipFieldsGetter } from '../utils/tooltipUtils';
 import { createSizeScale } from '../utils/sizeUtils';
 import { deriveShapeScaleInfo, getSymbolForValue, MANUAL_NO_SHAPE, resolveManualShapeOption } from '../utils/shapeUtils';
-import { fitValueDomain } from '../domains/measureDomains';
+import { fitValueDomain, ValueDomain } from '../domains/measureDomains';
+import { computeSharedNumericDomains } from '../domains/numericDomains';
 import { axisBreakMark } from '../utils/axisBreak';
 import { declareValueAxis, ValueAxisInfo } from '../domains/axisRange';
 import { categoryIdentity, sortedUniqueValues } from '../utils/categoryOrder';
 import { formatPercent } from '../../utils/valueFormat';
+import { formatDateAxisTick } from '../utils/dateFormatUtils';
 import { describeShares, SHARE_COLUMN, shareDomain, withCategoryShares } from '../utils/shareAxis';
 import { groupRowsBySeries } from './lineChart/dataPrep';
 import { attachLineDomainMetadata, attachLineDomainReceiver } from './lineChart/domains';
@@ -53,7 +56,7 @@ export interface BarBuildParams {
   zeroBaseline?: boolean;
   /** Whose values the measure axis shows, and their fixed range. */
   valueAxis?: Pick<ValueAxisInfo, 'fieldId' | 'range' | 'start'>;
-  valueDomainOverride?: [number, number];
+  valueDomainOverride?: ValueDomain;
   tooltipFields?: Field[];    // additional fields to show in tooltip
   /**
    * Optional manual color used when there is no color field.
@@ -403,7 +406,11 @@ function buildCategoryLineLayer(rows: any[], categories: any[], measureLabel: st
 }
 
 // ---------- Builder ---------------------------------------------------------
-export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
+export function buildBarOptions(requested: BarBuildParams): Plot.PlotOptions {
+  const datesShown = isDateMeasure(requested.measureField);
+  const params: BarBuildParams = datesShown && requested.markStyle !== 'dot'
+    ? { ...requested, markStyle: markStyleOf(requested.measureField, requested.markStyle ?? 'bar'), manualSize: DATE_DOT_RADIUS }
+    : requested;
   const {
     data,
     measureName,
@@ -443,8 +450,10 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
 
   // Compute domain, accounting for stacking when there's no category but there is color.
   const useStackedTotalDomain = !categoryColumn && !!colorColumn && stacksRows(markStyle);
-  let domain: [number, number];
-  if (percent) {
+  let domain: ValueDomain;
+  if (datesShown) {
+    domain = valueDomainOverride ?? computeSharedNumericDomains(data, [measureField], [])[measureName] ?? [0, 1];
+  } else if (percent) {
     domain = shareDomain(rows, categoryColumn);
   } else if (valueDomainOverride) {
     domain = valueDomainOverride;
@@ -470,10 +479,10 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
   const rowsStack = stacksRows(markStyle) && rowsShareCategory(data, categoryColumn);
   const fitted = !percent && !zeroBaseline && !keepsZero(markStyle, params.line?.variant) && !rowsStack;
   // With a fixed range the axis is not known yet: the bars start at zero and are cut at the edge.
-  const barBaseline = fitted && markStyle === 'bar' && !params.valueAxis?.range ? cutBarBaseline(domain) : null;
-  if (!zeroBaseline && !fitted && cutBarBaseline(domain) !== null) {
+  const barBaseline = fitted && markStyle === 'bar' && !params.valueAxis?.range ? cutBarBaseline(domain as [number, number]) : null;
+  if (!zeroBaseline && !fitted && cutBarBaseline(domain as [number, number]) !== null) {
     // Stacked marks need zero even when the shared domain was fitted for other cells.
-    domain = [Math.min(domain[0], 0), Math.max(domain[1], 0)];
+    domain = [Math.min(domain[0] as number, 0), Math.max(domain[1] as number, 0)];
   }
 
   const fillValue = colorColumn
@@ -560,11 +569,13 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
     domain: domain as any,
     nice: false,
     ...(measureFormat === 'percent' ? { tickFormat: formatPercent } : {}),
+    ...(domain[0] instanceof Date ? { type: 'utc', tickFormat: formatDateAxisTick } : {}),
   } as any;
 
   const finishMeasureAxis = (options: Plot.PlotOptions) => {
     if (!percent) {
-      if (params.valueAxis) {
+      // A range and a start at zero are for numbers.
+      if (params.valueAxis && !datesShown) {
         declareValueAxis(options, O.measure, {
           ...params.valueAxis,
           keepsZero: rowsStack || keepsZero(markStyle, params.line?.variant),
@@ -577,7 +588,7 @@ export function buildBarOptions(params: BarBuildParams): Plot.PlotOptions {
     // Facets share the largest extent; an empty cell only adopts it.
     describeShares(options, O.measure, measureLabel, measureField);
     const info = { plotOptions: options, axis: O.measure, column: measureName };
-    if (rows.length > 0) attachLineDomainMetadata({ ...info, domain });
+    if (rows.length > 0) attachLineDomainMetadata({ ...info, domain: domain as [number, number] });
     else attachLineDomainReceiver(info);
     return options;
   };

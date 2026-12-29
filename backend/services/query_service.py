@@ -6,7 +6,8 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 from pypika import Criterion, Order, Query, Table
 
-from backend.dialects import quote_identifier
+from backend.dialects import engine_name, quote_identifier
+from backend.dialects.aggregations import VALUE_AGGREGATIONS
 from backend.exceptions import QueryGenerationError
 from backend.models.query import Dimension, Filter, Measure, OrderBy, QueryDescription
 from backend.services.query_components.contexts import (
@@ -30,7 +31,7 @@ from backend.services.query_components.optimization_context_builder import (
     OptimizationContextBuilder,
 )
 from backend.services.query_components.result_budget_applier import apply_result_budget
-from backend.services.query_components.filter_builder import FilterBuilder
+from backend.services.query_components.filter_builder import FilterBuilder, needs_column_type
 from backend.services.query_components.filter_table_scope import scope_filters_to_table
 from backend.services.query_components.sampling_limits_builder import (
     SamplingAndLimitsBuilder,
@@ -82,13 +83,14 @@ class QueryService:
         A datetime dimension/filter carries ``date_mode`` even when no specific
         ``date_part`` is chosen ("Full DateTime" = parse to the full timestamp), so
         the presence of ``date_mode`` alone is enough to require physical types for
-        the string-to-timestamp parse.
+        the string-to-timestamp parse. Other filters can depend on the type too,
+        see ``needs_column_type``.
         """
         for dim in query_desc.dimensions or []:
             if dim.date_part or dim.date_mode:
                 return True
         for filt in query_desc.filters or []:
-            if filt.date_part or filt.date_mode:
+            if needs_column_type(filt):
                 return True
         for box_field in query_desc.box_plot_fields or []:
             if box_field.date_part or box_field.date_mode:
@@ -97,6 +99,13 @@ class QueryService:
             if measure.date_part or measure.date_mode:
                 return True
         return False
+
+    @staticmethod
+    def _measures_need_source_types(query_desc: QueryDescription, db_type: str) -> bool:
+        """Whether a measure may return a ClickHouse Date, which needs a conversion."""
+        return engine_name(db_type) == 'clickhouse' and any(
+            measure.aggregation in VALUE_AGGREGATIONS for measure in query_desc.measures or []
+        )
 
     def _get_column_types(
         self,
@@ -471,10 +480,33 @@ class QueryService:
             combined = _Crit.all(criteria)
             filter_fragment = f"WHERE {combined.get_sql(quote_char=quote_char)}"
 
-        # Build FROM clause (handles JOINs if present)
         from_clause = f"FROM {quote_identifier(query_desc.target_table, quote_char)}"
         if query_desc.target_database:
             from_clause = f"FROM {quote_identifier(query_desc.target_database, quote_char)}.{quote_identifier(query_desc.target_table, quote_char)}"
+
+        # build_cdf_sql reads every field as one column of the source. With JOINs
+        # the fields are named `table.column`, so give it a source that has them.
+        if len(table_context.table_map) > 1:
+            field_parser = FieldReferenceParser(
+                table_map=table_context.table_map,
+                default_table=table_context.default_table,
+                vc_builder=vc_builder,
+            )
+            field_names = dict.fromkeys([
+                *(query_desc.cdf_partition_fields or []),
+                *(cdf.field for cdf in query_desc.cdf_fields),
+            ])
+            columns = ", ".join(
+                f"{field_parser.parse(name).get_sql(quote_char=quote_char, with_namespace=True)} "
+                f"AS {quote_identifier(name, quote_char)}"
+                for name in field_names
+            )
+            source = f"SELECT {columns} {self._build_specialized_from_clause(table_context.query, quote_char)}"
+            if criteria:
+                # Qualified, as several of the tables can have a column of that name.
+                source = f"{source} WHERE {combined.get_sql(quote_char=quote_char, with_namespace=True)}"
+            from_clause = f"FROM ({source}) AS cdf_source"
+            filter_fragment = ""
 
         sql = build_cdf_sql(
             query_desc,
@@ -511,6 +543,9 @@ class QueryService:
         """Build a grouped box-plot summary query."""
         table_context = self._build_table_context(query_desc, db_type, table_name)
         t = table_context.primary_table
+        # With JOINs several tables can have a column of the same name, so the
+        # columns are written as `table`.`column`.
+        qualify = len(table_context.table_map) > 1
 
         vc_builder = None
         if query_desc.virtual_columns:
@@ -548,7 +583,7 @@ class QueryService:
         if criteria:
             from pypika import Criterion as _Crit
             combined = _Crit.all(criteria)
-            filter_fragment = f"WHERE {combined.get_sql(quote_char=quote_char)}"
+            filter_fragment = f"WHERE {combined.get_sql(quote_char=quote_char, with_namespace=qualify)}"
 
         from_clause = self._build_specialized_from_clause(table_context.query, quote_char)
 
@@ -567,14 +602,16 @@ class QueryService:
             alias = dim.field
             if dim.date_part and dim.date_mode:
                 alias = f"{dim.field}_{dim.date_part}_{dim.date_mode}"
-            group_fields.append((field_term.get_sql(quote_char=quote_char), alias))
+            group_fields.append((field_term.get_sql(quote_char=quote_char, with_namespace=qualify), alias))
 
         value_fields: list[tuple[str, str]] = []
         for box_field in query_desc.box_plot_fields or []:
             field_term = resolver.resolve(
                 box_field.field, box_field.date_part, box_field.date_mode
             )
-            value_fields.append((field_term.get_sql(quote_char=quote_char), box_field.alias))
+            value_fields.append(
+                (field_term.get_sql(quote_char=quote_char, with_namespace=qualify), box_field.alias)
+            )
 
         color_field_sql = None
         if query_desc.box_plot_color_field:
@@ -584,7 +621,7 @@ class QueryService:
                 color_term,
                 query_desc.column_casts,
             )
-            color_field_sql = color_term.get_sql(quote_char=quote_char)
+            color_field_sql = color_term.get_sql(quote_char=quote_char, with_namespace=qualify)
 
         sql = build_box_plot_sql(
             query_desc,
@@ -800,10 +837,12 @@ class QueryService:
         use_category_dedup = optimization_ctx.use_category_dedup
 
         # Physical column types are needed only when a datetime part is requested, so
-        # string columns overridden to DateTime can be parsed before datetime functions.
+        # string columns overridden to DateTime can be parsed before datetime functions,
+        # and for measures that may return a ClickHouse Date.
         column_types = (
             self._get_column_types(connector, table_name, query_desc.target_database, query_desc)
             if self._query_needs_source_types(query_desc)
+            or self._measures_need_source_types(query_desc, db_type)
             else None
         )
 
