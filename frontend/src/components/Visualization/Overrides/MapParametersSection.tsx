@@ -33,7 +33,7 @@ import ColorFieldControl from './ColorFieldControl';
 // The dialog brings the file reader and topojson-server with it: loaded on first use.
 const ShapeSetDialog = React.lazy(() => import('./ShapeSetDialog'));
 
-const toggleSx = { '& .MuiToggleButton-root': { py: 0.25, px: 1, fontSize: '0.75rem', textTransform: 'none' } };
+const toggleSx = { '& .MuiToggleButton-root': { py: 0.125, px: 0.75, fontSize: '0.7rem', textTransform: 'none' } };
 
 const MapParametersSection: React.FC = () => {
   const { state, dispatch } = useVisualizationContext();
@@ -170,7 +170,7 @@ const MapParametersSection: React.FC = () => {
               <ToggleButton value="auto">Auto</ToggleButton>
               <ToggleButton value="countries">Countries</ToggleButton>
               <ToggleButton value="admin1">States</ToggleButton>
-              <ToggleButton value="custom">Own shapes</ToggleButton>
+              <ToggleButton value="custom">Own</ToggleButton>
             </ToggleButtonGroup>
           </Box>
           {params.regionLevel === 'custom' && (
@@ -186,19 +186,19 @@ const MapParametersSection: React.FC = () => {
                     const set = shapeSets.find((candidate) => candidate.id === e.target.value);
                     if (set) selectShapeSet(set);
                   }}
-                  inputProps={{ style: { fontSize: '0.75rem' } }}
+                  InputProps={{ sx: { fontSize: '0.7rem' } }}
                   sx={{ minWidth: 96 }}
                 >
                   {shapeSets.map((set) => (
-                    <MenuItem key={set.id} value={set.id} sx={{ fontSize: '0.75rem' }}>{set.name}</MenuItem>
+                    <MenuItem key={set.id} value={set.id} sx={{ fontSize: '0.7rem' }}>{set.name}</MenuItem>
                   ))}
                 </TextField>
               )}
-              <Button size="small" sx={{ textTransform: 'none', fontSize: '0.75rem' }} onClick={() => setShapesDialogOpen(true)}>
-                Load shapes…
+              <Button size="small" sx={{ textTransform: 'none', fontSize: '0.7rem', minWidth: 0 }} onClick={() => setShapesDialogOpen(true)}>
+                Load…
               </Button>
               {activeShapeSet && (
-                <Button size="small" sx={{ textTransform: 'none', fontSize: '0.75rem' }} onClick={removeActiveShapeSet}>
+                <Button size="small" sx={{ textTransform: 'none', fontSize: '0.7rem', minWidth: 0 }} onClick={removeActiveShapeSet}>
                   Remove
                 </Button>
               )}

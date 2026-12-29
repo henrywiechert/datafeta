@@ -158,7 +158,7 @@ describe('MapParametersSection', () => {
     it('opens the load dialog when no shapes are loaded', async () => {
       withShelves([], [], {}, country);
       render(<MapParametersSection />);
-      fireEvent.click(screen.getByText('Own shapes'));
+      fireEvent.click(screen.getByText('Own'));
       expect(await screen.findByText('shape dialog')).toBeInTheDocument();
       expect(mockDispatch).not.toHaveBeenCalled();
     });
@@ -167,7 +167,7 @@ describe('MapParametersSection', () => {
       withShelves([], [], {}, country);
       mockState.queryResult = { rows: [{ country: 'Germany' }, { country: 'France' }, { country: 'Germany' }] };
       render(<MapParametersSection />);
-      fireEvent.click(screen.getByText('Own shapes'));
+      fireEvent.click(screen.getByText('Own'));
       expect((await screen.findByTestId('dialog-values')).textContent).toBe('Germany,France');
       expect(mockUseMapRegionLayer.mock.calls.every(([props]) => props.layer === undefined)).toBe(true);
     });
@@ -181,7 +181,7 @@ describe('MapParametersSection', () => {
       // Nothing is queried before the dialog opens.
       expect(mockUseMapRegionLayer.mock.calls.every(([props]) => props.layer === undefined)).toBe(true);
 
-      fireEvent.click(screen.getByText('Own shapes'));
+      fireEvent.click(screen.getByText('Own'));
       expect((await screen.findByTestId('dialog-values')).textContent).toBe('Spain,Italy');
       expect(mockUseMapRegionLayer).toHaveBeenLastCalledWith(expect.objectContaining({
         layer: { coordinateColumns: ['lon', 'lat'], regionField: country, colorField: null, xFacetFields: [], yFacetFields: [] },
@@ -192,7 +192,7 @@ describe('MapParametersSection', () => {
       registerShapeSet(set);
       withShelves([], [], {}, country);
       render(<MapParametersSection />);
-      fireEvent.click(screen.getByText('Own shapes'));
+      fireEvent.click(screen.getByText('Own'));
       expect(mockDispatch).toHaveBeenCalledWith({ type: 'UPDATE_MAP_PARAMS', payload: { regionLevel: 'custom', shapeSetId: set.id } });
     });
 
