@@ -2,7 +2,7 @@
 """Connector for ClickHouse database using HTTP protocol."""
 import logging
 from datetime import datetime, timezone
-from typing import List, Dict, Any, Tuple
+from typing import Callable, List, Dict, Any, Tuple
 import threading
 from typing import Optional
 from urllib.parse import urlparse, parse_qs
@@ -12,7 +12,7 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import clickhouse_connect
 from clickhouse_connect.driver.client import Client
-from clickhouse_connect.driver.exceptions import ProgrammingError
+from clickhouse_connect.driver.exceptions import DatabaseError
 
 from backend.models.data_source import Database, Table, Column, ForeignKeyRelationship
 from backend.dialects import SqlDialect, ClickHouseDialect
@@ -26,14 +26,20 @@ logger = logging.getLogger(__name__)
 
 _clickhouse_dialect = ClickHouseDialect()
 
-# Make a JOIN behave as in the other engines.
-_SESSION_SETTINGS = {
+# Make a JOIN behave as in the other engines. Sent only with queries that need it
+# (`_OUTER_JOIN`): ClickHouse also applies the settings inside the views a query
+# reads, and a view that contains a JOIN itself then fails, because its columns were
+# declared without them.
+_JOIN_SETTINGS = {
     # Unmatched rows get NULL. By default they get 0, '' or 1970-01-01, which
     # aggregates count as real values.
     'join_use_nulls': 1,
     # CAST(x AS Float64) keeps the NULL of such a row instead of failing on it.
     'cast_keep_nullable': 1,
 }
+
+# The joins that have unmatched rows.
+_OUTER_JOIN = re.compile(r'\b(?:LEFT|RIGHT|FULL)\s+(?:OUTER\s+)?JOIN\b', re.IGNORECASE)
 
 
 def _friendly_clickhouse_error(e: Exception, database: str, table: str | None = None) -> str:
@@ -51,6 +57,8 @@ class ClickHouseConnector(BaseConnector):
         self.client: Client = None
         self.connection_details: Dict[str, Any] = None
         self._client_lock: threading.Lock = threading.Lock()
+        # The part of `_JOIN_SETTINGS` this server and user accept.
+        self._join_settings: Dict[str, Any] = {}
 
     @property
     def sql_dialect(self) -> SqlDialect:
@@ -122,7 +130,7 @@ class ClickHouseConnector(BaseConnector):
                 logger.info(f"Using connection params: {redact_sensitive(conn_params)}")
                 self.client = clickhouse_connect.get_client(**conn_params)
 
-            self._apply_session_settings()
+            self._join_settings = self._accepted_join_settings()
 
             # Test connection
             with self._client_lock:
@@ -131,20 +139,40 @@ class ClickHouseConnector(BaseConnector):
             self.client = None
             raise DataSourceConnectionError(f"Failed to connect: {e}")
 
-    def _apply_session_settings(self) -> None:
-        """Send `_SESSION_SETTINGS` with every query, as far as this user may change them."""
-        for name, value in _SESSION_SETTINGS.items():
-            # A setting the server does not list would make it reject every query.
-            if name not in self.client.server_settings:
+    def _accepted_join_settings(self) -> Dict[str, Any]:
+        """`_JOIN_SETTINGS` as far as the server lists them and this user may change them."""
+        accepted = {}
+        for name, value in _JOIN_SETTINGS.items():
+            setting = self.client.server_settings.get(name)
+            # A setting the server does not list would make it reject the query.
+            if setting is None:
                 logger.warning(f"ClickHouse does not list the setting {name}, it is not applied")
-                continue
-            try:
-                self.client.set_client_setting(name, value)
-            except ProgrammingError:
+            elif str(setting.value) == str(value):
+                continue  # already on for this user
+            elif setting.readonly:
                 logger.warning(
                     f"This ClickHouse user may not change the setting {name}, "
                     "so unmatched rows of a JOIN may not come back as NULL"
                 )
+            else:
+                accepted[name] = value
+        return accepted
+
+    def _run_query(self, run: Callable[..., Any], query: str) -> Any:
+        """Call a query method of the client, with the join settings if the query needs them."""
+        if not self._join_settings or not _OUTER_JOIN.search(query):
+            return run(query)
+        try:
+            return run(query, settings=self._join_settings)
+        except DatabaseError as e:
+            # One of the joined tables is a view with a JOIN of its own.
+            if 'INCORRECT_QUERY' not in str(e) or 'Query from view' not in str(e):
+                raise
+            logger.warning(
+                "A joined view does not work with the join settings, running the query "
+                f"without them. Unmatched rows may not come back as NULL: {e}"
+            )
+            return run(query)
 
     def disconnect(self) -> None:
         with self._client_lock:
@@ -451,9 +479,8 @@ class ClickHouseConnector(BaseConnector):
             raise DataSourceConnectionError("Not connected to ClickHouse.")
         logger.info(f"Executing ClickHouse query: {query}")
         try:
-            # Query with settings to preserve string types
             with self._client_lock:
-                result = self.client.query(query)
+                result = self._run_query(self.client.query, query)
             
             # Format column definitions
             if hasattr(result, 'columns') and result.columns:
@@ -564,7 +591,7 @@ class ClickHouseConnector(BaseConnector):
             with self._client_lock:
                 # Use query_arrow for native Arrow support
                 # clickhouse-connect returns a PyArrow Table directly
-                arrow_table = self.client.query_arrow(query)
+                arrow_table = self._run_query(self.client.query_arrow, query)
             
             arrow_table = self._sanitize_arrow_table(arrow_table)
             logger.info(f"Arrow query returning {arrow_table.num_rows} rows, {arrow_table.num_columns} columns.")

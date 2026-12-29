@@ -19,6 +19,8 @@ Joins are always **left joins**: every row of the primary table is kept, and the
 !!! note "ClickHouse users with read-only access"
     If your ClickHouse user is not allowed to change settings (`readonly = 1`), the server fills these columns with `0`, an empty text or 1970-01-01 instead, and averages and minimums include those values. Ask your administrator to set `join_use_nulls = 1` for the user.
 
+    Columns are also filled this way when one of the joined tables is a ClickHouse view that contains an outer join itself.
+
 Fields of the joined tables now appear in the Fields panel, named `table.column` — the primary table's columns get the prefix too.
 
 ### Defining relationships yourself

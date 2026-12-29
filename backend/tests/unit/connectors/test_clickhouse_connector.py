@@ -3,13 +3,14 @@
 
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
+import pyarrow as pa
 import pytest
-from clickhouse_connect.driver.exceptions import ProgrammingError
+from clickhouse_connect.driver.exceptions import DatabaseError
 
 from backend.connectors.clickhouse_connector import ClickHouseConnector
-from backend.exceptions import InvalidInputError
+from backend.exceptions import InvalidInputError, QueryExecutionError
 
 
 class TestClickHouseConnectorPatternPreview:
@@ -118,48 +119,86 @@ class TestClickHouseConnectorFetchDataDatetimes:
         assert rows[0]['min_date'] == '2025-11-12T14:53:49.227000+00:00'
         assert rows[0]['naive'] == '2025-11-12T14:53:49.227000'
 
-class TestClickHouseConnectorSessionSettings:
-    """Unmatched JOIN rows must be NULL, also when the user may not change settings."""
+class TestClickHouseConnectorJoinSettings:
+    """Unmatched JOIN rows must be NULL, but views with a JOIN of their own must keep working."""
+
+    JOIN_SETTINGS = {'join_use_nulls': 1, 'cast_keep_nullable': 1}
+    JOIN_QUERY = 'SELECT * FROM `a` LEFT JOIN `b` ON `a`.`id`=`b`.`id`'
+    VIEW_ERROR = DatabaseError(
+        'Code: 80. DB::Exception: Query from view d.v returned Nullable column having '
+        'not Nullable type in structure. (INCORRECT_QUERY)'
+    )
 
     @staticmethod
-    def _connect(client, details):
+    def _connect(details=None, listed=('join_use_nulls', 'cast_keep_nullable'), readonly=0):
+        client = Mock()
+        client.server_settings = {
+            name: SimpleNamespace(value='0', readonly=readonly) for name in listed
+        }
+        client.query.return_value = SimpleNamespace(column_names=['x'], result_rows=[(1,)])
+        client.query_arrow.return_value = pa.table({'x': [1]})
         connector = ClickHouseConnector()
         with patch(
             'backend.connectors.clickhouse_connector.clickhouse_connect.get_client',
             return_value=client,
         ):
-            connector.connect(details)
-        return connector
-
-    @staticmethod
-    def _client(listed=('join_use_nulls', 'cast_keep_nullable')):
-        client = Mock()
-        client.server_settings = {name: SimpleNamespace(value='0', readonly=0) for name in listed}
-        return client
+            connector.connect(details or {'host': 'localhost'})
+        client.query.reset_mock()
+        return connector, client
 
     @pytest.mark.parametrize('details', [
         {'host': 'localhost'},
         {'connection_string': 'clickhouse://localhost:8123/default'},
     ])
-    def test_connect_applies_the_settings(self, details):
-        client = self._client()
+    def test_outer_joins_get_the_settings(self, details):
+        connector, client = self._connect(details)
 
-        self._connect(client, details)
+        connector.fetch_data(self.JOIN_QUERY)
+        connector.fetch_data_arrow(self.JOIN_QUERY)
 
-        applied = dict(call.args for call in client.set_client_setting.call_args_list)
-        assert applied == {'join_use_nulls': 1, 'cast_keep_nullable': 1}
+        client.query.assert_called_once_with(self.JOIN_QUERY, settings=self.JOIN_SETTINGS)
+        client.query_arrow.assert_called_once_with(self.JOIN_QUERY, settings=self.JOIN_SETTINGS)
 
-    def test_connect_works_for_a_read_only_user(self):
-        client = self._client()
-        client.set_client_setting.side_effect = ProgrammingError('Setting is readonly')
+    @pytest.mark.parametrize('query', [
+        'SELECT DISTINCT `utc` FROM `d`.`view_with_join`',
+        'SELECT * FROM `a` INNER JOIN `b` ON `a`.`id`=`b`.`id`',
+        'SELECT * FROM (SELECT 1) AS s CROSS JOIN (SELECT 2) AS t',
+    ])
+    def test_other_queries_do_not(self, query):
+        connector, client = self._connect()
 
-        connector = self._connect(client, {'host': 'localhost'})
+        connector.fetch_data(query)
+        connector.fetch_data_arrow(query)
 
-        assert connector.client is client
-
-    def test_connect_skips_settings_the_server_does_not_list(self):
-        client = self._client(listed=())
-
-        self._connect(client, {'host': 'localhost'})
-
+        client.query.assert_called_once_with(query)
+        client.query_arrow.assert_called_once_with(query)
         client.set_client_setting.assert_not_called()
+
+    def test_a_joined_view_that_fails_with_the_settings_is_read_without_them(self):
+        connector, client = self._connect()
+        client.query_arrow.side_effect = [self.VIEW_ERROR, pa.table({'x': [1]})]
+
+        table = connector.fetch_data_arrow(self.JOIN_QUERY)
+
+        assert table.num_rows == 1
+        assert client.query_arrow.call_args_list == [
+            call(self.JOIN_QUERY, settings=self.JOIN_SETTINGS),
+            call(self.JOIN_QUERY),
+        ]
+
+    def test_other_errors_are_not_retried(self):
+        connector, client = self._connect()
+        client.query_arrow.side_effect = DatabaseError('Code: 47. (UNKNOWN_IDENTIFIER)')
+
+        with pytest.raises(QueryExecutionError):
+            connector.fetch_data_arrow(self.JOIN_QUERY)
+
+        client.query_arrow.assert_called_once()
+
+    @pytest.mark.parametrize('limits', [{'readonly': 1}, {'listed': ()}])
+    def test_settings_the_user_cannot_change_are_not_sent(self, limits):
+        connector, client = self._connect(**limits)
+
+        connector.fetch_data(self.JOIN_QUERY)
+
+        client.query.assert_called_once_with(self.JOIN_QUERY)

@@ -185,7 +185,10 @@ the SQL of plain unions, point 4 on ClickHouse 23.7.
    connector now sets `join_use_nulls` and `cast_keep_nullable`; without the second one,
    casts of joined fields (`INT(...)`, changed column types) would fail on the NULLs. A
    user with `readonly = 1` cannot change settings and keeps the old behaviour, with a
-   warning in the log.
+   warning in the log. Both settings are sent only with queries that contain an outer
+   join (Dec 29, 2026): ClickHouse applies them inside views too, and a view with a JOIN
+   of its own then fails with code 80. If such a view is one of the joined tables, the
+   query runs again without the settings, so its unmatched rows are not NULL.
 5. **The first version is for ClickHouse only.** It needs the same table name in
    several databases, and the other connections offer at most one. It also excludes
    unions of differently named tables, such as `dlFdSchedData` and `ulFdSchedData`.
