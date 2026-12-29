@@ -19,7 +19,7 @@ import { createTooltipFieldsGetter, RECT_HOVER_PROXY_CLASS } from '../utils/tool
 import { 
   prepareLabelData, 
   createLabelMark, 
-  buildLabelStringFromFields, 
+  labelStringBuilder, 
   formatValue,
   LabelSamplingConfig 
 } from '../utils/labelUtils';
@@ -627,9 +627,10 @@ export function ganttChart(
     
     if (prepared.shouldRender) {
       // Gantt-specific label text builder
+      const fieldLabelOf = labelStringBuilder(data, labelCfg.labelFields);
       const getText = (d: any): string => {
         // First try explicit label fields
-        const fromFields = buildLabelStringFromFields(d, labelCfg.labelFields);
+        const fromFields = fieldLabelOf(d);
         if (fromFields.length > 0) {
           return fromFields;
         }

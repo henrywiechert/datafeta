@@ -70,11 +70,46 @@ describe('categoryTicksFor', () => {
       expect(categoryLabelsOf(options, 'x')).toEqual(['2024-01', '2025-01', null]);
     });
 
-    it('leaves whole dates and date parts as they were', () => {
-      const whole = timeline({ type: 'band', domain: months }, { ...month, dateTimePart: undefined });
-      expect(categoryTicksFor(whole, 'x', 400)!.tickFormat).toBeUndefined();
+    it('leaves date parts as they were', () => {
       const part = timeline({ type: 'band', domain: [1, 2] }, { ...month, dateTimeMode: 'distinct' });
       expect(labelsOf(part, [1])).toEqual(['1']);
+    });
+  });
+
+  describe('whole dates', () => {
+    const field = { id: 't', columnName: 't', type: 'dimension', flavour: 'discrete', dataType: 'datetime' } as Field;
+    const at = (day: number, hour = 0, minute = 0) => new Date(Date.UTC(2025, 7, day, hour, minute));
+    const axisOf = (values: unknown[], scale: object) => {
+      const options: any = { y: scale };
+      declareCategoryAxis(options, 'y', field, values);
+      return options;
+    };
+    const labelsOf = (options: any, ticks: unknown[]) => ticks.map(categoryTicksFor(options, 'y', 400)!.tickFormat!);
+
+    it('keep the time at midnight next to other times', () => {
+      // A bar chart: its scale holds text made from each date alone, midnight without a time.
+      const domain = ['2025-08-27 23:55:00', '2025-08-28', '2025-08-28 00:05:00'];
+      const options = axisOf([at(27, 23, 55), at(28), at(28, 0, 5)], { type: 'band', domain, tickFormat: String });
+      const labels = ['2025-08-27 23:55:00', '2025-08-28 00:00:00', '2025-08-28 00:05:00'];
+      expect(labelsOf(options, domain)).toEqual(labels);
+      expect(categoryLabelsOf(options, 'y')).toEqual(labels);
+    });
+
+    it('stay dates where no category has a time', () => {
+      const domain = ['2025-08-27', '2025-08-28', 'null'];
+      const options = axisOf([at(27), at(28), null], { type: 'band', domain, tickFormat: String });
+      expect(labelsOf(options, domain)).toEqual(domain);
+    });
+
+    it('keep the time in a facet that holds midnight only, if other facets have times', () => {
+      const options: any = { y: { type: 'band', domain: ['2025-08-28'], tickFormat: String } };
+      declareCategoryAxis(options, 'y', field, [at(28)], undefined, true);
+      expect(labelsOf(options, ['2025-08-28'])).toEqual(['2025-08-28 00:00:00']);
+    });
+
+    it('are written alike on a scale that holds the dates', () => {
+      const values = [at(27, 23, 55), at(28), null];
+      expect(labelsOf(axisOf(values, { type: 'band', domain: values }), values)).toEqual(['2025-08-27 23:55:00', '2025-08-28 00:00:00', '']);
     });
   });
 

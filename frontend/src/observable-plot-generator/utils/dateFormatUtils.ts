@@ -20,12 +20,12 @@ export function formatDateTick(date: Date | number | string): string {
 /**
  * Label of a date on a category axis. It also identifies the category, so
  * milliseconds are shown where there are any: without them, all categories of a
- * second would become one.
+ * second would become one. Midnight is written as the date alone, unless
+ * `keepMidnight` is set (see `dateCategoryFormatOf`).
  */
-export function formatDateCategory(date: Date): string {
-  return date.getUTCMilliseconds() === 0
-    ? formatDateTick(date)
-    : formatDateTimeDisplay(date, { precision: 'ms' }) ?? String(date);
+export function formatDateCategory(date: Date, keepMidnight = false): string {
+  if (date.getUTCMilliseconds() !== 0) return formatDateTimeDisplay(date, { precision: 'ms' }) ?? String(date);
+  return keepMidnight ? formatDateTimeDisplay(date) ?? String(date) : formatDateTick(date);
 }
 
 /**
@@ -39,6 +39,43 @@ export function formatDateCategoryOf(date: Date, field?: DateTimeCarrier | null)
 }
 
 const DAY_MS = 86_400_000;
+
+/**
+ * How the dates that are the categories of `field` are written, given all of
+ * them. Like `formatDateCategoryOf`, but midnight keeps its time if another
+ * category has a time: among "23:55:00" and "00:05:00" a date alone would read
+ * as a whole day. Days alone stay dates. `hasTimes` says so where `values` are
+ * a part of the categories only (the axis of one facet).
+ */
+export function dateCategoryFormatOf(
+  values: readonly unknown[],
+  field?: DateTimeCarrier | null,
+  hasTimes: boolean = datesHaveTimes(values),
+): (date: Date) => string {
+  const timelinePart = timelinePartOf(field);
+  return (date) => (timelinePart && formatTimelineValue(date, timelinePart)) || formatDateCategory(date, hasTimes);
+}
+
+const hasTime = (value: unknown) => value instanceof Date && value.getTime() % DAY_MS !== 0;
+
+/** Whether one of the values is a date with a time of day. */
+export function datesHaveTimes(values: readonly unknown[]): boolean {
+  return values.some(hasTime);
+}
+
+const columnTimes = new WeakMap<readonly any[], Map<string, boolean>>();
+
+/** `datesHaveTimes` for a column of the rows of a chart, looked at once: every cell of the chart asks. */
+export function columnHasTimes(rows: readonly any[], column: string): boolean {
+  let columns = columnTimes.get(rows);
+  if (!columns) columnTimes.set(rows, (columns = new Map()));
+  let hasTimes = columns.get(column);
+  if (hasTimes === undefined) {
+    hasTimes = rows.some((row) => hasTime(row?.[column]));
+    columns.set(column, hasTimes);
+  }
+  return hasTimes;
+}
 
 function pad(n: number, width = 2): string {
   return String(n).padStart(width, '0');

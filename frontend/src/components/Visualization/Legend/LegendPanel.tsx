@@ -10,7 +10,7 @@ import CategoryColorPicker from '../Color/CategoryColorPicker';
 import ContextMenu from '../ContextMenu';
 import menuStyles from '../ContextMenu.module.css';
 import { formatPercent } from '../../../utils/valueFormat';
-import { formatDateCategoryOf } from '../../../observable-plot-generator/utils/dateFormatUtils';
+import { dateCategoryFormatOf } from '../../../observable-plot-generator/utils/dateFormatUtils';
 import styles from './LegendPanel.module.css';
 
 /** Action the user can perform on the selected legend items. */
@@ -83,10 +83,21 @@ const LegendPanel: React.FC<LegendPanelProps> = ({
     });
   }, [colorField, colorScheme, colorBias, colorReversed, categories, legendRows]);
 
+  /** Raw domain values from the colour scale (categorical only). */
+  const domainValues = useMemo(() => {
+    if (!colorScale || colorScale.kind !== 'categorical') return [] as any[];
+    return Array.isArray(colorScale.domain) ? colorScale.domain : [];
+  }, [colorScale]);
+
+  // Dates are written alike: the entries of a list, or both ends of a gradient.
+  const formatDate = useMemo(
+    () => dateCategoryFormatOf(colorScale?.kind === 'continuous' ? [colorScale.rawMin, colorScale.rawMax] : domainValues, colorField),
+    [colorScale, domainValues, colorField],
+  );
   const valueFormat = colorField?.valueFormat;
   const formatValue = useCallback((value: any): string => {
     if (value === null || value === undefined) return 'NULL';
-    if (value instanceof Date) return formatDateCategoryOf(value, colorField);
+    if (value instanceof Date) return formatDate(value);
     if (typeof value === 'number') {
       if (valueFormat === 'percent') return formatPercent(value);
       const formatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
@@ -96,13 +107,7 @@ const LegendPanel: React.FC<LegendPanelProps> = ({
       return value;
     }
     return String(value);
-  }, [valueFormat, colorField]);
-
-  /** Raw domain values from the colour scale (categorical only). */
-  const domainValues = useMemo(() => {
-    if (!colorScale || colorScale.kind !== 'categorical') return [] as any[];
-    return Array.isArray(colorScale.domain) ? colorScale.domain : [];
-  }, [colorScale]);
+  }, [valueFormat, formatDate]);
 
   const discreteItems = useMemo(() => {
     if (!colorField || domainValues.length === 0 || !colorScale) {

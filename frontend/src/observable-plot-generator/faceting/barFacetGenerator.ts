@@ -13,7 +13,7 @@ import { BarLayoutMarkStyle, markStyleOf, stacksRows } from '../helpers/chartTyp
 import { getResultColumnName, getFieldDisplayName } from '../../utils/fieldUtils';
 import { createLegacyLabelMark, prepareLabelData, LabelRenderConfig } from '../utils/labelUtils';
 import { createTooltipFieldsGetter } from '../utils/tooltipUtils';
-import { formatDateAxisTick } from '../utils/dateFormatUtils';
+import { columnHasTimes, formatDateAxisTick } from '../utils/dateFormatUtils';
 import { normalizeCategoryForChart } from '../../datetime/chartDateTimeNormalizer';
 import { warnIfNonUtc } from '../../datetime/utcWarnings';
 import { boxPlot } from '../chartTypes/boxPlot';
@@ -290,6 +290,7 @@ export function createBarCellGenerator(
         categoryField,
         cellCategoryDomain ?? [],
         orientedFields.filter((field) => field.type === 'measure').map((field) => field.id),
+        categoryColumnName ? columnHasTimes(allRows, categoryColumnName) : undefined,
       );
       
       plots.push({

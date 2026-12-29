@@ -4,7 +4,7 @@ import { DEFAULT_CHART_COLOR } from '../../config/chartLayoutConfig';
 import type { Field } from '../../types';
 import type { LabelConfig } from '../types';
 import { ColorScaleInfo, getContrastTextColor, resolveColorForRow } from '../utils/colorSchemeUtils';
-import { buildLabelStringFromFields, createLabelMark, formatValue, prepareLabelData } from '../utils/labelUtils';
+import { createLabelMark, formatValue, labelStringBuilder, prepareLabelData } from '../utils/labelUtils';
 
 const CHAR_WIDTH_EM = 0.55;
 const DIGIT_HEIGHT_EM = 0.7;
@@ -49,9 +49,8 @@ export function dotLabelMark(params: {
   if (!shouldRender) return null;
 
   const percent = labels.percentColumns?.includes(valueColumn) ?? false;
-  const fullText = (row: any) =>
-    buildLabelStringFromFields(row, labels.labelFields, valueColumn, labels.percentColumns)
-    || formatValue(row[valueColumn], percent);
+  const fieldText = labelStringBuilder(rows, labels.labelFields, valueColumn, labels.percentColumns);
+  const fullText = (row: any) => fieldText(row) || formatValue(row[valueColumn], percent);
   const roundedText = (row: any) => formatValue(Math.round(row[valueColumn]));
   const canRound = labels.labelFields.length === 0 && !percent
     && data.every((row) => typeof row[valueColumn] === 'number' && Math.abs(row[valueColumn]) >= MIN_ROUNDED_VALUE);

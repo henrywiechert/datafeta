@@ -6,7 +6,7 @@ import { DEFAULT_CHART_COLOR } from '../../config/chartLayoutConfig';
 import { ChartGenerationContext, PiePlotSpec, PlotResult, SharedDomains } from '../types';
 import { deriveColorScaleInfo, resolveContextColorChannel } from '../utils/colorSchemeUtils';
 import { createTooltipFieldsGetter } from '../utils/tooltipUtils';
-import { buildLabelStringFromFields } from '../utils/labelUtils';
+import { labelStringBuilder } from '../utils/labelUtils';
 import { FacetPlan, planFacets } from '../faceting/facetPlanner';
 import { coordinateFacetedGrid, CellGenerator, CellResult, FacetCellContext } from '../faceting/facetCoordinator';
 import { DEFAULT_MANUAL_COLOR } from '../../config/colorSchemes';
@@ -216,13 +216,11 @@ function buildTooltipFields(args: {
   return fields;
 }
 
-function buildSliceLabelLines(row: any, context: ChartGenerationContext, percentage: number): string[] {
+function buildSliceLabelLines(row: any, fieldLabelOf: (row: any) => string, percentage: number): string[] {
   const lines = [`${(percentage * 100).toFixed(1)}%`];
-  if (context.labelFields?.length) {
-    const labelText = buildLabelStringFromFields(row, context.labelFields);
-    if (labelText) {
-      lines.push(...labelText.split('\n').filter(Boolean));
-    }
+  const labelText = fieldLabelOf(row);
+  if (labelText) {
+    lines.push(...labelText.split('\n').filter(Boolean));
   }
   return lines;
 }
@@ -318,6 +316,8 @@ export function buildPiePlotSpec(args: {
   const manualRatio = Math.max(0.25, Math.min(1, (context.manualSize ?? 40) / 40));
   const radiusScale = Math.max(0.2, Math.min(1, sizeRatio * manualRatio));
 
+  // The dates of a label field are written alike in every pie of the sheet.
+  const fieldLabelOf = labelStringBuilder(context.queryResult.rows, context.labelFields ?? []);
   const slices = entries.map((entry) => {
     const percentage = entry.value / total;
     const label = colorField ? String(entry.rawValue ?? '') : 'Total';
@@ -328,7 +328,7 @@ export function buildPiePlotSpec(args: {
       value: entry.value,
       percentage,
       color: colorField ? getColorForValue(entry.rawValue, colorScale) : (color.manual || DEFAULT_CHART_COLOR),
-      labelLines: buildSliceLabelLines(entry.row, context, percentage),
+      labelLines: buildSliceLabelLines(entry.row, fieldLabelOf, percentage),
       tooltipFields: buildTooltipFields({
         row: entry.row,
         context,

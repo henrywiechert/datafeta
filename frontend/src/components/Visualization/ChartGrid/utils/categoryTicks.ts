@@ -12,13 +12,15 @@ import {
   DEFAULT_CATEGORY_FONT_PX,
   estimateTextPxForFont,
   isCategoricalAxis,
-  timelineTickLabelOf,
+  dateCategoryLabelOf,
 } from './layoutUtils';
 
 /** Space beside a label for the tick mark. */
 const TICK_ALLOWANCE_PX = 8;
 /** What the gutters are at least wider than the longest label they are sized for. */
 const GUTTER_PADDING_PX = 10;
+/** What the gutters are larger than the longest label they are sized for (see layoutUtils). */
+const LABEL_ALLOWANCE_PX = { x: 14, y: 10 } as const;
 const MIN_LINE_WIDTH_EM = { x: 2, y: 3 } as const;
 
 export interface CategoryTicks {
@@ -62,15 +64,22 @@ export function categoryTicksFor(
 ): CategoryTicks | undefined {
   if (!isCategoricalAxis(options, axis)) return undefined;
   const { tickFormat, domain } = (options as any)[axis];
-  const fit = buildCategoryTickFormatter(axis, undefined, gutterPx, fontSize);
+  const cut = buildCategoryTickFormatter(axis, undefined, gutterPx, fontSize);
+  const whole = buildCategoryTickFormatter(axis, Number.MAX_SAFE_INTEGER);
+  // The gutter is sized by the width of its labels, so a label that fits by that is not cut: counted
+  // by its characters, a date would be ("2025-0..."), as digits are narrower than the average.
+  const fit = (value: unknown) => {
+    const label = whole(value);
+    return estimateTextPxForFont(label, fontSize) <= gutterPx - LABEL_ALLOWANCE_PX[axis] ? label : cut(value);
+  };
   // Plot writes dates better than String does.
   const hasDates = Array.isArray(domain) && domain.some((value) => value instanceof Date);
   const binWidth = getCategoryAxes(options)?.[axis]?.field.binWidth;
-  const timelineLabel = timelineTickLabelOf(options, axis);
+  const dateLabel = dateCategoryLabelOf(options, axis);
   return {
     tickFormat: binWidth !== undefined
       ? binTickFormat(options, axis, binWidth, gutterPx, fontSize, fit)
-      : timelineLabel ? (value) => fit(timelineLabel(value) ?? (tickFormat ? tickFormat(value) : value))
+      : dateLabel ? (value) => fit(dateLabel(value) ?? (tickFormat ? tickFormat(value) : value))
       : tickFormat ? (value) => fit(tickFormat(value)) : hasDates ? undefined : fit,
     mark: {
       fontSize,

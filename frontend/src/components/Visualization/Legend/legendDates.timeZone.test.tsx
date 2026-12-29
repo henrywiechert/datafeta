@@ -38,4 +38,15 @@ describe('dates as categories in a browser that is not in UTC', () => {
     );
     expect(screen.getByText('2025-04-28 23:30:00')).toBeInTheDocument();
   });
+
+  it('writes midnight with its time next to other times in a legend, and days as dates', () => {
+    const rowsOf = (...values: string[]) => ({ rows: values.map((value) => ({ ts: new Date(value) })) }) as unknown as QueryResult;
+    const { unmount } = render(
+      <BackgroundLegendPanel backgroundField={field()} queryResult={rowsOf('2025-04-28T23:30:00Z', '2025-04-29T00:00:00Z')} />,
+    );
+    expect(screen.getByText('2025-04-29 00:00:00')).toBeInTheDocument();
+    unmount();
+    render(<BackgroundLegendPanel backgroundField={field()} queryResult={rowsOf('2025-04-28T00:00:00Z', '2025-04-29T00:00:00Z')} />);
+    expect(screen.getByText('2025-04-29')).toBeInTheDocument();
+  });
 });

@@ -24,7 +24,7 @@ import {
   type CategorySelectionStore,
 } from '../categorySelection';
 import { useCategoryDrag } from '../hooks/useCategoryDrag';
-import { formatFacetValue } from '../utils/facetLabelUtils';
+import { facetValueFormatOf } from '../utils/facetLabelUtils';
 import { buildHierarchicalHeaderSegments, type HierarchicalHeaderSegment } from '../utils/hierarchicalHeaderUtils';
 import FacetValueLevel, { type FacetValueLevelProps } from './FacetValueLevel';
 
@@ -61,7 +61,7 @@ const FacetLevel: React.FC<FacetLevelProps> = ({ actions, baseSpan, ...props }) 
       levelIdx={levelIdx}
       field={level.field}
       segments={segments}
-      onClick={(event, { value }) => onEditStyle(event, levelIdx, formatFacetValue(value, level.field))}
+      onClick={(event, { value }) => onEditStyle(event, levelIdx, facetValueFormatOf(level.values, level.field)(value))}
     />
   );
 };
@@ -78,6 +78,7 @@ const SelectableLevel: React.FC<SelectableLevelProps> = ({
   ...cells
 }) => {
   const axis = cells.axis === 'cols' ? 'x' : 'y';
+  const formatValue = useMemo(() => facetValueFormatOf(level.values, field), [level.values, field]);
   const fieldKey = getResultColumnName(field);
   const { isTablet } = useTabletUi();
   const [source] = useState(() => ({}));
@@ -175,9 +176,9 @@ const SelectableLevel: React.FC<SelectableLevelProps> = ({
           anchorRect: () => activeElement.getBoundingClientRect(),
         } : null}
         drag={drag}
-        labelOf={(value) => formatFacetValue(value, field)}
+        labelOf={formatValue}
         onEditLabels={activeSegment && activeElement
-          ? () => onEditStyle({ currentTarget: activeElement }, levelIdx, formatFacetValue(activeSegment.value, field))
+          ? () => onEditStyle({ currentTarget: activeElement }, levelIdx, formatValue(activeSegment.value))
           : undefined}
       />
     </>

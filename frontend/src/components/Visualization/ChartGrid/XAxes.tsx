@@ -2,6 +2,7 @@
 import React, { useState, useCallback } from 'react';
 import * as Plot from '@observablehq/plot';
 import ObservablePlot from '../ObservablePlot';
+import { keepXTickLabelsInside } from '../keepTickLabelsInside';
 import { GridResultModel, getPlotGridCellAtCol, getXAxisLabelAtCol, hasFacetHeaders } from '../../../observable-plot-generator/gridModel';
 import { GRID_DIVIDER_COLOR } from '../../../config/chartLayoutConfig';
 import AxisLabel from './AxisLabel';
@@ -187,7 +188,7 @@ const XAxes: React.FC<XAxesProps> = ({
                   borderTop: `1px solid ${GRID_DIVIDER_COLOR}`,
                 }}
               >
-                <ObservablePlot options={{
+                <ObservablePlot onPlotReady={categoryTicks ? undefined : keepXTickLabelsInside} options={{
                   ...axisOptions,
                   marks: [axisMark(xTicks)],
                   // Dates need more room than Plot's ticks leave them; the cells draw their grid on the same ticks (see PlotArea).

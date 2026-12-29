@@ -321,6 +321,14 @@ describe('CategoryAxisControl', () => {
     expect(layers()[0]).not.toHaveAttribute('title');
   });
 
+  it('names midnight with its time next to other times, as the scale does', () => {
+    const options = optionsOf([new Date(Date.UTC(2026, 2, 1)), new Date(Date.UTC(2026, 2, 1, 0, 5))]);
+    options.x.domain = ['2026-03-01', '2026-03-01 00:05:00'];
+    renderAxis({ options });
+    fireEvent.mouseMove(layers()[0], { clientX: 100 });
+    expect(layers()[0]).toHaveAttribute('title', '2026-03-01 00:00:00');
+  });
+
   it('adds and removes with every tap on a tablet, and shows the actions once', () => {
     mockTablet.isTablet = true;
     const actions = makeActions();

@@ -16,7 +16,7 @@ import { categoryValueKey } from '../../../observable-plot-generator/utils/categ
 import type { CategoryAxisActions } from '../../../utils/categoryAxisActions';
 import { getFieldDisplayName, getResultColumnName } from '../../../utils/fieldUtils';
 import { formatBin } from '../../../utils/binningUtils';
-import { formatDateCategoryOf } from '../../../observable-plot-generator/utils/dateFormatUtils';
+import { dateCategoryFormatOf } from '../../../observable-plot-generator/utils/dateFormatUtils';
 import type { Field } from '../../../types';
 import { useTabletUi } from '../../../hooks/useTabletUi';
 import { T } from '../../../theme/tokens';
@@ -48,11 +48,11 @@ const ARROW_STEPS = {
 } as const;
 
 /** The full name of a category; the scale often has room for a part of it only. */
-function categoryLabel(value: any, field: Field): string {
+function categoryLabel(value: any, field: Field, formatDate: (date: Date) => string): string {
   if (value === null || value === undefined) return 'NULL';
   const bin = field.binWidth !== undefined ? formatBin(value, field.binWidth) : null;
   if (bin !== null) return bin;
-  return value instanceof Date ? formatDateCategoryOf(value, field) : String(value);
+  return value instanceof Date ? formatDate(value) : String(value);
 }
 
 interface CategoryAxisControlProps {
@@ -68,12 +68,9 @@ const CategoryAxisControl: React.FC<CategoryAxisControlProps> = ({ options, axis
   const store = useContext(CategorySelectionContext);
   const info = getCategoryAxes(options)?.[axis];
   if (!store || !actions || !info || info.values.length === 0) return null;
-  const domain = (options as any)[axis]?.domain;
   return (
     <CategoryAxisLayer
       info={info}
-      // Dates are written into the domain of a band axis as they are shown.
-      shownValues={domain?.length === info.values.length ? domain : info.values}
       axis={axis}
       actions={actions}
       store={store}
@@ -84,15 +81,16 @@ const CategoryAxisControl: React.FC<CategoryAxisControlProps> = ({ options, axis
 
 interface CategoryAxisLayerProps {
   info: CategoryAxisInfo;
-  shownValues: any[];
   axis: 'x' | 'y';
   actions: CategoryAxisActions;
   store: CategorySelectionStore;
   onEditLabels?: (anchor: PopoverAnchor) => void;
 }
 
-const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues, axis, actions, store, onEditLabels }) => {
-  const { field, values } = info;
+const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, axis, actions, store, onEditLabels }) => {
+  const { field, values, datesHaveTimes } = info;
+  // Dates as the scale writes them (see dateCategoryLabelOf).
+  const formatDate = useMemo(() => dateCategoryFormatOf(values, field, datesHaveTimes), [values, field, datesHaveTimes]);
   const fieldKey = getResultColumnName(field);
   const layerRef = useRef<HTMLDivElement>(null);
   const [source] = useState(() => ({}));
@@ -222,7 +220,7 @@ const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues
         aria-multiselectable
         aria-label={`Categories of ${getFieldDisplayName(field)}`}
         aria-activedescendant={activeIndex !== null ? optionId : undefined}
-        title={hovered !== null && hovered < values.length ? categoryLabel(shownValues[hovered], field) : undefined}
+        title={hovered !== null && hovered < values.length ? categoryLabel(values[hovered], field, formatDate) : undefined}
         onPointerDown={handlePointerDown}
         onClick={handleClick}
         onContextMenu={handleContextMenu}
@@ -267,7 +265,7 @@ const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues
             id={optionId}
             role="option"
             aria-selected={selectedIndices.includes(activeIndex)}
-            aria-label={categoryLabel(shownValues[activeIndex], field)}
+            aria-label={categoryLabel(values[activeIndex], field, formatDate)}
             aria-posinset={activeIndex + 1}
             aria-setsize={values.length}
             style={bandStyle(bands, activeIndex)}
@@ -288,10 +286,7 @@ const CategoryAxisLayer: React.FC<CategoryAxisLayerProps> = ({ info, shownValues
           anchorRect: () => slotRect(activeIndex ?? selectedIndices[0]),
         } : null}
         drag={drag}
-        labelOf={(value) => {
-          const key = categoryValueKey(value);
-          return categoryLabel(shownValues[values.findIndex((candidate) => categoryValueKey(candidate) === key)] ?? value, field);
-        }}
+        labelOf={(value) => categoryLabel(value, field, formatDate)}
         onEditLabels={onEditLabels && (({ left, top }) =>
           onEditLabels({ getBoundingClientRect: () => new DOMRect(left, top, 0, 0) }))}
       />

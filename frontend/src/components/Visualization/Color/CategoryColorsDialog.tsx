@@ -20,8 +20,7 @@ import { useRecordUndoPoint } from '../../../hooks/useRecordUndoPoint';
 import { getFieldDisplayName, normalizeTimelineData } from '../../../utils/fieldUtils';
 import { deriveColorScaleInfo } from '../../../observable-plot-generator/utils/colorSchemeUtils';
 import { categoryValueKey, NULL_CATEGORY_KEY } from '../../../observable-plot-generator/utils/categoryColors';
-import { formatDateCategoryOf } from '../../../observable-plot-generator/utils/dateFormatUtils';
-import type { Field } from '../../../types';
+import { dateCategoryFormatOf } from '../../../observable-plot-generator/utils/dateFormatUtils';
 import { DEFAULT_CATEGORICAL_SCHEME, PREDEFINED_COLORS, getSchemeById } from '../../../config/colorSchemes';
 import { T } from '../../../theme/tokens';
 import CategoryColorPicker from './CategoryColorPicker';
@@ -40,9 +39,9 @@ interface Entry {
   present: boolean;
 }
 
-const labelOf = (value: unknown, field: Field) => {
+const labelOf = (value: unknown, formatDate: (date: Date) => string) => {
   if (value === null || value === undefined) return 'NULL';
-  return value instanceof Date ? formatDateCategoryOf(value, field) : String(value);
+  return value instanceof Date ? formatDate(value) : String(value);
 };
 
 /**
@@ -77,12 +76,13 @@ const CategoryColorsDialog: React.FC<CategoryColorsDialogProps> = ({ open, onClo
 
     const values = Array.isArray(allValues) ? allValues : visible;
     const keys = new Set<string>();
+    const formatDate = dateCategoryFormatOf(values, field);
     const list: Entry[] = values.map((value, slot) => {
       const key = categoryValueKey(value);
       keys.add(key);
       return {
         key,
-        label: labelOf(value, field),
+        label: labelOf(value, formatDate),
         color: chartColor.get(key) ?? manual[key] ?? palette[slot % palette.length],
         manual: Boolean(manual[key]),
         present: true,

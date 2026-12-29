@@ -13,7 +13,7 @@ import {
 import DiscreteEncodingLegendPanel from './DiscreteEncodingLegendPanel';
 import type { LegendFilterAction } from './LegendPanel';
 import { formatPercent } from '../../../utils/valueFormat';
-import { formatDateCategoryOf } from '../../../observable-plot-generator/utils/dateFormatUtils';
+import { dateCategoryFormatOf } from '../../../observable-plot-generator/utils/dateFormatUtils';
 import styles from './LegendPanel.module.css';
 
 interface SizeLegendPanelProps {
@@ -120,9 +120,10 @@ const SizeLegendPanel: React.FC<SizeLegendPanelProps> = ({
     );
   }
 
-  /** An end of the range as the rows hold it: a date is written as on the axes. */
+  /** An end of the range as the rows hold it: a date is written as on the axes, both ends alike. */
+  const formatDate = dateCategoryFormatOf([info.rawMin, info.rawMax], sizeField);
   const formatSize = (value: any): string => {
-    if (value instanceof Date) return formatDateCategoryOf(value, sizeField);
+    if (value instanceof Date) return formatDate(value);
     if (typeof value !== 'number') return String(value);
     return sizeField.valueFormat === 'percent' ? formatPercent(value) : numberFormat.format(value);
   };

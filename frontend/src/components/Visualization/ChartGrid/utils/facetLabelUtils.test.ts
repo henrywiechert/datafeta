@@ -1,7 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import {
   formatFacetAxisTitle,
-  formatFacetValue,
+  facetValueFormatOf,
   getOrientationStyles,
   resolveDepthValue,
   resolveFlexAlignment,
@@ -22,12 +22,18 @@ describe('facetLabelUtils', () => {
   });
 
   test('formats dates and plain values', () => {
-    expect(formatFacetValue(new Date('2024-01-02T00:00:00.000Z'))).toContain('2024');
-    expect(formatFacetValue('East')).toBe('East');
+    const day = new Date('2024-01-01T00:00:00.000Z');
+    expect(facetValueFormatOf([day])(new Date('2024-01-02T00:00:00.000Z'))).toContain('2024');
+    expect(facetValueFormatOf(['East'])('East')).toBe('East');
     const month = { dataType: 'datetime', dateTimePart: 'month', dateTimeMode: 'timeline' } as any;
-    expect(formatFacetValue(new Date('2024-01-01T00:00:00.000Z'), month)).toBe('2024-01');
-    expect(formatFacetValue(new Date('2024-01-01T00:00:00.000Z'), { ...month, dateTimePart: undefined })).toBe('2024-01-01');
-    expect(formatFacetValue(42)).toBe('42');
+    expect(facetValueFormatOf([day], month)(day)).toBe('2024-01');
+    expect(facetValueFormatOf([day], { ...month, dateTimePart: undefined })(day)).toBe('2024-01-01');
+    expect(facetValueFormatOf([42])(42)).toBe('42');
+  });
+
+  test('writes midnight with its time next to other times', () => {
+    const [midnight, noon] = [new Date('2024-01-02T00:00:00.000Z'), new Date('2024-01-02T12:00:00.000Z')];
+    expect([midnight, noon].map(facetValueFormatOf([midnight, noon, null]))).toEqual(['2024-01-02 00:00:00', '2024-01-02 12:00:00']);
   });
 
   test('returns orientation styles for vertical and angled text', () => {

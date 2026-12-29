@@ -5,7 +5,7 @@ import { Field, QueryResult } from '../../../types';
 import { getFieldDisplayName } from '../../../utils/fieldUtils';
 import { getSchemeById, categoricalSchemes } from '../../../config/colorSchemes';
 import { getFieldColumnName } from '../../../observable-plot-generator/helpers/fields';
-import { formatDateCategoryOf } from '../../../observable-plot-generator/utils/dateFormatUtils';
+import { dateCategoryFormatOf } from '../../../observable-plot-generator/utils/dateFormatUtils';
 import styles from './LegendPanel.module.css';
 
 interface BackgroundLegendPanelProps {
@@ -61,10 +61,11 @@ const BackgroundLegendPanel: React.FC<BackgroundLegendPanelProps> = ({
     const colors = scheme.colors;
 
     // Map values to colors with opacity
+    const formatDate = dateCategoryFormatOf(values, backgroundField);
     return values.map((value, index) => {
       const baseColor = colors[index % colors.length];
       return {
-        label: formatValue(value, backgroundField),
+        label: formatValue(value, formatDate),
         color: baseColor,
         opacity,
       };
@@ -104,9 +105,9 @@ const BackgroundLegendPanel: React.FC<BackgroundLegendPanelProps> = ({
   );
 };
 
-function formatValue(value: any, field: Field): string {
+function formatValue(value: any, formatDate: (date: Date) => string): string {
   if (value === null || value === undefined) return 'NULL';
-  if (value instanceof Date) return formatDateCategoryOf(value, field);
+  if (value instanceof Date) return formatDate(value);
   if (typeof value === 'number') {
     const formatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
     return formatter.format(value);

@@ -17,6 +17,12 @@ export interface CategoryAxisInfo {
   values: any[];
   /** Ids of the measures the categories can be sorted by, if the chart does that. */
   sortMeasureIds?: string[];
+  /**
+   * For dates: whether one of them has a time of day anywhere in the chart.
+   * The axis of a facet holds its own categories only, and writes them like the
+   * other facets do. Missing: `values` are all there is.
+   */
+  datesHaveTimes?: boolean;
 }
 
 export type CategoryAxes = Partial<Record<'x' | 'y', CategoryAxisInfo>>;
@@ -38,11 +44,17 @@ export function declareCategoryAxis(
   field: Field | null | undefined,
   values: any[],
   sortMeasureIds?: string[],
+  datesHaveTimes?: boolean,
 ): void {
   if (!isCategoryField(field)) return;
   const target = options as any;
   const axes: CategoryAxes = target[CATEGORY_AXES_KEY] ?? (target[CATEGORY_AXES_KEY] = {});
-  axes[axis] = { field, values, ...(sortMeasureIds?.length && { sortMeasureIds }) };
+  axes[axis] = {
+    field,
+    values,
+    ...(sortMeasureIds?.length && { sortMeasureIds }),
+    ...(datesHaveTimes !== undefined && { datesHaveTimes }),
+  };
 }
 
 /** `declareCategoryAxis` for every band axis whose domain holds the values of its field. */

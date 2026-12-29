@@ -3,7 +3,7 @@ import { Field, UserChartType } from '../../types';
 import { getResultColumnName } from '../../utils/fieldUtils';
 import { categoryIdentity, compareCategoryValues } from './categoryOrder';
 import { toNumeric } from './colorSchemeUtils';
-import { formatDateCategoryOf } from './dateFormatUtils';
+import { dateCategoryFormatOf } from './dateFormatUtils';
 import type { DiscretePaletteScale } from './discretePaletteScale';
 
 /**
@@ -190,12 +190,13 @@ export function deriveSizeLegendInfo(
 
   if (domain.kind === 'discrete') {
     const nullValues = domain.hasNull ? [null] : [];
+    const formatDate = dateCategoryFormatOf(domain.values, field);
     return {
       kind: 'discrete',
       legendEntries: [
         ...domain.values.map(value => ({
           value,
-          label: value instanceof Date ? formatDateCategoryOf(value, field) : String(value),
+          label: value instanceof Date ? formatDate(value) : String(value),
           item: scale.getSizeForValue(value),
           isOther: false,
         })),

@@ -3,7 +3,8 @@ import * as Plot from '@observablehq/plot';
 import { Field } from '../../types';
 import { T } from '../../theme/tokens';
 import { formatPercent } from '../../utils/valueFormat';
-import { formatDateCategory } from './dateFormatUtils';
+import { originalValue } from '../../datetime/dateTimeValueModel';
+import { dateCategoryFormatOf, formatDateCategory } from './dateFormatUtils';
 
 // ============================================================================
 // Generic Label Utilities (chart-agnostic)
@@ -83,11 +84,62 @@ export function formatValue(v: any, percent = false): string {
   return String(v);
 }
 
+/** The value a row has for a label field, if any. */
+function labelFieldValue(d: any, f: Field): any {
+  // Attempt multiple key candidates: adapted name + implicit SUM alias + original name
+  const candidates: string[] = [];
+  candidates.push(f.columnName);
+  if ((f as any).originalColumnName) {
+    candidates.push(`SUM(${(f as any).originalColumnName})`);
+    candidates.push((f as any).originalColumnName);
+  }
+
+  for (const key of candidates) {
+    if (key in d) {
+      // A bar chart holds the dates of its category as text.
+      const value = originalValue(d, key);
+      if (value !== null && value !== undefined && value !== '') return value;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * `buildLabelStringFromFields` for the rows of one chart. The dates of a label
+ * field are written alike in all of them: cut to the unit of a timeline, and at
+ * midnight with the time if another row has one (`dateCategoryFormatOf`).
+ */
+export function labelStringBuilder(
+  rows: any[],
+  labelFields: Field[],
+  fallbackColumn?: string,
+  percentColumns: string[] = [],
+): (d: any) => string {
+  // Only fields that turn out to hold dates need a look at all rows.
+  const formats = new Map<Field, (date: Date) => string>();
+  const formatDate = (date: Date, f: Field) => {
+    let format = formats.get(f);
+    if (!format) {
+      format = dateCategoryFormatOf(rows.map((row) => labelFieldValue(row, f)), f);
+      formats.set(f, format);
+    }
+    return format(date);
+  };
+  return (d) => buildLabelStringFromFields(d, labelFields, fallbackColumn, percentColumns, formatDate);
+}
+
 /**
  * Build label string from explicit label fields.
  * Used when user has dropped fields onto the label zone.
+ * Without `formatDate`, each date is written by itself (see `labelStringBuilder`).
  */
-export function buildLabelStringFromFields(d: any, labelFields: Field[], fallbackColumn?: string, percentColumns: string[] = []): string {
+export function buildLabelStringFromFields(
+  d: any,
+  labelFields: Field[],
+  fallbackColumn?: string,
+  percentColumns: string[] = [],
+  formatDate?: (date: Date, f: Field) => string,
+): string {
   if (labelFields.length === 0) {
     // No explicit fields - return empty, let chart provide default
     return '';
@@ -100,26 +152,9 @@ export function buildLabelStringFromFields(d: any, labelFields: Field[], fallbac
       continue;
     }
     
-    // Attempt multiple key candidates: adapted name + implicit SUM alias + original name
-    const candidates: string[] = [];
-    candidates.push(f.columnName);
-    if ((f as any).originalColumnName) {
-      candidates.push(`SUM(${(f as any).originalColumnName})`);
-      candidates.push((f as any).originalColumnName);
-    }
-    
-    let found: any = undefined;
-    for (const key of candidates) {
-      if (key in d) {
-        const value = d[key];
-        if (value !== null && value !== undefined && value !== '') {
-          found = value;
-          break;
-        }
-      }
-    }
+    const found = labelFieldValue(d, f);
     if (found === undefined) continue;
-    parts.push(formatValue(found, f.valueFormat === 'percent'));
+    parts.push(found instanceof Date && formatDate ? formatDate(found, f) : formatValue(found, f.valueFormat === 'percent'));
   }
   
   if (parts.length === 0) return '';
@@ -247,6 +282,18 @@ export interface LabelRenderConfig {
   percentColumns?: string[];
 }
 
+/** One builder for all rows of a chart: its dates are written alike. */
+const fieldLabelBuilders = new WeakMap<LabelRenderConfig, (d: any) => string>();
+
+function fieldLabelOf(d: any, cfg: LabelRenderConfig): string {
+  let build = fieldLabelBuilders.get(cfg);
+  if (!build) {
+    build = labelStringBuilder(cfg.data, cfg.labelFields, cfg.yColumn, cfg.percentColumns);
+    fieldLabelBuilders.set(cfg, build);
+  }
+  return build(d);
+}
+
 /**
  * @deprecated Use buildLabelStringFromFields + chart-specific defaults instead.
  */
@@ -257,7 +304,7 @@ export function buildLabelString(d: any, cfg: LabelRenderConfig): string {
   const format = (column: string) => formatValue(d[column], cfg.percentColumns?.includes(column));
 
   // First try explicit label fields
-  const fromFields = buildLabelStringFromFields(d, cfg.labelFields, cfg.yColumn, cfg.percentColumns);
+  const fromFields = fieldLabelOf(d, cfg);
   if (fromFields.length > 0) {
     return fromFields;
   }

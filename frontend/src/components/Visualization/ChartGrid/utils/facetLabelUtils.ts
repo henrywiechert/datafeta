@@ -1,19 +1,21 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React from 'react';
-import { formatDateCategoryOf } from '../../../../observable-plot-generator/utils/dateFormatUtils';
+import { dateCategoryFormatOf } from '../../../../observable-plot-generator/utils/dateFormatUtils';
 import { FacetLabelAlign, FacetLabelStyles } from '../../../../contexts/VisualizationContext/types';
 import { formatBin } from '../../../../utils/binningUtils';
 import { Field, UserChartType } from '../../../../types';
 
 /**
- * Format a value of a facet field. Uses ISO-style format for Dates, cut to the
- * unit of a timeline ("2025-01" for a month), ranges for bins, otherwise String().
+ * How the values of a facet field are written, given all of them. Uses ISO-style
+ * format for Dates, cut to the unit of a timeline ("2025-01" for a month) and
+ * with the time at midnight next to other times (`dateCategoryFormatOf`), ranges
+ * for bins, otherwise String().
  */
-export function formatFacetValue(val: any, field?: Field): string {
-  if (val instanceof Date) {
-    return formatDateCategoryOf(val, field);
-  }
-  return (field?.binWidth !== undefined ? formatBin(val, field.binWidth) : null) ?? String(val);
+export function facetValueFormatOf(values: readonly unknown[], field?: Field): (val: any) => string {
+  const formatDate = dateCategoryFormatOf(values, field);
+  return (val) => (val instanceof Date
+    ? formatDate(val)
+    : (field?.binWidth !== undefined ? formatBin(val, field.binWidth) : null) ?? String(val));
 }
 
 export function formatFacetAxisTitle(levels: Array<{ fieldLabel: string }> | undefined): string {

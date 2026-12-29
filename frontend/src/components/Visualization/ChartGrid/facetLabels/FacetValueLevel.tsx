@@ -8,7 +8,7 @@ import type { HierarchicalHeaderSegment } from '../utils/hierarchicalHeaderUtils
 import { CATEGORY_SELECTION_ATTRIBUTE } from '../categorySelection';
 import { renderWithBreaks } from '../utils/labelUtils';
 import {
-  formatFacetValue,
+  facetValueFormatOf,
   getOrientationStyles,
   resolveDepthValue,
   resolveFlexAlignment,
@@ -110,10 +110,11 @@ const FacetValueLevel: React.FC<FacetValueLevelProps> = ({
   const wrapsHorizontally = shouldWrap && !isVerticalOrientation;
   const wrapsVertically = shouldWrap && isVerticalOrientation;
 
+  const format = facetValueFormatOf(segments.map((seg) => seg.value), field);
   return (
     <>
       {segments.map((seg) => {
-        const label = formatFacetValue(seg.value, field);
+        const label = format(seg.value);
         const isSelected = selectedKeys?.has(categoryValueKey(seg.value));
         const span = `${seg.startIndex} / span ${seg.span}`;
         return (

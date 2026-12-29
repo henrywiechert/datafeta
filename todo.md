@@ -255,10 +255,9 @@ Actual result: Horizontal line chart. Fields are flipped on the axes. Cont. meas
 - MUI warning: Tooltip child (AreaChartIcon) cannot hold a ref
 - three 404s for resources
 
-## [] Top tick label cut in half
+## [DONE] Top tick label cut in half
 - found 2026-12-04 during dashboard stage 6a, also in the editor
-- when the y domain ends on a tick (e.g. a bar chart with only North: 210),
-  the upper half of that label lies outside the axis
+- the first and the last label of an axis are moved inside it, or left out next to a close neighbour (keepTickLabelsInside.ts)
 
 ## [] Second "Exclude" in table-rows mode may not re-query
 - found 2026-12-05 while planning dashboard stage 6b, see doc/plans/dashboard.md

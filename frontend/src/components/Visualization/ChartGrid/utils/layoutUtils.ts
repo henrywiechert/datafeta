@@ -24,12 +24,13 @@ import {
   YAxisLabelStyle,
 } from '../../../../contexts/VisualizationContext/types';
 import { Field, UserChartType } from '../../../../types';
-import { formatFacetValue } from './facetLabelUtils';
+import { facetValueFormatOf } from './facetLabelUtils';
 import { getUniformCellSizeConstraints } from './uniformCellSizing';
 import { getCategoryAxes } from '../../../../observable-plot-generator/domains/categoryAxis';
 import { formatBin } from '../../../../utils/binningUtils';
 import { timelinePartOf } from '../../../../datetime/datetimeSemantics';
 import { formatTimelineValue } from '../../../../datetime/datetimeDisplayFormat';
+import { dateCategoryFormatOf } from '../../../../observable-plot-generator/utils/dateFormatUtils';
 import { isContinuousNumericDomain, numericTickFormatFor } from '../../../../observable-plot-generator/utils/numericTickFormat';
 import type { CSSProperties } from 'react';
 
@@ -97,17 +98,21 @@ function estimateLongestTickPx(domain: any[], fontSize: number): number {
 }
 
 /**
- * For a category axis that shows a timeline: the label of a period by the value
- * its scale gives a tick, cut to the unit of the timeline ("2025-01" for a month).
+ * For a category axis whose categories are dates: the label of a category by the
+ * value its scale gives a tick. A period of a timeline is cut to its unit
+ * ("2025-01" for a month); other dates are written alike, midnight with its time
+ * if another category has one (`dateCategoryFormatOf`).
  * Undefined for other axes, and for a tick that is no date (NULL).
  */
-export function timelineTickLabelOf(
+export function dateCategoryLabelOf(
   options: any,
   axis: 'x' | 'y',
 ): ((value: unknown) => string | undefined) | undefined {
   const declared = getCategoryAxes(options)?.[axis];
   const part = timelinePartOf(declared?.field);
-  if (!declared || !part || !isCategoricalAxis(options, axis)) return undefined;
+  if (!declared || !isCategoricalAxis(options, axis)) return undefined;
+  if (!part && !declared.values.some((value: unknown) => value instanceof Date)) return undefined;
+  const formatDate = dateCategoryFormatOf(declared.values, declared.field, declared.datesHaveTimes);
   const { type, domain } = options[axis];
   const keyOf = (value: unknown) => (value instanceof Date ? value.getTime() : value);
   // The domain of a band scale can hold text made from the dates.
@@ -119,7 +124,8 @@ export function timelineTickLabelOf(
     const period = type !== 'band'
       ? declared.values[Math.round(Number(value))]
       : periodByTick ? periodByTick.get(keyOf(value)) : value;
-    return formatTimelineValue(period, part) ?? undefined;
+    if (part) return formatTimelineValue(period, part) ?? undefined;
+    return period instanceof Date ? formatDate(period) : undefined;
   };
 }
 
@@ -134,8 +140,8 @@ export function categoryLabelsOf(options: any, axis: 'x' | 'y'): any[] | undefin
   const declared = getCategoryAxes(options)?.[axis];
   const isBand = type === 'band' && Array.isArray(domain);
   const values = isBand ? domain : declared?.values;
-  const timelineLabel = timelineTickLabelOf(options, axis);
-  if (timelineLabel) return values?.map((value: unknown, index: number) => timelineLabel(isBand ? value : index) ?? value);
+  const dateLabel = dateCategoryLabelOf(options, axis);
+  if (dateLabel) return values?.map((value: unknown, index: number) => dateLabel(isBand ? value : index) ?? value);
   const binWidth = declared?.field.binWidth;
   return binWidth === undefined ? values : values?.map((value) => formatBin(value, binWidth) ?? value);
 }
@@ -377,8 +383,9 @@ export function computeAutoFacetTopValueHeights(
 ): number[] {
   return levels.map((level, depthIndex) => {
     const orientation = style.orientationByDepth?.[depthIndex] ?? style.orientation;
+    const format = facetValueFormatOf(level.values, level.field);
     const longest = level.values.reduce((maxHeight, value) => {
-      const label = formatFacetValue(value, level.field);
+      const label = format(value);
       return Math.max(maxHeight, estimateTopTrackHeightPx(label, style.fontSize, orientation));
     }, 0);
     return Math.max(fallbackSize, longest || 0);
@@ -392,8 +399,9 @@ export function computeAutoFacetLeftValueWidths(
 ): number[] {
   return levels.map((level, depthIndex) => {
     const orientation = style.orientationByDepth?.[depthIndex] ?? style.orientation;
+    const format = facetValueFormatOf(level.values, level.field);
     const longest = level.values.reduce((maxWidth, value) => {
-      const label = formatFacetValue(value, level.field);
+      const label = format(value);
       return Math.max(maxWidth, estimateLeftTrackWidthPx(label, style.fontSize, orientation));
     }, 0);
     return Math.max(fallbackSize, longest || 0);
