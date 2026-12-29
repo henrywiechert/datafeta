@@ -1,6 +1,6 @@
 # Sample datasets with ready-made sheets
 
-**Status (Dec 28, 2026):** steps 1 to 3 (Penguins, Flights, Earthquakes) committed. Steps 4 (links) and 6 (no ClickHouse) done in the files, not committed. Next: deploy, clean up the server, then usage hints (step 5).
+**Status (Dec 29, 2026):** all steps are committed and pushed in the three repositories, and the samples are live (Henry, Dec 29). Open: the ClickHouse container and volume on the server (step 6, by hand), and the toolbar tips of step 5, which wait.
 
 ## Problem
 
@@ -47,7 +47,7 @@ One folder per sample in `backend/demo_datasets/`:
 5. Hints on how to use the app, in every install, no pop-ups or tour:
    - **? → Chart controls**, the same list in the manual, and three steps on an empty sheet: done Dec 28.
    - One tip at a time in the toolbar (zoom, pin a point, legend, categories; gone once closed or used): waits until Henry has seen whether visitors still get stuck.
-6. Take ClickHouse off the demo server (decided by Henry, Dec 28: not needed any more). Removed from the files in `datafeta-infra`, not committed. On the server, after the samples are deployed and work: stop the container, then delete its volume and `/opt/datafeta-data/demo-datasets`. The app code for samples in ClickHouse is removed too.
+6. Take ClickHouse off the demo server (decided by Henry, Dec 28: not needed any more). Removed from the files in `datafeta-infra` (b7b4bea). On the server, after the samples are deployed and work: stop the container, then delete its volume and `/opt/datafeta-data/demo-datasets`. The app code for samples in ClickHouse is removed too.
 
 ## Adding a sample
 

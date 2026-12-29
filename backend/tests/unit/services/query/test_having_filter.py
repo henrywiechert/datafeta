@@ -161,6 +161,44 @@ def test_translate_to_sql_no_having_without_group_filters(qs: QueryService):
     assert "HAVING" not in sql.upper()
 
 
+@pytest.mark.parametrize(
+    "shape",
+    [
+        dict(dimensions=[Dimension(field="region", flavour="discrete")]),
+        dict(dimensions=[Dimension(field="qty", flavour="continuous", axis="x")]),
+        dict(
+            dimensions=[
+                Dimension(field="qty", flavour="continuous", axis="x"),
+                Dimension(field="price", flavour="continuous", axis="y"),
+            ]
+        ),
+        dict(dimensions=[Dimension(field="region", flavour="discrete")], force_raw_rows=True),
+    ],
+    ids=["discrete only", "continuous only", "scatter of rows", "raw rows"],
+)
+def test_translate_to_sql_leaves_measure_filter_out_without_measures(qs: QueryService, shape):
+    """A measure filter for all sheets reaches sheets that aggregate nothing."""
+    import duckdb
+
+    desc = _desc(
+        filters=[
+            Filter(field="region", operator="=", value="EU", scope="row"),
+            Filter(field="SUM(revenue)", operator=">=", value=1000, scope="group"),
+        ],
+        **shape,
+    )
+    sql, _ = qs.translate_to_sql(desc, "sales", db_type="duckdb", with_optimization=False)
+    assert "HAVING" not in sql.upper()
+    assert "WHERE" in sql.upper(), "row filters still apply"
+
+    con = duckdb.connect()
+    con.execute(
+        "CREATE TABLE sales AS SELECT * FROM (VALUES ('EU', 1, 2.0, 100), ('US', 3, 1.0, 60)) "
+        "t(region, qty, price, revenue)"
+    )
+    assert len(con.execute(sql).fetchall()) == 1
+
+
 # ---------------------------------------------------------------------------
 # FilterConversionService: measure filter type -> scope='group'
 # ---------------------------------------------------------------------------

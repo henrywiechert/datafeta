@@ -315,6 +315,24 @@ it('a brush on a stacked value axis does nothing: a filter on the measure compar
   expect(dispatch).toHaveBeenCalled();
 });
 
+it('a brush on the value axis of bars does nothing, on their category axis it still zooms', () => {
+  const dispatch = jest.fn();
+  const measure: Field = { ...bill, type: 'measure', aggregation: 'sum' };
+  const brush = (drawsBars: (field: Field) => boolean, field: Field) => {
+    const { result } = renderHook(() =>
+      useBrushZoom({ dispatch, filterFields: [], appliedFilterConfigurations: {}, filterMetadata: {}, drawsBars }),
+    );
+    act(() => result.current.handleBrushEnd({ ...brushEvent(), xField: field }));
+  };
+  brush(() => true, measure);
+  expect(dispatch).not.toHaveBeenCalled();
+  brush(() => true, { ...bill, type: 'dimension' });
+  expect(dispatch).toHaveBeenCalled();
+  dispatch.mockClear();
+  brush(() => false, measure);
+  expect(dispatch).toHaveBeenCalled();
+});
+
 describe('rectangle on a scatter chart', () => {
   const depth: Field = { id: 'depth-axis', columnName: 'bill_depth', type: 'measure', flavour: 'continuous', dataType: 'float' };
   const time: Field = { id: 'time-axis', columnName: 'seen_at', type: 'dimension', flavour: 'continuous', dataType: 'datetime' };

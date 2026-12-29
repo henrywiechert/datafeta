@@ -1,6 +1,6 @@
 # Rectangle zoom that filters: maps first, then scatter charts
 
-**Status (Dec 29, 2026):** all four steps are committed (0ddd6638, f0ec5db2, 2956a22b). After them: a zoom on the axis of an aggregated measure now filters the aggregate (see "Zoom on a measure axis"), built and checked in the app, not committed. Asked for by Henry: filter-based zoom on maps as in scatter charts, and maybe a rectangle instead of one direction only.
+**Status (Dec 29, 2026):** all four steps are committed (5dbf25d2, 421765b6, b68d3a82). After them: a zoom on the axis of an aggregated measure now filters the aggregate (see "Zoom on a measure axis"), committed (aa599654) and confirmed by Henry. Not committed: the backend fix for measure filters on sheets without measures, and bars excluded from the zoom on a measure axis. Asked for by Henry: filter-based zoom on maps as in scatter charts, and maybe a rectangle instead of one direction only.
 
 ## Problem
 
@@ -83,22 +83,26 @@ Not checked yet: points on regions in the app (unit tests only), dashboards, Cli
 
 Found while writing the docs, older than this plan: the range was read off the aggregated axis, but the zoom filter was a row filter on the raw column. With `SUM(Magnitude)` on X, a drag over 1,707 to 4,880 wrote `Magnitude >= 1707`, and the chart showed "No data available." Bands did this on every chart type, and the rectangle on a scatter chart of two measures.
 
-As built (Henry asked for the fix, the choices are mine):
+As built (Henry asked for the fix; the choices were mine, and Henry confirmed them on Dec 29, 2026: "behaviour looks good"):
 
 - A range on the axis of an aggregated measure is a `measure` selection (`ZoomSelection`), written as a measure filter on the alias (`SUM(Magnitude)`), which becomes HAVING. The same on every chart type. `zoomFilterColumn()` gives the column a zoom filter compares, so `SUM(x)`, `AVG(x)` and the rows of `x` each keep a zoom filter of their own.
 - **Zoom out** doubles the range. Nothing clamps it, as the full range of an aggregate is not known.
 - **`Shift` leaves it on the sheet** (`canBeGlobal()`): the groups of an aggregate are those of the sheet. A rectangle with one measure side stays on the sheet as a whole. A first version wrote a global measure filter, and a sheet that aggregates nothing then failed (see below).
+- **Bars do not zoom along their value axis** (Henry, Dec 29, 2026: "Exclude bar charts from measure zoom"; `drawsBars` in `useChartPipeline.ts`, the sheet's chart type or the measure's own in the Field Overrides). This replaced the open question of a better rule for stacked bars: bars split by a Tooltip or Label dimension stack without being known as stacked, and the zoom kept single parts. Lines and points still zoom.
 - **A stacked value axis does not zoom** (`valueAxisIsStacked`, before only the 100 % axis): the filter would compare each part, not the total on the axis. Stacked bars kept 24 parts in 18 bars where 21 bars had their total in the range.
 - **An axis with MeasureValues does not zoom:** it holds several measures. Before, the query failed.
 
 Checked in the app (Earthquakes sample): a scatter chart of two sums per region (rectangle: the 20 points inside stay, one query; a second rectangle, Zoom out, Undo, Redo, Reset zoom; bands along the bottom and the left border; `Shift` on a band and on a rectangle), bars and a line of a sum per month (275 of 312 in the range stay), stacked bars (nothing happens, the category axis still zooms), a MeasureValues axis (nothing happens).
 
+Checked in the app after bars were excluded (Dec 29, 2026, Earthquakes sample, a sum per region): on bars, by Auto and chosen, a drag along the value axis sends no query and all 258 bars stay; a drag along the category axis filters 52 regions, Undo brings all back; as a line, the drag along the value axis writes the measure filter. Not checked: a measure with its own chart type in the Field Overrides.
+
 Still open here:
 
-- Bars split by a dimension that is not on Color (Tooltip, Label) stack as well, but are not known as stacked: the zoom keeps single parts (13 parts in 12 bars instead of 275 bars). Bars colored by their own category count as stacked and do not zoom, although each bar is one part. One rule would solve both: bars are stacked when a dimension on a mark channel is not on an axis.
 - A date as a measure (time axis) and a discrete measure (category axis) still get a row filter. Read from the code, not tried.
 - With `Shift` the preview says "All sheets" also where the zoom stays on the sheet (measures, table calculations).
-- Backend, older: a measure filter for all sheets breaks every sheet that aggregates nothing (seen with the first version of `Shift`; the scope switch of a filter chip should lead to the same, not tried). The query gets HAVING without GROUP BY (`SELECT DISTINCT ... HAVING SUM(...)`), and DuckDB answers "must appear in the GROUP BY clause".
+- With a measure filter for all sheets, a sheet without measures shows no hint that the filter is left out there (the data table has one, `TableRowsNotice`).
+
+Fixed (Dec 29, 2026, not committed): a measure filter for all sheets broke every sheet that aggregates nothing. The query got HAVING without GROUP BY (`SELECT DISTINCT ... HAVING SUM(...)`), and DuckDB answered "must appear in the GROUP BY clause". Now a query without measures leaves measure filters out (`translate_to_sql` in `backend/services/query_service.py`), as the data table does. They are removed before the optimizer plans, because its estimate read the alias as a column, failed and switched the point reduction of scatter charts off. The other way, grouping such a sheet by its dimensions so that the filter selects categories, was not built: with the optimizer the groups of a scatter chart would depend on the rounding. `Shift` still leaves a measure zoom on its sheet.
 
 ## Not in this plan
 

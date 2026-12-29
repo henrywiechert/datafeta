@@ -13,6 +13,8 @@ A measure with a [table calculation](../building-charts/field-types.md#table-cal
 
 The data table shows single rows. A filter on an aggregated value, such as `revenue(sum)`, selects groups of rows, so it does not apply there. The table says so while such a filter is set.
 
+The same holds for a sheet without any measure, such as a scatter chart of single rows or a list of categories: a [global filter](global-filters.md) on an aggregated value has no effect there.
+
 ---
 
 ## Setting a range

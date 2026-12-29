@@ -670,6 +670,15 @@ class QueryService:
         else: # Default to standard double quotes (e.g., for DuckDB)
             quote_char = '"'
 
+        # A measure filter compares the groups of an aggregated query. A query without
+        # measures returns rows or distinct values: HAVING is invalid SQL there, and
+        # the optimizer's estimates would read the alias as a column. Such a query
+        # leaves the filter out (it gets one e.g. when the filter is for all sheets).
+        if not query_desc.measures and any(f.scope == 'group' for f in query_desc.filters):
+            query_desc = query_desc.model_copy(
+                update={"filters": [f for f in query_desc.filters if f.scope != 'group']}
+            )
+
         # Handle UNION ALL mode separately
         if query_desc.virtual_table and query_desc.virtual_table.mode == 'union':
             builder = UnionQueryBuilder(

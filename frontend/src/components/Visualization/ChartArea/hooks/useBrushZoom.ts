@@ -212,6 +212,12 @@ interface UseBrushZoomParams {
    * measure compares each part, not the position on the axis, so a zoom does nothing there.
    */
   valueAxisIsStacked?: boolean;
+  /**
+   * Whether a measure is drawn as bars. Bars do not zoom along their value axis:
+   * they can stack without showing it (split by a Tooltip or Label dimension),
+   * and the filter would then compare the parts.
+   */
+  drawsBars?: (measure: Field) => boolean;
 }
 
 /**
@@ -229,6 +235,7 @@ export function useBrushZoom({
   onZoomViewport,
   mapFields,
   valueAxisIsStacked = false,
+  drawsBars,
 }: UseBrushZoomParams) {
   const recordUndoPoint = useRecordUndoPoint();
   const {
@@ -334,7 +341,7 @@ export function useBrushZoom({
   const axisSelection = useCallback(
     (plotElement: Element, axis: 'x' | 'y', field: Field | undefined, startPx: number, endPx: number): ZoomSelection | null => {
       if (!field) return null;
-      if (valueAxisIsStacked && field.type === 'measure') return null;
+      if (field.type === 'measure' && (valueAxisIsStacked || drawsBars?.(field))) return null;
       // The axis holds several measures, and no filter covers them all.
       if (isMeasureValuesField(field)) return null;
 
@@ -345,7 +352,7 @@ export function useBrushZoom({
 
       return brushSelection(field, scale, startPx, endPx);
     },
-    [valueAxisIsStacked],
+    [valueAxisIsStacked, drawsBars],
   );
 
   const handleBrushEnd = useCallback(

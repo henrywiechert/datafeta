@@ -24,8 +24,8 @@ Bars, heatmaps and other charts without such an axis only support *Zoom to a ran
 - **Zoom to a range** adds a filter, so the chart loads the rows in that range again. Hold `Shift` when you
   let go of the mouse button to apply the filter to all sheets. The other zooms only change the view.
 - On the axis of a **Measure**, the filter compares the aggregated values, as the axis shows them: the
-  bars or points in the range stay. Such a filter belongs to its sheet, also with `Shift`. A stacked
-  axis and an axis with several measures (Measure Values) do not zoom this way.
+  points in the range stay. Such a filter belongs to its sheet, also with `Shift`. The value axis of
+  bars, a stacked axis and an axis with several measures (Measure Values) do not zoom this way.
 - **Zoom to an area:** on a map, and on a scatter plot with a number or time axis in both directions, the
   drag draws a rectangle and filters both directions in one step. A drag along a border of the chart
   selects one direction, as on other charts: along the top or bottom a range of X, along the left or

@@ -33,6 +33,7 @@ import { useSeriesHighlight } from './hooks/useSeriesHighlight';
 import { getResultColumnName } from '../../../utils/fieldUtils';
 import { createChartAffectingConfig } from '../../../utils/queryAffectingConfig';
 import type { CategoryAxisActions } from '../../../utils/categoryAxisActions';
+import type { Field } from '../../../types';
 import { useCategoryOrderActions } from './hooks/useCategoryOrderActions';
 import { encodingFieldsFromChannels } from '../../../utils/encodingFields';
 import { filtersToHashKey } from '../../../utils/sheetConfigHash';
@@ -356,6 +357,11 @@ export function useChartPipeline(
       latBinWidth: binWidthOf(picked.latField, virtualColumns),
     };
   }, [globalChartType, xAxisFields, yAxisFields, virtualColumns]);
+  /** A measure's own chart type (Field Overrides) wins over the sheet's. */
+  const drawsBars = useCallback(
+    (measure: Field) => (fieldOverrides[measure.id]?.chartType ?? effectiveChartType) === 'bar',
+    [fieldOverrides, effectiveChartType],
+  );
   const {
     handleBrushEnd,
     handleRectangleEnd,
@@ -365,6 +371,7 @@ export function useChartPipeline(
     hasActiveZoomFilters: hasActiveFilterZoom,
   } = useBrushZoom({
     dispatch,
+    drawsBars,
     onClearViewport: viewportController.clear,
     onZoomViewport: handleViewportBrushZoom,
     mapFields,

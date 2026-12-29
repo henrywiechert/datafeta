@@ -402,3 +402,17 @@ def test_execution_measure_filter_keeps_the_unfiltered_tables_measure(connector,
 
     # cellId 1 drops out of tabA (sum 10 < 15) but keeps its tabB row
     assert rows == {(2, 20.0, None), (1, None, 100.0), (2, None, 200.0)}
+
+
+def test_execution_measure_filter_is_left_out_without_measures(connector, con):
+    """A measure filter for all sheets reaches unions that aggregate nothing."""
+    dimensions = [Dimension(field="cellId", flavour="discrete")]
+    sql = _translate(
+        connector,
+        dimensions=dimensions,
+        filters=[Filter(field="SUM(a_metric)", operator=">=", value=15, scope="group")],
+    )
+
+    assert "HAVING" not in sql.upper()
+    unfiltered = con.execute(_translate(connector, dimensions=dimensions)).fetchall()
+    assert sorted(con.execute(sql).fetchall()) == sorted(unfiltered)
