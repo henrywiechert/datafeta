@@ -4,6 +4,7 @@ import { Tooltip } from '@mui/material';
 import DoNotDisturbAltIcon from '@mui/icons-material/DoNotDisturbAlt';
 import { Field } from '../../../types';
 import ObservablePlot from '../ObservablePlot';
+import { fittingTimeTicks } from './utils/timeAxisTicks';
 import PieSvgRenderer from './renderers/PieSvgRenderer';
 import BrushOverlay, { BrushRectangle, BrushResult } from './BrushOverlay';
 import styles from './ChartGrid.module.css';
@@ -138,6 +139,11 @@ function suppressAxes(options: any, hideX: boolean, hideY: boolean) {
   next.insetRight = 0;
   next.insetTop = 0;
   next.insetBottom = 0;
+  // The grid lines of a time axis on the ticks its strip labels (see XAxes). A map has no such axis.
+  next.__forFrame ??= (width: number) => {
+    const ticks = fittingTimeTicks(next.x, width);
+    return ticks ? { x: { ...next.x, ticks } } : {};
+  };
 
   if (hideX) {
     next.x = {

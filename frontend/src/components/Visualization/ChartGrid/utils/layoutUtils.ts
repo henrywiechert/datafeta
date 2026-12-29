@@ -161,8 +161,8 @@ export function estimateTextPx(text?: string): number {
 // canvas measures the proportional ones, which are narrower in Montserrat.
 const TABULAR_DIGIT_WIDTH_EM = 0.7;
 
-/** Pixel width of a number on a value axis. */
-function estimateAxisNumberPx(text: string): number {
+/** Pixel width of a number or a date on a continuous axis. */
+export function estimateAxisNumberPx(text: string): number {
   const digits = text.replace(/\D/g, '').length;
   return Math.ceil(digits * TABULAR_DIGIT_WIDTH_EM * APPROX_AXIS_FONT_PX) + estimateTextPx(text.replace(/\d/g, ''));
 }

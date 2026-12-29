@@ -9,6 +9,7 @@ import AxisLabelStylePopover from './AxisLabelStylePopover';
 import { XAxisLabelStyle } from '../../../contexts/VisualizationContext/types';
 import { categoryTicksFor, gridHasCategories } from './utils/categoryTicks';
 import { xCategoryLabelRoomPx } from './utils/layoutUtils';
+import { fittingTimeTicks } from './utils/timeAxisTicks';
 import type { PopoverAnchor } from './labelPopoverControls';
 import { isContinuousNumericDomain, numericTickFormatFor } from '../../../observable-plot-generator/utils/numericTickFormat';
 import type { ViewportController } from './viewport/viewportController';
@@ -170,6 +171,8 @@ const XAxes: React.FC<XAxesProps> = ({
             const xRotate = categoryTicks
               ? (categoryOrientation === 'vertical' ? -90 : categoryOrientation === 'angled' ? -45 : 0)
               : 0;
+            const axisOptions = buildXAxisOptions(xLabel, xDomain, dynamicXAxisPx, xType, xPadding, xTicks, effectiveXTickFormat, xTickSpacing);
+            const axisMark = (ticks: unknown) => Plot.axisX({ tickRotate: xRotate as any, ...(ticks !== undefined ? { ticks } : {}), ...(xTickSpacing !== undefined ? { tickSpacing: xTickSpacing } : {}), ...(effectiveXTickFormat !== undefined ? { tickFormat: effectiveXTickFormat } : {}), ...categoryTicks?.mark } as any);
             return (
               <AxisZoomGutter
                 key={`x-axis-${c}`}
@@ -184,7 +187,15 @@ const XAxes: React.FC<XAxesProps> = ({
                   borderTop: `1px solid ${GRID_DIVIDER_COLOR}`,
                 }}
               >
-                <ObservablePlot options={{ ...buildXAxisOptions(xLabel, xDomain, dynamicXAxisPx, xType, xPadding, xTicks, effectiveXTickFormat, xTickSpacing), marks: [Plot.axisX({ tickRotate: xRotate as any, ...(xTicks !== undefined ? { ticks: xTicks } : {}), ...(xTickSpacing !== undefined ? { tickSpacing: xTickSpacing } : {}), ...(effectiveXTickFormat !== undefined ? { tickFormat: effectiveXTickFormat } : {}), ...categoryTicks?.mark })] as any }} />
+                <ObservablePlot options={{
+                  ...axisOptions,
+                  marks: [axisMark(xTicks)],
+                  // Dates need more room than Plot's ticks leave them; the cells draw their grid on the same ticks (see PlotArea).
+                  __forFrame: (width) => {
+                    const ticks = fittingTimeTicks(axisOptions.x, width);
+                    return ticks ? { marks: [axisMark(ticks)] } : {};
+                  },
+                }} />
                 <AxisRangeControl
                   options={sample?.content.options}
                   axis="x"

@@ -7,6 +7,8 @@ import { GanttMeasurementResult } from './utils/ganttMeasure';
 
 const mockReceivedOptions: any[] = [];
 
+// Jest cannot load the library; the ticks of time axes (timeAxisTicks) are not drawn here.
+jest.mock('@observablehq/plot', () => ({}));
 jest.mock('../ObservablePlot', () => ({
   __esModule: true,
   default: ({ plotId, options, onPlotReady }: { plotId?: string; options?: any; onPlotReady?: (el: any) => void }) => {

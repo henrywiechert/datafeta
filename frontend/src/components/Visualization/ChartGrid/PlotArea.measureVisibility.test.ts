@@ -2,6 +2,8 @@
 import { measureCellVisibility } from './PlotArea';
 
 // PlotArea's renderers pull in Observable Plot (ESM); not needed here.
+// Jest cannot load the library; the ticks of time axes (timeAxisTicks) are not drawn here.
+jest.mock('@observablehq/plot', () => ({}));
 jest.mock('../ObservablePlot', () => ({ __esModule: true, default: () => null }));
 jest.mock('./renderers/PieSvgRenderer', () => ({ __esModule: true, default: () => null }));
 
