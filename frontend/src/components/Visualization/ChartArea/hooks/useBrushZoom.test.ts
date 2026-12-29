@@ -2,7 +2,7 @@
 import { renderHook, act } from '@testing-library/react';
 import { useBrushZoom, type MapZoomFields } from './useBrushZoom';
 import type { ContinuousFilterConfig, Field, FilterConfig } from '../../../../types';
-import type { PlotBrushEvent } from '../../ChartGrid/PlotArea';
+import type { PlotBrushEvent, PlotRectangleEvent } from '../../ChartGrid/PlotArea';
 
 const mockRecordUndoPoint = jest.fn();
 const mockAddSessionFilterField = jest.fn();
@@ -313,6 +313,121 @@ it('a brush on a 100% value axis does nothing: a share is no filter on the measu
   expect(dispatch).not.toHaveBeenCalled();
   brush(false, measure);
   expect(dispatch).toHaveBeenCalled();
+});
+
+describe('rectangle on a scatter chart', () => {
+  const depth: Field = { id: 'depth-axis', columnName: 'bill_depth', type: 'measure', flavour: 'continuous', dataType: 'float' };
+  const time: Field = { id: 'time-axis', columnName: 'seen_at', type: 'dimension', flavour: 'continuous', dataType: 'datetime' };
+  const linearX = { type: 'linear', domain: [0, 100], range: [0, 100] };
+  const dateX = { type: 'utc', domain: [new Date('2024-01-01T00:00:00Z'), new Date('2024-01-11T00:00:00Z')], range: [0, 100] };
+  // y runs from the bottom of the plot to its top.
+  const linearY = { type: 'linear', domain: [0, 50], range: [100, 0] };
+  /** x from 20 to 40 px, y from 20 to 40 px: 20–40 on x (Jan 3 to Jan 5 on a date axis), 30–40 on y. */
+  const rectangleEvent = (xScale: object, overrides: Partial<PlotRectangleEvent> = {}): PlotRectangleEvent => ({
+    x: [20, 40],
+    y: [20, 40],
+    global: false,
+    plotElement: { scale: (axis: string) => (axis === 'x' ? xScale : linearY) } as any,
+    xField: bill,
+    yField: depth,
+    viewportColumns: {},
+    ...overrides,
+  });
+  const configsOf = (dispatch: jest.Mock) => dispatch.mock.calls
+    .filter(([action]) => action.type === 'SET_FILTER_CONFIGURATION').map(([action]) => action.payload.config);
+
+  it('filters both axes in one step: one query and one undo point', () => {
+    const { result, dispatch, onClearViewport } = setup();
+    act(() => result.current.handleRectangleEnd(rectangleEvent(linearX)));
+
+    expect(actionTypes(dispatch)).toEqual([
+      'SET_FILTER_FIELDS', 'SET_FILTER_CONFIGURATION', 'SET_FILTER_CONFIGURATION', 'APPLY_FILTERS',
+    ]);
+    const added: Field[] = dispatch.mock.calls[0][0].payload;
+    expect(added.map((field) => field.columnName)).toEqual(['bill_length', 'bill_depth']);
+    expect(configsOf(dispatch)).toEqual([
+      expect.objectContaining({ fieldId: added[0].id, type: 'continuous', min: 20, max: 40, isZoomFilter: true }),
+      expect.objectContaining({ fieldId: added[1].id, type: 'continuous', min: 30, max: 40, isZoomFilter: true }),
+    ]);
+    expect(mockRecordUndoPoint).toHaveBeenCalledTimes(1);
+    expect(mockRecordUndoPoint).toHaveBeenCalledWith(undefined);
+    expect(onClearViewport).toHaveBeenCalledWith(expect.arrayContaining(['bill_length', 'bill_depth']));
+  });
+
+  it('narrows the zoom of one axis and adds the one of the other', () => {
+    const sheetField = { ...bill, id: 'sheet-zoom' };
+    const { result, dispatch } = setup([sheetField], { 'sheet-zoom': { ...zoomConfig('sheet-zoom', 0, 80), includeNulls: true } });
+    act(() => result.current.handleRectangleEnd(rectangleEvent(linearX)));
+
+    const added: Field[] = dispatch.mock.calls[0][0].payload;
+    expect(added.map((field) => field.columnName)).toEqual(['bill_length', 'bill_depth']);
+    expect(configsOf(dispatch)).toEqual([
+      expect.objectContaining({ fieldId: 'sheet-zoom', min: 20, max: 40, includeNulls: true }),
+      expect.objectContaining({ fieldId: added[1].id, min: 30, max: 40 }),
+    ]);
+  });
+
+  it('filters a date axis by time and the other axis by value', () => {
+    const { result, dispatch } = setup();
+    act(() => result.current.handleRectangleEnd(rectangleEvent(dateX, { xField: time })));
+
+    expect(configsOf(dispatch)).toEqual([
+      expect.objectContaining({
+        columnName: 'seen_at', type: 'datetime', isZoomFilter: true,
+        startDate: expect.stringContaining('2024-01-03'), endDate: expect.stringContaining('2024-01-05'),
+      }),
+      expect.objectContaining({ columnName: 'bill_depth', type: 'continuous', min: 30, max: 40 }),
+    ]);
+    expect(actionTypes(dispatch).filter((type) => type === 'APPLY_FILTERS')).toHaveLength(1);
+  });
+
+  it('with Shift, writes both filters for all sheets with one undo point that holds both', () => {
+    const { result, dispatch } = setup();
+    act(() => result.current.handleRectangleEnd(rectangleEvent(linearX, { global: true })));
+
+    const created: Field[] = mockAddSessionFilterField.mock.calls.map(([field]) => field);
+    expect(created.map((field) => field.columnName)).toEqual(['bill_length', 'bill_depth']);
+    expect(mockSetAndApplySessionFilterConfiguration.mock.calls).toEqual([
+      [created[0].id, expect.objectContaining({ min: 20, max: 40, isZoomFilter: true })],
+      [created[1].id, expect.objectContaining({ min: 30, max: 40, isZoomFilter: true })],
+    ]);
+    expect(mockRecordUndoPoint).toHaveBeenCalledTimes(1);
+    expect(mockRecordUndoPoint).toHaveBeenCalledWith([
+      { fieldId: created[0].id, field: null, config: null },
+      { fieldId: created[1].id, field: null, config: null },
+    ]);
+    expect(actionTypes(dispatch)).toEqual(['FORCE_QUERY_REFRESH']);
+  });
+
+  it.each([{ global: false }, { global: true }])(
+    'with a table calculation on an axis, zooms the view of both axes and writes no filter (Shift: $global)',
+    ({ global }) => {
+      const dispatch = jest.fn();
+      const onZoomViewport = jest.fn();
+      const { result } = renderHook(() => useBrushZoom({
+        dispatch, filterFields: [], appliedFilterConfigurations: {}, filterMetadata: {}, onZoomViewport,
+      }));
+      const diff: Field = { ...depth, aggregation: 'sum', windowCalc: 'difference' };
+      act(() => result.current.handleRectangleEnd(rectangleEvent(dateX, {
+        xField: time, yField: diff, global, viewportColumns: { x: 'seen_at', y: 'DIFF(SUM(bill_depth))' },
+      })));
+
+      expect(onZoomViewport.mock.calls).toEqual([
+        ['seen_at', { min: Date.UTC(2024, 0, 3), max: Date.UTC(2024, 0, 5) }],
+        ['DIFF(SUM(bill_depth))', { min: 30, max: 40 }],
+      ]);
+      expect(dispatch).not.toHaveBeenCalled();
+      expect(mockSetAndApplySessionFilterConfiguration).not.toHaveBeenCalled();
+      expect(mockRecordUndoPoint).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does nothing without a scale to read the rectangle from', () => {
+    const { result, dispatch } = setup();
+    act(() => result.current.handleRectangleEnd(rectangleEvent(linearX, { plotElement: {} as any })));
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(mockRecordUndoPoint).not.toHaveBeenCalled();
+  });
 });
 
 describe('rectangle on a map', () => {

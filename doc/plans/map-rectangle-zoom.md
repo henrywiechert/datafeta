@@ -1,6 +1,6 @@
 # Rectangle zoom that filters: maps first, then scatter charts
 
-**Status (Dec 29, 2026):** steps 1 and 2 are built and checked in the app (Earthquakes sample), not committed. The border rule of Decisions, 3 is built into the gesture and switched on for maps. Next: step 3. Asked for by Henry: filter-based zoom on maps as in scatter charts, and maybe a rectangle instead of one direction only.
+**Status (Dec 29, 2026):** steps 1 and 2 are committed (0ddd6638). Step 3 is built and checked in the app (Earthquakes sample), not committed. Next: step 4, the user docs. Asked for by Henry: filter-based zoom on maps as in scatter charts, and maybe a rectangle instead of one direction only.
 
 ## Problem
 
@@ -22,11 +22,13 @@ Pan and wheel zoom stay as they are: they change the view, never the rows.
 | Mode | Where | Drag gives |
 |---|---|---|
 | one direction | bars, lines, heatmaps, Gantt (as today) | a band along x or y |
-| both | maps (built), scatter (step 3) | a band along a border, a rectangle elsewhere (see Decisions, 3) |
+| both | maps, scatter | a band along a border, a rectangle elsewhere (see Decisions, 3) |
 
 As built: with `onRectangleEnd`, `BrushOverlay` decides on every move what the drag selects (`rectangleDragSelection()`); bands keep `BrushResult`, which the Gantt measurement uses too. The strip along each border is 24 px wide, or 15 % of the shorter side of a small cell. A band on a map filters one coordinate: along the top or bottom the longitude, along the left or right the latitude. The plan first had maps as "always a rectangle"; Henry expected the border rule there too (Dec 29, 2026).
 
 **Pixels to coordinates.** `useBrushZoom` reads `plotElement.scale(axis)`, which a projected map does not have. Use what the map gestures use: `axisFrame()` for the frame and the geo axis for the range shown (`geo.drawn`, or the live view from the `ViewportController`). The result is in map space, where y is not latitude; `mapSpaceToGeoBounds()` converts it. Round outwards to about a pixel, so the filter reads `8.42` instead of `8.417293…`.
+
+**Scatter charts (as built).** The rectangle is on where the chart type is scatter, both axes of the cell hold a continuous field and no axis has per-facet domains; otherwise the drag selects one direction as before. Each axis becomes the filter its band would give (a range, or a time range on a date axis), written together by `applyZoomFilters()`: one query, one undo point. With a table calculation on an axis the rectangle zooms the *view* of both axes and writes no filter, because a filter on the other axis would change the calculated values and the rectangle would no longer frame what it was drawn around. A band along the border of such a chart still filters, as before.
 
 **Filters.** The fields come from `pickMapAxisFields()`, the same choice the map draws with. A binned virtual column on a shelf gets a range on the column itself. Its values are the bin starts, while the map draws each bin as a dot at its centre, so the range is moved by half a bin width (`binStartsCentredIn()`): the dots inside the rectangle stay, and no others.
 
@@ -53,7 +55,7 @@ Each step is usable on its own and is committed by the user before the next one 
 
 1. **Rectangle on maps, for this sheet (built).** Brush mode, coordinates, both filters in one step, clearing the view, Undo, Reset zoom and Zoom out. Single and faceted maps, points and bins.
 2. **All sheets (built).** `Shift` on release, undo entries with several global filters, the "All sheets" label on the rectangle.
-3. **Rectangle in scatter charts** (see Decisions, 3), including date axes and table calculations, which zoom the view instead of filtering.
+3. **Rectangle in scatter charts (built)** (see Decisions, 3), including date axes and table calculations, which zoom the view instead of filtering.
 4. **User docs:** `docs/reference/keyboard-shortcuts.md` and `chartControls.ts` (change both together), the Map and Scatter sections of `docs/building-charts/chart-types.md`.
 
 ## Tests and checks
@@ -65,7 +67,9 @@ Each step is usable on its own and is committed by the user before the next one 
 
 Checked in the app so far (Dec 29, 2026, Earthquakes sample): a drag along the bottom border (longitude only), one along the left border with `Shift` (latitude for all sheets), moving away from the border and back; a rectangle on points, bins and facets; a rectangle with `Shift`, which filters the other sheets, replaces this sheet's own zoom and is taken back by one Undo; Redo; Reset zoom and Zoom out with two global filters, each followed by Undo; binned longitude and latitude columns on the shelves.
 
-Not checked yet: points on regions in the app (unit tests only), dashboards, ClickHouse, a rectangle dragged by hand (the checks used simulated pointer events).
+Scatter charts, checked in the app (Dec 29, 2026): a rectangle (two filters, one query), a band along the bottom and the left border, a drag that leaves the border, a flat drag, `Shift` (the other sheets are filtered, one Undo takes both back), a date axis, a faceted chart, Undo, Redo and Reset zoom.
+
+Not checked yet: points on regions in the app (unit tests only), a table calculation on a scatter axis in the app (unit tests only), measures on both axes, dashboards, ClickHouse, a rectangle dragged by hand (the checks used simulated pointer events).
 
 ## Open points
 
@@ -82,6 +86,7 @@ Not checked yet: points on regions in the app (unit tests only), dashboards, Cli
 | What | Where (`frontend/src/`) |
 |---|---|
 | Gesture and preview | `components/Visualization/ChartGrid/BrushOverlay.tsx`, wired in `PlotArea.tsx` |
+| Switched on for scatter charts | `onRectangle` in `brushProps` (`useChartPipeline.ts`), `drawsRectangle` in `PlotArea.tsx` |
 | Filters, Zoom out, Reset | `components/Visualization/ChartArea/hooks/useBrushZoom.ts`, `utils/filterActions.ts` |
 | Switched on for maps with coordinates | `brushProps` in `components/Visualization/ChartArea/useChartPipeline.ts` |
 | Pixels on a map | `mapRangeBetween()` in `ChartGrid/viewport/useViewportGestures.ts`, `utils/mapUtils.ts` |

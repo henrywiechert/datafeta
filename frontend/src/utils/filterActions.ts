@@ -450,29 +450,30 @@ export function findZoomFilter(
 }
 
 /**
- * Zoom to ranges of several fields in one step: their zoom filters are added or
- * narrowed together, so the chart queries once.
+ * Zoom on several fields in one step: their zoom filters are added or narrowed
+ * together, so the chart queries once.
  */
-export function applyRangeZoomFilters(
-  ranges: Array<{ field: Field; min: number; max: number }>,
+export function applyZoomFilters(
+  zooms: Array<{ field: Field; selection: ZoomSelection }>,
   currentFilterFields: Field[],
   appliedConfigurations: Record<string, FilterConfig>,
   dispatch: Dispatch,
 ): void {
-  const zooms = ranges.map(({ field, min, max }) => {
+  const filters = zooms.map(({ field, selection }) => {
     const existing = findZoomFilter(appliedConfigurations, field.columnName);
     const fieldId = existing?.fieldId ?? uuidv4();
+    const flavour: Field['flavour'] = selection.type === 'discrete' ? 'discrete' : 'continuous';
     return {
-      added: existing ? null : { ...field, id: fieldId, flavour: 'continuous' as const },
+      added: existing ? null : { ...field, id: fieldId, flavour },
       fieldId,
       config: buildZoomFilterConfig(
-        fieldId, field.columnName, { type: 'continuous', min, max }, undefined, undefined, existing?.config,
+        fieldId, field.columnName, selection, field.dateTimePart, field.dateTimeMode, existing?.config,
       ),
     };
   });
-  const added = zooms.flatMap((zoom) => zoom.added ?? []);
+  const added = filters.flatMap((filter) => filter.added ?? []);
   if (added.length > 0) dispatch({ type: 'SET_FILTER_FIELDS', payload: [...currentFilterFields, ...added] });
-  zooms.forEach(({ fieldId, config }) => dispatch({ type: 'SET_FILTER_CONFIGURATION', payload: { fieldId, config } }));
+  filters.forEach(({ fieldId, config }) => dispatch({ type: 'SET_FILTER_CONFIGURATION', payload: { fieldId, config } }));
   dispatch({ type: 'APPLY_FILTERS' });
 }
 

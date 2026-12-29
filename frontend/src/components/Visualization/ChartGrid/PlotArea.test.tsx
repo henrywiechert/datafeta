@@ -361,6 +361,66 @@ describe('PlotArea Gantt measurement', () => {
   });
 });
 
+describe('PlotArea rectangle zoom on a scatter chart', () => {
+  const value = (columnName: string, flavour: 'continuous' | 'discrete' = 'continuous') =>
+    ({ id: columnName, columnName, type: 'dimension' as const, flavour, dataType: 'float' as const });
+  const gridOf = (xFlavour: 'continuous' | 'discrete') => buildGrid([{
+    id: 'plot-1',
+    position: { row: 0, col: 0 },
+    content: { kind: 'plot', options: {} },
+    metadata: { xField: value('depth', xFlavour), yField: value('magnitude') },
+  } as any]);
+  const renderScatter = (onRectangle: jest.Mock | undefined, xFlavour: 'continuous' | 'discrete' = 'continuous', independentDomains = {}) => {
+    brushOverlayProps.length = 0;
+    render(
+      <PlotArea
+        grid={gridOf(xFlavour)}
+        plotsTranslateRef={React.createRef<HTMLDivElement>()}
+        plotTemplateColumns="100px"
+        plotRowsSpec="100px"
+        totalContentWidthPx={100}
+        viewport={{ independentDomains }}
+        onBrushEnd={jest.fn()}
+        onRectangle={onRectangle}
+      />,
+    );
+    return brushOverlayProps[0];
+  };
+
+  afterEach(() => {
+    cleanup();
+    jest.restoreAllMocks();
+  });
+
+  it('reports the rectangle in pixels of the cell, with the fields of both axes', () => {
+    jest.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+      left: 10, top: 20, right: 110, bottom: 120, width: 100, height: 100, x: 10, y: 20, toJSON: () => ({}),
+    });
+    const onRectangle = jest.fn();
+    const overlay = renderScatter(onRectangle);
+    overlay.onRectangleEnd({ clientX: [30, 70], clientY: [40, 90], global: true });
+
+    expect(onRectangle).toHaveBeenCalledWith(expect.objectContaining({
+      x: [20, 60],
+      y: [20, 70],
+      global: true,
+      xField: expect.objectContaining({ columnName: 'depth' }),
+      yField: expect.objectContaining({ columnName: 'magnitude' }),
+    }));
+  });
+
+  it('keeps the one-direction zoom where a rectangle makes no sense', () => {
+    // Not a scatter chart.
+    expect(renderScatter(undefined).onRectangleEnd).toBeUndefined();
+    cleanup();
+    // A category axis.
+    expect(renderScatter(jest.fn(), 'discrete').onRectangleEnd).toBeUndefined();
+    cleanup();
+    // The filters apply to every facet, so they can't follow per-facet domains.
+    expect(renderScatter(jest.fn(), 'continuous', { y: true }).onRectangleEnd).toBeUndefined();
+  });
+});
+
 describe('PlotArea zoom on a map', () => {
   const mapGrid = buildGrid([
     { id: 'plot-1', position: { row: 0, col: 0 }, content: { kind: 'plot', options: {} } },

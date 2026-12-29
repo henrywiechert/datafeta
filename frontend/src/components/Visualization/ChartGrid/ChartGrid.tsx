@@ -21,7 +21,7 @@ import { getViewportAxes } from '../../../observable-plot-generator/viewport/cha
 import { useChartGridLayout } from './hooks/useChartGridLayout';
 import { getFillTrackFloors } from './utils/layoutUtils';
 import { MultiPlotGrid } from './MultiPlotGrid';
-import { MapRectangle, PlotBrushEvent } from './PlotArea';
+import { MapRectangle, PlotBrushEvent, PlotRectangleEvent } from './PlotArea';
 import { AxisLabelStyles, CategoryTickStyles, FacetLabelStyles } from '../../../contexts/VisualizationContext/types';
 import { UserChartType } from '../../../types';
 import { useFullscreenPortalTarget } from '../../../hooks/useFullscreenPortalTarget';
@@ -41,7 +41,9 @@ export type ChartGridViewportProps = ViewportGridConfig;
 export interface ChartGridBrushProps {
   disabled?: boolean;
   onBrushEnd?: (event: PlotBrushEvent) => void;
-  /** Set on maps with coordinates: a zoom drag draws a rectangle. */
+  /** Set on scatter charts: a zoom drag away from the borders draws a rectangle. */
+  onRectangle?: (event: PlotRectangleEvent) => void;
+  /** Set on maps with coordinates: a zoom drag away from the borders draws a rectangle. */
   onMapRectangle?: (rectangle: MapRectangle) => void;
 }
 
@@ -107,7 +109,7 @@ const ChartGrid: React.FC<ChartGridProps> = ({
   labelStyles,
 }) => {
   const { isGanttChart = false } = gantt ?? {};
-  const { disabled: brushDisabled, onBrushEnd, onMapRectangle } = brush ?? {};
+  const { disabled: brushDisabled, onBrushEnd, onRectangle, onMapRectangle } = brush ?? {};
   const { axisLabelStyles, facetLabelStyles, categoryTickStyles } = labelStyles;
 
   // Refs for DOM elements
@@ -265,6 +267,7 @@ const ChartGrid: React.FC<ChartGridProps> = ({
               isTransitioning={isTransitioning}
               brushDisabled={brushDisabled}
               onBrushEnd={onBrushEnd}
+              onRectangle={onRectangle}
               onMapRectangle={onMapRectangle}
               isGanttChart={isGanttChart}
               viewport={viewport}
@@ -331,6 +334,7 @@ export default React.memo(ChartGrid, (prevProps, nextProps) => {
     prevProps.categoryAxisActions === nextProps.categoryAxisActions &&
     prevProps.brush?.disabled === nextProps.brush?.disabled &&
     prevProps.brush?.onBrushEnd === nextProps.brush?.onBrushEnd &&
+    prevProps.brush?.onRectangle === nextProps.brush?.onRectangle &&
     prevProps.brush?.onMapRectangle === nextProps.brush?.onMapRectangle &&
     prevProps.labelStyles.axisLabelStyles === nextProps.labelStyles.axisLabelStyles &&
     prevProps.labelStyles.facetLabelStyles === nextProps.labelStyles.facetLabelStyles &&

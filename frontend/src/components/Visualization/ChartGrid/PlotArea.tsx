@@ -41,6 +41,20 @@ export interface PlotBrushEvent {
   viewportColumn?: string;
 }
 
+/** A rectangle dragged for a zoom on a chart with two value axes (scatter). */
+export interface PlotRectangleEvent {
+  /** Pixel ranges inside the cell, from the lower to the higher (as `startPx` and `endPx` of a brush). */
+  x: [number, number];
+  y: [number, number];
+  /** Shift was held at release, so the zoom applies to all sheets. */
+  global: boolean;
+  plotElement: Element;
+  xField?: Field;
+  yField?: Field;
+  /** The pan/zoom viewport columns of the axes, where they have one. */
+  viewportColumns: { x?: string; y?: string };
+}
+
 /**
  * The area of a map dragged for a zoom, in map space (see `latitudeToMapY`).
  * A drag along a border selects one direction and leaves the other out.
@@ -76,6 +90,8 @@ function measureCell(el: HTMLElement | null): CellSourceSize | undefined {
 }
 
 interface PlotAreaProps {
+  /** Set on scatter charts: a zoom drag away from the borders draws a rectangle. */
+  onRectangle?: (event: PlotRectangleEvent) => void;
   grid: GridResultModel;
   plotsTranslateRef: React.RefObject<HTMLDivElement>;
   plotTemplateColumns: string;
@@ -162,6 +178,7 @@ const PlotArea: React.FC<PlotAreaProps> = ({
   onPlotRenderComplete,
   brushDisabled,
   onBrushEnd,
+  onRectangle,
   onMapRectangle,
   isGanttChart,
   viewport,
@@ -226,6 +243,7 @@ const PlotArea: React.FC<PlotAreaProps> = ({
                   onPlotRenderComplete={onPlotRenderComplete}
                   brushDisabled={brushDisabled}
                   onBrushEnd={onBrushEnd}
+                  onRectangle={onRectangle}
                   onMapRectangle={onMapRectangle}
                   isGanttChart={isGanttChart}
                   viewport={viewport}
@@ -274,6 +292,8 @@ const PlotArea: React.FC<PlotAreaProps> = ({
 };
 
 interface PlotCellProps {
+  /** Set on scatter charts: a zoom drag away from the borders draws a rectangle. */
+  onRectangle?: (event: PlotRectangleEvent) => void;
   cell: PlotGridCellModel;
   plotElementsRef: React.MutableRefObject<Record<string, SVGSVGElement | HTMLElement>>;
   getPeerPlotElements: (cellId: string, axis: 'x' | 'y') => Element[];
@@ -303,6 +323,7 @@ const PlotCell: React.FC<PlotCellProps> = ({
   onPlotRenderComplete,
   brushDisabled,
   onBrushEnd,
+  onRectangle,
   onMapRectangle,
   isGanttChart,
   viewport,
@@ -448,6 +469,28 @@ const PlotCell: React.FC<PlotCellProps> = ({
     onMapRectangle?.({ x, y, resolution: (x.max - x.min) / (clientX[1] - clientX[0]), global });
   };
 
+  // A rectangle needs a range on both axes. Its filters apply to every facet,
+  // so it can't follow per-facet domains either (as a band can't, see above).
+  const drawsRectangle = !!onRectangle
+    && xField?.flavour === 'continuous' && yField?.flavour === 'continuous'
+    && !viewport?.independentDomains?.x && !viewport?.independentDomains?.y;
+  const handleCellRectangleZoom = ({ clientX, clientY, global }: BrushRectangle) => {
+    const el = plotElementsRef.current[cell.id];
+    const rect = wrapperRef.current?.getBoundingClientRect();
+    if (!el || !rect) return;
+    const axes = getViewportAxes(cell.content.options);
+    onRectangle?.({
+      x: [clientX[0] - rect.left, clientX[1] - rect.left],
+      y: [clientY[0] - rect.top, clientY[1] - rect.top],
+      global,
+      plotElement: el,
+      xField,
+      yField,
+      viewportColumns: { x: axes?.x?.column, y: axes?.y?.column },
+    });
+  };
+  const handleRectangle = onMapRectangle ? handleCellRectangleEnd : drawsRectangle ? handleCellRectangleZoom : undefined;
+
   const handleContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
     e.preventDefault();
     onCellContextMenu?.(cell.id, e.clientX, e.clientY, measureCell(wrapperRef.current));
@@ -492,7 +535,7 @@ const PlotCell: React.FC<PlotCellProps> = ({
       <BrushOverlay
         disabled={brushDisabled || (isGanttChart && !!(viewport?.independentDomains?.x || viewport?.independentDomains?.y))}
         onBrushEnd={handleCellBrushEnd}
-        onRectangleEnd={onMapRectangle && handleCellRectangleEnd}
+        onRectangleEnd={handleRectangle}
         onBrushMove={handleCellBrushMove}
         measureEnabled={isGanttChart}
         measureAxis={ganttTimelineAxis}

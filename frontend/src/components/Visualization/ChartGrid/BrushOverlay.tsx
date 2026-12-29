@@ -53,7 +53,7 @@ const globalLabelStyle: React.CSSProperties = {
   color: T.textSecondary,
 };
 
-/** Where a rectangle is possible the label lies over a map, whose tiles are light in the dark theme, too. */
+/** Where a rectangle is possible the label can lie over a map, whose tiles are light in the dark theme, too. */
 const rectangleGlobalLabelStyle: React.CSSProperties = {
   ...globalLabelStyle,
   padding: '0 4px',
@@ -95,9 +95,9 @@ interface BrushOverlayProps {
   disabled?: boolean;
   onBrushEnd: (result: BrushResult) => void;
   /**
-   * Set where a zoom can select both axes at once (maps): the drag draws a
-   * rectangle. Along a border it still selects one direction and ends in
-   * `onBrushEnd` (see rectangleDragSelection).
+   * Set where a zoom can select both axes at once (maps, scatter charts): the
+   * drag draws a rectangle. Along a border it still selects one direction and
+   * ends in `onBrushEnd` (see rectangleDragSelection).
    */
   onRectangleEnd?: (rectangle: BrushRectangle) => void;
   /** Fired continuously while a locked drag is in progress (not just at the end), so callers can live-preview the result (e.g. snapped measurement). */

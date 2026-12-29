@@ -2,7 +2,7 @@
 import { useCallback, useMemo } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { Field, FilterConfig, FilterMetadata } from '../../../../types';
-import { MapRectangle, PlotBrushEvent } from '../../ChartGrid/PlotArea';
+import { MapRectangle, PlotBrushEvent, PlotRectangleEvent } from '../../ChartGrid/PlotArea';
 import {
   invertQuantitative,
   invertBand,
@@ -17,7 +17,7 @@ import {
   updateExistingDiscreteFilter,
   addFieldAsDateTimeZoomFilter,
   updateExistingDateTimeFilter,
-  applyRangeZoomFilters,
+  applyZoomFilters,
   buildZoomFilterConfig,
   findZoomFilter,
   Dispatch,
@@ -99,6 +99,15 @@ function brushSelection(
   }
   const { min, max } = normalizeDistinctBrushRange(field, Math.min(v1, v2), Math.max(v1, v2));
   return max - min > 0 ? { type: 'continuous', min, max } : null;
+}
+
+/** The selection as a range of a pan/zoom viewport (dates in epoch ms), or null for a list of values. */
+function viewportRangeOf(selection: ZoomSelection): { min: number; max: number } | null {
+  if (selection.type === 'continuous') return { min: selection.min, max: selection.max };
+  if (selection.type === 'datetime') {
+    return { min: filterISOToEpochMs(selection.startDate), max: filterISOToEpochMs(selection.endDate) };
+  }
+  return null;
 }
 
 /** A zoom filter widened to twice its span (clamped to the metadata bounds), or null to leave it. */
@@ -299,6 +308,22 @@ export function useBrushZoom({
     [dispatch, filterFields, appliedFilterConfigurations, addSessionFilterField, setAndApplySessionFilterConfiguration],
   );
 
+  /** What a pixel range along an axis of the plot selects, or null where it can't become a zoom. */
+  const axisSelection = useCallback(
+    (plotElement: Element, axis: 'x' | 'y', field: Field | undefined, startPx: number, endPx: number): ZoomSelection | null => {
+      if (!field) return null;
+      if (valueAxisShowsShares && field.type === 'measure') return null;
+
+      const scaleFn = (plotElement as any).scale;
+      if (!scaleFn) return null;
+      const scale: ScaleDescriptor | undefined = scaleFn(axis);
+      if (!scale || !scale.domain || !scale.range) return null;
+
+      return brushSelection(field, scale, startPx, endPx);
+    },
+    [valueAxisShowsShares],
+  );
+
   const handleBrushEnd = useCallback(
     (event: PlotBrushEvent) => {
       const { brush, plotElement, xField, yField, viewportColumn } = event;
@@ -306,16 +331,8 @@ export function useBrushZoom({
       // creates filters here; measure gesture (Alt/Option+drag) is handled elsewhere.
       if (brush.gesture !== 'zoom') return;
       const field = brush.axis === 'x' ? xField : yField;
-      if (!field) return;
-      if (valueAxisShowsShares && field.type === 'measure') return;
-
-      const scaleFn = (plotElement as any).scale;
-      if (!scaleFn) return;
-      const scale: ScaleDescriptor | undefined = scaleFn(brush.axis);
-      if (!scale || !scale.domain || !scale.range) return;
-
-      const selection = brushSelection(field, scale, brush.startPx, brush.endPx);
-      if (!selection) return;
+      const selection = axisSelection(plotElement, brush.axis, field, brush.startPx, brush.endPx);
+      if (!field || !selection) return;
 
       // A table calculation's values exist only in the result: a filter would
       // compare them with the raw column, and change them by filtering before
@@ -340,7 +357,41 @@ export function useBrushZoom({
         writeSheetZoom(field, selection);
       }
     },
-    [valueAxisShowsShares, recordUndoPoint, captureGlobalUndo, onClearViewport, onZoomViewport, globalZoomFor, writeGlobalZooms, writeSheetZoom],
+    [axisSelection, recordUndoPoint, captureGlobalUndo, onClearViewport, onZoomViewport, globalZoomFor, writeGlobalZooms, writeSheetZoom],
+  );
+
+  const handleRectangleEnd = useCallback(
+    (event: PlotRectangleEvent) => {
+      const { plotElement, xField, yField, viewportColumns, global } = event;
+      const zooms = ([['x', xField, event.x], ['y', yField, event.y]] as const).flatMap(([axis, field, [startPx, endPx]]) => {
+        const selection = axisSelection(plotElement, axis, field, startPx, endPx);
+        return field && selection ? [{ field, selection, viewportColumn: viewportColumns[axis] }] : [];
+      });
+      if (zooms.length === 0) return;
+
+      // A filter on the other axis would change the values of a table
+      // calculation, and the rectangle would no longer frame what it was drawn
+      // around: zoom the view of both axes instead (no filter, so Shift changes nothing).
+      if (zooms.some(({ field }) => getWindowCalcSpec(field.windowCalc))) {
+        for (const { selection, viewportColumn } of zooms) {
+          const range = viewportRangeOf(selection);
+          if (viewportColumn && range) onZoomViewport?.(viewportColumn, range);
+        }
+        return;
+      }
+
+      const globalZooms = global ? zooms.map(({ field, selection }) => globalZoomFor(field, selection)) : null;
+      recordUndoPoint(globalZooms ? captureGlobalUndo(globalZooms.map((zoom) => zoom.fieldId)) : undefined);
+      // The rectangle re-queries the ranges of these columns; a pan/zoom
+      // viewport on them would now point into the old data.
+      onClearViewport?.(zooms.flatMap(({ field }) => [field.columnName, getResultColumnName(field)]));
+      if (globalZooms) {
+        writeGlobalZooms(globalZooms);
+      } else {
+        applyZoomFilters(zooms, filterFields, appliedFilterConfigurations, dispatch);
+      }
+    },
+    [axisSelection, recordUndoPoint, captureGlobalUndo, onClearViewport, onZoomViewport, globalZoomFor, writeGlobalZooms, filterFields, appliedFilterConfigurations, dispatch],
   );
 
   const handleMapRectangle = useCallback(
@@ -352,21 +403,21 @@ export function useBrushZoom({
       );
       // A binned column holds bin starts, and the map draws a bin at its centre.
       // A drag along a border selects one direction only.
+      const range = (field: Field, min: number, max: number, binWidth: number | null | undefined) =>
+        ({ field, selection: { type: 'continuous' as const, ...binStartsCentredIn(min, max, binWidth ?? null) } });
       const ranges = [
-        ...(x ? [{ field: mapFields.lonField, ...binStartsCentredIn(lonMin, lonMax, mapFields.lonBinWidth ?? null) }] : []),
-        ...(y ? [{ field: mapFields.latField, ...binStartsCentredIn(latMin, latMax, mapFields.latBinWidth ?? null) }] : []),
+        ...(x ? [range(mapFields.lonField, lonMin, lonMax, mapFields.lonBinWidth)] : []),
+        ...(y ? [range(mapFields.latField, latMin, latMax, mapFields.latBinWidth)] : []),
       ];
       if (ranges.length === 0) return;
-      const globalZooms = global
-        ? ranges.map(({ field, min, max }) => globalZoomFor(field, { type: 'continuous', min, max }))
-        : null;
+      const globalZooms = global ? ranges.map(({ field, selection }) => globalZoomFor(field, selection)) : null;
       recordUndoPoint(globalZooms ? captureGlobalUndo(globalZooms.map((zoom) => zoom.fieldId)) : undefined);
       // The views of the cells point into the old data; the map fits the rows that are left.
       onClearViewport?.();
       if (globalZooms) {
         writeGlobalZooms(globalZooms);
       } else {
-        applyRangeZoomFilters(ranges, filterFields, appliedFilterConfigurations, dispatch);
+        applyZoomFilters(ranges, filterFields, appliedFilterConfigurations, dispatch);
       }
     },
     [mapFields, recordUndoPoint, captureGlobalUndo, onClearViewport, globalZoomFor, writeGlobalZooms, filterFields, appliedFilterConfigurations, dispatch],
@@ -454,6 +505,7 @@ export function useBrushZoom({
 
   return {
     handleBrushEnd,
+    handleRectangleEnd,
     handleMapRectangle,
     handleZoomOut,
     handleZoomReset,

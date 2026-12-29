@@ -358,6 +358,7 @@ export function useChartPipeline(
   }, [globalChartType, xAxisFields, yAxisFields, virtualColumns]);
   const {
     handleBrushEnd,
+    handleRectangleEnd,
     handleMapRectangle,
     handleZoomOut: handleFilterZoomOut,
     handleZoomReset: handleFilterZoomReset,
@@ -610,9 +611,10 @@ export function useChartPipeline(
     () => ({
       disabled: globalChartType === 'map' && !mapFields,
       onBrushEnd: handleBrushEnd,
+      onRectangle: effectiveChartType === 'scatter' ? handleRectangleEnd : undefined,
       onMapRectangle: mapFields ? handleMapRectangle : undefined,
     }),
-    [handleBrushEnd, handleMapRectangle, globalChartType, mapFields],
+    [handleBrushEnd, handleRectangleEnd, handleMapRectangle, globalChartType, effectiveChartType, mapFields],
   );
   const labelStylesProps = useMemo<ChartGridLabelStyles>(
     () => ({ axisLabelStyles, facetLabelStyles, categoryTickStyles }),
