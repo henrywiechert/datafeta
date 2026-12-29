@@ -4,6 +4,7 @@ import type { GridResultModel } from '../../../../observable-plot-generator/grid
 import { declareCategoryAxis } from '../../../../observable-plot-generator/domains/categoryAxis';
 import type { Field } from '../../../../types';
 import { categoryTicksFor, gridHasCategories } from './categoryTicks';
+import { categoryLabelsOf } from './layoutUtils';
 
 const LABEL = 'A category name that is too long for any gutter';
 const band = (extra: object = {}): any => ({ y: { type: 'band', domain: [LABEL], ...extra } });
@@ -31,6 +32,50 @@ describe('categoryTicksFor', () => {
     const tickFormat = (value: unknown) => `<${value}>`;
     expect(categoryTicksFor(band({ tickFormat }), 'y', 400)!.tickFormat!('a')).toBe('<a>');
     expect(categoryTicksFor(band({ domain: [new Date(0), null] }), 'y', 400)!.tickFormat).toBeUndefined();
+  });
+
+  describe('a timeline', () => {
+    const month = {
+      id: 'm', columnName: 'day', type: 'dimension', flavour: 'discrete', dataType: 'datetime',
+      dateTimePart: 'month', dateTimeMode: 'timeline',
+    } as Field;
+    const months = [new Date(Date.UTC(2024, 0, 1)), new Date(Date.UTC(2025, 0, 1)), null];
+    const timeline = (scale: object, field: Field = month) => {
+      const options: any = { x: scale };
+      declareCategoryAxis(options, 'x', field, months);
+      return options;
+    };
+    const labelsOf = (options: any, ticks: unknown[]) => {
+      const { tickFormat } = categoryTicksFor(options, 'x', 400)!;
+      return ticks.map((tick) => tickFormat!(tick));
+    };
+
+    it('writes the periods of a bar chart, whose scale holds text made from the dates', () => {
+      const domain = ['2024-01-01', '2025-01-01', 'null'];
+      const options = timeline({ type: 'band', domain, tickFormat: (value: unknown) => `<${value}>` });
+      expect(labelsOf(options, domain)).toEqual(['2024-01', '2025-01', '<null>']);
+      expect(categoryLabelsOf(options, 'x')).toEqual(['2024-01', '2025-01', 'null']);
+    });
+
+    it('writes the periods of a scale that holds the dates', () => {
+      const options = timeline({ type: 'band', domain: months });
+      // Plot may hand over a copy of a date.
+      expect(labelsOf(options, [new Date(Date.UTC(2025, 0, 1)), null])).toEqual(['2025-01', '']);
+      expect(categoryLabelsOf(options, 'x')).toEqual(['2024-01', '2025-01', null]);
+    });
+
+    it('writes the periods of sized heatmap cells, whose ticks are positions', () => {
+      const options = { ...timeline({ type: 'linear', tickFormat: () => 'local date' }), __discreteAxes: { x: true } };
+      expect(labelsOf(options, [0, 1])).toEqual(['2024-01', '2025-01']);
+      expect(categoryLabelsOf(options, 'x')).toEqual(['2024-01', '2025-01', null]);
+    });
+
+    it('leaves whole dates and date parts as they were', () => {
+      const whole = timeline({ type: 'band', domain: months }, { ...month, dateTimePart: undefined });
+      expect(categoryTicksFor(whole, 'x', 400)!.tickFormat).toBeUndefined();
+      const part = timeline({ type: 'band', domain: [1, 2] }, { ...month, dateTimeMode: 'distinct' });
+      expect(labelsOf(part, [1])).toEqual(['1']);
+    });
   });
 
   describe('bins', () => {

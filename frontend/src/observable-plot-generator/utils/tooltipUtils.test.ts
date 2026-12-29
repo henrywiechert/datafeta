@@ -26,6 +26,32 @@ describe('formatTooltipValue', () => {
     expect(formatTooltipValue(new Date('2023-11-14T22:13:20Z'))).toBe('2023-11-14 22:13:20');
   });
 
+  it.each([
+    { part: 'year', text: '2025' },
+    { part: 'month', text: '2025-03' },
+    { part: 'week', text: '2025-03-10' },
+    { part: 'day', text: '2025-03-14' },
+    { part: 'hour', text: '2025-03-14 15:00' },
+    { part: 'minute', text: '2025-03-14 15:09' },
+    { part: 'second', text: '2025-03-14 15:09:26' },
+    { part: 'millisecond', text: '2025-03-14 15:09:26.535' },
+  ] as const)('cuts a period of a $part timeline to what tells the periods apart', ({ part, text }) => {
+    const starts: Record<string, string> = {
+      year: '2025-01-01T00:00:00Z', month: '2025-03-01T00:00:00Z', week: '2025-03-10T00:00:00Z',
+      day: '2025-03-14T00:00:00Z', hour: '2025-03-14T15:00:00Z', minute: '2025-03-14T15:09:00Z',
+      second: '2025-03-14T15:09:26Z', millisecond: '2025-03-14T15:09:26.535Z',
+    };
+    const timeline = field({ dataType: 'datetime', dateTimePart: part, dateTimeMode: 'timeline' });
+    expect(formatTooltipValue(new Date(starts[part]), timeline)).toBe(text);
+  });
+
+  it('keeps the count of a timeline field an integer', () => {
+    const cnt = field({
+      type: 'measure', dataType: 'datetime', aggregation: 'count', dateTimePart: 'month', dateTimeMode: 'timeline',
+    });
+    expect(formatTooltipValue(5, cnt)).toBe('5');
+  });
+
   it('leaves distinct datetime-part integers untouched', () => {
     const hour = field({ dataType: 'datetime', dateTimePart: 'hour', dateTimeMode: 'distinct' });
     expect(formatTooltipValue(14, hour)).toBe('14');

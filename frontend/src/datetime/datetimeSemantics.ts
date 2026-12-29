@@ -124,6 +124,12 @@ export function resolveDateTime(
   };
 }
 
+/** The unit of a field on a timeline ("month" for Month (timeline)); undefined for whole dates, date parts and other fields. */
+export function timelinePartOf(carrier: DateTimeCarrier | null | undefined): DateTimePart | undefined {
+  const r = resolveDateTime(carrier);
+  return r.isTemporalValue ? r.part : undefined;
+}
+
 /** The wire payload for a Dimension / Filter. Empty for non-datetime carriers. */
 export function toWireDateTime(
   carrier: DateTimeCarrier | null | undefined

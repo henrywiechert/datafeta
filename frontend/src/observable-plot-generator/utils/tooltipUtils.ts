@@ -8,7 +8,8 @@ import { resolveContextColorChannel } from './colorSchemeUtils';
 import { getResultColumnName, getFieldDisplayName } from '../../utils/fieldUtils';
 import { getFieldColumnName } from '../helpers/fields';
 import { showsTimestamps } from '../helpers/dateMeasure';
-import { formatDateTimeDisplay } from '../../datetime/datetimeDisplayFormat';
+import { formatDateTimeDisplay, formatTimelineValue } from '../../datetime/datetimeDisplayFormat';
+import { timelinePartOf } from '../../datetime/datetimeSemantics';
 import { originalValue } from '../../datetime/dateTimeValueModel';
 
 /**
@@ -82,12 +83,18 @@ function enrichLabelWithAggregation(label: string, sourceField?: Field): string 
  *
  * Datetime values (Date instances, or raw timestamps on datetime fields) are
  * rendered as human-readable UTC strings, consistent with axis ticks and the
- * table view. Everything else keeps its numeric/string formatting.
+ * table view. A period of a timeline is cut to what tells the periods apart
+ * ("2025-01" for a month). Everything else keeps its numeric/string formatting.
  */
 export function formatTooltipValue(val: any, sourceField?: Field, valueFormat = sourceField?.valueFormat): string {
   if (val == null) return 'null';
   const bin = sourceField?.binWidth !== undefined ? formatBin(val, sourceField.binWidth) : null;
   if (bin !== null) return bin;
+  const timelinePart = showsTimestamps(sourceField) ? timelinePartOf(sourceField) : undefined;
+  if (timelinePart) {
+    const period = formatTimelineValue(val, timelinePart);
+    if (period != null) return period;
+  }
   // 'auto' shows only the precision the value actually carries: whole seconds
   // stay as-is, while a DateTime64(6) column keeps its microseconds.
   if (val instanceof Date) {

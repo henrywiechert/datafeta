@@ -28,6 +28,8 @@ import { formatFacetValue } from './facetLabelUtils';
 import { getUniformCellSizeConstraints } from './uniformCellSizing';
 import { getCategoryAxes } from '../../../../observable-plot-generator/domains/categoryAxis';
 import { formatBin } from '../../../../utils/binningUtils';
+import { timelinePartOf } from '../../../../datetime/datetimeSemantics';
+import { formatTimelineValue } from '../../../../datetime/datetimeDisplayFormat';
 import { isContinuousNumericDomain, numericTickFormatFor } from '../../../../observable-plot-generator/utils/numericTickFormat';
 import type { CSSProperties } from 'react';
 
@@ -95,15 +97,45 @@ function estimateLongestTickPx(domain: any[], fontSize: number): number {
 }
 
 /**
- * The category labels of an axis before they are cut: its raw values, or ranges
- * for bins. Undefined for other axes. Sized heatmap cells have a numeric scale;
- * their categories are declared.
+ * For a category axis that shows a timeline: the label of a period by the value
+ * its scale gives a tick, cut to the unit of the timeline ("2025-01" for a month).
+ * Undefined for other axes, and for a tick that is no date (NULL).
+ */
+export function timelineTickLabelOf(
+  options: any,
+  axis: 'x' | 'y',
+): ((value: unknown) => string | undefined) | undefined {
+  const declared = getCategoryAxes(options)?.[axis];
+  const part = timelinePartOf(declared?.field);
+  if (!declared || !part || !isCategoricalAxis(options, axis)) return undefined;
+  const { type, domain } = options[axis];
+  const keyOf = (value: unknown) => (value instanceof Date ? value.getTime() : value);
+  // The domain of a band scale can hold text made from the dates.
+  const periodByTick = type === 'band' && Array.isArray(domain) && domain.length === declared.values.length
+    ? new Map(domain.map((entry: unknown, index: number) => [keyOf(entry), declared.values[index]]))
+    : undefined;
+  return (value) => {
+    // The ticks of sized heatmap cells are positions.
+    const period = type !== 'band'
+      ? declared.values[Math.round(Number(value))]
+      : periodByTick ? periodByTick.get(keyOf(value)) : value;
+    return formatTimelineValue(period, part) ?? undefined;
+  };
+}
+
+/**
+ * The category labels of an axis before they are cut: its raw values, ranges
+ * for bins, or the periods of a timeline. Undefined for other axes. Sized
+ * heatmap cells have a numeric scale; their categories are declared.
  */
 export function categoryLabelsOf(options: any, axis: 'x' | 'y'): any[] | undefined {
   if (!isCategoricalAxis(options, axis)) return undefined;
   const { type, domain } = options[axis];
   const declared = getCategoryAxes(options)?.[axis];
-  const values = type === 'band' && Array.isArray(domain) ? domain : declared?.values;
+  const isBand = type === 'band' && Array.isArray(domain);
+  const values = isBand ? domain : declared?.values;
+  const timelineLabel = timelineTickLabelOf(options, axis);
+  if (timelineLabel) return values?.map((value: unknown, index: number) => timelineLabel(isBand ? value : index) ?? value);
   const binWidth = declared?.field.binWidth;
   return binWidth === undefined ? values : values?.map((value) => formatBin(value, binWidth) ?? value);
 }

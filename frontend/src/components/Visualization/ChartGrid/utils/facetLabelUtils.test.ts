@@ -24,6 +24,9 @@ describe('facetLabelUtils', () => {
   test('formats dates and plain values', () => {
     expect(formatFacetValue(new Date('2024-01-02T00:00:00.000Z'))).toContain('2024');
     expect(formatFacetValue('East')).toBe('East');
+    const month = { dataType: 'datetime', dateTimePart: 'month', dateTimeMode: 'timeline' } as any;
+    expect(formatFacetValue(new Date('2024-01-01T00:00:00.000Z'), month)).toBe('2024-01');
+    expect(formatFacetValue(new Date('2024-01-01T00:00:00.000Z'), { ...month, dateTimePart: undefined })).toBe('2024-01-01');
     expect(formatFacetValue(42)).toBe('42');
   });
 

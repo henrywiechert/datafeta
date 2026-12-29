@@ -7,7 +7,13 @@ import {
 } from '../../../../observable-plot-generator/utils/categoryTickFormatter';
 import { getCategoryAxes } from '../../../../observable-plot-generator/domains/categoryAxis';
 import { formatBin } from '../../../../utils/binningUtils';
-import { categoryLabelsOf, DEFAULT_CATEGORY_FONT_PX, estimateTextPxForFont, isCategoricalAxis } from './layoutUtils';
+import {
+  categoryLabelsOf,
+  DEFAULT_CATEGORY_FONT_PX,
+  estimateTextPxForFont,
+  isCategoricalAxis,
+  timelineTickLabelOf,
+} from './layoutUtils';
 
 /** Space beside a label for the tick mark. */
 const TICK_ALLOWANCE_PX = 8;
@@ -60,9 +66,11 @@ export function categoryTicksFor(
   // Plot writes dates better than String does.
   const hasDates = Array.isArray(domain) && domain.some((value) => value instanceof Date);
   const binWidth = getCategoryAxes(options)?.[axis]?.field.binWidth;
+  const timelineLabel = timelineTickLabelOf(options, axis);
   return {
     tickFormat: binWidth !== undefined
       ? binTickFormat(options, axis, binWidth, gutterPx, fontSize, fit)
+      : timelineLabel ? (value) => fit(timelineLabel(value) ?? (tickFormat ? tickFormat(value) : value))
       : tickFormat ? (value) => fit(tickFormat(value)) : hasDates ? undefined : fit,
     mark: {
       fontSize,

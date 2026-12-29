@@ -8,7 +8,13 @@ import { clipsAxis, getValueAxes } from '../../../observable-plot-generator/doma
 import { clipMarks, flatMarks } from '../../../observable-plot-generator/utils/plotMarks';
 import ObservablePlot from '../ObservablePlot';
 import { formatNumericTick, isContinuousNumericDomain } from '../../../observable-plot-generator/utils/numericTickFormat';
-import { categoryLabelsOf, computeZoomBandXAxis, computeZoomBandYAxis, computeZoomRotatedLabels } from './utils/layoutUtils';
+import {
+  categoryLabelsOf,
+  computeZoomBandXAxis,
+  computeZoomBandYAxis,
+  computeZoomRotatedLabels,
+  timelineTickLabelOf,
+} from './utils/layoutUtils';
 import { getCategoryAxes } from '../../../observable-plot-generator/domains/categoryAxis';
 import { formatBin } from '../../../utils/binningUtils';
 import { rescaleZoomPlotAxes } from './utils/rescaleZoomAxes';
@@ -137,11 +143,15 @@ const FacetZoomDialog: React.FC<FacetZoomDialogProps> = ({
   const bandAxisMarks: Plot.Markish[] = [];
   const bandLabelOf = (axis: 'x' | 'y') => {
     const binWidth = getCategoryAxes(restOptions)?.[axis]?.field.binWidth;
-    return (value: unknown) => (binWidth !== undefined ? formatBin(value, binWidth) : null) ?? String(value ?? '');
+    const timelineLabel = timelineTickLabelOf(restOptions, axis);
+    return (value: unknown) =>
+      (binWidth !== undefined ? formatBin(value, binWidth) : timelineLabel?.(value)) ?? String(value ?? '');
   };
-  // Without a format, a number axis would write its bins as plain numbers.
+  // Without a format, a number axis would write its bins as plain numbers, and a timeline its whole dates.
   const binTicks = (axis: 'x' | 'y') =>
-    (getCategoryAxes(restOptions)?.[axis]?.field.binWidth !== undefined ? { tickFormat: bandLabelOf(axis) } : {});
+    (getCategoryAxes(restOptions)?.[axis]?.field.binWidth !== undefined || timelineTickLabelOf(restOptions, axis)
+      ? { tickFormat: bandLabelOf(axis) }
+      : {});
   if (bandY) {
     bandAxisMarks.push(
       Plot.axisY({
