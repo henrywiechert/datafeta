@@ -73,6 +73,17 @@ describe('createSizeScale', () => {
     expect(scale.getSizeForValue(null)).toBe(7);
   });
 
+  it('draws larger values smaller with a reversed range', () => {
+    const scale = createSizeScale(salesRows(10, 30, 20), sales, [20, 4], 7);
+    expect([10, 20, 30].map(scale.getSizeForValue)).toEqual([20, 12, 4]);
+
+    const discrete = createSizeScale(regions('West', 'East', 'North'), region, [20, 4], 7);
+    expect(['East', 'North', 'West'].map(discrete.getSizeForValue)).toEqual([20, 12, 4]);
+
+    const info = deriveSizeLegendInfo(salesRows(100, 500), sales, [20, 4], 7);
+    expect(info).toMatchObject({ min: 100, max: 500, sizes: [20, 16, 12, 8, 4] });
+  });
+
   it('reads the implicit SUM alias of a raw measure', () => {
     const rows = [{ 'SUM(sales)': 0 }, { 'SUM(sales)': 100 }];
     const scale = createSizeScale(rows, sales, [4, 20], 7);

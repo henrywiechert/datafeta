@@ -1,6 +1,6 @@
 # Rectangle zoom that filters: maps first, then scatter charts
 
-**Status (Dec 29, 2026):** all four steps are committed (5dbf25d2, 421765b6, b68d3a82). After them: a zoom on the axis of an aggregated measure now filters the aggregate (see "Zoom on a measure axis"), committed (aa599654) and confirmed by Henry. Not committed: the backend fix for measure filters on sheets without measures, and bars excluded from the zoom on a measure axis. Asked for by Henry: filter-based zoom on maps as in scatter charts, and maybe a rectangle instead of one direction only.
+**Status (Dec 29, 2026):** all four steps are committed (5dbf25d2, 421765b6, b68d3a82). After them: a zoom on the axis of an aggregated measure now filters the aggregate (see "Zoom on a measure axis"), committed (aa599654) and confirmed by Henry. The backend fix for measure filters on sheets without measures and bars excluded from the zoom on a measure axis are committed too (d5586d8a). Asked for by Henry: filter-based zoom on maps as in scatter charts, and maybe a rectangle instead of one direction only.
 
 ## Problem
 
@@ -102,7 +102,7 @@ Still open here:
 - With `Shift` the preview says "All sheets" also where the zoom stays on the sheet (measures, table calculations).
 - With a measure filter for all sheets, a sheet without measures shows no hint that the filter is left out there (the data table has one, `TableRowsNotice`).
 
-Fixed (Dec 29, 2026, not committed): a measure filter for all sheets broke every sheet that aggregates nothing. The query got HAVING without GROUP BY (`SELECT DISTINCT ... HAVING SUM(...)`), and DuckDB answered "must appear in the GROUP BY clause". Now a query without measures leaves measure filters out (`translate_to_sql` in `backend/services/query_service.py`), as the data table does. They are removed before the optimizer plans, because its estimate read the alias as a column, failed and switched the point reduction of scatter charts off. The other way, grouping such a sheet by its dimensions so that the filter selects categories, was not built: with the optimizer the groups of a scatter chart would depend on the rounding. `Shift` still leaves a measure zoom on its sheet.
+Fixed (Dec 29, 2026, d5586d8a): a measure filter for all sheets broke every sheet that aggregates nothing. The query got HAVING without GROUP BY (`SELECT DISTINCT ... HAVING SUM(...)`), and DuckDB answered "must appear in the GROUP BY clause". Now a query without measures leaves measure filters out (`translate_to_sql` in `backend/services/query_service.py`), as the data table does. They are removed before the optimizer plans, because its estimate read the alias as a column, failed and switched the point reduction of scatter charts off. The other way, grouping such a sheet by its dimensions so that the filter selects categories, was not built: with the optimizer the groups of a scatter chart would depend on the rounding. `Shift` still leaves a measure zoom on its sheet.
 
 ## Not in this plan
 

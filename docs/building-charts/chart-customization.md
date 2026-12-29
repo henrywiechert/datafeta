@@ -32,6 +32,7 @@ When a Measure is placed on the **Size** drop zone:
 
 - The **Size range** sliders in the Properties panel control the minimum and maximum mark size in pixels.
 - Useful for bubble charts where you want to emphasize differences in magnitude.
+- The **Reverse sizes** button next to the range draws larger values smaller, for example to make the lowest values or the earliest dates stand out. The legend follows.
 - [Distribution charts](chart-types.md#distribution-charts) ignore a Size field. Their slider sets the length of the ticks, the height of the boxes, or the largest size of the dots.
 
 ---
