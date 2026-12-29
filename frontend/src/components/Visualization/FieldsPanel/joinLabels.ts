@@ -6,6 +6,9 @@ export interface JoinKeyLabel {
   parent: string | null;
   /** "customer_id", or "cust_id = id" when the two sides are named differently. */
   keys: string;
+  /** The key columns of each side, in the same order. */
+  parentColumns: string[];
+  joinedColumns: string[];
 }
 
 /**
@@ -29,13 +32,17 @@ function stripTable(side: string, tables: string[]): { table: string | null; col
 export function describeJoinKeys(def: TableJoinDefinition, tables: string[]): JoinKeyLabel | null {
   if (!def.on_conditions?.length) return null;
   let parent: string | null = null;
+  const parentColumns: string[] = [];
+  const joinedColumns: string[] = [];
   const pairs = def.on_conditions.map((condition) => {
     const sep = condition.indexOf(' = ');
     if (sep < 0) return condition;
     const left = stripTable(condition.slice(0, sep), tables);
     const right = stripTable(condition.slice(sep + 3), [def.table_name]);
     parent = parent ?? left.table;
+    parentColumns.push(left.column);
+    joinedColumns.push(right.column);
     return left.column === right.column ? left.column : `${left.column} = ${right.column}`;
   });
-  return { parent, keys: pairs.join(', ') };
+  return { parent, keys: pairs.join(', '), parentColumns, joinedColumns };
 }

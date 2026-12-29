@@ -22,12 +22,12 @@ import {
   CompactPicker,
   fromPairs,
   hasHalfFilledPair,
+  JoinKeyNote,
   KeyPairsEditor,
   normalizeRelationship,
   RelationshipTypePicker,
   toPairs,
-  UniquenessNote,
-  useKeyUniqueness,
+  useRelationshipKeyCheck,
   useTableColumns,
 } from './relationshipControls';
 
@@ -36,6 +36,7 @@ interface RelationshipEditorProps {
   onClose: () => void;
   database: string;
   tables: string[];  // All available tables
+  primaryTable: string;
   customRelationships: ForeignKeyRelationship[] | null;
   onSave: (relationships: ForeignKeyRelationship[] | null) => void;
 }
@@ -47,6 +48,7 @@ const RelationshipEditor: React.FC<RelationshipEditorProps> = ({
   onClose,
   database,
   tables,
+  primaryTable,
   customRelationships,
   onSave,
 }) => {
@@ -175,6 +177,7 @@ const RelationshipEditor: React.FC<RelationshipEditorProps> = ({
                 relationship={rel}
                 index={index}
                 tables={tables}
+                primaryTable={primaryTable}
                 database={database}
                 columns={columns}
                 loading={loading}
@@ -217,6 +220,7 @@ interface RelationshipRowProps {
   relationship: ForeignKeyRelationship;
   index: number;
   tables: string[];
+  primaryTable: string;
   database: string;
   columns: Record<string, ColumnInfo[]>;
   loading: Record<string, boolean>;
@@ -228,6 +232,7 @@ const RelationshipRow: React.FC<RelationshipRowProps> = ({
   relationship,
   index,
   tables,
+  primaryTable,
   database,
   columns,
   loading,
@@ -235,7 +240,8 @@ const RelationshipRow: React.FC<RelationshipRowProps> = ({
   onRemove,
 }) => {
   const { from_table, to_table } = relationship;
-  const uniqueness = useKeyUniqueness(database, relationship);
+  const parent = to_table === primaryTable ? to_table : from_table;
+  const keyCheck = useRelationshipKeyCheck(database, relationship, parent);
   const n = index + 1;
 
   return (
@@ -299,7 +305,7 @@ const RelationshipRow: React.FC<RelationshipRowProps> = ({
           onChange={(relationship_type) => onUpdate(index, { relationship_type })}
           label={`Relationship ${n} rows per key`}
         />
-        <UniquenessNote {...uniqueness} />
+        <JoinKeyNote {...keyCheck} />
       </Box>
     </Box>
   );
@@ -335,6 +341,7 @@ export const RelationshipEditorHost: React.FC<RelationshipEditorHostProps> = ({
       onClose={onClose}
       database={dataSource.selectedDatabase}
       tables={allTableNames}
+      primaryTable={primaryTable}
       customRelationships={dataSource.customRelationships}
       onSave={setCustomRelationships}
     />

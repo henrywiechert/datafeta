@@ -376,6 +376,23 @@ describe('CompactMetadataSelector', () => {
           ],
         });
         (metadataApi.listColumns as jest.Mock).mockResolvedValue({ columns: [] });
+        (metadataApi.checkKeyUniqueness as jest.Mock).mockResolvedValue({
+          total_rows: 30, unique_keys: 10, is_unique: false, duplicate_rows: 20,
+        });
+      });
+
+      it('warns when the key repeats in both tables and every match is joined', async () => {
+        (metadataApi.getTableRelationships as jest.Mock).mockResolvedValue({
+          relationships: [
+            { from_table: 'orders', from_columns: ['customer_id'], to_table: 'customers', to_columns: ['id'], relationship_type: 'one_to_many' },
+          ],
+        });
+        renderJoined();
+        fireEvent.click(screen.getByRole('button', { name: 'Edit join key for customers' }));
+
+        const popover = screen.getByRole('dialog', { name: 'Join key for customers' });
+        expect(await within(popover).findByText(/^This key repeats in both tables/, {}, { timeout: 3000 })).toBeInTheDocument();
+        expect(within(popover).queryByText(/left out/)).not.toBeInTheDocument();
       });
 
       const renderJoined = (onToggleJoinedTable = jest.fn()) =>

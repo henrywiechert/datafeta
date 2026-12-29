@@ -13,7 +13,7 @@ import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import { ForeignKeyRelationship } from '../../../types';
 import { apiService } from '../../../apiService';
-import { metadataApi } from '../../../services/api/metadataApi';
+import { describeFinding, JoinKeyFinding, sidesOfRelationship, useJoinKeyCheck } from './joinKeyCheck';
 import { compactAutocompleteClassName, compactAutocompleteListboxProps } from './sourcePickerShared';
 
 export type RelationshipType = ForeignKeyRelationship['relationship_type'];
@@ -133,54 +133,14 @@ export function useTableColumns(database: string) {
   return { columns, loading, ensure };
 }
 
-export type UniquenessResult = { table: string; is_unique: boolean; duplicate_rows: number };
-
-/**
- * The side whose key must be unique for the cardinality to hold. Duplicate
- * keys on that side are filtered out of the join by the backend.
- */
-function uniqueSide(r: ForeignKeyRelationship | null): { table: string; columns: string[] } | null {
-  if (!r) return null;
-  if (r.relationship_type === 'many_to_one' || r.relationship_type === 'one_to_one') {
-    return { table: r.to_table, columns: r.to_columns };
-  }
-  if (r.relationship_type === 'one_to_many') {
-    return { table: r.from_table, columns: r.from_columns };
-  }
-  return null;
-}
-
-/** Debounced uniqueness check of the key on the "one" side of `relationship`. */
-export function useKeyUniqueness(database: string, relationship: ForeignKeyRelationship | null) {
-  const [result, setResult] = React.useState<UniquenessResult | null>(null);
-  const [checking, setChecking] = React.useState(false);
-  const side = uniqueSide(relationship ? normalizeRelationship(relationship) : null);
-  const sideKey = side ? `${side.table}\0${side.columns.join('\0')}` : '';
-
-  React.useEffect(() => {
-    setResult(null);
-    if (!side || !database) return;
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      setChecking(true);
-      try {
-        const r = await metadataApi.checkKeyUniqueness(database, side.table, side.columns);
-        if (!cancelled) setResult({ table: side.table, is_unique: r.is_unique, duplicate_rows: r.duplicate_rows });
-      } catch (err) {
-        console.warn('Cardinality check failed:', err);
-      } finally {
-        if (!cancelled) setChecking(false);
-      }
-    }, 500);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  // REASON: `side` is a fresh object every render; sideKey is its stable summary.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [database, sideKey]);
-
-  return { result, checking };
+/** Debounced check of a relationship's key, read from the side of `parent`. */
+export function useRelationshipKeyCheck(
+  database: string,
+  relationship: ForeignKeyRelationship | null,
+  parent: string
+) {
+  const complete = relationship ? normalizeRelationship(relationship) : null;
+  return useJoinKeyCheck(database, complete && sidesOfRelationship(orientFrom(complete, parent)), 500);
 }
 
 // ── Controls ──────────────────────────────────────────────────────────
@@ -407,21 +367,17 @@ export function KeyPairsEditor({
   );
 }
 
-/** Inline result of `useKeyUniqueness`. */
-export function UniquenessNote({ result, checking }: { result: UniquenessResult | null; checking: boolean }) {
+/** Inline result of `useRelationshipKeyCheck`. */
+export function JoinKeyNote({ finding, checking }: { finding: JoinKeyFinding | null; checking: boolean }) {
   if (checking) return <Typography sx={captionSx}>Checking key uniqueness…</Typography>;
-  if (!result) return null;
-  return result.is_unique ? (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-      <CheckCircleOutlineIcon color="success" sx={{ fontSize: '0.9rem' }} />
-      <Typography sx={{ ...captionSx, color: 'success.main' }}>Keys unique in {result.table}</Typography>
-    </Box>
-  ) : (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-      <WarningAmberIcon color="warning" sx={{ fontSize: '0.9rem' }} />
-      <Typography sx={{ ...captionSx, color: 'warning.main' }}>
-        {result.duplicate_rows} duplicate-key rows in {result.table} will be left out of the join
-      </Typography>
+  if (!finding) return null;
+  const unique = finding.kind === 'unique';
+  const Icon = unique ? CheckCircleOutlineIcon : WarningAmberIcon;
+  const color = unique ? 'success' : 'warning';
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.5 }}>
+      <Icon color={color} sx={{ fontSize: '0.9rem' }} />
+      <Typography sx={{ ...captionSx, color: `${color}.main` }}>{describeFinding(finding)}</Typography>
     </Box>
   );
 }

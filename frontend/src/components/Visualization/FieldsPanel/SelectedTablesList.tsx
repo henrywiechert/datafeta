@@ -17,11 +17,13 @@ import AddLinkIcon from '@mui/icons-material/AddLink';
 import KeyOutlinedIcon from '@mui/icons-material/KeyOutlined';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
+import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import type { Field, TableJoinDefinition } from '../../../types';
 import { formatCompactCount } from '../../../utils/compactCount';
 import { SOURCE_PROVENANCE_COLUMNS } from '../../../utils/syntheticFields';
 import { joinsApplyToUnion } from '../../../utils/schemaValidation';
 import ConfirmActionDialog, { PendingConfirm } from './ConfirmActionDialog';
+import { describeFinding, JoinSides, sidesOfJoin, useJoinKeyCheck } from './joinKeyCheck';
 import { describeJoinKeys } from './joinLabels';
 import styles from './SelectedTablesList.module.css';
 
@@ -237,12 +239,34 @@ const badgeTooltips: Record<BadgeVariant, string> = {
   U: 'Union',
 };
 
+/**
+ * Warns where a join multiplies rows. The backend leaves out repeated keys of the
+ * other joins, so they need no check.
+ */
+function JoinKeyWarning({ database, sides }: { database: string; sides: JoinSides }) {
+  const { finding } = useJoinKeyCheck(database, sides.leavesOutRepeated ? null : sides);
+  if (finding?.kind !== 'multiplied') return null;
+  const text = describeFinding(finding);
+  return (
+    <Tooltip title={text}>
+      <WarningAmberIcon
+        color="warning"
+        role="img"
+        aria-hidden={false}
+        aria-label={text}
+        sx={{ fontSize: '0.9rem', flexShrink: 0 }}
+      />
+    </Tooltip>
+  );
+}
+
 function TableRow({
   badge,
   badgeTitle,
   inactive = false,
   nested = false,
   detail,
+  joinSides,
   database,
   table,
   primaryTableName,
@@ -267,6 +291,8 @@ function TableRow({
   nested?: boolean;
   /** Second line under the table name (a join's key). */
   detail?: string;
+  /** The join's key, to warn if it repeats in both tables (joined rows only). */
+  joinSides?: JoinSides | null;
   database: string;
   table: string;
   primaryTableName: string;
@@ -323,6 +349,7 @@ function TableRow({
                   </Typography>
                 )}
               </Box>
+              {joinSides && <JoinKeyWarning database={database} sides={joinSides} />}
               <StatLabel rowStat={rowStat} colCount={colCount} colLoading={colLoading} />
             </Box>
           </Box>
@@ -420,14 +447,18 @@ const SelectedTablesList: React.FC<SelectedTablesListProps> = ({
   );
 
   const joinKeys = React.useMemo(() => {
-    const keys = new Map<string, { line: string; parent: string }>();
+    const keys = new Map<string, { line: string; parent: string; sides: JoinSides | null }>();
     const parents = [primaryTable, ...joinedTables];
     joinDefinitions?.forEach((def) => {
       const label = describeJoinKeys(def, parents);
       if (!label) return;
       const parent = label.parent ?? primaryTable;
       const via = parent !== primaryTable ? ` · via ${parent}` : '';
-      keys.set(def.table_name, { line: `on ${label.keys}${via}`, parent });
+      keys.set(def.table_name, {
+        line: `on ${label.keys}${via}`,
+        parent,
+        sides: sidesOfJoin(def, primaryTable, parents),
+      });
     });
     return keys;
   }, [joinDefinitions, primaryTable, joinedTables]);
@@ -576,6 +607,7 @@ const SelectedTablesList: React.FC<SelectedTablesListProps> = ({
               inactive={joinsInactive}
               nested
               detail={joinsInactive ? undefined : joinKeys.get(tableName)?.line}
+              joinSides={joinsInactive ? undefined : joinKeys.get(tableName)?.sides}
               onEdit={
                 onEditJoin && !joinsInactive
                   ? (anchorEl) => onEditJoin(tableName, joinKeys.get(tableName)?.parent ?? primaryTable, anchorEl)

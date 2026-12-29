@@ -7,7 +7,7 @@ import { metadataApi } from '../../../services/api/metadataApi';
 // The list fetches a row count and a column count per selected table. Those are
 // irrelevant here and would otherwise hit the network on every render.
 jest.mock('../../../services/api/metadataApi', () => ({
-  metadataApi: { getRowCount: jest.fn(), listColumns: jest.fn() },
+  metadataApi: { getRowCount: jest.fn(), listColumns: jest.fn(), checkKeyUniqueness: jest.fn() },
 }));
 
 // react-scripts enables `resetMocks`, which drops any implementation set in the
@@ -15,6 +15,7 @@ jest.mock('../../../services/api/metadataApi', () => ({
 beforeEach(() => {
   (metadataApi.getRowCount as jest.Mock).mockResolvedValue(0);
   (metadataApi.listColumns as jest.Mock).mockResolvedValue({ columns: [] });
+  (metadataApi.checkKeyUniqueness as jest.Mock).mockResolvedValue({ total_rows: 1, unique_keys: 1, is_unique: true });
 });
 
 /** Let the per-row count fetches settle so they cannot update after a test. */
@@ -244,6 +245,26 @@ describe('SelectedTablesList — joined tables', () => {
 
     expect(screen.getByText('on customer_id')).toBeInTheDocument();
     expect(screen.getByText('on region_id = id · via customers')).toBeInTheDocument();
+  });
+
+  it('warns on the row of a join whose key repeats in both tables', async () => {
+    (metadataApi.checkKeyUniqueness as jest.Mock).mockResolvedValue({ total_rows: 30, unique_keys: 10, is_unique: false });
+    renderList({ unionTables: [], joinedTables: ['customers'], joinDefinitions: joinDefinitions.slice(0, 1) });
+    await flushStats();
+
+    expect(await screen.findByLabelText(/^This key repeats in both tables/)).toBeInTheDocument();
+  });
+
+  it('runs no key check for a join that leaves out repeated keys', async () => {
+    renderList({
+      unionTables: [],
+      joinedTables: ['customers'],
+      joinDefinitions: [{ ...joinDefinitions[0], enforce_unique_keys: true }],
+    });
+    await flushStats();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(metadataApi.checkKeyUniqueness).not.toHaveBeenCalled();
   });
 
   it('offers to edit a join key, naming the table it hangs off', async () => {

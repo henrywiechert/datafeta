@@ -25,7 +25,10 @@ Fields of the joined tables now appear in the Fields panel, named `table.column`
 
 ### Defining relationships yourself
 
-If the table you need is not suggested, pick it from **Other tables — define keys first** in the same list. A small **Join key** popover opens: pick the key column of your primary table and the matching column of the new table, then click **Save** and the table is joined. For a composite key, add more pairs with **+ Key column**. **Rows** says how rows match (*many → one* means many primary rows share one row of the joined table), and DataSlicer checks whether the key is unique on the "one" side — it warns when rows with duplicate keys will be left out of the join.
+If the table you need is not suggested, pick it from **Other tables — define keys first** in the same list. A small **Join key** popover opens: pick the key column of your primary table and the matching column of the new table, then click **Save** and the table is joined. For a composite key, add more pairs with **+ Key column**. **Rows** says how rows match (*many → one* means many primary rows share one row of the joined table). DataSlicer checks the key and warns in two cases:
+
+- **Rows are left out:** with *many → one* and *one → one*, the joined table must have one row per key. Its rows with a repeated key are left out of the join.
+- **Rows are multiplied:** with *one → many* and *many → many*, every match is joined. If the key repeats in both tables, each row counts several times, so sums and counts are too high and queries are slow. A warning sign on the **J** row shows this as well. Add a key column that tells the rows apart, for example the slot in addition to the frame.
 
 To change the key of a table that is already joined, click the key icon on its **J** row; the same popover opens with the current key filled in.
 

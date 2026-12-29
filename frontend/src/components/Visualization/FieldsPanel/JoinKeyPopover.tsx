@@ -9,13 +9,13 @@ import {
   fromPairs,
   hasHalfFilledPair,
   KeyPairsEditor,
+  JoinKeyNote,
   normalizeRelationship,
   orientFrom,
   RelationshipTypePicker,
   replaceRelationship,
   toPairs,
-  UniquenessNote,
-  useKeyUniqueness,
+  useRelationshipKeyCheck,
   useTableColumns,
 } from './relationshipControls';
 
@@ -89,7 +89,7 @@ const JoinKeyPopover: React.FC<JoinKeyPopoverProps> = ({ target, onClose, joined
     };
   }, [table, parent, custom, database, ensure]);
 
-  const uniqueness = useKeyUniqueness(database, draft);
+  const keyCheck = useRelationshipKeyCheck(database, draft, parent ?? '');
   const complete = draft ? normalizeRelationship(draft) : null;
   const halfFilled = !!draft && hasHalfFilledPair(draft);
 
@@ -157,7 +157,7 @@ const JoinKeyPopover: React.FC<JoinKeyPopoverProps> = ({ target, onClose, joined
               label="Rows per key"
             />
           </Box>
-          <UniquenessNote {...uniqueness} />
+          <JoinKeyNote {...keyCheck} />
         </>
       )}
 
