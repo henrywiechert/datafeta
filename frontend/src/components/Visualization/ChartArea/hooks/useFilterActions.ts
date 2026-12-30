@@ -356,8 +356,9 @@ export function useFilterActions({
 
   // ── Inject tooltip filter callback + link columns into each cell ─────
   // For plot cells these live on `options.__customTooltip`; for pie cells they
-  // live on the cell's `tooltipConfig`. Cells without a custom tooltip enabled
-  // are returned unchanged so memoization downstream stays stable.
+  // live on the cell's `tooltipConfig`; for table cells on the grid's
+  // `tableTooltip`. Cells without a custom tooltip enabled are returned
+  // unchanged so memoization downstream stays stable.
   const gridWithTooltipAction = useMemo<GridResultModel | null>(() => {
     if (!grid) return grid;
     let mutated = false;
@@ -391,7 +392,16 @@ export function useFilterActions({
       }
       return cell;
     });
-    return mutated ? { ...grid, cells } : grid;
+    // Table cells share one tooltip, so its callback sits on the grid, not on each cell.
+    const hasTableTooltips = grid.cells.some(
+      (cell) => cell.content.kind === 'table-cell' && !!cell.content.tooltipFields?.length,
+    );
+    if (!mutated && !hasTableTooltips) return grid;
+    return {
+      ...grid,
+      ...(mutated ? { cells } : {}),
+      ...(hasTableTooltips ? { tableTooltip: { onFilterAction: handleTooltipFilterAction, linkColumns } } : {}),
+    };
   }, [grid, handleTooltipFilterAction, linkColumns]);
 
   return {

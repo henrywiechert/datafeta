@@ -14,6 +14,7 @@ import { CellSizeOverrides } from '../../ChartGrid/hooks/useCellSizeOverrides';
 import TableRowsNotice from '../../Table/TableRowsNotice';
 import TableViewRowsLazy from '../../Table/TableViewRowsLazy';
 import TableRowsPagination from '../../Table/TableRowsPagination';
+import { TABLE_ROWS_EXPORT_LIMIT } from '../../Table/tableRowsCsv';
 import BarSortControl from './BarSortControl';
 import ChartErrorBoundary from '../../ChartErrorBoundary';
 import ChartErrorMessage from '../../ChartErrorMessage';
@@ -60,6 +61,9 @@ interface ChartRendererProps {
     loading: boolean;
     error: string | null;
     skipsMeasureFilters: boolean;
+    exportCsv: () => void;
+    exporting: boolean;
+    exportError: string | null;
   };
   /** Callback for context-menu filter actions on table rows. */
   onTableCellFilterAction?: (action: TableCellFilterAction) => void;
@@ -113,7 +117,11 @@ const ChartRenderer: React.FC<ChartRendererProps> = ({
     if (!showTableRows || !tableRowsData) return null;
     return (
       <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-        <TableRowsNotice error={tableRowsData.error} skipsMeasureFilters={tableRowsData.skipsMeasureFilters} />
+        <TableRowsNotice
+          error={tableRowsData.error}
+          skipsMeasureFilters={tableRowsData.skipsMeasureFilters}
+          exportError={tableRowsData.exportError}
+        />
         <Box sx={{ flex: 1, minHeight: 0 }}>
           {/* After an error, the rows of the previous query would read as its result. */}
           {!tableRowsData.error && (
@@ -134,6 +142,11 @@ const ChartRenderer: React.FC<ChartRendererProps> = ({
           onPageChange={tableRowsData.setPage}
           onPageSizeChange={tableRowsData.setPageSize}
           loading={tableRowsData.loading}
+          csvExport={{
+            onExport: tableRowsData.exportCsv,
+            exporting: tableRowsData.exporting,
+            limit: TABLE_ROWS_EXPORT_LIMIT,
+          }}
         />
       </Box>
     );

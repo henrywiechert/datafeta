@@ -267,3 +267,38 @@ Actual result: Horizontal line chart. Fields are flipped on the axes. Cont. meas
   exclusion list, so the key stays, useChartPipeline keeps the old filter
   configurations and neither the chart nor the rows query changes
 - inferred from the code, not reproduced
+
+# Feature ideas
+
+Noted 2026-12-30. Ideas only: nothing is designed or scheduled.
+
+## [] 3D charts
+
+## [] Sparklines in table
+- parked 2026-12-30
+- a small line per row inside a table cell
+- would be a display mode of a measure in the pivot table ("trend over" a date field),
+  fed by a second query grouped by the table's header fields plus the date period
+
+## [] Pivot table (enhancements)
+- this is the Table view, the default when all axis fields are discrete
+  (chart type `table-refactor`, chartTypes/tableGrid.ts)
+- [DONE 2026-12-30] cells show values only, also with several measures / fields
+- [DONE 2026-12-30] tooltips on the cells (hover, click to pin, filter actions):
+  headers, the cell's fields with their names, Color / Size / Shape, Tooltip shelf
+- open: no tooltip on the value columns / rows of a measure on an axis
+- open: a dimension on the Tooltip shelf is grouped by, so a cell then stacks one
+  value per group (was so before; without field names it is harder to read)
+- the website still lists "Pivot table" as "coming soon"
+
+## [DONE] Data table view (icon in the chart controls)
+- CSV export, 2026-12-30: button in the pager; all pages with the row filters and
+  the sort order, at most 100,000 rows (TABLE_ROWS_EXPORT_LIMIT), built in the browser
+- open: not described in the user manual, which has no page on the data table
+
+## [] Field analysis shown in the field chip
+- analyze all fields and show important properties directly in the chip:
+  all zeroes, all null, high / low cardinality
+- the Quick View of a field already computes a profile per field on demand
+  (types/fieldProfile.ts, QuickViewPanel.tsx); this idea is about all fields
+  at once, visible without opening anything

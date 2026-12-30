@@ -9,7 +9,7 @@
  * `totalRows` stays 0 while rows render, which pins `totalPages` to 1 and
  * leaves every pager button disabled.
  */
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { useTableRowsQuery } from './useTableRowsQuery';
 import type { Field, FilterConfig } from '../../../../types';
 
@@ -22,6 +22,12 @@ jest.mock('../../../../services/api/metadataApi', () => ({
 
 jest.mock('../../../../services/api/queryApi', () => ({
   queryApi: { executeQueryArrow: (...args: any[]) => mockExecuteQueryArrow(...args) },
+}));
+
+const mockDownloadCsv = jest.fn();
+jest.mock('../../../../utils/csvExport', () => ({
+  ...jest.requireActual('../../../../utils/csvExport'),
+  downloadCsv: (...args: any[]) => mockDownloadCsv(...args),
 }));
 
 const makeField = (columnName: string): Field => ({
@@ -165,5 +171,53 @@ describe('useTableRowsQuery filters', () => {
     const { result } = renderHook((p: ReturnType<typeof withFilters>) => useTableRowsQuery(p), { initialProps: withFilters({}) });
 
     await waitFor(() => expect(result.current.error).toBe('Binder Error'));
+  });
+});
+
+describe('useTableRowsQuery CSV export', () => {
+  const country = { fieldId: 'c', columnName: 'country', type: 'discrete' as const, selectedValues: ['DE'] };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockGetRowCount.mockResolvedValue(3);
+    mockExecuteQueryArrow.mockResolvedValue({
+      rows: [{ country: 'DE' }, { country: 'FR' }],
+      columns: [{ name: 'country', type: 'String' }],
+    });
+  });
+
+  it('loads all pages with the filters and the sort order of the table, and downloads them', async () => {
+    const initialProps = { ...props(COLUMNS), filterConfigurations: { c: country } };
+    const { result } = renderHook((p: typeof initialProps) => useTableRowsQuery(p), { initialProps });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    act(() => result.current.setPage(2));
+    act(() => result.current.setSortModel({ field: 'country', direction: 'desc' }));
+    await waitFor(() => expect(mockExecuteQueryArrow.mock.calls.at(-1)[0].orderBy).toBeDefined());
+    const pageQuery = mockExecuteQueryArrow.mock.calls.at(-1)[0];
+
+    act(() => result.current.exportCsv());
+    expect(result.current.exporting).toBe(true);
+    await waitFor(() => expect(result.current.exporting).toBe(false));
+
+    const exportQuery = mockExecuteQueryArrow.mock.calls.at(-1)[0];
+    expect(exportQuery).toEqual({ ...pageQuery, limit: 100000, offset: 0 });
+    expect(exportQuery.filters).toEqual([{ field: 'country', operator: 'in', value: ['DE'] }]);
+    expect(mockDownloadCsv).toHaveBeenCalledWith('country\r\nDE\r\nFR\r\n', 'orders.csv');
+    // The page on screen is untouched.
+    expect(result.current.page).toBe(2);
+  });
+
+  it('reports a failed export and keeps the rows', async () => {
+    const { result } = renderHook(() => useTableRowsQuery(props(COLUMNS)));
+    await waitFor(() => expect(result.current.rows).toHaveLength(2));
+
+    mockExecuteQueryArrow.mockRejectedValue(new Error('Out of memory'));
+    act(() => result.current.exportCsv());
+
+    await waitFor(() => expect(result.current.exportError).toBe('Out of memory'));
+    expect(result.current.exporting).toBe(false);
+    expect(result.current.error).toBeNull();
+    expect(result.current.rows).toHaveLength(2);
+    expect(mockDownloadCsv).not.toHaveBeenCalled();
   });
 });

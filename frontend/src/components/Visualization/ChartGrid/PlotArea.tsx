@@ -6,6 +6,7 @@ import { Field } from '../../../types';
 import ObservablePlot from '../ObservablePlot';
 import { fittingTimeTicks } from './utils/timeAxisTicks';
 import PieSvgRenderer from './renderers/PieSvgRenderer';
+import TableCellTooltip, { TABLE_CELL_ID_ATTRIBUTE } from './TableCellTooltip';
 import BrushOverlay, { BrushRectangle, BrushResult } from './BrushOverlay';
 import styles from './ChartGrid.module.css';
 import { GRID_DIVIDER_COLOR } from '../../../config/chartLayoutConfig';
@@ -220,6 +221,7 @@ const PlotArea: React.FC<PlotAreaProps> = ({
   // Mirrors legacy `spec.facetLabels ? 2 : 1` placement: when any facet headers
   // are present, the plot area sits in row 2 below the header row.
   const gridRow = hasFacetHeaders(grid) || hasColumnHeaders(grid) ? 2 : 1;
+  const hasTableCells = useMemo(() => cells.some((cell) => cell.content.kind === 'table-cell'), [cells]);
 
   return (
     <div style={{ gridColumn: 1, gridRow, overflow: 'hidden', position: 'relative' }}>
@@ -293,6 +295,9 @@ const PlotArea: React.FC<PlotAreaProps> = ({
           }
         })}
       </div>
+      {hasTableCells && (
+        <TableCellTooltip containerRef={plotsTranslateRef} cells={cells} config={grid.tableTooltip} />
+      )}
     </div>
   );
 };
@@ -790,6 +795,7 @@ interface TableCellProps {
  * background layer and the text is centered on top of it (z-stacked); when
  * only one is present the cell behaves like a pure symbol or pure text cell.
  * Text size follows the Labels font-size slider via `content.fontSize`.
+ * The tooltip is drawn by `TableCellTooltip`, which finds the cell by its id attribute.
  */
 const TableCell: React.FC<TableCellProps> = ({ cell, onCellContextMenu, onCellZoom }) => {
   const handleContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -801,9 +807,6 @@ const TableCell: React.FC<TableCellProps> = ({ cell, onCellContextMenu, onCellZo
   const { symbols, rows, fontSize } = cell.content;
   const hasSymbols = symbols.length > 0;
   const hasText = rows.length > 0;
-  // Tableau-style: a single text row drops the alias and shows just the value.
-  // 2+ rows prefix every row with its alias so the user can tell them apart.
-  const showAliases = rows.length > 1;
 
   return (
     <div
@@ -811,6 +814,7 @@ const TableCell: React.FC<TableCellProps> = ({ cell, onCellContextMenu, onCellZo
       style={buildBaseCellStyle(cell)}
       onContextMenu={handleContextMenu}
       {...doubleTap}
+      {...{ [TABLE_CELL_ID_ATTRIBUTE]: cell.id }}
     >
       {hasSymbols && <SymbolStack symbols={symbols} idPrefix={cell.id} />}
       {hasText && (
@@ -818,14 +822,14 @@ const TableCell: React.FC<TableCellProps> = ({ cell, onCellContextMenu, onCellZo
           className={styles.tableCellText}
           style={fontSize !== undefined ? { fontSize: `${fontSize}px` } : undefined}
         >
+          {/* Values only: the tooltip of the cell names the field of each row. */}
           {rows.map((row, idx) => (
             <span
               key={`${cell.id}-row-${idx}`}
               className={styles.textRow}
-              title={`${row.label}: ${row.value}`}
               style={row.source === 'measure' ? { fontVariantNumeric: 'tabular-nums' } : undefined}
             >
-              {showAliases ? `${row.label}: ${row.value}` : row.value}
+              {row.value}
             </span>
           ))}
         </div>

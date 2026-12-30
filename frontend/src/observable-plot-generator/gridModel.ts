@@ -1,6 +1,6 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import * as Plot from '@observablehq/plot';
-import { CustomTooltipConfig, Field } from '../types';
+import { CustomTooltipConfig, Field, TooltipField } from '../types';
 import { FacetBackgroundInfo, PiePlotSpec } from './types';
 
 /**
@@ -152,6 +152,11 @@ export interface TableGridCellContent {
   rows: TextGridCellRow[];
   /** Font size (px) for the text rows. Falls back to the CSS default when absent. */
   fontSize?: number;
+  /**
+   * What the cell stands for, shown in its tooltip: the header values, then
+   * the text rows with their field names, then the encoding and Tooltip fields.
+   */
+  tooltipFields?: TooltipField[];
   facetBackground?: FacetBackgroundInfo;
 }
 
@@ -212,6 +217,11 @@ export interface GridResultModel {
    * measures → value rows). Undefined for all other chart kinds.
    */
   measureBands?: MeasureBands;
+  /**
+   * Filter actions and link columns for the tooltips of table cells. One for
+   * the whole grid, not per cell; injected by ChartArea after generation.
+   */
+  tableTooltip?: Pick<CustomTooltipConfig, 'onFilterAction' | 'linkColumns'>;
   /**
    * Carried through from the generator for downstream consumers (e.g. debug view).
    * Not used by ChartGrid itself.

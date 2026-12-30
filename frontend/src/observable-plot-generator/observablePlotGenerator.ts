@@ -101,6 +101,7 @@ function tableGridInputFromContext(context: ChartGenerationContext): TableGridIn
     shapeField: context.shapeField,
     manualShape: context.manualShape,
     labelFields: context.labelFields,
+    tooltipFields: context.tooltipFields,
     labelFontSize: context.labelFontSize,
     fieldAliasLookup: context.fieldAliasLookup,
     tablePage: context.tablePage,

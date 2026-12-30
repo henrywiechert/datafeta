@@ -55,7 +55,7 @@ export function ownTooltipFieldsOf(el: Element): (() => TooltipField[]) | null {
  * For measures with an aggregation, appends the aggregation: "myVar(sum)".
  * For dimensions or fields without aggregation, returns the plain display name.
  */
-function tooltipLabel(field: Field, aliasLookup?: Record<string, string>): string {
+export function tooltipLabel(field: Field, aliasLookup?: Record<string, string>): string {
   const base = getFieldDisplayName(field, aliasLookup);
   if (field.type === 'measure' && field.aggregation) {
     return `${base}(${field.aggregation})`;

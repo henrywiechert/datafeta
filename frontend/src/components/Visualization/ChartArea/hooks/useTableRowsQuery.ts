@@ -8,7 +8,7 @@
  */
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { Field, QueryDescription, OrderBy, FilterConfig, DateTimeFilterConfig, QueryResultColumn } from '../../../../types';
+import { Field, QueryDescription, FilterConfig, DateTimeFilterConfig, QueryResultColumn } from '../../../../types';
 import { VirtualTableDefinition, VirtualColumnDefinition } from '../../../../types';
 import { queryApi } from '../../../../services/api/queryApi';
 import { metadataApi } from '../../../../services/api/metadataApi';
@@ -16,6 +16,8 @@ import { isCancelled } from '../../../../services/api/apiClient';
 import { toRangeEnd, toRangeStart } from '../../../../datetime/datetimeFormatUtils';
 import { convertFilterConfigsToFilters, extractColumnCasts } from '../../../../queryBuilder/queryBuilder';
 import { expandSyntheticTableColumns } from '../../../../utils/tableColumns';
+import { csvFileName, downloadCsv } from '../../../../utils/csvExport';
+import { TABLE_ROWS_EXPORT_LIMIT, tableRowsToCsv } from '../../Table/tableRowsCsv';
 
 import type { TableRowsSortModel } from '../../../../types';
 export type { TableRowsSortModel } from '../../../../types';
@@ -47,6 +49,13 @@ export interface UseTableRowsQueryReturn {
   error: string | null;
   /** A filter on an aggregate is set. It selects groups, so it does not apply to single rows. */
   skipsMeasureFilters: boolean;
+  /**
+   * Downloads the rows as a CSV file: all pages in the current sort order, with
+   * the row filters, up to `TABLE_ROWS_EXPORT_LIMIT` rows.
+   */
+  exportCsv: () => void;
+  exporting: boolean;
+  exportError: string | null;
 }
 
 const withRangeBounds = (config: DateTimeFilterConfig): DateTimeFilterConfig => ({
@@ -54,6 +63,50 @@ const withRangeBounds = (config: DateTimeFilterConfig): DateTimeFilterConfig => 
   startDate: config.startDate && toRangeStart(config.startDate),
   endDate: config.endDate && toRangeEnd(config.endDate),
 });
+
+interface RowsQueryArgs {
+  selectedTable: string;
+  selectedDatabase: string | null;
+  fields: Field[];
+  filterConfigurations: Record<string, FilterConfig>;
+  sortModel: TableRowsSortModel | null;
+  limit: number;
+  offset: number;
+  virtualTable?: VirtualTableDefinition | null;
+  virtualColumns?: VirtualColumnDefinition[];
+}
+
+/** The raw rows query of the data table: one page of it, or the rows of an export. */
+function buildRowsQuery({
+  selectedTable, selectedDatabase, fields, filterConfigurations, sortModel, limit, offset, virtualTable, virtualColumns,
+}: RowsQueryArgs): QueryDescription {
+  const filters = convertFilterConfigsToFilters(filterConfigurations);
+  return {
+    target_table: selectedTable,
+    target_database: selectedDatabase ?? undefined,
+    dimensions: fields.map((f) => ({
+      field: f.columnName,
+      flavour: f.flavour,
+      axis: f.axis,
+      date_part: f.dateTimePart,
+      date_mode: f.dateTimeMode,
+    })),
+    measures: [],
+    filters: filters.length > 0 ? filters : undefined,
+    orderBy: sortModel ? [{ field: sortModel.field, direction: sortModel.direction }] : undefined,
+    limit,
+    offset,
+    column_casts: extractColumnCasts(fields),
+    force_raw_rows: true,
+    // Every column is sent as a dimension, so the backend's NULL guard on
+    // continuous dimensions would drop each row with a NULL in any measure
+    // column (all rows, for an all-NULL measure) — while the COUNT(*) behind
+    // the pager still counts them.
+    keep_null_rows: true,
+    virtual_table: virtualTable ?? undefined,
+    virtual_columns: virtualColumns && virtualColumns.length > 0 ? virtualColumns : undefined,
+  };
+}
 
 export function useTableRowsQuery({
   enabled,
@@ -73,8 +126,11 @@ export function useTableRowsQuery({
   const [sortModel, setSortModel] = useState<TableRowsSortModel | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
+  const exportAbortRef = useRef<AbortController | null>(null);
 
   // The columns to display are the table view's column list, with synthetic
   // fields (seeded or dropped from the chart encodings) mapped to real columns.
@@ -111,6 +167,7 @@ export function useTableRowsQuery({
   // Reset page when fields or filters change
   useEffect(() => {
     setPageInternal(0);
+    setExportError(null);
   }, [allFields, filterKey]);
 
   const setPage = useCallback((p: number) => setPageInternal(p), []);
@@ -173,40 +230,17 @@ export function useTableRowsQuery({
     const controller = new AbortController();
     abortRef.current = controller;
 
-    const dimensions = allFields.map((f) => ({
-      field: f.columnName,
-      flavour: f.flavour,
-      axis: f.axis,
-      date_part: f.dateTimePart,
-      date_mode: f.dateTimeMode,
-    }));
-
-    const filters = convertFilterConfigsToFilters(rowFilterConfigurations);
-    const columnCasts = extractColumnCasts(allFields);
-
-    const orderBy: OrderBy[] = sortModel
-      ? [{ field: sortModel.field, direction: sortModel.direction }]
-      : [];
-
-    const queryDesc: QueryDescription = {
-      target_table: selectedTable,
-      target_database: selectedDatabase ?? undefined,
-      dimensions,
-      measures: [],
-      filters: filters.length > 0 ? filters : undefined,
-      orderBy: orderBy.length > 0 ? orderBy : undefined,
+    const queryDesc = buildRowsQuery({
+      selectedTable,
+      selectedDatabase,
+      fields: allFields,
+      filterConfigurations: rowFilterConfigurations,
+      sortModel,
       limit: pageSize,
       offset: page * pageSize,
-      column_casts: columnCasts,
-      force_raw_rows: true,
-      // Every column is sent as a dimension, so the backend's NULL guard on
-      // continuous dimensions would drop each row with a NULL in any measure
-      // column (all rows, for an all-NULL measure) — while the COUNT(*) behind
-      // the pager still counts them.
-      keep_null_rows: true,
-      virtual_table: virtualTable ?? undefined,
-      virtual_columns: virtualColumns && virtualColumns.length > 0 ? virtualColumns : undefined,
-    };
+      virtualTable,
+      virtualColumns,
+    });
 
     setLoading(true);
     setError(null);
@@ -233,6 +267,44 @@ export function useTableRowsQuery({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, selectedTable, selectedDatabase, allFields, filterKey, page, pageSize, sortModel, virtualTable, virtualColumns]);
 
+  const exportCsv = useCallback(() => {
+    if (!selectedTable || allFields.length === 0) return;
+    exportAbortRef.current?.abort();
+    const controller = new AbortController();
+    exportAbortRef.current = controller;
+    setExporting(true);
+    setExportError(null);
+
+    queryApi
+      .executeQueryArrow(
+        buildRowsQuery({
+          selectedTable,
+          selectedDatabase,
+          fields: allFields,
+          filterConfigurations: rowFilterConfigurations,
+          sortModel,
+          limit: TABLE_ROWS_EXPORT_LIMIT,
+          offset: 0,
+          virtualTable,
+          virtualColumns,
+        }),
+        controller.signal,
+      )
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        downloadCsv(tableRowsToCsv(result.columns, result.rows), csvFileName(selectedTable));
+        setExporting(false);
+      })
+      .catch((err) => {
+        if (isCancelled(err) || controller.signal.aborted) return;
+        setExportError(err instanceof Error ? err.message : String(err));
+        setExporting(false);
+      });
+  }, [selectedTable, selectedDatabase, allFields, rowFilterConfigurations, sortModel, virtualTable, virtualColumns]);
+
+  // An export in flight is dropped with the view.
+  useEffect(() => () => exportAbortRef.current?.abort(), []);
+
   // Stabilize the return object to prevent new reference every render
   return useMemo(() => ({
     rows,
@@ -247,5 +319,8 @@ export function useTableRowsQuery({
     loading,
     error,
     skipsMeasureFilters,
-  }), [rows, columns, totalRows, page, pageSize, setPage, setPageSize, sortModel, setSortModel, loading, error, skipsMeasureFilters]);
+    exportCsv,
+    exporting,
+    exportError,
+  }), [rows, columns, totalRows, page, pageSize, setPage, setPageSize, sortModel, setSortModel, loading, error, skipsMeasureFilters, exportCsv, exporting, exportError]);
 }

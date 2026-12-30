@@ -564,6 +564,82 @@ describe('generateTableGrid', () => {
     });
   });
 
+  describe('cell tooltips', () => {
+    const fieldsOf = (cell: unknown) =>
+      ((cell as TableGridCellModel).content.tooltipFields ?? []).map((f) => ({
+        label: f.label,
+        text: f.formattedValue,
+        ...(f.extraCount ? { extraCount: f.extraCount } : {}),
+      }));
+
+    it('lists the headers, the text rows, the encodings and the Tooltip shelf, each once', () => {
+      const region = dimField('dim-region', 'region');
+      const year = dimField('dim-year', 'year', 'integer');
+      const sales = measureField('m-sales', 'sales');
+      const profit = measureField('m-profit', 'profit');
+      const segment = dimField('dim-segment', 'segment');
+      const grid = generateTableGrid(buildInput({
+        yFields: [region],
+        xFields: [year],
+        labelFields: [sales, profit],
+        color: color(sales),
+        tooltipFields: [segment, region],
+        rows: [
+          { region: 'East', year: 2024, segment: 'Retail', 'SUM(sales)': 10, 'SUM(profit)': 2 },
+        ],
+      }));
+
+      expect(fieldsOf(grid.cells[0])).toEqual([
+        { label: 'region', text: 'East' },
+        { label: 'year', text: '2024' },
+        { label: 'sales(sum)', text: '10' },
+        { label: 'profit(sum)', text: '2' },
+        { label: 'segment', text: 'Retail' },
+      ]);
+    });
+
+    it('carries the field and the raw value, which the filter actions of a pinned tooltip need', () => {
+      const region = dimField('dim-region', 'region');
+      const grid = generateTableGrid(buildInput({ yFields: [region], rows: [{ region: 'East' }] }));
+
+      const [field] = (grid.cells[0] as TableGridCellModel).content.tooltipFields!;
+      expect(field.sourceField).toBe(region);
+      expect(field.rawValue).toBe('East');
+    });
+
+    it('counts the further values of a field that differs between the rows of a cell', () => {
+      const region = dimField('dim-region', 'region');
+      const note = dimField('dim-note', 'note');
+      const grid = generateTableGrid(buildInput({
+        yFields: [region],
+        labelFields: [note],
+        rows: [
+          { region: 'East', note: 'alpha' },
+          { region: 'East', note: 'beta' },
+          { region: 'East', note: 'alpha' },
+        ],
+      }));
+
+      expect(fieldsOf(grid.cells[0])).toEqual([
+        { label: 'region', text: 'East' },
+        { label: 'note', text: 'alpha', extraCount: 1 },
+      ]);
+    });
+
+    it('uses the alias of a field and leaves out a column the result does not carry', () => {
+      const region = dimField('dim-region', 'region');
+      const segment = dimField('dim-segment', 'segment');
+      const grid = generateTableGrid(buildInput({
+        yFields: [region],
+        tooltipFields: [segment],
+        fieldAliasLookup: { region: 'Sales region' },
+        rows: [{ region: 'East' }],
+      }));
+
+      expect(fieldsOf(grid.cells[0])).toEqual([{ label: 'Sales region', text: 'East' }]);
+    });
+  });
+
   describe('axis-measure value bands', () => {
     it('emits a Y-measure value column at the Y-dim grain (case A)', () => {
       const region = dimField('dim-region', 'region');

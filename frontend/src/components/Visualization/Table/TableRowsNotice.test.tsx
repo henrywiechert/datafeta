@@ -13,6 +13,11 @@ test('says that filters on aggregated values do not apply to rows', () => {
   expect(screen.getByRole('alert')).toHaveTextContent(/aggregated values .* not applied/);
 });
 
+test('shows why the export failed, while the rows stay valid', () => {
+  render(<TableRowsNotice error={null} skipsMeasureFilters exportError="Out of memory" />);
+  expect(screen.getByRole('alert')).toHaveTextContent('The export failed: Out of memory');
+});
+
 test('is empty otherwise', () => {
   const { container } = render(<TableRowsNotice error={null} skipsMeasureFilters={false} />);
   expect(container).toBeEmptyDOMElement();

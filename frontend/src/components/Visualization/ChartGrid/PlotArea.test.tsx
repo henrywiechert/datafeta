@@ -1,6 +1,6 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React from 'react';
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import PlotArea from './PlotArea';
 import { GridCellModel, GridResultModel } from '../../../observable-plot-generator/gridModel';
 import { GanttMeasurementResult } from './utils/ganttMeasure';
@@ -144,7 +144,7 @@ describe('PlotArea cell dispatch', () => {
     expect(container.querySelectorAll('svg').length).toBe(0);
   });
 
-  it('renders stacked text rows with "alias: value" prefixes when there are multiple rows', () => {
+  it('renders stacked text rows as values only, without their field names', () => {
     const grid = buildGrid([
       {
         id: 'text-multi',
@@ -160,10 +160,80 @@ describe('PlotArea cell dispatch', () => {
       },
     ]);
 
-    const { container, getByText } = renderArea(grid);
-    expect(getByText('Region: East')).toBeInTheDocument();
-    expect(getByText('Sales: $1,234')).toBeInTheDocument();
-    expect(container.querySelectorAll('span').length).toBe(2);
+    const { container } = renderArea(grid);
+    const spans = Array.from(container.querySelectorAll('span'));
+    expect(spans.map((span) => span.textContent)).toEqual(['East', '$1,234']);
+    expect(spans.every((span) => !span.hasAttribute('title'))).toBe(true);
+  });
+
+  describe('table cell tooltip', () => {
+    const tooltip = () => document.querySelector('.custom-tooltip') as HTMLElement;
+    const cell = () => document.querySelector('[data-table-cell-id="cell-east"]') as HTMLElement;
+    /** The text inside the cell: events on it must find the cell around it. */
+    const cellText = () => cell().querySelector('span') as HTMLElement;
+    const tooltipGrid = () => ({
+      ...buildGrid([
+        {
+          id: 'cell-east',
+          position: { row: 0, col: 0 },
+          content: {
+            kind: 'table-cell',
+            symbols: [],
+            rows: [{ source: 'measure', label: 'Sales', value: '1234' }],
+            tooltipFields: [
+              { label: 'Region', value: 'East', formattedValue: 'East' },
+              { label: 'Sales(sum)', value: 1234, formattedValue: '1234' },
+            ],
+          },
+        },
+        { id: 'cell-none', position: { row: 1, col: 0 }, content: { kind: 'empty' } },
+      ]),
+    } as GridResultModel);
+
+    /** PlotArea reads the cells' container from the ref its parent owns. */
+    function renderWithRef(grid: GridResultModel) {
+      const ref = React.createRef<HTMLDivElement>();
+      return render(
+        <PlotArea
+          grid={grid}
+          plotsTranslateRef={ref}
+          plotTemplateColumns="100px"
+          plotRowsSpec="100px"
+          totalContentWidthPx={100}
+        />,
+      );
+    }
+
+    it('names the fields of the hovered cell and hides when the mouse leaves it', () => {
+      renderWithRef(tooltipGrid());
+      expect(tooltip().style.display).toBe('none');
+
+      fireEvent.mouseOver(cellText());
+      expect(tooltip().style.display).toBe('block');
+      expect(tooltip().textContent).toContain('Region:East');
+      expect(tooltip().textContent).toContain('Sales(sum):1234');
+
+      fireEvent.mouseOver(cell().parentElement!);
+      expect(tooltip().style.display).toBe('none');
+    });
+
+    it('pins on a click and unpins on a click elsewhere or Escape', () => {
+      renderWithRef(tooltipGrid());
+
+      fireEvent.click(cellText());
+      expect(tooltip().className).toContain('custom-tooltip--pinned');
+      // A pinned tooltip stays when the mouse moves on.
+      fireEvent.mouseLeave(cell().parentElement!);
+      expect(tooltip().style.display).toBe('block');
+
+      fireEvent.click(document.body);
+      expect(tooltip().style.display).toBe('none');
+
+      fireEvent.click(cellText());
+      expect(tooltip().className).toContain('custom-tooltip--pinned');
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(tooltip().style.display).toBe('none');
+    });
   });
 
   it('renders a single SVG symbol for cells with one symbol and no text', () => {

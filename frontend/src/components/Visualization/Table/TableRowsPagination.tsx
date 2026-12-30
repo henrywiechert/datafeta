@@ -1,6 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React from 'react';
-import { Box, IconButton, MenuItem, Select, Typography, Tooltip } from '@mui/material';
+import { Box, CircularProgress, IconButton, MenuItem, Select, Typography, Tooltip } from '@mui/material';
+import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
 import FirstPageIcon from '@mui/icons-material/FirstPage';
 import LastPageIcon from '@mui/icons-material/LastPage';
 import NavigateBeforeIcon from '@mui/icons-material/NavigateBefore';
@@ -14,6 +15,15 @@ interface TableRowsPaginationProps {
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
   loading: boolean;
+  /** Set on the data table: a button that downloads its rows as CSV, `limit` rows at most. */
+  csvExport?: { onExport: () => void; exporting: boolean; limit: number };
+}
+
+function exportTitle(totalRows: number, csvExport: NonNullable<TableRowsPaginationProps['csvExport']>): string {
+  if (csvExport.exporting) return 'Exporting…';
+  return totalRows > csvExport.limit
+    ? `Export the first ${csvExport.limit.toLocaleString()} of ${totalRows.toLocaleString()} rows as CSV`
+    : 'Export as CSV';
 }
 
 const PAGE_SIZES = [25, 50, 100, 250];
@@ -25,6 +35,7 @@ const TableRowsPagination: React.FC<TableRowsPaginationProps> = ({
   onPageChange,
   onPageSizeChange,
   loading,
+  csvExport,
 }) => {
   const totalPages = Math.max(1, Math.ceil(totalRows / pageSize));
   const startRow = totalRows === 0 ? 0 : page * pageSize + 1;
@@ -61,6 +72,23 @@ const TableRowsPagination: React.FC<TableRowsPaginationProps> = ({
             </MenuItem>
           ))}
         </Select>
+        {csvExport && (
+          <Tooltip title={exportTitle(totalRows, csvExport)}>
+            <span>
+              <IconButton
+                size="small"
+                aria-label="Export as CSV"
+                onClick={csvExport.onExport}
+                disabled={csvExport.exporting || totalRows === 0}
+                sx={{ ml: 1 }}
+              >
+                {csvExport.exporting
+                  ? <CircularProgress size={16} />
+                  : <FileDownloadOutlinedIcon fontSize="small" />}
+              </IconButton>
+            </span>
+          </Tooltip>
+        )}
       </Box>
 
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>

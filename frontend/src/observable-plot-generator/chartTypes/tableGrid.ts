@@ -28,7 +28,7 @@
  */
 
 import { getAggregationSpec } from '../../aggregations';
-import { CategoryOrders, ColorChannel, Field } from '../../types';
+import { CategoryOrders, ColorChannel, Field, TooltipField } from '../../types';
 import {
   GridCellModel,
   GridHeaderAxis,
@@ -44,7 +44,7 @@ import {
 } from '../gridModel';
 import { buildFacetSpace } from '../faceting/facetSpace';
 import { getFieldColumnName } from '../helpers/fields';
-import { getFieldDisplayName } from '../../utils/fieldUtils';
+import { getFieldDisplayName, getResultColumnName } from '../../utils/fieldUtils';
 import {
   DEFAULT_CHART_COLOR,
   MIN_NON_PLOT_GRID_ROW_PX,
@@ -60,7 +60,7 @@ import {
 } from '../utils/shapeUtils';
 import { deriveColorScaleInfo, ColorScaleInfo, resolveColorForRow } from '../utils/colorSchemeUtils';
 import { createSizeScale, SizeScale } from '../utils/sizeUtils';
-import { formatTooltipValue } from '../utils/tooltipUtils';
+import { formatTooltipValue, tooltipLabel } from '../utils/tooltipUtils';
 import { getWindowCalcSpec } from '../../utils/windowCalcUtils';
 
 export interface TableGridInput {
@@ -74,6 +74,8 @@ export interface TableGridInput {
   shapeField?: Field;
   manualShape?: string;
   labelFields?: Field[];
+  /** Fields of the Tooltip shelf: listed in the cell tooltips only. */
+  tooltipFields?: Field[];
   /** Font size (px) for cell text, driven by the Labels font-size slider. */
   labelFontSize?: number;
   fieldAliasLookup?: Record<string, string>;
@@ -272,6 +274,7 @@ function buildTableCell(
   symbols: MarkSymbolSpec[],
   rows: TextGridCellRow[],
   fontSize?: number,
+  tooltipFields: TooltipField[] = [],
 ): GridCellModel {
   if (symbols.length === 0 && rows.length === 0) {
     return buildEmptyCell(rowIdx, colIdx);
@@ -281,6 +284,7 @@ function buildTableCell(
     symbols,
     rows,
     ...(fontSize !== undefined ? { fontSize } : {}),
+    ...(tooltipFields.length > 0 ? { tooltipFields } : {}),
   };
   return {
     id: `table-cell-${rowIdx}-${colIdx}`,
@@ -362,6 +366,79 @@ function buildTextRowsFromBucket(bucket: any[], sources: TextRowSource[]): TextG
     }
   }
   return rows;
+}
+
+interface TooltipSource {
+  field: Field;
+  /** Result-set column carrying the value. */
+  column: string;
+  label: string;
+}
+
+/**
+ * The fields a cell tooltip lists, in order: row headers, column headers, the
+ * text rows of the cell, then Color, Size, Shape and the Tooltip shelf. A
+ * column is listed once, at its first place.
+ */
+function collectTooltipSources(
+  facetCtx: FacetSpaceContext,
+  input: TableGridInput,
+  textSources: TextRowSource[],
+): TooltipSource[] {
+  const sources: TooltipSource[] = [];
+  const seen = new Set<string>();
+  const add = (field: Field | null | undefined, column: string) => {
+    if (!field || seen.has(column)) return;
+    seen.add(column);
+    sources.push({ field, column, label: tooltipLabel(field, input.fieldAliasLookup) });
+  };
+
+  for (const field of [...facetCtx.yHeaderFields, ...facetCtx.xHeaderFields]) {
+    add(field, getFieldColumnName(field));
+  }
+  for (const src of textSources) {
+    add(normalizeLabelFieldForResultColumn(src.field), src.column);
+  }
+  for (const field of [input.color?.field, input.sizeField, input.shapeField]) {
+    if (field) add(field, getFieldColumnName(field));
+  }
+  for (const field of input.tooltipFields ?? []) {
+    add(field, getResultColumnName(field));
+  }
+  return sources;
+}
+
+function distinctValueKey(value: any): string {
+  return value instanceof Date ? `D:${value.getTime()}` : `${typeof value}:${String(value)}`;
+}
+
+/**
+ * Tooltip fields of one cell. A field with several values in the cell (the
+ * rows of a cell differ in it) shows the first and counts the others.
+ */
+function buildTooltipFields(bucket: any[], sources: TooltipSource[]): TooltipField[] {
+  const fields: TooltipField[] = [];
+  for (const src of sources) {
+    const distinct = new Map<string, any>();
+    for (const row of bucket) {
+      const value = row?.[src.column];
+      // A column the result does not carry: nothing to say about it.
+      if (value === undefined) continue;
+      const key = distinctValueKey(value);
+      if (!distinct.has(key)) distinct.set(key, value);
+    }
+    if (distinct.size === 0) continue;
+    const value = distinct.values().next().value;
+    fields.push({
+      label: src.label,
+      value,
+      formattedValue: formatTooltipValue(value, src.field),
+      sourceField: src.field,
+      rawValue: value,
+      ...(distinct.size > 1 ? { extraCount: distinct.size - 1 } : {}),
+    });
+  }
+  return fields;
 }
 
 function buildLayout(rows: number, cols: number): GridLayoutModel {
@@ -664,6 +741,7 @@ function buildCells(
   const data = Array.isArray(input.rows) ? input.rows : [];
   const resolveSymbols = createSymbolResolver(input, data);
   const sources = collectTextRowSources(input);
+  const tooltipSources = collectTooltipSources(facetCtx, input, sources);
 
   const buckets = bucketRowsByCellTuple<any>(
     data,
@@ -684,7 +762,9 @@ function buildCells(
       }
       const symbols = resolveSymbols ? resolveSymbols(bucket) : [];
       const textRows = sources.length > 0 ? buildTextRowsFromBucket(bucket, sources) : [];
-      cells.push(buildTableCell(r, c, symbols, textRows, input.labelFontSize));
+      cells.push(buildTableCell(
+        r, c, symbols, textRows, input.labelFontSize, buildTooltipFields(bucket, tooltipSources),
+      ));
     }
   }
   return cells;
