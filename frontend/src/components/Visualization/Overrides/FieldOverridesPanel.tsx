@@ -35,7 +35,9 @@ import LineFillControl from './LineFillControl';
 import SeriesLabelControl from './SeriesLabelControl';
 import { shouldShowLineColorModeControl, shouldShowSeriesLabelControl } from '../../../utils/lineColorEncoding';
 import { resolveColorChannel } from '../../../utils/colorChannel';
-import { isEffectiveEventLayerChart, isEffectiveLineChart, resolveEffectiveChartType } from '../../../utils/effectiveChartType';
+import {
+  isEffectiveEventLayerChart, isEffectiveLineChart, isEffectiveTableChart, resolveEffectiveChartType,
+} from '../../../utils/effectiveChartType';
 import { getMeasureMemberLabel, isMeasureNamesField, isSyntheticField } from '../../../utils/syntheticFields';
 import { T } from '../../../theme/tokens';
 
@@ -161,6 +163,7 @@ const FieldOverridesPanel: React.FC = () => {
   };
   const isLineChart = isEffectiveLineChart(effectiveChartTypeInput);
   const isEventLayerChart = isEffectiveEventLayerChart(effectiveChartTypeInput);
+  const isTableChart = isEffectiveTableChart(effectiveChartTypeInput);
   const showLineColorMode = shouldShowLineColorModeControl(
     colorField as Field | null,
     isLineChart,
@@ -486,6 +489,7 @@ const FieldOverridesPanel: React.FC = () => {
           field={facetBackgroundField as Field | null}
           colorScheme={facetBackgroundScheme || 'tableau10'}
           opacity={facetBackgroundOpacity ?? 0.12}
+          tableCells={isTableChart}
           onDrop={(field) => shelfActions.setField('background', field)}
           onRemove={(_fieldIds) => {
             applyGlobalAction({ type: 'SET_FACET_BACKGROUND_FIELD', payload: null });
@@ -596,7 +600,8 @@ const FieldOverridesPanel: React.FC = () => {
           onLabelFontSizeChange={(fontSize) => {
             applyGlobalAction({ type: 'SET_LABEL_FONT_SIZE', payload: fontSize });
           }}
-          onLabelDensityChange={(strategy, threshold) => {
+          // A table writes every cell: there is nothing to thin out.
+          onLabelDensityChange={isTableChart ? undefined : (strategy, threshold) => {
             applyGlobalActions([
               { type: 'SET_LABEL_SAMPLING_STRATEGY', payload: strategy },
               { type: 'SET_LABEL_SAMPLING_THRESHOLD', payload: threshold },

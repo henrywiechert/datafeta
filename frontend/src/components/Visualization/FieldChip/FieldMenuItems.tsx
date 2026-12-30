@@ -16,6 +16,7 @@ import { useDataSource } from '../../../contexts/DataSourceContext';
 import { useDataSourceMetadata } from '../../../contexts/DataSourceContext/hooks';
 import { VisualizationContext } from '../../../contexts/VisualizationContext';
 import { WINDOW_CALC_OPTIONS, hasWindowCalcOrderByDimension } from '../../../utils/windowCalcUtils';
+import { isEffectiveTableChart } from '../../../utils/effectiveChartType';
 import { T } from '../../../theme/tokens';
 
 interface FieldMenuItemsProps {
@@ -57,6 +58,8 @@ const FieldMenuItems: React.FC<FieldMenuItemsProps> = ({
       ].filter((f) => !f.disabled)
     : [];
   const windowCalcEligible = hasWindowCalcOrderByDimension(shelfFields);
+  // Only a table writes each Label field on a line of its own, which a style can apply to.
+  const showLabelTextStyle = source === 'LABEL_ZONE' && !!vizContext && isEffectiveTableChart(vizContext.state);
   
   // Check if we're in bulk edit mode
   const isBulkEdit = selectedFields.length > 1;
@@ -331,6 +334,28 @@ const FieldMenuItems: React.FC<FieldMenuItemsProps> = ({
                 </div>
               );
             })}
+          </SubMenu>
+        </>
+      )}
+
+      {showLabelTextStyle && (
+        <>
+          <div className={menuStyles.separator} />
+          <SubMenu label={`Text Style${field.labelBold || field.labelItalic ? ' ✔' : ''}`}>
+            <div
+              className={menuStyles.menuItem}
+              style={{ fontWeight: 700 }}
+              onClick={() => onUpdate({ labelBold: field.labelBold ? undefined : true })}
+            >
+              Bold {!isBulkEdit && field.labelBold && '✔'}
+            </div>
+            <div
+              className={menuStyles.menuItem}
+              style={{ fontStyle: 'italic' }}
+              onClick={() => onUpdate({ labelItalic: field.labelItalic ? undefined : true })}
+            >
+              Italic {!isBulkEdit && field.labelItalic && '✔'}
+            </div>
           </SubMenu>
         </>
       )}

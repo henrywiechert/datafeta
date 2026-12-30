@@ -8,6 +8,7 @@ import ShapeLegendPanel from './ShapeLegendPanel';
 import LineStyleLegendPanel from './LineStyleLegendPanel';
 import SizeLegendPanel from './SizeLegendPanel';
 import type { SizeLegendGlyph } from '../../../observable-plot-generator/utils/sizeUtils';
+import { backgroundSchemeIdFor } from '../../../observable-plot-generator/utils/facetBackgroundUtils';
 
 type LegendFilterHandler = (action: LegendFilterAction, values: any[], allDomainValues: any[]) => void;
 
@@ -87,11 +88,20 @@ const ChartLegends: React.FC<ChartLegendsProps> = ({
         colorReversed={channels.regionFill.reversed}
       />
     )}
-    {showBackgroundLegend && (
+    {/* A measure on Background (table cells) is a gradient, read like the one of Color. */}
+    {showBackgroundLegend && channels.facetBackground.field?.flavour === 'continuous' && (
+      <LegendPanel
+        channelLabel="Background"
+        colorField={channels.facetBackground.field}
+        queryResult={queryResult}
+        colorScheme={backgroundSchemeIdFor(channels.facetBackground.field, channels.facetBackground.scheme)}
+      />
+    )}
+    {showBackgroundLegend && channels.facetBackground.field?.flavour !== 'continuous' && (
       <BackgroundLegendPanel
         backgroundField={channels.facetBackground.field}
         queryResult={queryResult}
-        colorScheme={channels.facetBackground.scheme}
+        colorScheme={backgroundSchemeIdFor(channels.facetBackground.field, channels.facetBackground.scheme)}
         opacity={channels.facetBackground.opacity}
       />
     )}

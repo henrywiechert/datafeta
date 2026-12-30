@@ -2,6 +2,7 @@
 import { Field } from '../../../types';
 import { VisualizationState, VisualizationAction } from '../types';
 import { sameFieldArray } from './utils';
+import { DEFAULT_BACKGROUND_OPACITY, MEASURE_BACKGROUND_OPACITY } from '../../../config/chartLayoutConfig';
 
 function updateArrayEntry<T>(
   values: T[] | undefined,
@@ -95,7 +96,17 @@ export function encodingReducer(state: VisualizationState, action: Visualization
       // Allow updates for same-id fields when properties change (same rationale as color/size)
       if (state.facetBackgroundField === action.payload) return state;
       // Increment queryVersion to trigger a new query with this field included
-      return { ...state, facetBackgroundField: action.payload, queryVersion: state.queryVersion + 1 };
+      return {
+        ...state,
+        facetBackgroundField: action.payload,
+        // A gradient at the pale default of pane tints is hardly visible: a
+        // measure starts stronger, unless the opacity was already set by hand.
+        facetBackgroundOpacity:
+          action.payload?.flavour === 'continuous' && state.facetBackgroundOpacity === DEFAULT_BACKGROUND_OPACITY
+            ? MEASURE_BACKGROUND_OPACITY
+            : state.facetBackgroundOpacity,
+        queryVersion: state.queryVersion + 1,
+      };
     case 'SET_FACET_BACKGROUND_SCHEME':
       return { ...state, facetBackgroundScheme: action.payload };
     case 'SET_FACET_BACKGROUND_OPACITY':

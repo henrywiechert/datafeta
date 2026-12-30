@@ -17,6 +17,8 @@ import styles from './LegendPanel.module.css';
 export type LegendFilterAction = 'keep' | 'exclude';
 
 interface LegendPanelProps {
+  /** Name of the channel in the title. Default: Color. */
+  channelLabel?: string;
   colorField: Field | null;
   queryResult: QueryResult | null;
   colorScheme?: string;
@@ -57,6 +59,7 @@ interface LegendPanelProps {
 }
 
 const LegendPanel: React.FC<LegendPanelProps> = ({
+  channelLabel = 'Color',
   colorField,
   queryResult,
   colorScheme = DEFAULT_CATEGORICAL_SCHEME,
@@ -258,7 +261,7 @@ const LegendPanel: React.FC<LegendPanelProps> = ({
     <Box className={styles.container}>
       <Box className={styles.header}>
         <Typography variant="subtitle2" className={styles.title}>
-          Color: {getFieldDisplayName(colorField)}
+          {channelLabel}: {getFieldDisplayName(colorField)}
         </Typography>
       </Box>
       <Box className={styles.content}>

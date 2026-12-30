@@ -191,3 +191,8 @@ export function defaultManualSize(
   if (chartType === 'tick' && distributionVariant === 'beeswarm') return BEESWARM_DOT_RADIUS;
   return (chartType && SIZE_DEFAULTS_BY_CHART_TYPE[chartType]) ?? SIZE_DEFAULT_FALLBACK;
 }
+
+/** Opacity of a Background field's colours: pale, as a tint behind the marks of a facet pane. */
+export const DEFAULT_BACKGROUND_OPACITY = 0.12;
+/** Where a measure on Background starts (table cells): a gradient this pale would hardly show. */
+export const MEASURE_BACKGROUND_OPACITY = 0.6;

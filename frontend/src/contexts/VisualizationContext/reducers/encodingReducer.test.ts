@@ -209,3 +209,21 @@ describe('encodingReducer value axis start', () => {
     expect(encodingReducer(initialState, { type: 'SET_VALUE_AXIS_START', payload: 'auto' })).toBe(initialState);
   });
 });
+
+describe('encodingReducer background field', () => {
+  const sales = { id: 'sales', columnName: 'sales', type: 'measure', flavour: 'continuous', dataType: 'float' } as const;
+  const segment = { id: 'segment', columnName: 'segment', type: 'dimension', flavour: 'discrete', dataType: 'string' } as const;
+
+  test('a measure starts with a stronger fill than the pale tint of facet panes', () => {
+    const next = encodingReducer(initialState, { type: 'SET_FACET_BACKGROUND_FIELD', payload: sales })!;
+    expect(next.facetBackgroundField).toBe(sales);
+    expect(next.facetBackgroundOpacity).toBe(0.6);
+  });
+
+  test('an opacity set by hand and a discrete field keep their opacity', () => {
+    const tuned = { ...initialState, facetBackgroundOpacity: 0.3 };
+    expect(encodingReducer(tuned, { type: 'SET_FACET_BACKGROUND_FIELD', payload: sales })!.facetBackgroundOpacity).toBe(0.3);
+    expect(encodingReducer(initialState, { type: 'SET_FACET_BACKGROUND_FIELD', payload: segment })!.facetBackgroundOpacity)
+      .toBe(initialState.facetBackgroundOpacity);
+  });
+});

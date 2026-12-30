@@ -69,13 +69,182 @@ describe('generateTableGrid', () => {
       expect(shouldRenderSymbols(buildInput({ labelFields: [note] }))).toBe(false);
     });
 
-    it('renders symbols alongside labels when a shape/size/color encoding is set', () => {
+    it('renders symbols alongside labels when Size or Shape holds a field', () => {
       const note = dimField('dim-note', 'note');
       const shape = dimField('dim-shape', 'shape');
       const sales = measureField('m-sales', 'sales');
       expect(shouldRenderSymbols(buildInput({ labelFields: [note], shapeField: shape }))).toBe(true);
       expect(shouldRenderSymbols(buildInput({ labelFields: [note], sizeField: sales }))).toBe(true);
-      expect(shouldRenderSymbols(buildInput({ labelFields: [note], color: color(sales) }))).toBe(true);
+    });
+
+    it('renders no symbol for a Color field alone: it colours the text', () => {
+      const note = dimField('dim-note', 'note');
+      const sales = measureField('m-sales', 'sales');
+      expect(shouldRenderSymbols(buildInput({ labelFields: [note], color: color(sales) }))).toBe(false);
+    });
+
+    it('renders a presence dot when the labels are switched off', () => {
+      const note = dimField('dim-note', 'note');
+      expect(shouldRenderSymbols(buildInput({ labelFields: [note], labelsEnabled: false }))).toBe(true);
+    });
+  });
+
+  describe('text, symbols and colour', () => {
+    const region = dimField('dim-region', 'region');
+    const segment = dimField('dim-segment', 'segment');
+    const sales = measureField('m-sales', 'sales');
+    const contentOf = (cell: unknown) => (cell as TableGridCellModel).content;
+
+    it('colours the text by the Color field, each row of a cell in the colour of its value', () => {
+      const grid = generateTableGrid(buildInput({
+        yFields: [region],
+        labelFields: [sales],
+        color: color(segment, 'tableau10'),
+        rows: [
+          { region: 'East', segment: 'Retail', 'SUM(sales)': 10 },
+          { region: 'East', segment: 'Online', 'SUM(sales)': 10 },
+        ],
+      }));
+
+      const { rows, symbols } = contentOf(grid.cells[0]);
+      expect(symbols).toEqual([]);
+      // Equal values stay apart: their colours say which is which.
+      expect(rows.map((row) => row.value)).toEqual(['10', '10']);
+      expect(rows[0].color).toMatch(/^#/);
+      expect(rows[1].color).toMatch(/^#/);
+      expect(rows[0].color).not.toBe(rows[1].color);
+    });
+
+    it('gives the colour to the symbol when the cell has one, and leaves the text in the normal ink', () => {
+      const grid = generateTableGrid(buildInput({
+        yFields: [region],
+        labelFields: [sales],
+        sizeField: sales,
+        color: color(segment, 'tableau10'),
+        rows: [{ region: 'East', segment: 'Retail', 'SUM(sales)': 10 }],
+      }));
+
+      const { rows, symbols } = contentOf(grid.cells[0]);
+      expect(symbols).toHaveLength(1);
+      expect(symbols[0].color).not.toBe(DEFAULT_CHART_COLOR);
+      expect(rows[0].color).toBeUndefined();
+    });
+
+    it('hides the text and shows coloured symbols while the labels are switched off', () => {
+      const grid = generateTableGrid(buildInput({
+        yFields: [region],
+        labelFields: [sales],
+        labelsEnabled: false,
+        color: color(segment, 'tableau10'),
+        rows: [{ region: 'East', segment: 'Retail', 'SUM(sales)': 10 }],
+      }));
+
+      const { rows, symbols, tooltipFields } = contentOf(grid.cells[0]);
+      expect(rows).toEqual([]);
+      expect(symbols).toHaveLength(1);
+      // The tooltip still tells the value.
+      expect(tooltipFields!.map((f) => f.label)).toContain('sales(sum)');
+    });
+
+    it('writes the rows of a bold or italic Label field in that style', () => {
+      const profit = measureField('m-profit', 'profit');
+      const grid = generateTableGrid(buildInput({
+        yFields: [region],
+        labelFields: [{ ...sales, labelBold: true }, { ...profit, labelItalic: true }],
+        rows: [{ region: 'East', 'SUM(sales)': 10, 'SUM(profit)': 2 }],
+      }));
+
+      expect(contentOf(grid.cells[0]).rows).toEqual([
+        { source: 'measure', label: 'sales', value: '10', bold: true },
+        { source: 'measure', label: 'profit', value: '2', italic: true },
+      ]);
+    });
+  });
+
+  it('makes a row as high as the most text rows of its cells need', () => {
+    const region = dimField('dim-region', 'region');
+    const segment = dimField('dim-segment', 'segment');
+    const sales = measureField('m-sales', 'sales');
+    const grid = generateTableGrid(buildInput({
+      yFields: [region],
+      labelFields: [sales],
+      labelFontSize: 10,
+      color: color(segment, 'tableau10'),
+      rows: [
+        { region: 'East', segment: 'Retail', 'SUM(sales)': 10 },
+        { region: 'West', segment: 'Retail', 'SUM(sales)': 20 },
+        { region: 'West', segment: 'Online', 'SUM(sales)': 30 },
+        { region: 'West', segment: 'Partner', 'SUM(sales)': 40 },
+        { region: 'West', segment: 'Other', 'SUM(sales)': 50 },
+      ],
+    }));
+
+    // One line keeps the compact default; four lines of 10 px need 4 x 11.5 + 3 x 2 + 5.
+    expect(grid.layout.rowSizes).toEqual([MIN_NON_PLOT_GRID_ROW_PX, 57]);
+  });
+
+  describe('cell fill from the Background field', () => {
+    const region = dimField('dim-region', 'region');
+    const segment = dimField('dim-segment', 'segment');
+    const sales = measureField('m-sales', 'sales');
+    const fillOf = (cell: unknown) => (cell as TableGridCellModel).content.facetBackground;
+
+    it('fills each cell by a measure, as a gradient over its range', () => {
+      const grid = generateTableGrid(buildInput({
+        yFields: [region],
+        labelFields: [sales],
+        background: { field: sales, scheme: 'blues', opacity: 0.6 },
+        rows: [
+          { region: 'East', 'SUM(sales)': 10 },
+          { region: 'North', 'SUM(sales)': 55 },
+          { region: 'West', 'SUM(sales)': 100 },
+        ],
+      }));
+
+      const fills = grid.cells.map((cell) => fillOf(cell)?.backgroundColor);
+      expect(fills.every((fill) => /^rgba\(\d+, \d+, \d+, 0.6\)$/.test(fill ?? ''))).toBe(true);
+      expect(new Set(fills).size).toBe(3);
+    });
+
+    it('uses a gradient for a measure even if a list of colours is stored', () => {
+      const grid = generateTableGrid(buildInput({
+        yFields: [region],
+        labelFields: [sales],
+        background: { field: sales, scheme: 'tableau10', opacity: 0.12 },
+        rows: [{ region: 'East', 'SUM(sales)': 10 }, { region: 'West', 'SUM(sales)': 100 }],
+      }));
+
+      // The pale end of the default gradient, not the first colour of the list.
+      expect(fillOf(grid.cells[0])?.backgroundColor).toBe('rgba(247, 251, 255, 0.12)');
+    });
+
+    it('fills by a discrete field and leaves a cell with several of its values unfilled', () => {
+      const grid = generateTableGrid(buildInput({
+        yFields: [region],
+        labelFields: [sales],
+        background: { field: segment, scheme: 'tableau10', opacity: 0.2 },
+        rows: [
+          { region: 'East', segment: 'Retail', 'SUM(sales)': 10 },
+          { region: 'West', segment: 'Retail', 'SUM(sales)': 20 },
+          { region: 'West', segment: 'Online', 'SUM(sales)': 30 },
+        ],
+      }));
+
+      expect(fillOf(grid.cells[0])).toEqual({ backgroundColor: expect.stringMatching(/0.2\)$/), isMixed: false });
+      expect(fillOf(grid.cells[1])).toEqual({ backgroundColor: null, isMixed: true });
+    });
+
+    it('names the Background field in the tooltip', () => {
+      const profit = measureField('m-profit', 'profit');
+      const grid = generateTableGrid(buildInput({
+        yFields: [region],
+        labelFields: [sales],
+        background: { field: profit, opacity: 0.6 },
+        rows: [{ region: 'East', 'SUM(sales)': 10, 'SUM(profit)': 2 }],
+      }));
+
+      const labels = (grid.cells[0] as TableGridCellModel).content.tooltipFields!.map((f) => f.label);
+      expect(labels).toEqual(['region', 'sales(sum)', 'profit(sum)']);
     });
   });
 

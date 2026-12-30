@@ -166,6 +166,35 @@ describe('PlotArea cell dispatch', () => {
     expect(spans.every((span) => !span.hasAttribute('title'))).toBe(true);
   });
 
+  it('draws the colour and style of a text row, the fill of the cell and the ink on it', () => {
+    const grid = buildGrid([
+      {
+        id: 'styled',
+        position: { row: 0, col: 0 },
+        content: {
+          kind: 'table-cell',
+          symbols: [],
+          rows: [
+            { source: 'measure', label: 'Sales', value: '10', color: '#e15759', bold: true },
+            { source: 'measure', label: 'Profit', value: '2', italic: true },
+          ],
+          facetBackground: { backgroundColor: 'rgba(8, 48, 107, 0.6)', isMixed: false },
+        },
+      },
+    ]);
+
+    const { container } = renderArea(grid);
+    const cell = container.querySelector('[data-table-cell-id="styled"]') as HTMLElement;
+    const [sales, profit] = Array.from(cell.querySelectorAll('span'));
+    expect(cell.style.backgroundColor).toBe('rgba(8, 48, 107, 0.6)');
+    expect(sales.style.color).toBe('rgb(225, 87, 89)');
+    expect(sales.style.fontWeight).toBe('700');
+    expect(profit.style.fontStyle).toBe('italic');
+    // A row without a colour of its own takes the ink that reads on the fill.
+    expect(profit.style.color).toBe('');
+    expect((profit.parentElement as HTMLElement).style.color).toBe('white');
+  });
+
   describe('table cell tooltip', () => {
     const tooltip = () => document.querySelector('.custom-tooltip') as HTMLElement;
     const cell = () => document.querySelector('[data-table-cell-id="cell-east"]') as HTMLElement;

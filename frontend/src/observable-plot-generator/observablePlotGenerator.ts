@@ -101,6 +101,14 @@ function tableGridInputFromContext(context: ChartGenerationContext): TableGridIn
     shapeField: context.shapeField,
     manualShape: context.manualShape,
     labelFields: context.labelFields,
+    labelsEnabled: context.labelsEnabled,
+    background: context.facetBackgroundField
+      ? {
+        field: context.facetBackgroundField,
+        scheme: context.facetBackgroundScheme,
+        opacity: context.facetBackgroundOpacity,
+      }
+      : undefined,
     tooltipFields: context.tooltipFields,
     labelFontSize: context.labelFontSize,
     fieldAliasLookup: context.fieldAliasLookup,

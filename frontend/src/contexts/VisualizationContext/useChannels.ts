@@ -2,7 +2,9 @@
 import { useMemo } from 'react';
 import { useVisualizationContext } from './useVisualizationContext';
 import { Channels } from '../../types/channels';
-import { isEffectiveEventLayerChart, isEffectiveLineChart, isEffectiveMapChart } from '../../utils/effectiveChartType';
+import {
+  isEffectiveEventLayerChart, isEffectiveLineChart, isEffectiveMapChart, isEffectiveTableChart,
+} from '../../utils/effectiveChartType';
 import { getResultColumnName } from '../../utils/fieldUtils';
 import { listEncodingFields } from '../../utils/encodingFields';
 import { createValueFormatMarker } from '../../utils/valueFormat';
@@ -22,13 +24,17 @@ const NO_CATEGORY_COLORS: Record<string, string> = {};
  * queried, drawn or shown in a legend for other chart types. The map's region
  * field likewise only reaches them while the sheet renders as a map, and its
  * fill field only with a region field; the event field only while it renders
- * as a line or scatter chart.
+ * as a line or scatter chart; a measure on Background only while it renders as
+ * a table, whose cells it fills (a facet pane has no single value of it).
  */
 export function useChannels(): Channels {
   const { state } = useVisualizationContext();
   const lineChart = isEffectiveLineChart(state);
   const mapChart = isEffectiveMapChart(state);
   const eventLayerChart = isEffectiveEventLayerChart(state);
+  const backgroundField = state.facetBackgroundField?.flavour === 'continuous' && !isEffectiveTableChart(state)
+    ? null
+    : state.facetBackgroundField;
   // Per-value colors only exist for a discrete color field.
   const colorFieldKey = state.colorField && state.colorField.flavour !== 'continuous'
     ? getResultColumnName(state.colorField)
@@ -96,7 +102,7 @@ export function useChannels(): Channels {
       fields: state.tooltipFields,
     },
     facetBackground: {
-      field: state.facetBackgroundField,
+      field: backgroundField,
       scheme: state.facetBackgroundScheme,
       opacity: state.facetBackgroundOpacity,
     },
@@ -112,6 +118,6 @@ export function useChannels(): Channels {
     state.labelFields, state.labelsEnabled, state.labelSamplingStrategy,
     state.labelSamplingThreshold, state.labelSampleEvery, state.labelFontSize,
     state.tooltipFields,
-    state.facetBackgroundField, state.facetBackgroundScheme, state.facetBackgroundOpacity,
+    backgroundField, state.facetBackgroundScheme, state.facetBackgroundOpacity,
   ]);
 }

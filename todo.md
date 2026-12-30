@@ -286,6 +286,17 @@ Noted 2026-12-30. Ideas only: nothing is designed or scheduled.
 - [DONE 2026-12-30] cells show values only, also with several measures / fields
 - [DONE 2026-12-30] tooltips on the cells (hover, click to pin, filter actions):
   headers, the cell's fields with their names, Color / Size / Shape, Tooltip shelf
+- [DONE 2026-12-30] marks and colours (described in docs/building-charts/chart-types.md "Table"):
+  - a symbol only with a field on Size or Shape, or when the table shows no text
+  - Color colours the symbols if there are any, else the text
+  - Background fills the cells; in a table it also takes a measure (gradient, opacity up to 100%)
+  - "Show labels" off hides the text; Label density is not offered in a table
+  - bold / italic per Label field (chip menu "Text Style"), read by the table only
+  - rows as high as their stacked values need
+- open: a measure on Background stays unfilled in cells that another field splits
+  (e.g. a dimension on Color); sums and counts could be rolled up to the cell
+- open: the gradient legend of a Background measure does not show the opacity
+- open: bold / italic for the labels of other chart types (they write all Label fields into one text)
 - open: no tooltip on the value columns / rows of a measure on an axis
 - open: a dimension on the Tooltip shelf is grouped by, so a cell then stacks one
   value per group (was so before; without field names it is harder to read)

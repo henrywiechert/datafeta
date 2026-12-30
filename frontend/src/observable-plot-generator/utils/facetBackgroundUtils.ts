@@ -1,6 +1,8 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { Field } from '../../types';
-import { getSchemeById, categoricalSchemes } from '../../config/colorSchemes';
+import {
+  getSchemeById, categoricalSchemes, DEFAULT_CATEGORICAL_SCHEME, DEFAULT_SEQUENTIAL_SCHEME,
+} from '../../config/colorSchemes';
 import { getFieldColumnName } from '../helpers/fields';
 
 /**
@@ -13,6 +15,19 @@ export interface FacetBackgroundResult {
   isMixed: boolean;
   /** The uniform value if applicable */
   uniformValue: any | null;
+}
+
+/**
+ * The scheme a background field is drawn with. One scheme id is stored for the
+ * Background channel; a measure needs a gradient and a discrete field a list
+ * of colours, so an id of the other kind falls back to that kind's default.
+ */
+export function backgroundSchemeIdFor(field: Field | null | undefined, schemeId: string | undefined): string {
+  const continuous = field?.flavour === 'continuous';
+  const type = schemeId ? getSchemeById(schemeId)?.type : undefined;
+  const fits = continuous ? type === 'sequential' || type === 'diverging' : type === 'categorical';
+  if (fits) return schemeId!;
+  return continuous ? DEFAULT_SEQUENTIAL_SCHEME : DEFAULT_CATEGORICAL_SCHEME;
 }
 
 /**
@@ -78,7 +93,7 @@ export function buildBackgroundColorMap(
 /**
  * Convert a hex color to RGBA with specified opacity
  */
-function hexToRgba(hex: string, opacity: number): string {
+export function hexToRgba(hex: string, opacity: number): string {
   // Remove # if present
   const cleanHex = hex.replace('#', '');
   

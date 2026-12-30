@@ -6,6 +6,8 @@ import type { FieldAssignApi, FieldAssignShelf } from '../contexts/FieldAssignCo
 import { resolveSingleEncodingDropField } from '../utils/singleEncodingZone';
 import { isSingleFieldShelfId, singleFieldShelf } from '../types/shelves';
 import { useShelfActions } from './useShelfActions';
+import { useVisualizationContext } from '../contexts/VisualizationContext';
+import { isEffectiveTableChart } from '../utils/effectiveChartType';
 import type { useDragDrop } from './useDragDrop';
 
 type DropHandlers = Pick<
@@ -24,6 +26,8 @@ export function useAssignToShelf({
   handleTableColumnsDrop,
 }: DropHandlers): FieldAssignApi['assignToShelf'] {
   const shelfActions = useShelfActions();
+  const { state } = useVisualizationContext();
+  const tableChart = isEffectiveTableChart(state);
 
   return useCallback((
     shelf: FieldAssignShelf,
@@ -34,11 +38,13 @@ export function useAssignToShelf({
 
     if (isSingleFieldShelfId(shelf)) {
       const { zone, discreteOnly } = singleFieldShelf(shelf);
+      // In a table the Background field fills the cells and may be a measure.
+      const takesMeasure = shelf === 'background' && tableChart && field.type === 'measure';
       const resolved = resolveSingleEncodingDropField({
         field,
         source,
         zoneSource: zone,
-        requiredFlavour: discreteOnly ? 'discrete' : undefined,
+        requiredFlavour: discreteOnly && !takesMeasure ? 'discrete' : undefined,
       });
       if (resolved) shelfActions.setField(shelf, resolved);
       return;
@@ -69,5 +75,5 @@ export function useAssignToShelf({
       default:
         break;
     }
-  }, [handleAxisDrop, handleFilterDrop, handleTableColumnsDrop, shelfActions]);
+  }, [handleAxisDrop, handleFilterDrop, handleTableColumnsDrop, shelfActions, tableChart]);
 }

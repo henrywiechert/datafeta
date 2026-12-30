@@ -121,6 +121,11 @@ export interface TextGridCellRow {
   label: string;
   /** Pre-formatted display value. */
   value: string;
+  /** Colour of the text, from the Color field. Absent: the normal ink. */
+  color?: string;
+  /** Text style of the row's Label field. */
+  bold?: boolean;
+  italic?: boolean;
 }
 
 /**
@@ -157,6 +162,7 @@ export interface TableGridCellContent {
    * the text rows with their field names, then the encoding and Tooltip fields.
    */
   tooltipFields?: TooltipField[];
+  /** The cell's fill, from the Background field. The renderer picks the ink that reads on it. */
   facetBackground?: FacetBackgroundInfo;
 }
 

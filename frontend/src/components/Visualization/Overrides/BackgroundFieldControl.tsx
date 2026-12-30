@@ -16,7 +16,10 @@ import { PropertyDropZone } from '../Properties/PropertyDropZone';
 import { Field } from '../../../types';
 import FieldChip from '../FieldChip';
 import { parseDragData } from './overrideUtils';
-import { DEFAULT_MANUAL_COLOR, categoricalSchemes, getSchemeById } from '../../../config/colorSchemes';
+import {
+  DEFAULT_MANUAL_COLOR, categoricalSchemes, divergingSchemes, getSchemeById, sequentialSchemes,
+} from '../../../config/colorSchemes';
+import { backgroundSchemeIdFor } from '../../../observable-plot-generator/utils/facetBackgroundUtils';
 import { resolveSingleEncodingDropField } from '../../../utils/singleEncodingZone';
 import { T } from '../../../theme/tokens';
 
@@ -24,16 +27,27 @@ interface BackgroundFieldControlProps {
   field: Field | null;
   colorScheme: string;
   opacity: number;
+  /**
+   * The sheet renders as a table: the field fills its cells and may be a
+   * measure, drawn as a gradient. A facet pane has no single value of a measure.
+   */
+  tableCells?: boolean;
   onDrop: (field: Field) => void;
   onRemove: (fieldIds: string[]) => void;
   onSchemeChange: (schemeId: string) => void;
   onOpacityChange: (opacity: number) => void;
 }
 
+/** A discrete field anywhere; in a table also a measure. */
+function fitsBackground(field: Field, tableCells: boolean): boolean {
+  return field.flavour === 'discrete' || (tableCells && field.type === 'measure');
+}
+
 const BackgroundFieldControl: React.FC<BackgroundFieldControlProps> = ({
   field,
-  colorScheme,
+  colorScheme: storedScheme,
   opacity,
+  tableCells = false,
   onDrop,
   onRemove,
   onSchemeChange,
@@ -57,21 +71,28 @@ const BackgroundFieldControl: React.FC<BackgroundFieldControlProps> = ({
         field: droppedField,
         source,
         zoneSource: 'BACKGROUND_ZONE',
-        requiredFlavour: 'discrete',
       });
-      if (!fieldToSet) {
-        console.warn('Background field must be discrete (categorical). Continuous fields are not supported.');
+      if (!fieldToSet || !fitsBackground(fieldToSet, tableCells)) {
+        console.warn('Background field must be discrete, or a measure in a table.');
         return;
       }
       onDrop(fieldToSet);
     }
   };
 
+  // A measure is drawn with a gradient, a discrete field with a list of colours.
+  const continuous = field?.flavour === 'continuous';
+  const colorScheme = backgroundSchemeIdFor(field, storedScheme);
+  const schemes = continuous ? [...sequentialSchemes, ...divergingSchemes] : categoricalSchemes;
+
   // Get the first color from the current scheme for the icon preview
   const iconColor = useMemo(() => {
     const scheme = getSchemeById(colorScheme);
-    return scheme?.colors[0] || DEFAULT_MANUAL_COLOR;
-  }, [colorScheme]);
+    // The first colour of a gradient is its palest.
+    return scheme?.colors[continuous ? scheme.colors.length - 1 : 0] || DEFAULT_MANUAL_COLOR;
+  }, [colorScheme, continuous]);
+  // A measure left on the shelf of a sheet that is no longer a table.
+  const inactive = field !== null && !fitsBackground(field, tableCells);
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
@@ -84,7 +105,7 @@ const BackgroundFieldControl: React.FC<BackgroundFieldControlProps> = ({
         }}
       >
         <Tooltip
-          title="Facet background settings"
+          title={tableCells ? 'Cell background settings' : 'Facet background settings'}
           enterDelay={500}
           leaveDelay={100}
         >
@@ -117,7 +138,7 @@ const BackgroundFieldControl: React.FC<BackgroundFieldControlProps> = ({
             },
           }}
         >
-          {/* Categorical schemes only */}
+          {/* The schemes that fit the field: categorical, or gradients for a measure */}
           <Box>
             <Box sx={{ px: 1, py: 0.5, backgroundColor: T.surfaceSunken }}>
               <Typography
@@ -133,7 +154,7 @@ const BackgroundFieldControl: React.FC<BackgroundFieldControlProps> = ({
                 Color Scheme
               </Typography>
             </Box>
-            {categoricalSchemes.map((scheme) => (
+            {schemes.map((scheme) => (
               <MenuItem
                 key={scheme.id}
                 onClick={() => onSchemeChange(scheme.id)}
@@ -194,7 +215,7 @@ const BackgroundFieldControl: React.FC<BackgroundFieldControlProps> = ({
               value={opacity}
               onChange={(_, value) => onOpacityChange(value as number)}
               min={0.05}
-              max={0.35}
+              max={tableCells ? 1 : Math.max(0.35, opacity)}
               step={0.01}
               size="small"
               sx={{
@@ -216,18 +237,20 @@ const BackgroundFieldControl: React.FC<BackgroundFieldControlProps> = ({
         <Box sx={{ minWidth: 0 }}>
           <PropertyDropZone
             hasContent={field !== null}
-            emptyMessage="Background (discrete only)"
+            emptyMessage={tableCells ? 'Background' : 'Background (discrete only)'}
             variant="plain"
             onDrop={handleDrop}
           >
             {field && (
               <Box
+                title={inactive ? 'A measure fills the cells of a table only' : undefined}
                 sx={{
                   display: 'flex',
                   alignItems: 'center',
                   gap: 0.5,
                   minWidth: 0,
                   width: '100%',
+                  opacity: inactive ? 0.45 : 1,
                 }}
               >
                 <FieldChip
@@ -235,9 +258,9 @@ const BackgroundFieldControl: React.FC<BackgroundFieldControlProps> = ({
                   source="BACKGROUND_ZONE"
                   onUpdate={(updated) => {
                     const f = Array.isArray(updated) ? updated[0] : updated;
-                    // Re-validate on update
-                    if (f.flavour !== 'discrete') {
-                      console.warn('Background field must be discrete.');
+                    // Re-validate on update. A measure that is already there keeps its menu.
+                    if (!fitsBackground(f, tableCells || inactive)) {
+                      console.warn('Background field must be discrete, or a measure in a table.');
                       return;
                     }
                     onDrop(f);

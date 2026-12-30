@@ -1,6 +1,6 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { VisualizationState } from './types';
-import { DEFAULT_AREA_FILL_OPACITY, SIZE_DEFAULT_FALLBACK } from '../../config/chartLayoutConfig';
+import { DEFAULT_AREA_FILL_OPACITY, DEFAULT_BACKGROUND_OPACITY, SIZE_DEFAULT_FALLBACK } from '../../config/chartLayoutConfig';
 import { DEFAULT_MANUAL_COLOR, DEFAULT_SEQUENTIAL_SCHEME } from '../../config/colorSchemes';
 import { DEFAULT_MANUAL_SHAPE } from '../../observable-plot-generator/utils/shapeUtils';
 import { DEFAULT_MANUAL_LINE_STYLE } from '../../observable-plot-generator/utils/lineStyleUtils';
@@ -36,7 +36,7 @@ export const initialState: VisualizationState = {
   // Facet background encoding state
   facetBackgroundField: null,
   facetBackgroundScheme: 'tableau10',
-  facetBackgroundOpacity: 0.12,
+  facetBackgroundOpacity: DEFAULT_BACKGROUND_OPACITY,
   // Size encoding state
   sizeField: null,
   sizeRange: [4, 20],

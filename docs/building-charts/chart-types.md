@@ -212,6 +212,28 @@ Country borders, coastlines and city names: [Natural Earth](https://www.naturale
 
 ---
 
+## Table
+
+**Best for:** reading exact values by two sets of categories (a pivot table).
+
+- Place only discrete fields on the axes: those on Y become row headers, those on X column headers. This is what
+  DataSlicer draws by default when no axis holds a continuous field.
+- Drag fields onto **Label** to write their values into the cells, one line per field. The cells show the values
+  only; hover a cell to see each value with its field name, and click to pin the tooltip and filter from it.
+- **Show labels** in the Labels settings hides the text again; the cells then show a symbol each.
+- A field on **Size** or **Shape** adds a symbol to each cell. Without them, a table with text shows no symbols.
+- **Color** colours the symbols if the cells have any, otherwise the text. If the colour field splits a cell into
+  several values, each is written in its colour.
+- **Background** fills the cells. Besides a Dimension, a table also accepts a Measure there, drawn as a gradient;
+  its button holds the colour scheme and the opacity. A cell that holds several values of the field stays unfilled.
+- To set a Label field in **bold** or *italic*, right-click it on the Label shelf and choose **Text Style**. This
+  tells the lines of a cell apart.
+- A Measure on an axis becomes a column (Y) or a row (X) beside the cells, with its value for each table row or
+  column.
+- Rows are as high as their cells need. The table is paged; choose the rows per page below it.
+
+---
+
 ## Overriding the chart type
 
 In the **Properties** panel → **Chart Type**, use the dropdown to force a specific type. Choosing **Auto** returns control to DataSlicer's automatic selection.

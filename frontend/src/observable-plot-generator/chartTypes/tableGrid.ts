@@ -6,12 +6,14 @@
  * through the legacy `PlotResult` pipeline).
  *
  * Cell content (symbols and text coexist in the same cell):
+ * - Text — stacked rows of formatted text, sourced from `labelFields` (Tableau's
+ *   Label/Text shelf), in shelf order, while the sheet's "Show labels" is on.
  * - Symbols — deduped symbol marks (Tableau "Marks" card). Mixed values within
  *   a cell produce a preview stack (see `discreteGridSymbolLayout`). Symbols are
- *   emitted when a shape/size/color encoding is configured, or — to preserve the
- *   bare-table "presence dot" — when no label fields are present.
- * - Text — stacked rows of formatted text, sourced from `labelFields` (Tableau's
- *   Label/Text shelf), in shelf order.
+ *   emitted when Size or Shape holds a field (they have no meaning for text),
+ *   or when the table shows no text (see `shouldRenderSymbols`).
+ * - Color goes to the symbols when the table draws them, else to the text.
+ * - Fill — the Background field colours the cell (a pane, as in a facet grid).
  * A populated (rowTuple, colTuple) cell may therefore carry symbols, text, or
  * both; a cell with neither is emitted as an empty cell.
  *
@@ -29,6 +31,7 @@
 
 import { getAggregationSpec } from '../../aggregations';
 import { CategoryOrders, ColorChannel, Field, TooltipField } from '../../types';
+import { FacetBackgroundInfo } from '../types';
 import {
   GridCellModel,
   GridHeaderAxis,
@@ -59,6 +62,7 @@ import {
   ShapeScaleInfo,
 } from '../utils/shapeUtils';
 import { deriveColorScaleInfo, ColorScaleInfo, resolveColorForRow } from '../utils/colorSchemeUtils';
+import { backgroundSchemeIdFor, buildBackgroundColorMap, hexToRgba } from '../utils/facetBackgroundUtils';
 import { createSizeScale, SizeScale } from '../utils/sizeUtils';
 import { formatTooltipValue, tooltipLabel } from '../utils/tooltipUtils';
 import { getWindowCalcSpec } from '../../utils/windowCalcUtils';
@@ -74,6 +78,10 @@ export interface TableGridInput {
   shapeField?: Field;
   manualShape?: string;
   labelFields?: Field[];
+  /** The sheet's "Show labels". Off: the text is hidden and the cells show symbols. Absent: on. */
+  labelsEnabled?: boolean;
+  /** The Background field and its look: fills the cells. */
+  background?: { field: Field; scheme?: string; opacity?: number };
   /** Fields of the Tooltip shelf: listed in the cell tooltips only. */
   tooltipFields?: Field[];
   /** Font size (px) for cell text, driven by the Labels font-size slider. */
@@ -121,24 +129,29 @@ function radiusToSymbolArea(radius: number): number {
   return Math.PI * radius * radius;
 }
 
+/** Whether the cells show text: a field is on Label and the sheet's labels are not switched off. */
+export function showsText(input: Pick<TableGridInput, 'labelFields' | 'labelsEnabled'>): boolean {
+  return (input.labelFields ?? []).length > 0 && input.labelsEnabled !== false;
+}
+
 /**
  * Whether populated cells should carry a symbol mark.
  *
- * Symbols render when there is an explicit shape/size/color encoding. As a
- * fallback, a bare table (no label fields, no explicit encoding) still renders
- * a presence dot — preserving the historical symbol-table look. A label-only
- * table renders text alone (no stray presence dot).
+ * Symbols render when Size or Shape holds a field: both say something about a
+ * symbol only. Without them a table that shows no text (no Label field, or
+ * labels switched off) renders a presence dot, and a table with text renders
+ * the text alone. A Color field does not ask for a symbol: it colours the
+ * symbols if there are any, else the text.
  *
  * `manualSize`/`manualShape` are intentionally *not* treated as explicit
  * encodings: they are always populated with chart-type defaults upstream, so
  * they carry no signal about user intent.
  */
 export function shouldRenderSymbols(
-  input: Pick<TableGridInput, 'labelFields' | 'shapeField' | 'sizeField' | 'color'>,
+  input: Pick<TableGridInput, 'labelFields' | 'labelsEnabled' | 'shapeField' | 'sizeField'>,
 ): boolean {
-  const hasEncoding = Boolean(input.shapeField || input.sizeField || input.color?.field);
-  if (hasEncoding) return true;
-  return (input.labelFields ?? []).length === 0;
+  if (input.shapeField || input.sizeField) return true;
+  return !showsText(input);
 }
 
 interface SymbolFingerprint {
@@ -275,8 +288,10 @@ function buildTableCell(
   rows: TextGridCellRow[],
   fontSize?: number,
   tooltipFields: TooltipField[] = [],
+  fill?: FacetBackgroundInfo,
 ): GridCellModel {
-  if (symbols.length === 0 && rows.length === 0) {
+  // A cell with nothing but a fill still shows what its rows are.
+  if (symbols.length === 0 && rows.length === 0 && !fill?.backgroundColor) {
     return buildEmptyCell(rowIdx, colIdx);
   }
   const content: TableGridCellContent = {
@@ -285,6 +300,7 @@ function buildTableCell(
     rows,
     ...(fontSize !== undefined ? { fontSize } : {}),
     ...(tooltipFields.length > 0 ? { tooltipFields } : {}),
+    ...(fill ? { facetBackground: fill } : {}),
   };
   return {
     id: `table-cell-${rowIdx}-${colIdx}`,
@@ -340,7 +356,7 @@ function collectTextRowSources(input: TableGridInput): TextRowSource[] {
  * data row. Skips sources whose value is missing — the backend may omit them
  * when the cell is empty for that source.
  */
-function buildTextRowsFromRow(row: any, sources: TextRowSource[]): TextGridCellRow[] {
+function buildTextRowsFromRow(row: any, sources: TextRowSource[], color?: string): TextGridCellRow[] {
   const rows: TextGridCellRow[] = [];
   for (const src of sources) {
     const raw = row?.[src.column];
@@ -349,17 +365,29 @@ function buildTextRowsFromRow(row: any, sources: TextRowSource[]): TextGridCellR
       source: src.source,
       label: src.label,
       value: formatTooltipValue(raw, src.field),
+      ...(color ? { color } : {}),
+      ...(src.field.labelBold ? { bold: true } : {}),
+      ...(src.field.labelItalic ? { italic: true } : {}),
     });
   }
   return rows;
 }
 
-function buildTextRowsFromBucket(bucket: any[], sources: TextRowSource[]): TextGridCellRow[] {
+/**
+ * The text rows of a cell. `colorOf` gives the text colour of a data row: the
+ * rows of a cell that differ in the Color field keep their values apart, each
+ * in its colour.
+ */
+function buildTextRowsFromBucket(
+  bucket: any[],
+  sources: TextRowSource[],
+  colorOf?: (row: any) => string | undefined,
+): TextGridCellRow[] {
   const rows: TextGridCellRow[] = [];
   const seen = new Set<string>();
   for (const row of bucket) {
-    for (const textRow of buildTextRowsFromRow(row, sources)) {
-      const key = `${textRow.source}\x1f${textRow.label}\x1f${textRow.value}`;
+    for (const textRow of buildTextRowsFromRow(row, sources, colorOf?.(row))) {
+      const key = `${textRow.source}\x1f${textRow.label}\x1f${textRow.value}\x1f${textRow.color ?? ''}`;
       if (seen.has(key)) continue;
       seen.add(key);
       rows.push(textRow);
@@ -377,8 +405,8 @@ interface TooltipSource {
 
 /**
  * The fields a cell tooltip lists, in order: row headers, column headers, the
- * text rows of the cell, then Color, Size, Shape and the Tooltip shelf. A
- * column is listed once, at its first place.
+ * text rows of the cell, then Color, Size, Shape, Background and the Tooltip
+ * shelf. A column is listed once, at its first place.
  */
 function collectTooltipSources(
   facetCtx: FacetSpaceContext,
@@ -399,7 +427,7 @@ function collectTooltipSources(
   for (const src of textSources) {
     add(normalizeLabelFieldForResultColumn(src.field), src.column);
   }
-  for (const field of [input.color?.field, input.sizeField, input.shapeField]) {
+  for (const field of [input.color?.field, input.sizeField, input.shapeField, input.background?.field]) {
     if (field) add(field, getFieldColumnName(field));
   }
   for (const field of input.tooltipFields ?? []) {
@@ -441,12 +469,36 @@ function buildTooltipFields(bucket: any[], sources: TooltipSource[]): TooltipFie
   return fields;
 }
 
-function buildLayout(rows: number, cols: number): GridLayoutModel {
+/** The text of `.tableCellText` (ChartGrid.module.css): its default size, line height, row gap, and the cell's padding and border. */
+const CELL_TEXT_DEFAULT_FONT_PX = 12;
+const CELL_TEXT_LINE_HEIGHT = 1.15;
+const CELL_TEXT_ROW_GAP_PX = 2;
+const CELL_VERTICAL_CHROME_PX = 5;
+
+/**
+ * Height of each table row: the compact default, or what the most text rows of
+ * one of its cells need. A cell stacks one row per Label field, and several of
+ * each when its data rows differ (e.g. in the Color field).
+ */
+function rowHeights(cells: GridCellModel[], rows: number, fontSize: number | undefined): number[] {
+  const lines = new Array<number>(rows).fill(0);
+  for (const cell of cells) {
+    if (cell.content.kind !== 'table-cell') continue;
+    lines[cell.position.row] = Math.max(lines[cell.position.row] ?? 0, cell.content.rows.length);
+  }
+  const font = fontSize ?? CELL_TEXT_DEFAULT_FONT_PX;
+  return lines.map((count) => Math.max(
+    MIN_NON_PLOT_GRID_ROW_PX,
+    Math.ceil(count * font * CELL_TEXT_LINE_HEIGHT + Math.max(0, count - 1) * CELL_TEXT_ROW_GAP_PX + CELL_VERTICAL_CHROME_PX),
+  ));
+}
+
+function buildLayout(rows: number, cols: number, cells: GridCellModel[] = [], fontSize?: number): GridLayoutModel {
   const safeCols = Math.max(1, cols);
   const safeRows = Math.max(1, rows);
   // Compact rows (Tableau-style table density). Columns flex to fill.
   const columnSizes: GridTrackSize[] = Array.from({ length: safeCols }, () => 'fr');
-  const rowSizes: GridTrackSize[] = Array.from({ length: safeRows }, () => MIN_NON_PLOT_GRID_ROW_PX);
+  const rowSizes: GridTrackSize[] = rowHeights(cells, safeRows, fontSize);
   // Table-specific resize floor: allow much denser cells than the generic facet
   // grid (which falls back to MIN_CELL_WIDTH_PX / MIN_CELL_HEIGHT_PX).
   const minColumnSizes: number[] = Array.from({ length: safeCols }, () => TABLE_MIN_CELL_WIDTH_PX);
@@ -725,6 +777,59 @@ function createSymbolResolver(
 }
 
 /**
+ * Per-cell fill from the Background field, prepared once over the full dataset
+ * so a value has the same colour on every page. A discrete field gives the
+ * colours of the Background legend; a measure a gradient over its range. A
+ * cell whose rows differ in the field has no single colour and stays unfilled.
+ */
+function createFillResolver(
+  input: TableGridInput,
+  data: any[],
+): ((bucket: any[]) => FacetBackgroundInfo | undefined) | null {
+  const field = input.background?.field;
+  if (!field) return null;
+  const opacity = input.background?.opacity ?? 0.12;
+  const schemeId = backgroundSchemeIdFor(field, input.background?.scheme);
+  const column = getFieldColumnName(field);
+
+  let hexOf: (row: any) => string | undefined;
+  if (field.flavour === 'continuous') {
+    const scale = deriveColorScaleInfo(data, { field, scheme: schemeId, bias: 0, reversed: false, manual: '' });
+    hexOf = (row) => resolveColorForRow(row, scale, field, '') || undefined;
+  } else {
+    const colorMap = buildBackgroundColorMap(data, field, schemeId);
+    hexOf = (row) => colorMap.get(String(row?.[column]));
+  }
+
+  return (bucket) => {
+    const distinct = new Map<string, any>();
+    for (const row of bucket) {
+      const value = row?.[column];
+      if (value !== undefined && !distinct.has(distinctValueKey(value))) distinct.set(distinctValueKey(value), row);
+    }
+    if (distinct.size === 0) return undefined;
+    if (distinct.size > 1) return { backgroundColor: null, isMixed: true };
+    const hex = hexOf(distinct.values().next().value);
+    return hex ? { backgroundColor: hexToRgba(hex, opacity), isMixed: false } : undefined;
+  };
+}
+
+/**
+ * Colour of a data row's text, from the Color field. Only while the table
+ * draws no symbols: with symbols the colour is theirs.
+ */
+function createTextColorResolver(
+  input: TableGridInput,
+  data: any[],
+): ((row: any) => string | undefined) | undefined {
+  const color = input.color;
+  if (!color?.field || shouldRenderSymbols(input)) return undefined;
+  const scale = deriveColorScaleInfo(data, color);
+  const field = color.field;
+  return (row) => resolveColorForRow(row, scale, field, '') || undefined;
+}
+
+/**
  * Build the cell list. Every (rowTuple, colTuple) bucket of data rows is
  * resolved into a combined cell carrying both symbols (when the table renders
  * symbols) and text rows (one per label source). A bucket that yields neither
@@ -740,8 +845,11 @@ function buildCells(
 ): GridCellModel[] {
   const data = Array.isArray(input.rows) ? input.rows : [];
   const resolveSymbols = createSymbolResolver(input, data);
-  const sources = collectTextRowSources(input);
-  const tooltipSources = collectTooltipSources(facetCtx, input, sources);
+  const sources = showsText(input) ? collectTextRowSources(input) : [];
+  const textColorOf = createTextColorResolver(input, data);
+  const resolveFill = createFillResolver(input, data);
+  // The tooltip names the Label fields also while their text is switched off.
+  const tooltipSources = collectTooltipSources(facetCtx, input, collectTextRowSources(input));
 
   const buckets = bucketRowsByCellTuple<any>(
     data,
@@ -761,9 +869,10 @@ function buildCells(
         continue;
       }
       const symbols = resolveSymbols ? resolveSymbols(bucket) : [];
-      const textRows = sources.length > 0 ? buildTextRowsFromBucket(bucket, sources) : [];
+      const textRows = sources.length > 0 ? buildTextRowsFromBucket(bucket, sources, textColorOf) : [];
       cells.push(buildTableCell(
         r, c, symbols, textRows, input.labelFontSize, buildTooltipFields(bucket, tooltipSources),
+        resolveFill?.(bucket),
       ));
     }
   }
@@ -820,7 +929,9 @@ export function generateTableGrid(input: TableGridInput): GridResultModel {
 
   return {
     cells,
-    layout: buildLayout(pagedFacetCtx.rowTuples.length, pagedFacetCtx.colTuples.length),
+    layout: buildLayout(
+      pagedFacetCtx.rowTuples.length, pagedFacetCtx.colTuples.length, cells, input.labelFontSize,
+    ),
     headers: buildHeadersForFacetSpace(pagedFacetCtx, input),
     measureBands: buildMeasureBands(pagedFacetCtx, input),
     pagination: pageSize > 0

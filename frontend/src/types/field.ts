@@ -77,6 +77,13 @@ export interface Field {
   
   // Display alias (user-defined friendly name for UI display only - does not affect SQL queries)
   displayAlias?: string; // Optional custom display name
+
+  /**
+   * Text style of the field's values on the Label shelf. Read by the table
+   * only, whose cells show each Label field on a line of its own.
+   */
+  labelBold?: boolean;
+  labelItalic?: boolean;
 }
 
 /**

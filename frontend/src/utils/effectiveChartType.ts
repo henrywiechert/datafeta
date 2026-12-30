@@ -1,5 +1,6 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import { detectDefaultUserChartType } from '../observable-plot-generator/helpers/chartTypeResolver';
+import { isTablePresentation } from '../observable-plot-generator/chartTypes/chartTypePresentation';
 import type { Field, UserChartType } from '../types';
 
 export interface EffectiveChartTypeInput {
@@ -27,6 +28,15 @@ export function isEffectiveLineChart(input: EffectiveChartTypeInput): boolean {
 export function isEffectiveEventLayerChart(input: EffectiveChartTypeInput): boolean {
   const chartType = resolveEffectiveChartType(input);
   return chartType === 'line' || chartType === 'scatter';
+}
+
+/**
+ * True when the sheet renders as a table (the pivot table). Its cells are the
+ * panes, so the Background field fills them and may then be a measure; the
+ * text style of a Label field is offered and applied only then.
+ */
+export function isEffectiveTableChart(input: EffectiveChartTypeInput): boolean {
+  return isTablePresentation(resolveEffectiveChartType(input));
 }
 
 /** True when the sheet renders as a map. The region field is offered and applied only then. */

@@ -65,6 +65,8 @@ If the number of facet values exceeds the screen area, the chart becomes scrolla
 
 You can highlight specific facet rows or columns by dragging a Dimension onto the **Background** drop zone. Each value gets a distinct background colour, making it easy to identify groups at a glance.
 
+In a [table](chart-types.md#table) the same drop zone fills the cells, and also accepts a Measure.
+
 ---
 
 ## Shared vs. independent scales

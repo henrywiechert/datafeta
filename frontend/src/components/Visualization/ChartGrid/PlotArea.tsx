@@ -27,6 +27,8 @@ import {
 } from '../../../observable-plot-generator/gridModel';
 import { buildSymbolPreviewLayout, symbolAreaToSideLength } from './utils/discreteGridSymbolLayout';
 import { useDoubleTap } from './hooks/useDoubleTap';
+import { useChartCellBackground } from './hooks/useChartCellBackground';
+import { inkOnFill } from './utils/cellInk';
 import { mapRangeBetween, NO_PAN_ATTRIBUTE, useViewportGestures } from './viewport/useViewportGestures';
 import { lockedAxisMessage, showLockedAxisHint } from './viewport/lockedAxisHint';
 import { liveAxisProjection, useLiveViewportVersion, useViewportPreview } from './viewport/useViewportPreview';
@@ -222,6 +224,7 @@ const PlotArea: React.FC<PlotAreaProps> = ({
   // are present, the plot area sits in row 2 below the header row.
   const gridRow = hasFacetHeaders(grid) || hasColumnHeaders(grid) ? 2 : 1;
   const hasTableCells = useMemo(() => cells.some((cell) => cell.content.kind === 'table-cell'), [cells]);
+  const cellBackground = useChartCellBackground();
 
   return (
     <div style={{ gridColumn: 1, gridRow, overflow: 'hidden', position: 'relative' }}>
@@ -279,6 +282,7 @@ const PlotArea: React.FC<PlotAreaProps> = ({
                 <TableCell
                   key={key}
                   cell={cell as TableGridCellModel}
+                  cellBackground={cellBackground}
                   onCellContextMenu={onCellContextMenu}
                   onCellZoom={onCellZoom}
                 />
@@ -785,6 +789,8 @@ const PieCell: React.FC<PieCellProps> = ({ cell, onPlotRenderComplete, onCellCon
 
 interface TableCellProps {
   cell: TableGridCellModel;
+  /** The colour scheme's cell background, which a fill is mixed with. */
+  cellBackground: string;
   onCellContextMenu?: CellContextMenuHandler;
   onCellZoom?: CellZoomHandler;
 }
@@ -795,16 +801,19 @@ interface TableCellProps {
  * background layer and the text is centered on top of it (z-stacked); when
  * only one is present the cell behaves like a pure symbol or pure text cell.
  * Text size follows the Labels font-size slider via `content.fontSize`.
+ * The Background field fills the cell (`buildBaseCellStyle`).
  * The tooltip is drawn by `TableCellTooltip`, which finds the cell by its id attribute.
  */
-const TableCell: React.FC<TableCellProps> = ({ cell, onCellContextMenu, onCellZoom }) => {
+const TableCell: React.FC<TableCellProps> = ({ cell, cellBackground, onCellContextMenu, onCellZoom }) => {
   const handleContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
     e.preventDefault();
     onCellContextMenu?.(cell.id, e.clientX, e.clientY);
   };
   const doubleTap = useDoubleTap(onCellZoom && (() => onCellZoom(cell.id)));
 
-  const { symbols, rows, fontSize } = cell.content;
+  const { symbols, rows, fontSize, facetBackground } = cell.content;
+  // Text on a fill takes the ink that reads on it; a row coloured by the Color field keeps its colour.
+  const ink = inkOnFill(facetBackground?.backgroundColor, cellBackground);
   const hasSymbols = symbols.length > 0;
   const hasText = rows.length > 0;
 
@@ -820,14 +829,22 @@ const TableCell: React.FC<TableCellProps> = ({ cell, onCellContextMenu, onCellZo
       {hasText && (
         <div
           className={styles.tableCellText}
-          style={fontSize !== undefined ? { fontSize: `${fontSize}px` } : undefined}
+          style={{
+            ...(fontSize !== undefined ? { fontSize: `${fontSize}px` } : {}),
+            ...(ink ? { color: ink } : {}),
+          }}
         >
           {/* Values only: the tooltip of the cell names the field of each row. */}
           {rows.map((row, idx) => (
             <span
               key={`${cell.id}-row-${idx}`}
               className={styles.textRow}
-              style={row.source === 'measure' ? { fontVariantNumeric: 'tabular-nums' } : undefined}
+              style={{
+                ...(row.source === 'measure' ? { fontVariantNumeric: 'tabular-nums' } : {}),
+                ...(row.color ? { color: row.color } : {}),
+                ...(row.bold ? { fontWeight: 700 } : {}),
+                ...(row.italic ? { fontStyle: 'italic' } : {}),
+              }}
             >
               {row.value}
             </span>

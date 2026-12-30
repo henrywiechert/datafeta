@@ -39,3 +39,24 @@ describe('useChannels region fill', () => {
     expect(renderHook(() => useChannels()).result.current.regionFill.field).toBeNull();
   });
 });
+
+describe('useChannels background field', () => {
+  const sales = { id: 'sales-id', columnName: 'sales', type: 'measure', flavour: 'continuous', dataType: 'float', aggregation: 'sum' } as any;
+
+  it('takes a measure while the sheet renders as a table, chosen or automatic', () => {
+    mockState = { ...initialState, globalChartType: 'table-refactor', facetBackgroundField: sales };
+    expect(renderHook(() => useChannels()).result.current.facetBackground.field).toBe(sales);
+    mockState = { ...initialState, yAxisFields: [country], facetBackgroundField: sales };
+    expect(renderHook(() => useChannels()).result.current.facetBackground.field).toBe(sales);
+  });
+
+  it('keeps a measure in state but does not apply it in other chart types', () => {
+    mockState = { ...initialState, globalChartType: 'bar', facetBackgroundField: sales };
+    expect(renderHook(() => useChannels()).result.current.facetBackground.field).toBeNull();
+  });
+
+  it('applies a discrete field in every chart type', () => {
+    mockState = { ...initialState, globalChartType: 'bar', facetBackgroundField: country };
+    expect(renderHook(() => useChannels()).result.current.facetBackground.field).toBe(country);
+  });
+});
