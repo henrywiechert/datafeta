@@ -294,6 +294,8 @@ Noted 2026-12-30. Ideas only: nothing is designed or scheduled.
   - bold / italic per Label field (chip menu "Text Style"), read by the table only
   - rows as high as their stacked values need
   - no Zoom facet for table cells (menu and tablet double tap)
+  - columns as wide as their content and header value need (64 to 240 px); the table no
+    longer stretches to its area; a size set by dragging stays when the data changes
 - [DONE 2026-12-30] a measure on Background in cells that another field splits (e.g. a
   dimension on Color): sum, count, min and max are rolled up to the cell, and the legend
   spans the cell values (backgroundCellRows in chartTypes/tableGrid.ts)

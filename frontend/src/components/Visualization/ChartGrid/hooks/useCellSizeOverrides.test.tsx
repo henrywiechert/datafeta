@@ -95,6 +95,20 @@ describe('useCellSizeOverrides', () => {
     expect(latest.userCellHeight).toBeNull();
   });
 
+  it('keeps a size over a change of content-driven sizes (a table), until the number of tracks changes', () => {
+    const table = (overrides: Partial<GridLayoutModel>) =>
+      buildGrid({ contentSized: true, columnSizes: [64, 64], rowSizes: [28, 28], ...overrides });
+    const { rerender } = render(<Harness grid={table({})} />);
+
+    act(() => latest.handleColumnResize({ currentSize: 64, delta: 36 }));
+    // Other data: wider text, more lines in a cell.
+    rerender(<Harness grid={table({ columnSizes: [64, 94], rowSizes: [28, 57] })} />);
+    expect(latest.userCellWidth).toBe(100);
+
+    rerender(<Harness grid={table({ columns: 3, columnSizes: [64, 94, 64] })} />);
+    expect(latest.userCellWidth).toBeNull();
+  });
+
   it('restores sizes from an external store only while the layout signature matches', () => {
     let stored: SheetCellSizes | undefined;
     const store = (): CellSizeStore => ({ value: stored, onChange: (v) => { stored = v; } });

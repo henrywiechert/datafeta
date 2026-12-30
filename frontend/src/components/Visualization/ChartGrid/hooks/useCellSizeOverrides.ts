@@ -50,8 +50,9 @@ export function useCellSizeOverrides(grid: GridResultModel | null, store?: CellS
     () => JSON.stringify({
       columns: grid?.layout?.columns,
       rows: grid?.layout?.rows,
-      columnSizes: grid?.layout?.columnSizes,
-      rowSizes: grid?.layout?.rowSizes,
+      // Sizes that follow the content change with the data; the user's size outlasts that.
+      columnSizes: grid?.layout?.contentSized ? undefined : grid?.layout?.columnSizes,
+      rowSizes: grid?.layout?.contentSized ? undefined : grid?.layout?.rowSizes,
       minColumnSizes: grid?.layout?.minColumnSizes,
       minRowSizes: grid?.layout?.minRowSizes,
     }),

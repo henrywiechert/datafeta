@@ -108,6 +108,9 @@ function previewAxisGutterDrag(drag: AxisGutterDrag): { position: number; size: 
   return { position, size };
 }
 
+/** Room the title above the column headers keeps when the columns are narrower than it. */
+const MIN_TOP_HEADER_TITLE_PX = 120;
+
 /**
  * MultiPlotGrid - Renders the three-layer scrolling architecture for faceted charts
  *
@@ -189,6 +192,9 @@ export const MultiPlotGrid: React.FC<MultiPlotGridProps> = ({
   const { containerRef, hScrollRef, vScrollRef, plotsTranslateRef, plotGridRef } = refs;
 
   const hideExternalAxes = usesOnlyAxislessRenderers(grid);
+  // Fixed widths can add up to less than the visible area (a table sized by its content).
+  const columnsHaveFixedWidths = cellSizeOverrides.userCellWidth !== null
+    || (grid.layout?.columnSizes ?? []).every((size) => typeof size === 'number');
   const facetPresent = hasFacetHeaders(grid);
   const topColumnHandleLength = !facetPresent && !hideExternalAxes ? X_LABEL_ROW_PX : 0;
   const rowResizeHandleLength = hideExternalAxes ? Math.max(1, containerDimensions.width) : undefined;
@@ -473,7 +479,13 @@ export const MultiPlotGrid: React.FC<MultiPlotGridProps> = ({
             position: 'absolute',
             top: 0,
             left: leftFixedWidthPx,
-            right: VERTICAL_SCROLLBAR_GUTTER_PX,
+            // Over the columns: the visible area, or a grid of fixed widths that is narrower than it (a table).
+            ...(columnsHaveFixedWidths
+              ? {
+                width: Math.max(totalContentWidthPx, MIN_TOP_HEADER_TITLE_PX),
+                maxWidth: `calc(100% - ${leftFixedWidthPx + VERTICAL_SCROLLBAR_GUTTER_PX}px)`,
+              }
+              : { right: VERTICAL_SCROLLBAR_GUTTER_PX }),
             height: `${facetTopHeaderPx}px`,
             zIndex: 4,
             pointerEvents: 'auto',

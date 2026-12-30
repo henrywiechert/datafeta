@@ -27,6 +27,12 @@ export interface GridLayoutModel {
   rowSizes: GridTrackSize[];
   minColumnSizes?: number[];
   minRowSizes?: number[];
+  /**
+   * The track sizes follow the content of the cells (a table). They change
+   * with the data, so a size the user has set is kept while the number of
+   * rows and columns stays, not only while the sizes stay.
+   */
+  contentSized?: boolean;
 }
 
 export interface GridHeaderLevel {

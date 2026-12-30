@@ -234,7 +234,10 @@ Country borders, coastlines and city names: [Natural Earth](https://www.naturale
   tells the lines of a cell apart.
 - A Measure on an axis becomes a column (Y) or a row (X) beside the cells, with its value for each table row or
   column.
-- Rows are as high as their cells need. The table is paged; choose the rows per page below it.
+- The table is as large as its content: a column is as wide as its values and its header need, a row as high as its
+  cells need. It does not stretch to fill the area, and a wide table scrolls sideways. Drag a border between cells to
+  resize all of them; **Reset Facet Sizes** in the right-click menu returns to the automatic size.
+- The table is paged; choose the rows per page below it.
 
 ---
 

@@ -103,6 +103,11 @@ export const MIN_NON_PLOT_GRID_ROW_PX = 28;
 // `MIN_NON_PLOT_GRID_ROW_PX`; these only bound interactive shrink-resize.
 export const TABLE_MIN_CELL_WIDTH_PX = 5;
 export const TABLE_MIN_CELL_HEIGHT_PX = 5;
+// Default width of a table column: as wide as its content and its header
+// value need, between these two. A table does not stretch to fill the area;
+// longer text is cut with an ellipsis, and the column can be dragged wider.
+export const TABLE_DEFAULT_CELL_WIDTH_PX = 64;
+export const TABLE_MAX_AUTO_CELL_WIDTH_PX = 240;
 export const TABLE_NAMES_BAND_LEFT_PX = 88;
 export const TABLE_VALUES_BAND_LEFT_PX = 96;
 // Max auto-computed width for horizontal left-value columns. Prevents very long

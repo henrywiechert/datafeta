@@ -51,6 +51,8 @@ import { getFieldDisplayName, getResultColumnName } from '../../utils/fieldUtils
 import {
   DEFAULT_CHART_COLOR,
   MIN_NON_PLOT_GRID_ROW_PX,
+  TABLE_DEFAULT_CELL_WIDTH_PX,
+  TABLE_MAX_AUTO_CELL_WIDTH_PX,
   TABLE_MIN_CELL_HEIGHT_PX,
   TABLE_MIN_CELL_WIDTH_PX,
 } from '../../config/chartLayoutConfig';
@@ -493,11 +495,63 @@ function rowHeights(cells: GridCellModel[], rows: number, fontSize: number | und
   ));
 }
 
-function buildLayout(rows: number, cols: number, cells: GridCellModel[] = [], fontSize?: number): GridLayoutModel {
+/**
+ * Width of text without measuring it (the generator has no DOM): numbers are
+ * written with equally wide digits, which are wide in the app's font; other
+ * text averages narrower. Rather a little too wide than cut.
+ */
+const DIGIT_WIDTH_EM = 0.7;
+const CHAR_WIDTH_EM = 0.62;
+const BOLD_WIDTH_FACTOR = 1.08;
+/** Horizontal padding and border of a cell, and of a header value (ChartGrid.module.css). */
+const CELL_HORIZONTAL_CHROME_PX = 10;
+/** Font size of the header values above the columns unless the user has changed it. */
+const HEADER_VALUE_FONT_PX = 10;
+
+function textWidthPx(text: string, fontSize: number, numeric: boolean, bold = false): number {
+  return text.length * fontSize * (numeric ? DIGIT_WIDTH_EM : CHAR_WIDTH_EM) * (bold ? BOLD_WIDTH_FACTOR : 1);
+}
+
+/**
+ * Width of each table column: what its widest text and its header value need,
+ * between the default width and the widest a column gets by itself. The table
+ * is then as wide as its content, not as its area.
+ */
+function columnWidths(
+  cells: GridCellModel[],
+  cols: number,
+  fontSize: number | undefined,
+  headerValueLabels: string[] = [],
+): number[] {
+  const needed = new Array<number>(cols).fill(0);
+  headerValueLabels.slice(0, cols).forEach((label, col) => {
+    needed[col] = textWidthPx(label, HEADER_VALUE_FONT_PX, false);
+  });
+  const font = fontSize ?? CELL_TEXT_DEFAULT_FONT_PX;
+  for (const cell of cells) {
+    if (cell.content.kind !== 'table-cell') continue;
+    for (const row of cell.content.rows) {
+      const width = textWidthPx(row.value, font, row.source === 'measure', row.bold);
+      if (width > (needed[cell.position.col] ?? 0)) needed[cell.position.col] = width;
+    }
+  }
+  return needed.map((width) => Math.min(
+    TABLE_MAX_AUTO_CELL_WIDTH_PX,
+    Math.max(TABLE_DEFAULT_CELL_WIDTH_PX, Math.ceil(width + CELL_HORIZONTAL_CHROME_PX)),
+  ));
+}
+
+function buildLayout(
+  rows: number,
+  cols: number,
+  cells: GridCellModel[] = [],
+  fontSize?: number,
+  headerValueLabels: string[] = [],
+): GridLayoutModel {
   const safeCols = Math.max(1, cols);
   const safeRows = Math.max(1, rows);
-  // Compact rows (Tableau-style table density). Columns flex to fill.
-  const columnSizes: GridTrackSize[] = Array.from({ length: safeCols }, () => 'fr');
+  // Compact cells (Tableau-style table density), sized by their content.
+  const columnSizes: GridTrackSize[] = columnWidths(cells, safeCols, fontSize, headerValueLabels);
   const rowSizes: GridTrackSize[] = rowHeights(cells, safeRows, fontSize);
   // Table-specific resize floor: allow much denser cells than the generic facet
   // grid (which falls back to MIN_CELL_WIDTH_PX / MIN_CELL_HEIGHT_PX).
@@ -511,6 +565,7 @@ function buildLayout(rows: number, cols: number, cells: GridCellModel[] = [], fo
     rowSizes,
     minColumnSizes,
     minRowSizes,
+    contentSized: true,
   };
 }
 
@@ -947,6 +1002,13 @@ function buildCells(
   return cells;
 }
 
+/** The header value written above each column: the value of the innermost column field. */
+function columnHeaderValueLabels(facetCtx: FacetSpaceContext): string[] {
+  const field = facetCtx.xHeaderFields[facetCtx.xHeaderFields.length - 1];
+  if (!field) return [];
+  return facetCtx.colTuples.map((tuple) => formatTooltipValue(tuple[tuple.length - 1], field));
+}
+
 /**
  * Sanitize a raw page-size value. Non-positive / non-finite inputs disable
  * pagination (returns 0).
@@ -999,6 +1061,7 @@ export function generateTableGrid(input: TableGridInput): GridResultModel {
     cells,
     layout: buildLayout(
       pagedFacetCtx.rowTuples.length, pagedFacetCtx.colTuples.length, cells, input.labelFontSize,
+      columnHeaderValueLabels(pagedFacetCtx),
     ),
     headers: buildHeadersForFacetSpace(pagedFacetCtx, input),
     measureBands: buildMeasureBands(pagedFacetCtx, input),

@@ -5,6 +5,8 @@ import { TableGridCellModel } from '../gridModel';
 import {
   DEFAULT_CHART_COLOR,
   MIN_NON_PLOT_GRID_ROW_PX,
+  TABLE_DEFAULT_CELL_WIDTH_PX,
+  TABLE_MAX_AUTO_CELL_WIDTH_PX,
   TABLE_MIN_CELL_HEIGHT_PX,
   TABLE_MIN_CELL_WIDTH_PX,
 } from '../../config/chartLayoutConfig';
@@ -311,10 +313,11 @@ describe('generateTableGrid', () => {
       type: 'grid',
       columns: 1,
       rows: 1,
-      columnSizes: ['fr'],
+      columnSizes: [TABLE_DEFAULT_CELL_WIDTH_PX],
       rowSizes: [MIN_NON_PLOT_GRID_ROW_PX],
       minColumnSizes: [TABLE_MIN_CELL_WIDTH_PX],
       minRowSizes: [TABLE_MIN_CELL_HEIGHT_PX],
+      contentSized: true,
     });
     expect(grid.cells).toHaveLength(1);
     expect(grid.cells[0].content.kind).toBe('empty');
@@ -457,7 +460,7 @@ describe('generateTableGrid', () => {
     expect(cell.content.symbols[0].symbol).toBe('square');
   });
 
-  it('uses compact (28px) row sizing for table cells', () => {
+  it('uses compact default sizes for cells with little content, and does not stretch to its area', () => {
     const region = dimField('dim-region', 'region');
     const grid = generateTableGrid(buildInput({
       yFields: [region],
@@ -468,7 +471,34 @@ describe('generateTableGrid', () => {
     }));
 
     expect(grid.layout.rowSizes).toEqual([MIN_NON_PLOT_GRID_ROW_PX, MIN_NON_PLOT_GRID_ROW_PX]);
-    expect(grid.layout.columnSizes).toEqual(['fr']);
+    expect(grid.layout.columnSizes).toEqual([TABLE_DEFAULT_CELL_WIDTH_PX]);
+  });
+
+  it('makes a column as wide as its widest text or its header value needs, up to a limit', () => {
+    const region = dimField('dim-region', 'region');
+    const product = dimField('dim-product', 'product');
+    const note = dimField('dim-note', 'note');
+    const sales = measureField('m-sales', 'sales');
+    const grid = generateTableGrid(buildInput({
+      yFields: [region],
+      xFields: [product],
+      labelFields: [sales, note],
+      labelFontSize: 10,
+      rows: [
+        { region: 'East', product: 'A', note: 'ok', 'SUM(sales)': 7 },
+        { region: 'East', product: 'B', note: 'ok', 'SUM(sales)': 123456789012 },
+        { region: 'East', product: 'A product with a long name', note: 'ok', 'SUM(sales)': 7 },
+        { region: 'East', product: 'D', note: 'x'.repeat(80), 'SUM(sales)': 7 },
+      ],
+    }));
+
+    // Columns in the order of their headers: A, A product with a long name, B, D.
+    const [short, wideHeader, wideNumber, tooWide] = grid.layout.columnSizes as number[];
+    expect(short).toBe(TABLE_DEFAULT_CELL_WIDTH_PX);
+    // Twelve digits of 10 px, each 0.7 em wide, plus the cell's padding and border.
+    expect(wideNumber).toBe(94);
+    expect(wideHeader).toBeGreaterThan(wideNumber);
+    expect(tooWide).toBe(TABLE_MAX_AUTO_CELL_WIDTH_PX);
   });
 
   it('propagates labelFontSize onto populated cells and omits it when unset', () => {
