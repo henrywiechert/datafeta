@@ -71,10 +71,13 @@ export function isMeasureValuesField(field: Field): boolean {
 }
 
 /**
- * Check if synthetic fields can be generated (i.e., if there are any measures in the dataset)
+ * Check if synthetic fields can be generated (i.e., if anything in the dataset is or can be a measure)
  */
 export function canGenerateSyntheticFields(availableFields: Field[]): boolean {
-  return availableFields.some(field => field.type === 'measure' && !field.isSynthetic);
+  // A numeric column counts also while it is a dimension: it can become a
+  // measure, and it starts as a dimension when it holds few distinct values.
+  return availableFields.some(field => !field.isSynthetic
+    && (field.type === 'measure' || field.dataType === 'integer' || field.dataType === 'float'));
 }
 
 /**

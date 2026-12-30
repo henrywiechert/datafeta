@@ -17,4 +17,9 @@ export interface Column {
   data_type: string;
   table_name?: string;  // Source table for this column (for multi-table support)
   is_virtual?: boolean;  // Flag for virtual/calculated columns
+  /**
+   * Set by the backend for an integer column that holds few distinct values,
+   * each many times (a year, a rating): see `startsAsCategory` in fieldUtils.
+   */
+  few_distinct_values?: boolean | null;
 }

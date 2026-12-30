@@ -352,3 +352,47 @@ class TestJoinsInsideUnion:
         assert [col.name for col in result.columns] == [
             "id", "customer_id", "_source_database", "_source_table",
         ]
+
+
+class TestColumnHintsInMergedColumns:
+    """Integer columns with few distinct values stay marked when tables are joined or stacked."""
+
+    class _Connector:
+        """Two tables whose `year` holds 3 values in 300 rows and whose `amount` holds 300."""
+
+        def __init__(self):
+            from backend.dialects import get_dialect
+            self.sql_dialect = get_dialect("duckdb")
+            self.probed = []
+
+        def list_columns(self, database, table):
+            return [Column(name="year", data_type="INTEGER"), Column(name="amount", data_type="INTEGER")]
+
+        def fetch_data(self, sql):
+            self.probed.append(sql)
+            return ["c"], [{"d0": 3, "n0": 300, "d1": 300, "n1": 300}]
+
+    def _marked(self, virtual_table):
+        connector = self._Connector()
+        response = TableMergeService(connector).get_merged_columns("db", virtual_table)
+        return {c.name for c in response.columns if c.few_distinct_values}, connector
+
+    def test_join_marks_the_columns_of_each_table(self):
+        marked, _ = self._marked(VirtualTableDefinition(
+            primary_table="orders",
+            mode="join",
+            joined_tables=[TableJoinDefinition(
+                table_name="customers", join_type="LEFT", on_conditions=["orders.year = customers.year"],
+            )],
+        ))
+        assert marked == {"orders.year", "customers.year"}
+
+    def test_union_checks_the_first_table_only(self):
+        marked, connector = self._marked(VirtualTableDefinition(
+            primary_table="orders_2024",
+            mode="union",
+            union_tables=[UnionTableDefinition(table_name="orders_2025")],
+        ))
+        assert marked == {"year"}
+        assert len(connector.probed) == 1
+        assert '"orders_2024"' in connector.probed[0]

@@ -203,14 +203,32 @@ export function mapBackendDataType(backendType: string): DataType {
 }
 
 /**
- * Determine default field properties based on data type.
+ * Numeric columns that are categories rather than quantities. A number is a
+ * measure by default; these start as discrete dimensions instead. The user can
+ * still turn such a field into a measure.
+ *
+ * Add further exceptions here.
  */
-function getDefaultFieldProperties(dataType: DataType): {
+const CATEGORY_EXCEPTIONS: Array<(dataType: DataType, column: Pick<Column, 'few_distinct_values'>) => boolean> = [
+    // An integer with few distinct values, each many times: a year, a rating, a status code.
+    // The backend checks this on a sample of the rows (column_hint_service.py).
+    (dataType, column) => dataType === 'integer' && column.few_distinct_values === true,
+];
+
+export function startsAsCategory(dataType: DataType, column: Pick<Column, 'few_distinct_values'>): boolean {
+    return CATEGORY_EXCEPTIONS.some((applies) => applies(dataType, column));
+}
+
+/**
+ * Determine default field properties based on the column's data type and what
+ * is known about its values.
+ */
+function getDefaultFieldProperties(dataType: DataType, column: Column): {
     type: 'dimension' | 'measure';
     flavour: 'discrete' | 'continuous';
     aggregation: Aggregation | undefined;
 } {
-    if (dataType === 'string' || dataType === 'datetime') {
+    if (dataType === 'string' || dataType === 'datetime' || startsAsCategory(dataType, column)) {
         return {
             type: 'dimension',
             flavour: 'discrete',
@@ -248,7 +266,7 @@ export interface CreateFieldOptions {
  */
 export function createFieldFromColumn(col: Column, options: CreateFieldOptions = {}): Field {
     const dataType = mapBackendDataType(col.data_type);
-    const { type, flavour, aggregation } = getDefaultFieldProperties(dataType);
+    const { type, flavour, aggregation } = getDefaultFieldProperties(dataType, col);
     
     const field: Field = {
         id: `field-${col.name}`,
@@ -311,8 +329,10 @@ export function processColumnsResponse(
     // Convert columns to fields
     const fields = columnsToFields(columns, options);
 
+    // Every numeric column can be a measure, also one that starts as a
+    // dimension (see `startsAsCategory`): a saved sheet may average a rating.
     const validMeasureNames = fields
-        .filter(field => field.type === 'measure')
+        .filter(field => field.type === 'measure' || field.dataType === 'integer' || field.dataType === 'float')
         .map(field => field.columnName);
 
     // Generate synthetic fields for measure values/names

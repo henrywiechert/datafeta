@@ -223,7 +223,7 @@ export const connectionApi = {
   ): Promise<{
     message: string;
     partition_name: string;
-    columns: Array<{ name: string; data_type: string; is_datetime: boolean }>;
+    columns: Array<{ name: string; data_type: string; is_datetime: boolean; few_distinct_values?: boolean | null }>;
   }> {
     const formData = new FormData();
     formData.append('partition_name', partitionName);

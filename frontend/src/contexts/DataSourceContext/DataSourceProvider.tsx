@@ -20,7 +20,7 @@ import {
   ForeignKeyRelationship,
 } from '../../types';
 import { apiService } from '../../apiService';
-import { mapBackendDataType } from '../../utils/fieldUtils';
+import { mapBackendDataType, startsAsCategory } from '../../utils/fieldUtils';
 import { dataSourceReducer, initialDataSourceState } from './reducer';
 import { DataSourceState, VirtualColumnPreference } from './types';
 
@@ -301,9 +301,10 @@ export function DataSourceProvider({ children }: { children: ReactNode }) {
         const response = await apiService.loadPartition(partitionName, files);
 
         const fields: Field[] = response.columns.map(
-          (col: { name: string; data_type: string; is_datetime: boolean }) => {
+          (col: { name: string; data_type: string; is_datetime: boolean; few_distinct_values?: boolean | null }) => {
             const dataType = mapBackendDataType(col.data_type);
-            const isNumeric = dataType === 'integer' || dataType === 'float';
+            // A number is a measure, unless it is a category (see `startsAsCategory`).
+            const isNumeric = (dataType === 'integer' || dataType === 'float') && !startsAsCategory(dataType, col);
             return {
               id: `${partitionName}.${col.name}`,
               columnName: col.name,

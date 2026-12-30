@@ -320,3 +320,11 @@ Noted 2026-12-30. Ideas only: nothing is designed or scheduled.
 - the Quick View of a field already computes a profile per field on demand
   (types/fieldProfile.ts, QuickViewPanel.tsx); this idea is about all fields
   at once, visible without opening anything
+
+## [DONE] Default role of numeric fields
+- 2026-12-30: an integer column with at most 20 distinct values, each at least 3 times on
+  average, starts as a discrete dimension (backend: column_hint_service.py marks the
+  column, checked on the first 100,000 rows; frontend: CATEGORY_EXCEPTIONS in fieldUtils.ts)
+- open: further exceptions, e.g. by name (id, code, year); each can misfire, so none is built
+- open: a field's role changed by hand in the Fields panel is not remembered over a reload
+

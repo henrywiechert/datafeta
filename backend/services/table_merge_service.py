@@ -12,6 +12,7 @@ from backend.models.data_source import (
     MergedColumnsResponse
 )
 from backend.connectors.base import BaseConnector
+from backend.services.column_hint_service import ColumnHintService
 from backend.exceptions import InvalidInputError
 
 logger = logging.getLogger(__name__)
@@ -23,6 +24,7 @@ class TableMergeService:
     
     def __init__(self, connector: BaseConnector):
         self.connector = connector
+        self._column_hints = ColumnHintService(connector)
     
     def suggest_joins(
         self, 
@@ -236,6 +238,10 @@ class TableMergeService:
             # Get columns from primary table
             try:
                 primary_columns = self.connector.list_columns(database, virtual_table.primary_table)
+                # The stacked tables hold the same kind of data: the first one stands for all.
+                primary_columns = self._column_hints.annotate(
+                    database, virtual_table.primary_table, primary_columns
+                )
                 for col in primary_columns:
                     if col.name not in column_map:
                         column_map[col.name] = Column(
@@ -244,7 +250,8 @@ class TableMergeService:
                             cast_type=col.cast_type,
                             cast_replacement=col.cast_replacement,
                             is_datetime=col.is_datetime,
-                            table_name=None  # No specific table for UNION columns
+                            table_name=None,  # No specific table for UNION columns
+                            few_distinct_values=col.few_distinct_values,
                         )
             except Exception as e:
                 logger.error(f"Error getting columns from primary table {virtual_table.primary_table}: {e}")
@@ -291,6 +298,7 @@ class TableMergeService:
         # JOIN mode: Add table prefixes to distinguish columns
         # Get columns from primary table
         primary_columns = self.connector.list_columns(database, virtual_table.primary_table)
+        primary_columns = self._column_hints.annotate(database, virtual_table.primary_table, primary_columns)
         for col in primary_columns:
             # Add table prefix
             prefixed_col = Column(
@@ -299,7 +307,8 @@ class TableMergeService:
                 cast_type=col.cast_type,
                 cast_replacement=col.cast_replacement,
                 is_datetime=col.is_datetime,
-                table_name=virtual_table.primary_table
+                table_name=virtual_table.primary_table,
+                few_distinct_values=col.few_distinct_values,
             )
             all_columns.append(prefixed_col)
         
@@ -309,6 +318,7 @@ class TableMergeService:
             try:
                 joined_columns = self.connector.list_columns(database, join_def.table_name)
                 logger.info(f"Got {len(joined_columns)} columns from {join_def.table_name}")
+                joined_columns = self._column_hints.annotate(database, join_def.table_name, joined_columns)
                 for col in joined_columns:
                     # Add table prefix
                     prefixed_col = Column(
@@ -317,7 +327,8 @@ class TableMergeService:
                         cast_type=col.cast_type,
                         cast_replacement=col.cast_replacement,
                         is_datetime=col.is_datetime,
-                        table_name=join_def.table_name
+                        table_name=join_def.table_name,
+                        few_distinct_values=col.few_distinct_values,
                     )
                     all_columns.append(prefixed_col)
             except Exception as e:
@@ -372,6 +383,9 @@ class TableMergeService:
                     logger.warning(f"Could not read columns of {source_database}.{table}: {e}")
                     problems.append(f"{source_database} has no table {table}")
                     continue
+                # The first database stands for the others, as the first table of a plain union does.
+                if source_database == database:
+                    table_columns = self._column_hints.annotate(source_database, table, table_columns)
                 missing_keys = key_columns.get(table, set()) - {col.name for col in table_columns}
                 problems.extend(
                     f"{source_database}.{table} has no column {column}"
@@ -384,7 +398,8 @@ class TableMergeService:
                         cast_type=col.cast_type,
                         cast_replacement=col.cast_replacement,
                         is_datetime=col.is_datetime,
-                        table_name=table
+                        table_name=table,
+                        few_distinct_values=col.few_distinct_values,
                     ))
 
         if problems:

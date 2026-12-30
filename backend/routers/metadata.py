@@ -23,6 +23,7 @@ from backend.models.data_source import (
     TableReference,
     TableListResponse,
 )
+from backend.services.column_hint_service import ColumnHintService
 from backend.services.validation_service import ValidationService
 
 logger = logging.getLogger(__name__)
@@ -65,6 +66,7 @@ def list_columns(
     ValidationService.require_database_for_clickhouse(database, conn_details, "listing columns")
 
     columns = connector.list_columns(database=database, table=table)
+    columns = ColumnHintService(connector, conn_details).annotate(database, table, columns)
     
     # Always add _source_database and _source_table virtual columns
     # These are always available to prevent charts from breaking when unions are removed

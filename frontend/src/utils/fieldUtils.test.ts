@@ -1,5 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { normalizeTimelineData, getResultColumnName } from './fieldUtils';
+import { createFieldFromColumn, normalizeTimelineData, getResultColumnName, processColumnsResponse } from './fieldUtils';
 import { Field } from '../types';
 
 describe('normalizeTimelineData', () => {
@@ -286,6 +286,49 @@ describe('normalizeTimelineData', () => {
     const result = normalizeTimelineData(rows, [field]);
 
     expect(result).toBe(rows); // Same reference (no transformation needed)
+  });
+});
+
+describe('default role of a column', () => {
+  const fieldOf = (column: Parameters<typeof createFieldFromColumn>[0]) => {
+    const { type, flavour, aggregation } = createFieldFromColumn(column);
+    return { type, flavour, aggregation };
+  };
+
+  it('makes a number a continuous measure and text a discrete dimension', () => {
+    expect(fieldOf({ name: 'amount', data_type: 'INTEGER' })).toEqual({ type: 'measure', flavour: 'continuous', aggregation: 'sum' });
+    expect(fieldOf({ name: 'price', data_type: 'DOUBLE' })).toEqual({ type: 'measure', flavour: 'continuous', aggregation: 'sum' });
+    expect(fieldOf({ name: 'name', data_type: 'VARCHAR' })).toEqual({ type: 'dimension', flavour: 'discrete', aggregation: undefined });
+  });
+
+  it('makes an integer with few distinct values a discrete dimension', () => {
+    expect(fieldOf({ name: 'year', data_type: 'INTEGER', few_distinct_values: true }))
+      .toEqual({ type: 'dimension', flavour: 'discrete', aggregation: undefined });
+    // The data type stays: the field can be turned into a measure again.
+    expect(createFieldFromColumn({ name: 'year', data_type: 'INTEGER', few_distinct_values: true }).dataType).toBe('integer');
+  });
+
+  it('leaves other types alone, whatever the hint says', () => {
+    expect(fieldOf({ name: 'price', data_type: 'DOUBLE', few_distinct_values: true }).type).toBe('measure');
+    expect(fieldOf({ name: 'amount', data_type: 'INTEGER', few_distinct_values: null }).type).toBe('measure');
+  });
+});
+
+describe('processColumnsResponse', () => {
+  const columns = [
+    { name: 'year', data_type: 'INTEGER', few_distinct_values: true },
+    { name: 'amount', data_type: 'INTEGER' },
+    { name: 'name', data_type: 'VARCHAR' },
+  ];
+
+  it('still counts a numeric column that starts as a dimension as a possible measure', () => {
+    // A saved sheet may hold it in a measure group, e.g. the average of a rating.
+    expect(processColumnsResponse(columns).validMeasureNames).toEqual(['year', 'amount']);
+  });
+
+  it('offers Measure Names and Measure Values also when every number starts as a dimension', () => {
+    const { allFields } = processColumnsResponse([columns[0], columns[2]]);
+    expect(allFields.filter((field) => field.isSynthetic)).toHaveLength(2);
   });
 });
 

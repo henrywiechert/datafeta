@@ -36,6 +36,7 @@ from backend.exceptions import (
     ResourceNotFoundError,
 )
 from backend.services.optimization.count_cache import clear_count_cache
+from backend.services.column_hint_service import ColumnHintService, clear_column_hints
 from backend.session_state import ConnectionStateManager, StagedUpload
 from backend.utils.compression import (
     ALLOWED_COMPRESSED_MIME_TYPES,
@@ -805,6 +806,7 @@ class ConnectionService:
             # Register files with the connector
             await run_in_threadpool(connector.load_partition, partition_name, temp_file_paths)
             clear_count_cache(connector)  # the partition's row count changed
+            clear_column_hints(connector)
 
             # Update temp paths in state manager
             existing_paths = self.state_manager.current_temp_paths or []
@@ -816,11 +818,23 @@ class ConnectionService:
 
             # Get columns for the loaded partition
             columns = await run_in_threadpool(connector.list_columns, None, partition_name)
+            columns = await run_in_threadpool(
+                ColumnHintService(connector, self.state_manager.current_connection_details).annotate,
+                None, partition_name, columns,
+            )
 
             return {
                 "message": f"Loaded partition '{partition_name}' with {len(temp_file_paths)} file(s).",
                 "partition_name": partition_name,
-                "columns": [{"name": c.name, "data_type": c.data_type, "is_datetime": c.is_datetime} for c in columns],
+                "columns": [
+                    {
+                        "name": c.name,
+                        "data_type": c.data_type,
+                        "is_datetime": c.is_datetime,
+                        "few_distinct_values": c.few_distinct_values,
+                    }
+                    for c in columns
+                ],
             }
 
         except (InvalidInputError, DataSourceConnectionError) as e:
@@ -908,6 +922,7 @@ class ConnectionService:
 
                 self.state_manager.append_temp_paths(temp_file_paths)
                 clear_count_cache(connector)  # a file can be stacked onto an existing table
+                clear_column_hints(connector)
 
                 return {
                     "message": f"Added {len(added_tables)} table(s) to the current connection.",

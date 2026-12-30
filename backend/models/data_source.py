@@ -68,6 +68,9 @@ class Column(BaseModel):
     is_datetime: bool = False
     table_name: Optional[str] = None  # Source table for this column (for multi-table support)
     is_virtual: Optional[bool] = False  # True if this is a virtual/calculated column
+    # An integer column that holds few distinct values, each many times (a year, a
+    # rating): the UI starts it as a discrete dimension. See column_hint_service.
+    few_distinct_values: Optional[bool] = None
 
 # --- Multi-Table Support Models --- #
 
