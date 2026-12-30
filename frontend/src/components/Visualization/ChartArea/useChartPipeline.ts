@@ -40,6 +40,7 @@ import { filtersToHashKey } from '../../../utils/sheetConfigHash';
 import { buildEffectiveFilterConfigurations } from '../../../utils/effectiveFilters';
 import { countsRows } from '../../../observable-plot-generator/overlays/types';
 import { isTablePresentation } from '../../../observable-plot-generator/chartTypes/chartTypePresentation';
+import { backgroundCellRows } from '../../../observable-plot-generator/chartTypes/tableGrid';
 import { detectDefaultUserChartType } from '../../../observable-plot-generator/helpers/chartTypeResolver';
 import { stacksLineSeries } from '../../../utils/lineColorEncoding';
 import { canShowShares } from '../../../utils/stackShare';
@@ -594,6 +595,13 @@ export function useChartPipeline(
       : null),
     [mapRegionLayer],
   );
+  // A measure on Background fills the cells of a table: its legend spans the cells' values.
+  const backgroundCellResult = useMemo(() => {
+    const field = channels.facetBackground.field;
+    if (!field || field.flavour !== 'continuous' || !isTableMode || !chartQueryResult?.rows) return null;
+    const rows = backgroundCellRows(chartQueryResult.rows, plannedX, plannedY, field);
+    return { columns: [], rows, row_count: rows.length };
+  }, [channels.facetBackground.field, isTableMode, chartQueryResult, plannedX, plannedY]);
   const showColorLegend = Boolean(channels.color.field && queryResult?.rows?.length) && !showTableRows;
   const showRegionFillLegend =
     Boolean(channels.regionFill.field && regionFillQueryResult?.rows.length) && !showTableRows;
@@ -656,6 +664,7 @@ export function useChartPipeline(
       channels,
       queryResult: chartQueryResult,
       regionFillQueryResult,
+      backgroundCellResult,
       showColorLegend,
       showRegionFillLegend,
       showBackgroundLegend,

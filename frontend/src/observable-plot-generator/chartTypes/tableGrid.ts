@@ -61,7 +61,7 @@ import {
   MANUAL_NO_SHAPE,
   ShapeScaleInfo,
 } from '../utils/shapeUtils';
-import { deriveColorScaleInfo, ColorScaleInfo, resolveColorForRow } from '../utils/colorSchemeUtils';
+import { deriveColorScaleInfo, ColorScaleInfo, resolveColorForRow, toNumeric } from '../utils/colorSchemeUtils';
 import { backgroundSchemeIdFor, buildBackgroundColorMap, hexToRgba } from '../utils/facetBackgroundUtils';
 import { createSizeScale, SizeScale } from '../utils/sizeUtils';
 import { formatTooltipValue, tooltipLabel } from '../utils/tooltipUtils';
@@ -776,11 +776,71 @@ function createSymbolResolver(
     );
 }
 
+/** A cell whose rows hold values of a field that cannot be combined into one. */
+const MIXED = Symbol('mixed');
+
+/**
+ * The value of a measure for one cell, from the values of the cell's data rows.
+ *
+ * A cell has several rows when another field splits it (a dimension on Color,
+ * Shape, Label or Tooltip is grouped by). The parts are combined where that is
+ * exact: a sum or count adds up, a minimum or maximum is that of the parts. An
+ * average, median or distinct count of the whole cannot be had from the parts,
+ * nor can a table calculation: such a cell is `MIXED`.
+ *
+ * @returns the value, `undefined` for a cell without one, or `MIXED`.
+ */
+function cellMeasureValue(field: Field, values: any[]): any {
+  const present = values.filter((value) => value !== undefined && value !== null);
+  if (present.length === 0) return undefined;
+  if (present.length === 1) return present[0];
+
+  if (getWindowCalcSpec(field.windowCalc)?.noRollup) return MIXED;
+  const aggregation = (field.aggregation || (field.flavour === 'continuous' ? 'sum' : 'count')) as string;
+  const rollup = getAggregationSpec(aggregation)?.rollup;
+  if (!rollup?.exact) return MIXED;
+
+  const numbers = present.map((value) => (typeof value === 'bigint' ? Number(value) : toNumeric(value)));
+  if (numbers.some((n) => n === null)) return MIXED;
+  const combined = rollup.combine(numbers as number[]);
+  // The earliest or latest of dates is a date.
+  return present.every((value) => value instanceof Date) ? new Date(combined) : combined;
+}
+
+/**
+ * A measure on Background at the grain of the table's cells: one row per cell
+ * with a value, holding it in the field's result column. Cells of all pages.
+ *
+ * The query's rows are finer than the cells when another field splits them, so
+ * the range of the gradient, and with it the legend, has to be taken from
+ * these rows and not from the query's (see `cellMeasureValue`).
+ */
+export function backgroundCellRows(rows: any[], xFields: Field[], yFields: Field[], field: Field): any[] {
+  const column = getFieldColumnName(field);
+  // `deriveColorScaleInfo` reads the result column, which is the same unless the measure has no aggregation yet.
+  const columns = Array.from(new Set([column, getResultColumnName(field)]));
+  const buckets = bucketRowsByCellTuple<any>(
+    Array.isArray(rows) ? rows : [],
+    discreteHeaderFields(yFields),
+    discreteHeaderFields(xFields),
+    (row) => row?.[column],
+  );
+  const cellRows: any[] = [];
+  buckets.forEach((values) => {
+    const value = cellMeasureValue(field, values);
+    if (value === undefined || value === MIXED) return;
+    cellRows.push(Object.fromEntries(columns.map((name) => [name, value])));
+  });
+  return cellRows;
+}
+
 /**
  * Per-cell fill from the Background field, prepared once over the full dataset
  * so a value has the same colour on every page. A discrete field gives the
- * colours of the Background legend; a measure a gradient over its range. A
- * cell whose rows differ in the field has no single colour and stays unfilled.
+ * colours of the Background legend; a cell whose rows differ in it has no
+ * single colour and stays unfilled. A measure gives a gradient over the range
+ * of the cells' values (`backgroundCellRows`); a cell whose value cannot be
+ * had from its rows stays unfilled.
  */
 function createFillResolver(
   input: TableGridInput,
@@ -791,26 +851,34 @@ function createFillResolver(
   const opacity = input.background?.opacity ?? 0.12;
   const schemeId = backgroundSchemeIdFor(field, input.background?.scheme);
   const column = getFieldColumnName(field);
+  const filled = (hex: string | undefined): FacetBackgroundInfo | undefined =>
+    (hex ? { backgroundColor: hexToRgba(hex, opacity), isMixed: false } : undefined);
+  const unfilled: FacetBackgroundInfo = { backgroundColor: null, isMixed: true };
 
-  let hexOf: (row: any) => string | undefined;
   if (field.flavour === 'continuous') {
-    const scale = deriveColorScaleInfo(data, { field, scheme: schemeId, bias: 0, reversed: false, manual: '' });
-    hexOf = (row) => resolveColorForRow(row, scale, field, '') || undefined;
-  } else {
-    const colorMap = buildBackgroundColorMap(data, field, schemeId);
-    hexOf = (row) => colorMap.get(String(row?.[column]));
+    const scale = deriveColorScaleInfo(
+      backgroundCellRows(data, input.xFields, input.yFields, field),
+      { field, scheme: schemeId, bias: 0, reversed: false, manual: '' },
+    );
+    const scaleColumn = getResultColumnName(field);
+    return (bucket) => {
+      const value = cellMeasureValue(field, bucket.map((row) => row?.[column]));
+      if (value === undefined) return undefined;
+      if (value === MIXED) return unfilled;
+      return filled(resolveColorForRow({ [scaleColumn]: value }, scale, field, '') || undefined);
+    };
   }
 
+  const colorMap = buildBackgroundColorMap(data, field, schemeId);
   return (bucket) => {
     const distinct = new Map<string, any>();
     for (const row of bucket) {
       const value = row?.[column];
-      if (value !== undefined && !distinct.has(distinctValueKey(value))) distinct.set(distinctValueKey(value), row);
+      if (value !== undefined && !distinct.has(distinctValueKey(value))) distinct.set(distinctValueKey(value), value);
     }
     if (distinct.size === 0) return undefined;
-    if (distinct.size > 1) return { backgroundColor: null, isMixed: true };
-    const hex = hexOf(distinct.values().next().value);
-    return hex ? { backgroundColor: hexToRgba(hex, opacity), isMixed: false } : undefined;
+    if (distinct.size > 1) return unfilled;
+    return filled(colorMap.get(String(distinct.values().next().value)));
   };
 }
 

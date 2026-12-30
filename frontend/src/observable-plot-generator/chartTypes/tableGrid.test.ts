@@ -1,5 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import { generateTableGrid, shouldRenderSymbols, TableGridInput } from './tableGrid';
+import { backgroundCellRows, generateTableGrid, shouldRenderSymbols, TableGridInput } from './tableGrid';
 import { ColorChannel, Field } from '../../types';
 import { TableGridCellModel } from '../gridModel';
 import {
@@ -232,6 +232,63 @@ describe('generateTableGrid', () => {
 
       expect(fillOf(grid.cells[0])).toEqual({ backgroundColor: expect.stringMatching(/0.2\)$/), isMixed: false });
       expect(fillOf(grid.cells[1])).toEqual({ backgroundColor: null, isMixed: true });
+    });
+
+    describe('a measure in cells that another field splits', () => {
+      const avgSales = { ...sales, id: 'm-avg', aggregation: 'avg' } as Field;
+      // West is split by segment; East and North are not.
+      const rows = [
+        { region: 'East', segment: 'Retail', 'SUM(sales)': 10, 'AVG(sales)': 5 },
+        { region: 'North', segment: 'Retail', 'SUM(sales)': 100, 'AVG(sales)': 50 },
+        { region: 'West', segment: 'Retail', 'SUM(sales)': 40, 'AVG(sales)': 20 },
+        { region: 'West', segment: 'Online', 'SUM(sales)': 60, 'AVG(sales)': 30 },
+      ];
+      const gridWith = (field: Field) => generateTableGrid(buildInput({
+        yFields: [region],
+        labelFields: [sales],
+        color: color(segment, 'tableau10'),
+        background: { field, scheme: 'blues', opacity: 1 },
+        rows,
+      }));
+
+      it('adds the parts of a sum up to the cell, which then has the colour of an unsplit cell of that value', () => {
+        const grid = gridWith(sales);
+        // West: 40 + 60 = 100, as North.
+        expect(fillOf(grid.cells[2])).toEqual(fillOf(grid.cells[1]));
+        expect(fillOf(grid.cells[2])?.isMixed).toBe(false);
+        expect(fillOf(grid.cells[0])?.backgroundColor).not.toBe(fillOf(grid.cells[1])?.backgroundColor);
+      });
+
+      it('spans the gradient over the values of the cells, not of the split rows', () => {
+        expect(backgroundCellRows(rows, [], [region], sales)).toEqual([
+          { 'SUM(sales)': 10 }, { 'SUM(sales)': 100 }, { 'SUM(sales)': 100 },
+        ]);
+        // 10 is the low end and 100 the high end; the parts 40 and 60 are no cells.
+        const grid = gridWith(sales);
+        expect(fillOf(grid.cells[0])?.backgroundColor).toBe('rgba(247, 251, 255, 1)');
+        expect(fillOf(grid.cells[1])?.backgroundColor).toBe('rgba(8, 48, 107, 1)');
+      });
+
+      it('leaves a cell unfilled whose value cannot be had from its parts, such as an average', () => {
+        const grid = gridWith(avgSales);
+        expect(fillOf(grid.cells[0])?.isMixed).toBe(false);
+        expect(fillOf(grid.cells[2])).toEqual({ backgroundColor: null, isMixed: true });
+        expect(backgroundCellRows(rows, [], [region], avgSales)).toEqual([{ 'AVG(sales)': 5 }, { 'AVG(sales)': 50 }]);
+      });
+
+      it('takes the largest of the parts for a maximum, and skips parts without a value', () => {
+        const maxSales = { ...sales, id: 'm-max', aggregation: 'max' } as Field;
+        const cellRows = backgroundCellRows(
+          [
+            { region: 'West', segment: 'Retail', 'MAX(sales)': 7 },
+            { region: 'West', segment: 'Online', 'MAX(sales)': 9 },
+            { region: 'West', segment: 'Other', 'MAX(sales)': null },
+            { region: 'East', segment: 'Other', 'MAX(sales)': null },
+          ],
+          [], [region], maxSales,
+        );
+        expect(cellRows).toEqual([{ 'MAX(sales)': 9 }]);
+      });
     });
 
     it('names the Background field in the tooltip', () => {

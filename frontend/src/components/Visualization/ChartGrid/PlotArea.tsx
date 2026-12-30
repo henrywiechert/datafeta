@@ -284,7 +284,6 @@ const PlotArea: React.FC<PlotAreaProps> = ({
                   cell={cell as TableGridCellModel}
                   cellBackground={cellBackground}
                   onCellContextMenu={onCellContextMenu}
-                  onCellZoom={onCellZoom}
                 />
               );
             case 'empty':
@@ -791,8 +790,8 @@ interface TableCellProps {
   cell: TableGridCellModel;
   /** The colour scheme's cell background, which a fill is mixed with. */
   cellBackground: string;
+  /** Opens the cell menu (Reset Facet Sizes). A table cell has no Zoom facet, so also no double tap. */
   onCellContextMenu?: CellContextMenuHandler;
-  onCellZoom?: CellZoomHandler;
 }
 
 /**
@@ -804,12 +803,11 @@ interface TableCellProps {
  * The Background field fills the cell (`buildBaseCellStyle`).
  * The tooltip is drawn by `TableCellTooltip`, which finds the cell by its id attribute.
  */
-const TableCell: React.FC<TableCellProps> = ({ cell, cellBackground, onCellContextMenu, onCellZoom }) => {
+const TableCell: React.FC<TableCellProps> = ({ cell, cellBackground, onCellContextMenu }) => {
   const handleContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
     e.preventDefault();
     onCellContextMenu?.(cell.id, e.clientX, e.clientY);
   };
-  const doubleTap = useDoubleTap(onCellZoom && (() => onCellZoom(cell.id)));
 
   const { symbols, rows, fontSize, facetBackground } = cell.content;
   // Text on a fill takes the ink that reads on it; a row coloured by the Color field keeps its colour.
@@ -822,7 +820,6 @@ const TableCell: React.FC<TableCellProps> = ({ cell, cellBackground, onCellConte
       className={styles.tableCell}
       style={buildBaseCellStyle(cell)}
       onContextMenu={handleContextMenu}
-      {...doubleTap}
       {...{ [TABLE_CELL_ID_ATTRIBUTE]: cell.id }}
     >
       {hasSymbols && <SymbolStack symbols={symbols} idPrefix={cell.id} />}

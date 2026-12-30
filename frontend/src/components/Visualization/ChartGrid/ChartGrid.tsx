@@ -2,7 +2,7 @@
 import React, { useEffect, useRef, useDeferredValue, useState, useCallback } from 'react';
 import { Menu, MenuItem } from '@mui/material';
 
-import { GridResultModel } from '../../../observable-plot-generator/gridModel';
+import { canZoomCell, GridResultModel } from '../../../observable-plot-generator/gridModel';
 import FacetZoomDialog from './FacetZoomDialog';
 import type { CellContextMenuHandler, CellSourceSize, CellZoomHandler } from './PlotArea';
 import styles from './ChartGrid.module.css';
@@ -205,6 +205,11 @@ const ChartGrid: React.FC<ChartGridProps> = ({
   const { isTablet } = useTabletUi();
   const handleCellZoom = useCallback<CellZoomHandler>((plotId, sourceSize) => setZoomed({ plotId, sourceSize }), []);
 
+  // Kept while the menu fades out, when `contextMenu` is already null.
+  const menuOffersZoomRef = useRef(true);
+  if (contextMenu) menuOffersZoomRef.current = canZoomCell(grid, contextMenu.plotId);
+  const menuOffersZoom = menuOffersZoomRef.current;
+
   const handleMenuClose = useCallback(() => setContextMenu(null), []);
   const handleZoomClose = useCallback(() => setZoomed(null), []);
 
@@ -287,7 +292,7 @@ const ChartGrid: React.FC<ChartGridProps> = ({
           anchorReference="anchorPosition"
           anchorPosition={contextMenu ? { top: contextMenu.y, left: contextMenu.x } : undefined}
         >
-          <MenuItem onClick={handleZoomOpen}>Zoom facet</MenuItem>
+          {menuOffersZoom && <MenuItem onClick={handleZoomOpen}>Zoom facet</MenuItem>}
           <MenuItem onClick={handleResetSizes} disabled={!cellSizeOverrides.hasOverrides}>
             Reset Facet Sizes
           </MenuItem>

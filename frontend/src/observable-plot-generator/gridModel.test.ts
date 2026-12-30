@@ -1,5 +1,6 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import {
+  canZoomCell,
   GridResultModel,
   hasFacetHeaders,
   hasColumnHeaders,
@@ -19,6 +20,18 @@ function gridWith(cells: GridResultModel['cells']): GridResultModel {
     },
   };
 }
+
+describe('canZoomCell', () => {
+  const grid = gridWith([
+    { id: 'chart', position: { row: 0, col: 0 }, content: { kind: 'plot', options: {} } },
+    { id: 'cell', position: { row: 1, col: 0 }, content: { kind: 'table-cell', symbols: [], rows: [] } },
+  ]);
+
+  it('offers Zoom facet for a chart cell, not for a table cell', () => {
+    expect(canZoomCell(grid, 'chart')).toBe(true);
+    expect(canZoomCell(grid, 'cell')).toBe(false);
+  });
+});
 
 describe('usesOnlyAxislessRenderers', () => {
   it('returns false for an empty grid', () => {

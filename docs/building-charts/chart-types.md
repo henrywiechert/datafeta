@@ -225,7 +225,11 @@ Country borders, coastlines and city names: [Natural Earth](https://www.naturale
 - **Color** colours the symbols if the cells have any, otherwise the text. If the colour field splits a cell into
   several values, each is written in its colour.
 - **Background** fills the cells. Besides a Dimension, a table also accepts a Measure there, drawn as a gradient;
-  its button holds the colour scheme and the opacity. A cell that holds several values of the field stays unfilled.
+  its button holds the colour scheme and the opacity. A cell that holds several values of a Dimension stays unfilled.
+- If another field, such as a Dimension on Color, splits the cells, a Measure on Background still colours each cell
+  by its value as a whole: a sum or count of the parts added up, a minimum or maximum taken over the parts. The legend
+  shows the range of these cell values. An average, median or distinct count of a whole cell cannot be had from its
+  parts, so such cells stay unfilled.
 - To set a Label field in **bold** or *italic*, right-click it on the Label shelf and choose **Text Style**. This
   tells the lines of a cell apart.
 - A Measure on an axis becomes a column (Y) or a row (X) beside the cells, with its value for each table row or

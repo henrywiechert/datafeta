@@ -195,6 +195,35 @@ describe('PlotArea cell dispatch', () => {
     expect((profit.parentElement as HTMLElement).style.color).toBe('white');
   });
 
+  it('does not zoom a table cell on a touch double tap', () => {
+    const onCellZoom = jest.fn();
+    const grid = buildGrid([
+      {
+        id: 'cell',
+        position: { row: 0, col: 0 },
+        content: { kind: 'table-cell', symbols: [], rows: [{ source: 'measure', label: 'Sales', value: '10' }] },
+      },
+    ]);
+    const { container } = render(
+      <PlotArea
+        grid={grid}
+        plotsTranslateRef={React.createRef<HTMLDivElement>()}
+        plotTemplateColumns="100px"
+        plotRowsSpec="100px"
+        totalContentWidthPx={100}
+        onCellZoom={onCellZoom}
+      />,
+    );
+
+    const cell = container.querySelector('[data-table-cell-id="cell"]') as HTMLElement;
+    const touch = { pointerType: 'touch', isPrimary: true, clientX: 40, clientY: 60 };
+    for (let tap = 0; tap < 2; tap++) {
+      fireEvent.pointerDown(cell, touch);
+      fireEvent.pointerUp(cell, touch);
+    }
+    expect(onCellZoom).not.toHaveBeenCalled();
+  });
+
   describe('table cell tooltip', () => {
     const tooltip = () => document.querySelector('.custom-tooltip') as HTMLElement;
     const cell = () => document.querySelector('[data-table-cell-id="cell-east"]') as HTMLElement;

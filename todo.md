@@ -293,8 +293,13 @@ Noted 2026-12-30. Ideas only: nothing is designed or scheduled.
   - "Show labels" off hides the text; Label density is not offered in a table
   - bold / italic per Label field (chip menu "Text Style"), read by the table only
   - rows as high as their stacked values need
-- open: a measure on Background stays unfilled in cells that another field splits
-  (e.g. a dimension on Color); sums and counts could be rolled up to the cell
+  - no Zoom facet for table cells (menu and tablet double tap)
+- [DONE 2026-12-30] a measure on Background in cells that another field splits (e.g. a
+  dimension on Color): sum, count, min and max are rolled up to the cell, and the legend
+  spans the cell values (backgroundCellRows in chartTypes/tableGrid.ts)
+- open: an average, median or distinct count on Background stays unfilled in split cells
+  (needs a query at the grain of the cells)
+- open: the tooltip of a split cell lists the parts of the Background measure, not its rolled-up value
 - open: the gradient legend of a Background measure does not show the opacity
 - open: bold / italic for the labels of other chart types (they write all Label fields into one text)
 - open: no tooltip on the value columns / rows of a measure on an axis

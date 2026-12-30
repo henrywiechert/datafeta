@@ -17,6 +17,11 @@ export interface ChartLegendsProps {
   queryResult: QueryResult | null;
   /** Rows of a map's region fills (their own query), for the Fill by legend. */
   regionFillQueryResult?: QueryResult | null;
+  /**
+   * A measure on Background (table cells): its value per cell, which the
+   * gradient spans. The query's rows are finer where another field splits the cells.
+   */
+  backgroundCellResult?: QueryResult | null;
   showColorLegend: boolean;
   showRegionFillLegend?: boolean;
   showBackgroundLegend: boolean;
@@ -45,6 +50,7 @@ const ChartLegends: React.FC<ChartLegendsProps> = ({
   channels,
   queryResult,
   regionFillQueryResult = null,
+  backgroundCellResult = null,
   showColorLegend,
   showRegionFillLegend = false,
   showBackgroundLegend,
@@ -93,7 +99,7 @@ const ChartLegends: React.FC<ChartLegendsProps> = ({
       <LegendPanel
         channelLabel="Background"
         colorField={channels.facetBackground.field}
-        queryResult={queryResult}
+        queryResult={backgroundCellResult ?? queryResult}
         colorScheme={backgroundSchemeIdFor(channels.facetBackground.field, channels.facetBackground.scheme)}
       />
     )}

@@ -318,6 +318,14 @@ export function hasColumnHeaders(grid: GridResultModel | null): boolean {
   return (grid?.headers?.cols?.levels.length ?? 0) > 0;
 }
 
+/**
+ * Whether Zoom facet applies to a cell: it enlarges a chart. A table cell
+ * holds a few values or a symbol, with nothing to enlarge.
+ */
+export function canZoomCell(grid: GridResultModel | null, cellId: string): boolean {
+  return grid?.cells.find((cell) => cell.id === cellId)?.content.kind !== 'table-cell';
+}
+
 export function hasRowHeaders(grid: GridResultModel | null): boolean {
   return (grid?.headers?.rows?.levels.length ?? 0) > 0;
 }
