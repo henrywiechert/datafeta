@@ -78,11 +78,34 @@ follow it:
 
 `d.app` holds app-specific locators (`field`, `shelf`, `shelfField`, `menuItem`, `filtersShelf`,
 `colorShelf`, `sizeShelf`, `sizeButton`, `sizeSliderThumb`, `sectionHeader`, `filterValue`, ...) and
-setup flows (`openSample`, `connectFile`, `place`, `setFieldType`, `buildScatter`, `setDotSize`, `closePopover`,
-`waitForChart`, `restCursor`, `setMiddlePanelWidth`). `connectFile` also widens the middle panel to 280 px,
+setup flows (`openSample`, `connectFile`, `newSheet`, `place`, `setFieldType`, `chooseFromMenu`, `setAggregation`,
+`buildScatter`, `setDotSize`, `setBandThickness`, `closePopover`, `waitForChart`, `restCursor`, `setMiddlePanelWidth`). `connectFile` also widens the middle panel to 280 px,
 because at the default width chips in filter cards and on the Color shelf shrink to their icon. Keep all selectors in `AppSteps`, so a UI change only needs fixing in one place.
 Several of them match CSS-module class prefixes (for example `DropZone_dropZone`), so renaming
 one of those classes breaks the recorder.
+
+## Explainers
+
+A clip can also play an animation instead of driving the app, for an idea that is easier to show on
+a small table than in the UI. The animations are plain HTML pages in [explainers/](explainers/); each
+page holds one or more clips and plays one when `window.play()` is called. The snippet sets
+`app: false`, which leaves out the cursor and, if no other snippet needs it, the backend:
+
+```js
+module.exports = {
+  app: false,
+  async setup(d) {
+    await d.openExplainer('field-basics', 'measures');   // explainers/field-basics.html?clip=measures
+  },
+  async record(d) {
+    await d.playExplainer();
+  },
+};
+```
+
+To watch a clip without recording it, open the page in a browser with `#play` at the end of the
+address, for example `explainers/field-basics.html?clip=discrete#play`. The pages use the colours of
+the Dim theme, copied from `src/theme/tokens.def.json`, and load the app's font from Google Fonts.
 
 Finish with the cursor away from buttons (`d.app.restCursor()`); otherwise a hover tooltip ends up
 frozen in the poster image.

@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Field basics</title>
+<!--
+  Two animations for the user manual that explain fields on a small table, without the app:
+
+    field-basics.html?clip=measures   dimensions and measures
+    field-basics.html?clip=discrete   discrete and continuous
+
+  The recorder calls window.play(). To watch one in a browser, add #play to the address.
+  The rows are real: six earthquakes from the bundled sample (backend/demo_datasets/earthquakes).
+-->
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* The app's Dim theme (src/theme/tokens.def.json). */
+    --canvas: #1a2029;
+    --panel: #1e2531;
+    --raised: #242d3b;
+    --hairline: #333d4d;
+    --strong: #445064;
+    --ink: #e6eaf2;
+    --dim: #aeb6c4;
+    --faint: #6b7485;
+    --discrete-bg: #1e3d57;
+    --discrete-border: #3a6588;
+    --discrete: #64b5f6;
+    --continuous-bg: #244c33;
+    --continuous-border: #3e7954;
+    --continuous: #66bb6a;
+    /* What the caption is talking about. Not blue or green: those mean discrete and continuous. */
+    --accent: #f0b35a;
+    --mark: #aeb6c4;
+    --move: 900ms cubic-bezier(0.4, 0, 0.2, 1);
+    --fade: 450ms ease;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--canvas); }
+  body {
+    font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  #stage { position: relative; width: 1200px; height: 750px; overflow: hidden; }
+  #caption {
+    position: absolute; left: 60px; right: 60px; top: 28px; height: 96px;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    font-size: 29px; font-weight: 600; line-height: 1.25;
+    transition: opacity 200ms ease;
+  }
+  #scene { position: absolute; inset: 0; }
+  .abs { position: absolute; }
+  .tag {
+    display: inline-block; padding: 2px 10px; border-radius: 999px;
+    border: 1px solid var(--strong); color: var(--dim);
+    font-size: 16px; font-weight: 500; line-height: 22px;
+    transition: opacity var(--fade), color var(--fade), border-color var(--fade);
+  }
+  .chip {
+    display: inline-block; padding: 4px 12px; border-radius: 6px;
+    border: 1px solid var(--strong); background: var(--raised); color: var(--ink);
+    font-size: 18px; font-weight: 500; line-height: 24px; white-space: nowrap;
+    transition: background-color var(--fade), border-color var(--fade);
+  }
+  .chip.discrete { background: var(--discrete-bg); border-color: var(--discrete); }
+  .chip.continuous { background: var(--continuous-bg); border-color: var(--continuous); }
+
+  /* ---- Clip "measures": one table that is grouped and then summarised ---- */
+  #table { position: absolute; inset: 0; transition: transform var(--move); }
+  .head, .cell {
+    position: absolute; padding: 0 18px; white-space: nowrap;
+    transition: left var(--move), width var(--move), opacity var(--fade), color var(--fade);
+  }
+  .head { top: 140px; height: 90px; font-size: 23px; font-weight: 600; color: var(--dim); }
+  .head .name { display: block; height: 38px; line-height: 38px; border-bottom: 2px solid transparent;
+    transition: border-color var(--fade); }
+  .head .tag { margin-top: 10px; opacity: 0; }
+  .head.tagged .tag { opacity: 1; }
+  .head.on { color: var(--ink); }
+  .head.on .name { border-color: var(--accent); }
+  .head.on .tag { color: var(--accent); border-color: var(--accent); }
+  .head.off, .cell.off { color: var(--faint); }
+  .num { text-align: right; }
+  .row { position: absolute; left: 0; top: 0; width: 1200px; height: 56px;
+    transition: transform var(--move), opacity var(--fade); }
+  .strip { position: absolute; top: 0; height: 56px; border-radius: 8px; background: var(--panel);
+    transition: left var(--move), width var(--move); }
+  .cell { top: 0; height: 56px; line-height: 56px; font-size: 26px; font-weight: 500; }
+  .cell span { transition: opacity var(--fade); }
+  .cell .agg { position: absolute; right: 18px; opacity: 0; }
+  .cell.summed .raw { opacity: 0; }
+  .cell.summed .agg { opacity: 1; }
+  .bar { position: absolute; top: 17px; height: 22px; width: 0; background: var(--mark);
+    border-radius: 0 4px 4px 0; transition: width 1100ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+
+  /* ---- Clip "discrete": the same rows as dots, on boxes and on a ruler ---- */
+  #mini, #plot, #summary { transition: opacity 600ms ease; }
+  #mini { position: absolute; left: 40px; top: 170px; border-collapse: separate; border-spacing: 0 6px; }
+  #mini th { padding: 0 12px 14px; text-align: left; }
+  #mini th.num { text-align: right; }
+  #mini td { padding: 0 16px; height: 46px; background: var(--panel); font-size: 22px; font-weight: 500;
+    white-space: nowrap; transition: background-color 250ms ease; }
+  #mini td:first-child { border-radius: 8px 0 0 8px; }
+  #mini td:last-child { border-radius: 0 8px 8px 0; }
+  #mini tr.flash td { background: var(--strong); }
+  #plot { position: absolute; inset: 0; }
+  .layer { position: absolute; inset: 0; opacity: 0; transition: opacity 700ms ease; }
+  .layer.shown { opacity: 1; }
+  .band { position: absolute; border-radius: 6px; background: var(--panel); border: 1px solid var(--hairline);
+    transition: border-color var(--fade); }
+  .band.lit { border-color: var(--discrete); }
+  .ruler { position: absolute; border-radius: 6px; background: var(--panel); border: 1px solid var(--hairline); }
+  .ruler-line { position: absolute; height: 2px; background: var(--continuous); }
+  .tick { position: absolute; width: 2px; height: 8px; background: var(--continuous); }
+  .xlabel { position: absolute; text-align: center; font-size: 18px; font-weight: 500; line-height: 24px; white-space: nowrap; }
+  .xlabel small { display: block; font-size: 14px; font-weight: 400; line-height: 18px; color: var(--dim); }
+  .grid { position: absolute; height: 1px; background: var(--hairline); }
+  .ylabel { position: absolute; width: 50px; text-align: right; font-size: 18px; font-weight: 500; line-height: 24px; color: var(--dim); }
+  .dot { position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%;
+    background: var(--mark); border: 2px solid var(--panel); opacity: 0;
+    transition: left 1300ms cubic-bezier(0.4, 0, 0.2, 1), opacity 300ms ease; }
+  .axis-title { position: absolute; display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+  .axis-title .kind { font-size: 18px; font-weight: 500; color: var(--dim); transition: opacity var(--fade); }
+
+  #summary { position: absolute; left: 90px; top: 176px; width: 1020px; opacity: 0;
+    display: grid; grid-template-columns: 240px 1fr 1fr; gap: 14px; }
+  #summary > div { border-radius: 10px; padding: 18px 22px; }
+  #summary .corner { padding: 0; }
+  #summary .col, #summary .rowhead { font-size: 26px; font-weight: 600; }
+  #summary .col small, #summary .rowhead small, #summary .box small {
+    display: block; margin-top: 8px; font-size: 19px; font-weight: 400; color: var(--dim); }
+  #summary .col { display: flex; align-items: center; gap: 16px; border: 1px solid; }
+  #summary .col.discrete { background: var(--discrete-bg); border-color: var(--discrete); }
+  #summary .col.continuous { background: var(--continuous-bg); border-color: var(--continuous); }
+  #summary .rowhead { display: flex; flex-direction: column; justify-content: center; }
+  #summary .box { background: var(--panel); min-height: 150px; display: flex; flex-direction: column; justify-content: center; }
+  #summary .box .chip { font-size: 20px; }
+  #summary .box .chip + .chip { margin-left: 8px; }
+  .glyph { flex: none; display: flex; align-items: flex-end; gap: 3px; width: 62px; height: 30px; }
+  .glyph.boxes i { flex: 1; height: 100%; border-radius: 3px; border: 2px solid var(--discrete); }
+  .glyph.scale { border-bottom: 2px solid var(--continuous); justify-content: space-between; gap: 0; }
+  .glyph.scale i { width: 2px; height: 9px; background: var(--continuous); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="caption"></div>
+  <div id="scene"></div>
+</div>
+<script>
+'use strict';
+
+const QUAKES = [
+  { time: '2004-12-26 00:58', region: 'Indonesia', lon: 95.98, mag: 9.1, depth: 30 },
+  { time: '2005-03-28 16:09', region: 'Indonesia', lon: 97.11, mag: 8.6, depth: 30 },
+  { time: '2010-02-27 06:34', region: 'Chile', lon: -72.9, mag: 8.8, depth: 22.9 },
+  { time: '2011-03-11 05:46', region: 'Japan', lon: 142.37, mag: 9.1, depth: 29 },
+  { time: '2015-09-16 22:54', region: 'Chile', lon: -71.67, mag: 8.3, depth: 22.4 },
+  { time: '2016-03-02 12:49', region: 'Indonesia', lon: 94.33, mag: 7.8, depth: 24 },
+];
+// Groups come in the order the app would show them.
+const REGIONS = [...new Set(QUAKES.map((q) => q.region))].sort();
+
+const caption = document.getElementById('caption');
+const scene = document.getElementById('scene');
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const minus = (text) => text.replace('-', '\u2212');
+
+function el(tag, className, parent, html) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (html !== undefined) node.innerHTML = html;
+  if (parent) parent.appendChild(node);
+  return node;
+}
+
+function place(node, box) {
+  for (const [key, value] of Object.entries(box)) node.style[key] = `${value}px`;
+}
+
+async function say(text) {
+  caption.style.opacity = 0;
+  await wait(220);
+  caption.textContent = text;
+  caption.style.opacity = 1;
+  await wait(300);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Clip "measures"
+// ---------------------------------------------------------------------------------------------
+
+const COLUMNS = [
+  { key: 'time', label: 'Time (UTC)', role: 'dimension', left: 80, width: 290, text: (q) => q.time },
+  { key: 'region', label: 'Region', role: 'dimension', left: 370, width: 190, text: (q) => q.region },
+  { key: 'lon', label: 'Longitude', role: 'dimension', left: 560, width: 180, num: true, text: (q) => minus(q.lon.toFixed(2)) },
+  { key: 'mag', label: 'Magnitude', role: 'measure', left: 740, width: 190, num: true, text: (q) => q.mag.toFixed(1),
+    agg: 'max', sum: (values) => Math.max(...values).toFixed(1), barMax: 10 },
+  { key: 'depth', label: 'Depth (km)', role: 'measure', left: 930, width: 190, num: true, text: (q) => String(q.depth),
+    agg: 'avg', sum: (values) => String(Math.round(values.reduce((a, b) => a + b, 0) / values.length)), barMax: 40 },
+];
+const ROW_TOP = 246;
+const ROW_PITCH = 66;
+const GROUP_GAP = 22;
+// The result: the columns that are left, each measure with a bar beside its number.
+const RESULT = {
+  strip: { left: 130, width: 940 },
+  region: { left: 130, width: 210 },
+  mag: { left: 340, width: 190, bar: 545 },
+  depth: { left: 730, width: 190, bar: 935 },
+  barLength: 150,
+  // Three rows are left: down to the middle of the frame.
+  shift: 110,
+};
+
+function buildTable() {
+  const table = el('div', '', scene);
+  table.id = 'table';
+  const heads = {};
+  for (const col of COLUMNS) {
+    const head = el('div', `head${col.num ? ' num' : ''}`, table);
+    head.dataset.col = col.key;
+    place(head, { left: col.left, width: col.width });
+    el('span', 'name', head, col.label);
+    head.tag = el('span', 'tag', head, col.role);
+    heads[col.key] = head;
+  }
+  const rows = QUAKES.map((quake, index) => {
+    const row = el('div', 'row', table);
+    row.quake = quake;
+    row.strip = el('div', 'strip', row);
+    place(row.strip, { left: 80, width: 1040 });
+    row.cells = {};
+    for (const col of COLUMNS) {
+      const cell = el('div', `cell${col.num ? ' num' : ''}`, row);
+      cell.dataset.col = col.key;
+      place(cell, { left: col.left, width: col.width });
+      el('span', 'raw', cell, col.text(quake));
+      row.cells[col.key] = cell;
+    }
+    row.style.transform = `translateY(${ROW_TOP + index * ROW_PITCH}px)`;
+    return row;
+  });
+  return { table, heads, rows };
+}
+
+/** Bring out some columns and hold the others back; without keys, all are equal again. */
+function highlight(keys) {
+  for (const node of scene.querySelectorAll('[data-col]')) {
+    node.classList.toggle('on', !!keys && keys.includes(node.dataset.col));
+    node.classList.toggle('off', !!keys && !keys.includes(node.dataset.col));
+  }
+}
+
+async function playMeasures() {
+  const { table, heads, rows } = buildTable();
+  const tag = (keys) => keys.forEach((key) => heads[key].classList.add('tagged'));
+
+  await say('Six earthquakes, one row each');
+  await wait(1600);
+
+  await say('Dimensions describe a row: when and where');
+  highlight(['time', 'region', 'lon']);
+  tag(['time', 'region', 'lon']);
+  await wait(2700);
+
+  await say('Measures are numbers to summarise: how strong, how deep');
+  highlight(['mag', 'depth']);
+  tag(['mag', 'depth']);
+  await wait(2700);
+
+  await say('Not every number is a measure: nobody averages a longitude');
+  highlight(['lon']);
+  await wait(2800);
+
+  await say('A dimension sorts the rows into groups');
+  highlight(['region']);
+  await wait(500);
+  const groups = REGIONS.map((region) => rows.filter((row) => row.quake.region === region));
+  let y = ROW_TOP;
+  for (const group of groups) {
+    for (const row of group) {
+      row.style.transform = `translateY(${y}px)`;
+      row.y = y;
+      y += ROW_PITCH;
+    }
+    y += GROUP_GAP;
+  }
+  await wait(2700);
+
+  await say('A measure boils each group down to one number');
+  highlight(['mag', 'depth']);
+  await wait(500);
+  for (const group of groups) {
+    const [first, ...others] = group;
+    for (const col of COLUMNS.filter((c) => c.sum)) {
+      el('span', 'agg', first.cells[col.key], col.sum(group.map((row) => row.quake[col.key])));
+      first.cells[col.key].classList.add('summed');
+    }
+    // The other rows of the group slide into the first one and are gone.
+    for (const row of others) {
+      row.style.transform = `translateY(${first.y}px)`;
+      row.style.opacity = 0;
+    }
+  }
+  for (const col of COLUMNS) {
+    if (col.sum) heads[col.key].tag.textContent = col.agg;
+    // A column that neither groups nor is summarised has no place in the result.
+    else if (col.key !== 'region') {
+      heads[col.key].style.opacity = 0;
+      for (const row of rows) row.cells[col.key].style.opacity = 0;
+    }
+  }
+  await wait(1700);
+  // What is left closes up into the result.
+  table.style.transform = `translateY(${RESULT.shift}px)`;
+  const bars = [];
+  groups.forEach(([first], index) => {
+    first.style.transform = `translateY(${ROW_TOP + index * ROW_PITCH}px)`;
+    place(first.strip, RESULT.strip);
+    for (const col of COLUMNS) {
+      const to = RESULT[col.key];
+      if (!to) continue;
+      place(heads[col.key], { left: to.left, width: to.width });
+      place(first.cells[col.key], { left: to.left, width: to.width });
+      if (!to.bar) continue;
+      const bar = el('div', 'bar', first);
+      bar.style.left = `${to.bar}px`;
+      const value = Number(first.cells[col.key].querySelector('.agg').textContent);
+      bars.push([bar, (value / col.barMax) * RESULT.barLength]);
+    }
+  });
+  await wait(2400);
+
+  await say('One mark per group: that is what a chart draws');
+  highlight(null);
+  for (const [bar, length] of bars) bar.style.width = `${length}px`;
+  await wait(3400);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Clip "discrete"
+// ---------------------------------------------------------------------------------------------
+
+const PLOT = { left: 590, right: 1150, top: 190, bottom: 540 };
+PLOT.width = PLOT.right - PLOT.left;
+PLOT.height = PLOT.bottom - PLOT.top;
+const MAGNITUDE_AXIS = { min: 7.5, max: 9.5, ticks: [8, 9] };
+const TIME_AXIS = { from: 2004, to: 2017, ticks: [2004, 2008, 2012, 2016] };
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+const magnitudeY = (mag) =>
+  PLOT.bottom - ((mag - MAGNITUDE_AXIS.min) / (MAGNITUDE_AXIS.max - MAGNITUDE_AXIS.min)) * PLOT.height;
+
+/** A date as a year with a fraction, e.g. 2004.98. */
+function yearOf(time) {
+  const year = Number(time.slice(0, 4));
+  const start = Date.UTC(year, 0, 1);
+  const moment = Date.parse(`${time.replace(' ', 'T')}:00Z`);
+  return year + (moment - start) / (Date.UTC(year + 1, 0, 1) - start);
+}
+
+const timeX = (time) => PLOT.left + ((yearOf(time) - TIME_AXIS.from) / (TIME_AXIS.to - TIME_AXIS.from)) * PLOT.width;
+
+/** Boxes of equal width with a label below each; returns the centre of every box. */
+function buildBands(layer, labels) {
+  const width = PLOT.width / labels.length;
+  return labels.map((label, index) => {
+    const left = PLOT.left + index * width;
+    place(el('div', 'band', layer), { left: left + 3, top: PLOT.top, width: width - 6, height: PLOT.height });
+    place(el('div', 'xlabel', layer, label), { left, top: PLOT.bottom + 12, width });
+    return left + width / 2;
+  });
+}
+
+function buildRuler(layer) {
+  place(el('div', 'ruler', layer), { left: PLOT.left - 14, top: PLOT.top, width: PLOT.width + 28, height: PLOT.height });
+  place(el('div', 'ruler-line', layer), { left: PLOT.left - 14, top: PLOT.bottom - 1, width: PLOT.width + 28 });
+  for (const year of TIME_AXIS.ticks) {
+    const x = PLOT.left + ((year - TIME_AXIS.from) / (TIME_AXIS.to - TIME_AXIS.from)) * PLOT.width;
+    place(el('div', 'tick', layer), { left: x - 1, top: PLOT.bottom });
+    place(el('div', 'xlabel', layer, String(year)), { left: x - 40, top: PLOT.bottom + 12, width: 80 });
+  }
+}
+
+function buildMiniTable() {
+  const table = el('table', '', scene);
+  table.id = 'mini';
+  const head = el('tr', '', table);
+  const chips = {};
+  for (const [key, label, num] of [['time', 'Time (UTC)'], ['region', 'Region'], ['mag', 'Magnitude', true]]) {
+    chips[key] = el('span', 'chip', el('th', num ? 'num' : '', head), label);
+  }
+  const rows = QUAKES.map((quake) => {
+    const row = el('tr', '', table);
+    el('td', '', row, quake.time.slice(0, 10));
+    el('td', '', row, quake.region);
+    el('td', 'num', row, quake.mag.toFixed(1));
+    return row;
+  });
+  return { table, chips, rows };
+}
+
+function buildSummary() {
+  const grid = el('div', '', scene);
+  grid.id = 'summary';
+  const chip = (kind, label) => `<span class="chip ${kind}">${label}</span>`;
+  el('div', 'corner', grid);
+  el('div', 'col discrete', grid,
+    '<span class="glyph boxes"><i></i><i></i><i></i></span><span>Discrete<small>one box per value</small></span>');
+  el('div', 'col continuous', grid,
+    '<span class="glyph scale"><i></i><i></i><i></i><i></i></span><span>Continuous<small>a ruler with a scale</small></span>');
+  el('div', 'rowhead', grid, 'Dimension<small>describes the rows</small>');
+  el('div', 'box', grid, `<span>${chip('discrete', 'Region')}${chip('discrete', 'Time (UTC)')}</span><small>groups side by side</small>`);
+  el('div', 'box', grid, `<span>${chip('continuous', 'Time (UTC)')}</span><small>a timeline</small>`);
+  el('div', 'rowhead', grid, 'Measure<small>is summarised</small>');
+  el('div', 'box', grid, `<span>${chip('discrete', 'Magnitude (max)')}</span><small>one box per result, rarely needed</small>`);
+  el('div', 'box', grid, `<span>${chip('continuous', 'Magnitude (max)')}</span><small>an axis with numbers</small>`);
+  return grid;
+}
+
+async function playDiscrete() {
+  const mini = buildMiniTable();
+  const plot = el('div', '', scene);
+  plot.id = 'plot';
+
+  const timeBands = el('div', 'layer shown', plot);
+  const timeCentres = buildBands(timeBands, QUAKES.map(({ time }) =>
+    `${time.slice(0, 4)}<small>${MONTHS[Number(time.slice(5, 7)) - 1]} ${Number(time.slice(8, 10))}</small>`));
+  const ruler = el('div', 'layer', plot);
+  buildRuler(ruler);
+  const regionBands = el('div', 'layer', plot);
+  const regionCentres = buildBands(regionBands, REGIONS);
+
+  for (const tick of MAGNITUDE_AXIS.ticks) {
+    place(el('div', 'grid', plot), { left: PLOT.left - 14, top: magnitudeY(tick), width: PLOT.width + 28 });
+    place(el('div', 'ylabel', plot, tick.toFixed(1)), { left: PLOT.left - 78, top: magnitudeY(tick) - 12 });
+  }
+  const yTitle = el('div', 'axis-title', plot);
+  place(yTitle, { left: PLOT.left - 14, top: PLOT.top - 52 });
+  const yChip = el('span', 'chip', yTitle, 'Magnitude');
+  const xTitle = el('div', 'axis-title', plot);
+  place(xTitle, { left: PLOT.left - 14, top: PLOT.bottom + 76, width: PLOT.width + 28 });
+  xTitle.style.justifyContent = 'center';
+  const xChip = el('span', 'chip', xTitle, 'Time (UTC)');
+  const xKind = el('span', 'kind', xTitle, '');
+
+  const dots = QUAKES.map((quake, index) => {
+    const dot = el('div', 'dot', plot);
+    place(dot, { left: timeCentres[index], top: magnitudeY(quake.mag) });
+    return dot;
+  });
+  const moveDots = (xs) => dots.forEach((dot, index) => { dot.style.left = `${xs[index]}px`; });
+  const show = (layer) => [timeBands, ruler, regionBands].forEach((each) => each.classList.toggle('shown', each === layer));
+  const setChip = (chip, kind) => { chip.className = `chip ${kind}`; };
+
+  await say('Six earthquakes: when, and how strong');
+  // One row, one dot.
+  for (let index = 0; index < dots.length; index++) {
+    mini.rows[index].classList.add('flash');
+    dots[index].style.opacity = 1;
+    await wait(260);
+    mini.rows[index].classList.remove('flash');
+  }
+  await wait(900);
+
+  await say('Discrete: one box per value, all the same width');
+  setChip(xChip, 'discrete');
+  setChip(mini.chips.time, 'discrete');
+  xKind.textContent = 'discrete';
+  const bands = [...timeBands.querySelectorAll('.band')];
+  for (const band of bands) {
+    band.classList.add('lit');
+    await wait(150);
+  }
+  await wait(2500);
+
+  await say('Continuous: a ruler, where distances mean something');
+  setChip(xChip, 'continuous');
+  setChip(mini.chips.time, 'continuous');
+  setChip(yChip, 'continuous');
+  setChip(mini.chips.mag, 'continuous');
+  xKind.textContent = 'continuous';
+  show(ruler);
+  moveDots(QUAKES.map((quake) => timeX(quake.time)));
+  await wait(4000);
+
+  await say('Text can only be discrete: one box per region');
+  setChip(mini.chips.time, '');
+  setChip(xChip, 'discrete');
+  setChip(mini.chips.region, 'discrete');
+  xChip.textContent = 'Region';
+  xKind.textContent = 'discrete';
+  show(regionBands);
+  for (const band of regionBands.querySelectorAll('.band')) band.classList.add('lit');
+  // The earthquakes of one region sit side by side in its box.
+  const placed = {};
+  moveDots(QUAKES.map((quake) => {
+    const size = QUAKES.filter((q) => q.region === quake.region).length;
+    const nth = placed[quake.region] = (placed[quake.region] ?? -1) + 1;
+    return regionCentres[REGIONS.indexOf(quake.region)] + (nth - (size - 1) / 2) * 44;
+  }));
+  await wait(3600);
+
+  await say('Dates and numbers can be either one');
+  const summary = buildSummary();
+  mini.table.style.opacity = 0;
+  plot.style.opacity = 0;
+  await wait(500);
+  summary.style.opacity = 1;
+  await wait(4200);
+}
+
+// ---------------------------------------------------------------------------------------------
+
+const CLIPS = { measures: playMeasures, discrete: playDiscrete };
+
+window.play = async () => {
+  const clip = new URLSearchParams(location.search).get('clip');
+  if (!CLIPS[clip]) throw new Error(`Unknown clip "${clip}". Known: ${Object.keys(CLIPS).join(', ')}`);
+  scene.replaceChildren();
+  caption.textContent = '';
+  await CLIPS[clip]();
+};
+
+if (location.hash === '#play') window.play();
+</script>
+</body>
+</html>

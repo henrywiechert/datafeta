@@ -1,10 +1,11 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React from 'react';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import HelpMenu from './HelpMenu';
 import { chartControls } from './chartControls';
 import { useTabletUi } from '../hooks/useTabletUi';
+import { useHelpPanelStore } from '../stores';
 
 jest.mock('../hooks/useTabletUi', () => ({ useTabletUi: jest.fn() }));
 
@@ -32,6 +33,16 @@ describe('HelpMenu', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Tap it, then choose where it goes')).toBeInTheDocument();
     expect(within(dialog).queryByText(/scroll|right-click/i)).toBeNull();
+  });
+
+  it.each([
+    ['Field basics', 'field-basics'],
+    ['Filter your data', 'filtering'],
+  ])('opens "%s" beside the chart', async (item, page) => {
+    render(<HelpMenu />);
+    await openItem(item);
+    expect(useHelpPanelStore.getState().page).toBe(page);
+    act(() => useHelpPanelStore.getState().close());
   });
 
   it('opens the user manual in a new tab', async () => {

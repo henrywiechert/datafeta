@@ -8,6 +8,7 @@
  */
 
 const path = require('path');
+const { pathToFileURL } = require('url');
 
 const DATA_DIR = path.join(__dirname, 'data');
 // Wide enough for a field name next to the icons of a filter card or the Color shelf.
@@ -44,6 +45,18 @@ class Director {
     const viewport = page.viewportSize() || { width: 1280, height: 800 };
     this.pos = { x: viewport.width / 2, y: viewport.height / 2 };
     this.app = new AppSteps(this);
+  }
+
+  /** Open a clip of an animation in ./explainers; such a snippet sets `app: false`. */
+  async openExplainer(name, clip) {
+    const file = pathToFileURL(path.join(__dirname, 'explainers', `${name}.html`));
+    await this.page.goto(`${file.href}?clip=${clip}`);
+    await this.page.evaluate(() => document.fonts.ready);
+  }
+
+  /** Play the opened clip to its end. */
+  async playExplainer() {
+    await this.page.evaluate(() => window.play());
   }
 
   async pause(ms = 600) {
@@ -345,8 +358,51 @@ class AppSteps {
 
   /** Instant field-menu change in the Fields panel, e.g. turn 'CPU (%) (sum)' into a dimension. */
   async setFieldType(fieldLabel, menuLabel = 'Dimension') {
-    await this.field(fieldLabel).click({ button: 'right' });
+    await this.chooseFromMenu(this.field(fieldLabel), menuLabel);
+  }
+
+  /** Instant choice from the menu of any chip, e.g. 'Discrete' for a chip on a shelf. */
+  async chooseFromMenu(chip, menuLabel) {
+    await chip.click({ button: 'right' });
     await this.menuItem(menuLabel).click();
+  }
+
+  /** Instant change of a measure's aggregation in the Fields panel, e.g. from 'Requests (sum)' to 'avg'. */
+  async setAggregation(fieldLabel, aggregation) {
+    await this.field(fieldLabel).click({ button: 'right' });
+    await this.page.locator('[class*="menuItem"]').filter({ hasText: /^\s*Aggregation/ }).first().click();
+    await this.menuItem(aggregation).click();
+  }
+
+  /** Add an empty sheet and open it. */
+  async newSheet() {
+    await this.page.getByRole('button', { name: 'Add sheet or dashboard' }).click();
+    await this.page.getByRole('menuitem', { name: 'New sheet' }).click();
+    await this.waitForFields();
+    await this.setMiddlePanelWidth();
+  }
+
+  /**
+   * Instant change of the band thickness (width of bars and of the boxes of a discrete axis),
+   * 0.1 to 3. A toolbar that is too narrow keeps the slider in its ⋮ menu.
+   */
+  async setBandThickness(value) {
+    const button = this.page.getByRole('button', { name: 'Band thickness (bar/tick/gantt)' });
+    if (await button.count()) {
+      await button.click();
+    } else {
+      await this.page.locator('.chart-controls-toolbar button').filter({ has: this.page.locator('[data-testid="MoreVertIcon"]') }).click();
+      await this.page.getByRole('menuitem', { name: 'Band thickness' }).click();
+    }
+    const thumb = this.sizeSliderThumb();
+    await thumb.focus();
+    const current = async () => Number(await thumb.getAttribute('aria-valuenow'));
+    for (let i = 0; i < 60 && Math.abs((await current()) - value) > 0.05; i++) {
+      await thumb.press((await current()) < value ? 'ArrowRight' : 'ArrowLeft');
+    }
+    // Once for the slider, once more for the ⋮ menu if the slider came from there.
+    await this.closePopover();
+    if (await this.page.locator('.MuiPopover-root').count()) await this.closePopover();
   }
 
   /**

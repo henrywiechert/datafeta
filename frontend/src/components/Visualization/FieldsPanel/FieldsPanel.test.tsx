@@ -5,6 +5,7 @@ import FieldsPanel from './FieldsPanel';
 import { Field, VirtualTableDefinition } from '../../../types';
 import { fetchBinCounts, fetchFieldStats } from '../../../apiService';
 import { createBinnedFieldDefinition } from '../../../utils/binningUtils';
+import { useHelpPanelStore } from '../../../stores';
 
 jest.mock('./FieldCategory', () => ({
   __esModule: true,
@@ -56,6 +57,14 @@ const renderPanel = (overrides: Partial<React.ComponentProps<typeof FieldsPanel>
       {...overrides}
     />
   );
+
+it('opens the field basics from the Fields header without collapsing the section', () => {
+  renderPanel();
+  fireEvent.click(screen.getByRole('button', { name: 'Help with fields' }));
+  expect(useHelpPanelStore.getState().page).toBe('field-basics');
+  expect(screen.getByLabelText('Search fields')).toBeVisible();
+  act(() => useHelpPanelStore.getState().close());
+});
 
 describe('FieldsPanel collapsible sections', () => {
   it('collapses Fields and hides search plus field lists', async () => {
