@@ -17,7 +17,7 @@ Measures with very different value ranges are better placed on the axis one by o
 1. Drag **MeasureValues** from the Measures list to the Y (or X) axis.
 2. Drag **MeasureNames** to **Color**, so the measures can be told apart and get a legend.
 
-The **Measure Group** section in the Properties panel lists the measures of the group. An empty group is filled with all measures; drag measures in or remove them to change it. The same measure can be in the group several times with different aggregations.
+The **Measure Group** section, below **Field Overrides**, lists the measures of the group. An empty group is filled with all measures; drag measures in or remove them to change it. The same measure can be in the group several times with different aggregations.
 
 ---
 

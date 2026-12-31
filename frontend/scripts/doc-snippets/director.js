@@ -10,7 +10,6 @@
 const path = require('path');
 const { pathToFileURL } = require('url');
 
-const DATA_DIR = path.join(__dirname, 'data');
 // Wide enough for a field name next to the icons of a filter card or the Color shelf.
 const MIDDLE_PANEL_PX = 280;
 
@@ -99,6 +98,13 @@ class Director {
     await this.pause(pauseAfter);
   }
 
+  /** Click an entry of an open submenu: sideways into it first, because it closes when the pointer leaves its row. */
+  async clickInSubMenu(target, options) {
+    const { x } = await this._center(target);
+    await this.moveToPoint(x, this.pos.y);
+    await this.click(target, options);
+  }
+
   async rightClick(target, { pauseAfter = 700 } = {}) {
     await this.moveTo(target);
     await this.pause(200);
@@ -165,7 +171,10 @@ class Director {
     await this.pause(pauseAfter);
   }
 
-  /** Click a native file input's button and answer the chooser (the OS dialog never shows). */
+  /**
+   * Click a native file input's button and answer the chooser (the OS dialog never shows).
+   * File paths are relative to this folder.
+   */
   async chooseFiles(input, fileNames, { pauseAfter = 600 } = {}) {
     const locator = typeof input === 'string' ? this.page.locator(input) : input;
     const box = await locator.boundingBox();
@@ -182,7 +191,7 @@ class Director {
       })(),
     ]);
     await this.pause(300);
-    await chooser.setFiles([].concat(fileNames).map((name) => path.resolve(DATA_DIR, name)));
+    await chooser.setFiles([].concat(fileNames).map((name) => path.resolve(__dirname, name)));
     await this.pause(pauseAfter);
   }
 
@@ -243,6 +252,14 @@ class AppSteps {
       .first();
   }
 
+  /** A field chip in the Fields panel whose label goes on, e.g. with "- Month (timeline)". */
+  fieldStartingWith(label) {
+    return this.page
+      .locator('.field-chip')
+      .filter({ hasText: new RegExp(`^#?\\s*${escapeRegExp(label)}`) })
+      .first();
+  }
+
   /** The X / Y axis shelves at the top of the chart panel. */
   shelf(axis) {
     return this.page.locator('[class^="DropZone_dropZone"]').nth(axis === 'x' ? 0 : 1);
@@ -261,6 +278,14 @@ class AppSteps {
     return this.page
       .locator('[class*="menuItem"]')
       .filter({ hasText: new RegExp(`^\\s*${escapeRegExp(label)}\\s*✔?\\s*$`) })
+      .first();
+  }
+
+  /** An entry of the open field context menu that opens a submenu, e.g. 'Aggregation' or 'Timeline Parts'. */
+  subMenu(label) {
+    return this.page
+      .locator('[class*="menuItem"]')
+      .filter({ hasText: new RegExp(`^\\s*${escapeRegExp(label)}\\b`) })
       .first();
   }
 
@@ -325,6 +350,11 @@ class AppSteps {
     return this.page.locator('[class^="PropertyDropZone_dropZone"]').first();
   }
 
+  /** A chart type of the "ALL" card in Field Overrides, e.g. 'area' or 'line'. */
+  chartTypeButton(type) {
+    return this.page.getByRole('button', { name: `${type} chart`, exact: true }).first();
+  }
+
   /** The Size icon button of the "ALL" card; opens the size slider popover. */
   sizeButton() {
     return this.page.getByRole('button', { name: 'Size', exact: true }).first();
@@ -370,8 +400,15 @@ class AppSteps {
   /** Instant change of a measure's aggregation in the Fields panel, e.g. from 'Requests (sum)' to 'avg'. */
   async setAggregation(fieldLabel, aggregation) {
     await this.field(fieldLabel).click({ button: 'right' });
-    await this.page.locator('[class*="menuItem"]').filter({ hasText: /^\s*Aggregation/ }).first().click();
+    await this.subMenu('Aggregation').click();
     await this.menuItem(aggregation).click();
+  }
+
+  /** Instant grouping of a date field in the Fields panel by a part of its timeline, e.g. 'Month'. */
+  async setTimelinePart(fieldLabel, part) {
+    await this.field(fieldLabel).click({ button: 'right' });
+    await this.subMenu('Timeline Parts').click();
+    await this.menuItem(part).click();
   }
 
   /** Add an empty sheet and open it. */
@@ -426,23 +463,15 @@ class AppSteps {
     await this.closePopover();
   }
 
-  /** Raw-row scatter: Requests vs CPU (%) as continuous dimensions (setup for scatter snippets). */
+  /** One dot per penguin on a new sheet of the penguins sample (setup for scatter snippets). */
   async buildScatter() {
-    await this.setFieldType('Requests (sum)');
-    await this.setFieldType('CPU (%) (sum)');
-    await this.place('Requests', this.shelf('x'));
-    await this.place('CPU (%)', this.shelf('y'));
+    await this.openSample('penguins');
+    await this.newSheet();
+    await this.setFieldType('Flipper length (mm) (sum)');
+    await this.setFieldType('Body mass (g) (sum)');
+    await this.place('Flipper length (mm)', this.shelf('x'));
+    await this.place('Body mass (g)', this.shelf('y'));
     await this.waitForChart();
-  }
-
-  /** Connect the bundled demo file and open the visualization page (fast, for setup). */
-  async connectFile(fileName = 'servers.csv') {
-    await this.page.goto('/');
-    await this.fileInput().setInputFiles(path.resolve(DATA_DIR, fileName));
-    await this.connectButton().click();
-    await this.page.getByRole('link', { name: 'Go to Visualization' }).click();
-    await this.waitForFields();
-    await this.setMiddlePanelWidth();
   }
 
   /** Open a sheet of a bundled sample dataset (backend/demo_datasets), for setup. */
@@ -460,14 +489,16 @@ class AppSteps {
    * Color shelf down to their icon.
    */
   async setMiddlePanelWidth(width = MIDDLE_PANEL_PX) {
+    const propertiesHandle = this.page.getByRole('separator', { name: 'Resize Properties panel' });
     const fieldsHandle = await this.page.getByRole('separator', { name: 'Resize Fields panel' }).boundingBox();
-    const handle = await this.page.getByRole('separator', { name: 'Resize Properties panel' }).boundingBox();
+    const handle = await propertiesHandle.boundingBox();
     if (!fieldsHandle || !handle) throw new Error('Panel dividers not found');
     const current = handle.x - (fieldsHandle.x + fieldsHandle.width);
     // Grab above the centre: the handle's collapse button sits in the middle.
     const x = handle.x + handle.width / 2;
     const y = handle.y + handle.height * 0.25;
-    await this.page.mouse.move(x, y);
+    // hover() waits until nothing covers the handle: a menu that closes does so for a moment.
+    await propertiesHandle.hover({ position: { x: handle.width / 2, y: handle.height * 0.25 } });
     await this.page.mouse.down();
     await this.page.mouse.move(x + (width - current), y, { steps: 10 });
     await this.page.mouse.up();
@@ -484,4 +515,4 @@ class AppSteps {
   }
 }
 
-module.exports = { Director, DATA_DIR };
+module.exports = { Director };

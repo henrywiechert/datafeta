@@ -23,7 +23,7 @@
 4. Drag a field from the **Fields** panel onto the **X axis** or **Y axis** drop zones.
 5. DataSlicer automatically selects an appropriate chart type and runs the query.
 6. Continue adding fields to color, size, filters, or as facets.
-7. Use **Save** (💾) to store the current view as a snapshot.
+7. Choose **File → Save** to store the current view as a snapshot.
 
 ---
 
@@ -32,7 +32,7 @@
 | Section | What you'll find |
 |---|---|
 | [Getting Started](getting-started/connecting-data.md) | How to connect to your data, [what fields are](field-basics/index.md), and how to build your first chart |
-| [Building Charts](building-charts/field-types.md) | Chart types, encodings, customization, faceting |
+| [Building Charts](building-charts/index.md) | Build a chart step by step, with a clip for each; chart types, customization, faceting |
 | [Filtering](filtering/index.md) | Filter by values, dates or from the chart, with a clip for each |
 | [Advanced](advanced/virtual-columns.md) | Computed fields, joins, multi-sheet workspaces |
 | [Saving & Sharing](saving-sharing/snapshots.md) | Snapshots, import/export, URL sharing |

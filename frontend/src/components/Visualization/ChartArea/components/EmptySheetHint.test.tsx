@@ -1,9 +1,10 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import ChartRenderer from './ChartRenderer';
 import { useDataSource } from '../../../../contexts/DataSourceContext';
 import { useTabletUi } from '../../../../hooks/useTabletUi';
+import { useHelpPanelStore } from '../../../../stores';
 
 jest.mock('../../ChartGrid/ChartGrid', () => ({ __esModule: true, default: () => <div>chart grid</div> }));
 jest.mock('./BarSortControl', () => ({ __esModule: true, default: () => null }));
@@ -35,6 +36,13 @@ it('says how to start on an empty sheet', () => {
   expect(screen.getAllByRole('listitem')).toHaveLength(3);
   expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('Drag a field from Fields');
   expect(screen.queryByText('chart grid')).toBeNull();
+});
+
+it('opens the help on building a chart', () => {
+  renderChart();
+  fireEvent.click(screen.getByRole('button', { name: 'Build a chart' }));
+  expect(useHelpPanelStore.getState().page).toBe('building-charts');
+  act(() => useHelpPanelStore.getState().close());
 });
 
 it('speaks of tapping on a tablet', () => {

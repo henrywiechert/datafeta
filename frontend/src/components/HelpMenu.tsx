@@ -22,6 +22,7 @@ import { chartControls, TABLET_CHART_CONTROLS } from './chartControls';
 /** The manual pages that open beside the chart, under the title of each page. */
 const HELP_PAGES: [HelpPage, string][] = [
   ['field-basics', 'Field basics'],
+  ['building-charts', 'Build a chart'],
   ['filtering', 'Filter your data'],
 ];
 

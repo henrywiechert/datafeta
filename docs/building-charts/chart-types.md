@@ -1,6 +1,6 @@
 # Chart Types
 
-DataSlicer automatically selects the most appropriate chart type based on the fields you place on the axes. You can also override the selection manually in the **Properties** panel.
+DataSlicer automatically selects the most appropriate chart type based on the fields you place on the axes. You can also [choose the type yourself](#overriding-the-chart-type).
 
 ---
 
@@ -9,8 +9,7 @@ DataSlicer automatically selects the most appropriate chart type based on the fi
 **Best for:** comparing values across discrete categories.
 
 - Place a Dimension on one axis and a Measure on the other.
-- Bars can be **grouped** (side-by-side) or **stacked** when a Color field is present.
-- Sort bars by the measure value (ascending or descending) using the sort controls in the Properties panel.
+- Sort bars by the measure value (ascending or descending) with [**Bar Sort Order**](chart-customization.md#sort-order-bar-charts).
 - A bar split by a Color Dimension is stacked. To switch between the values and **100%**, where each part shows its
   share of the bar's total, click the numbers of the value axis and choose under **Stacking**.
 - Dragging a zoom range on the value axis of bars has no effect. On the category axis it filters as usual.
@@ -30,7 +29,7 @@ DataSlicer automatically selects the most appropriate chart type based on the fi
   and choose **Continuous** to put it on a timeline; the bars become a line.
 - Multiple lines appear when a Color or Line style Dimension is added. This also works over a discrete field, for example
   when you switch a bar chart to a line.
-- **Fill:** the button in the **Line style** row of the Properties panel fills each line down to zero,
+- **Fill:** the button in the **Line style** row of **Field Overrides** fills each line down to zero,
   with an adjustable opacity. The fills of several lines overlap. The value axis of a filled line
   always starts at zero.
 - Works well for comparing multiple measures using [Measure Groups](measure-groups.md).
@@ -91,8 +90,8 @@ DataSlicer automatically selects the most appropriate chart type based on the fi
 
 <video src="../assets/snippets/scatter-plot.webm" poster="../assets/snippets/scatter-plot.png" controls loop muted playsinline width="100%"></video>
 
-A Measure on **Size** (in **Field Overrides**) scales each point by its value. Here `Errors`
-stays small almost everywhere, so the few points from an error burst stand out as large bubbles:
+A Measure on **Size** (in **Field Overrides**) scales each point by its value. Here each bubble is an
+airline, placed by its average distance and departure delay. Its size shows the number of flights:
 
 <video src="../assets/snippets/size-by-measure.webm" poster="../assets/snippets/size-by-measure.png" controls loop muted playsinline width="100%"></video>
 
@@ -243,7 +242,7 @@ Country borders, coastlines and city names: [Natural Earth](https://www.naturale
 
 ## Overriding the chart type
 
-In the **Properties** panel → **Chart Type**, use the dropdown to force a specific type. Choosing **Auto** returns control to DataSlicer's automatic selection.
+Open **Field Overrides** and click the icon of a chart type. The first icon, **Auto**, returns to DataSlicer's automatic selection.
 
 ---
 

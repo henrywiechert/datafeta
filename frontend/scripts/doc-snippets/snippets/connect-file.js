@@ -1,4 +1,6 @@
-// Getting Started → Connecting to Data: upload a CSV and open the workspace.
+// Getting Started → Connecting to Data: choose a file and open the workspace.
+
+const PENGUINS = '../../../backend/demo_datasets/penguins/penguins.parquet';
 
 module.exports = {
   async setup(d) {
@@ -7,12 +9,17 @@ module.exports = {
   },
 
   async record(d) {
-    await d.chooseFiles(d.app.fileInput(), 'servers.csv');
-    await d.click(d.app.connectButton(), { pauseAfter: 400 });
+    await d.step('Choose one or more files', d.app.fileInput());
+    await d.chooseFiles(d.app.fileInput(), PENGUINS);
+    await d.step('Click Connect', d.app.connectButton());
+    await d.click(d.app.connectButton(), { pauseAfter: 200 });
+    await d.endStep();
     const goToVisualization = d.page.getByRole('link', { name: 'Go to Visualization' });
     await goToVisualization.waitFor();
-    await d.pause(700);
-    await d.click(goToVisualization);
+    await d.step('Open the first sheet', goToVisualization);
+    await d.click(goToVisualization, { pauseAfter: 200 });
+    await d.endStep();
     await d.app.waitForFields();
+    await d.app.restCursor();
   },
 };

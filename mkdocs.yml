@@ -41,6 +41,7 @@ nav:
     - Field basics: field-basics/index.md
     - Your First Chart: getting-started/first-chart.md
   - Building Charts:
+    - Build a chart: building-charts/index.md
     - Field Types: building-charts/field-types.md
     - Chart Types: building-charts/chart-types.md
     - Customization: building-charts/chart-customization.md
