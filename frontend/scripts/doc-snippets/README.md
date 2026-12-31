@@ -81,7 +81,7 @@ follow it:
 | `d.pause(ms)` | let a result settle |
 
 `d.app` holds app-specific locators (`field`, `fieldStartingWith`, `shelf`, `shelfField`, `menuItem`, `subMenu`, `filtersShelf`,
-`colorShelf`, `chartTypeButton`, `sizeShelf`, `sizeButton`, `sizeSliderThumb`, `sectionHeader`, `filterValue`, `fileMenuItem`, `tablePicker`, `unionPicker`, `option`, `dialogField`, `dialogButton`, ...) and
+`colorShelf`, `chartTypeButton`, `sizeShelf`, `sizeButton`, `sizeSliderThumb`, `sectionHeader`, `filterValue`, `fileMenuItem`, `addColumnButton`, `tablePicker`, `unionPicker`, `option`, `dialogField`, `dialogButton`, ...) and
 setup flows (`openSample`, `connectFiles`, `newSheet`, `place`, `setFieldType`, `chooseFromMenu`, `setAggregation`, `setTimelinePart`, `saveSnapshot`,
 `buildScatter`, `setDotSize`, `setBandThickness`, `closePopover`, `waitForChart`, `restCursor`, `setMiddlePanelWidth`). `openSample` and `newSheet` also widen the middle panel to 280 px,
 because at the default width chips in filter cards and on the Color shelf shrink to their icon. Keep all selectors in `AppSteps`, so a UI change only needs fixing in one place.

@@ -55,6 +55,7 @@ nav:
     - Global Filters: filtering/global-filters.md
     - Shown Filters: filtering/shown-filters.md
   - Advanced:
+    - Calculate new columns: calculated-columns/index.md
     - Virtual Columns: advanced/virtual-columns.md
     - Combine tables: combining-tables/index.md
     - Joins & Unions: advanced/joins.md

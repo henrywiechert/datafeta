@@ -64,6 +64,7 @@ function TopicBody({ topic }: { topic: HelpTopic }) {
           '& ol, & ul': { pl: 2.5, my: 1 },
           '& li': { mb: 0.5 },
           '& p': { my: 1 },
+          '& pre, & code': { fontSize: '0.7rem', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' },
           '& a': { color: 'primary.main' },
         }}
         dangerouslySetInnerHTML={html}
