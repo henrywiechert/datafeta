@@ -173,6 +173,39 @@ airline, placed by its average distance and departure delay. Its size shows the 
 
 ---
 
+## Density Chart
+
+**Best for:** the shape of a distribution, for example whether the values have more than one peak.
+
+- Turn a numeric field into a Dimension (right-click the field → **Dimension**), place it on X and choose
+  **Density** as the chart type. The chart is a smooth curve, high where many rows are.
+- A discrete Dimension on **Color** draws one curve per value in the same chart. On Y it gives each value a chart
+  of its own.
+- Each curve is scaled to its own number of rows. Compare where the curves peak and how wide they are, not how
+  many rows they stand for. The Y axis therefore has no numbers. For counts, use a
+  [histogram](../advanced/virtual-columns.md#numeric-binning).
+- **Smoothing** below the chart types decides how much detail you see: too little shows chance bumps, too much hides
+  real peaks. The other settings there change the fineness of the curve, its line and its fill.
+- Large tables are sampled, and the **S** next to the number of rows lights up.
+
+---
+
+## Pie Chart
+
+**Best for:** the shares of a few parts in one total.
+
+- Place a Measure on X or Y, a discrete Dimension on **Color**, and choose **Pie** as the chart type. Each value of the
+  Dimension becomes a slice, labelled with its share.
+- Use a sum or a count. Averages do not add up to a total, so their shares have no meaning.
+- A discrete Dimension on an axis gives one pie per value. Each pie shows the shares within its own total. To show how
+  large the totals are, drag the same Measure onto **Size** as well: a smaller total then gives a smaller pie.
+- Several Measures on one axis give a pie each. With Measures on both axes there is no pie.
+- A measure with both positive and negative values cannot be drawn as a pie. Use a bar chart instead.
+- Many or similar slices are hard to compare; a bar chart sorted by value shows them better.
+- The pie chart is marked as experimental in the app.
+
+---
+
 ## Map
 
 **Best for:** where rows are, given longitude and latitude columns.
