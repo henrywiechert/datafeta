@@ -24,6 +24,7 @@ const HELP_PAGES: [HelpPage, string][] = [
   ['field-basics', 'Field basics'],
   ['building-charts', 'Build a chart'],
   ['filtering', 'Filter your data'],
+  ['saving-sharing', 'Save and share'],
 ];
 
 /** The ? button: help beside the chart, an overview of the chart controls, and the user manual. */

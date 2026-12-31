@@ -51,11 +51,11 @@ the bottom bar. See [Sharing via URL](url-sharing.md) for details.
 Choose **Saved Configurations…** from the **File** menu, or click **Saved Configurations…** on the
 Connect page.
 
-The gallery shows all saved snapshots, organised by folder. Click any snapshot to load it. The
-snapshot you currently have open is marked **Current**, and its folder is expanded for you.
+The gallery shows all saved snapshots, organised by folder. The search field finds them by name. To open one,
+click **Load**, the first button on its row. The snapshot you currently have open is marked **Current**, and its folder is expanded for you.
 
 To overwrite a *different* snapshot with your current configuration, use the **Overwrite with
-current** (💾) icon on that snapshot's row and confirm. To update the snapshot you already have
+current** icon on that snapshot's row and confirm. To update the snapshot you already have
 open, just use **Save**.
 
 ---
@@ -72,15 +72,15 @@ Snapshots can be grouped into folders for organisation.
 
 ## Deleting snapshots
 
-In the gallery, hover over a snapshot and click the **delete** (🗑) icon. You will be asked to confirm.
+In the gallery, click the **Delete** icon on the snapshot's row and confirm.
 
 ---
 
 ## Loading a snapshot
 
-In the gallery, click a snapshot name. DataSlicer will:
+In the gallery, click **Load** on the snapshot's row. DataSlicer will:
 
-1. Restore the data source connection (you may need to re-enter credentials for private databases).
+1. Restore the data source connection (it asks for passwords and for uploaded files again, as neither is saved).
 2. Restore all field assignments, filters, and chart properties.
 3. Open all sheets that were saved.
 

@@ -63,7 +63,7 @@ Click a bar to keep its details open. Charts with a number or time axis also zoo
 
 ### 6. Save
 
-Choose **File → Save** at the top left to store the current configuration as a snapshot.
+Choose **File → Save** at the top left to store the current configuration as a snapshot. [More about saving and sharing](../saving-sharing/index.md)
 
 ---
 

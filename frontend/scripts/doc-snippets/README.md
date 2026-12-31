@@ -24,6 +24,9 @@ By default, the recorder starts a separate backend on port `8011` (override with
 store, so recordings never see your own data. Every snippet runs in a fresh browser context, which
 means it gets a new session.
 
+`save-snapshot`, `open-snapshot` and `share-link` save a snapshot. With `DOC_SNIPPETS_URL` it ends up in the
+store of that app, so record these three with the recorder's own backend, one after the other.
+
 ## Embedding in the manual
 
 Write the path relative to the Markdown file, as in a Markdown link. From
@@ -78,8 +81,8 @@ follow it:
 | `d.pause(ms)` | let a result settle |
 
 `d.app` holds app-specific locators (`field`, `fieldStartingWith`, `shelf`, `shelfField`, `menuItem`, `subMenu`, `filtersShelf`,
-`colorShelf`, `chartTypeButton`, `sizeShelf`, `sizeButton`, `sizeSliderThumb`, `sectionHeader`, `filterValue`, ...) and
-setup flows (`openSample`, `newSheet`, `place`, `setFieldType`, `chooseFromMenu`, `setAggregation`, `setTimelinePart`,
+`colorShelf`, `chartTypeButton`, `sizeShelf`, `sizeButton`, `sizeSliderThumb`, `sectionHeader`, `filterValue`, `fileMenuItem`, `dialogField`, `dialogButton`, ...) and
+setup flows (`openSample`, `newSheet`, `place`, `setFieldType`, `chooseFromMenu`, `setAggregation`, `setTimelinePart`, `saveSnapshot`,
 `buildScatter`, `setDotSize`, `setBandThickness`, `closePopover`, `waitForChart`, `restCursor`, `setMiddlePanelWidth`). `openSample` and `newSheet` also widen the middle panel to 280 px,
 because at the default width chips in filter cards and on the Color shelf shrink to their icon. Keep all selectors in `AppSteps`, so a UI change only needs fixing in one place.
 Several of them match CSS-module class prefixes (for example `DropZone_dropZone`), so renaming

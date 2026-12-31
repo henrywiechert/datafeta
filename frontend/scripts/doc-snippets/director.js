@@ -355,6 +355,26 @@ class AppSteps {
     return this.page.getByRole('button', { name: `${type} chart`, exact: true }).first();
   }
 
+  /** The File button beside the app's name. */
+  fileMenuButton() {
+    return this.page.getByRole('button', { name: 'File', exact: true });
+  }
+
+  /** An entry of the open File menu, e.g. 'Save' or 'Share...'; "Save" also carries its shortcut. */
+  fileMenuItem(label) {
+    return this.page.getByRole('menuitem', { name: new RegExp(`^${escapeRegExp(label)}(\\s*(⌘|Ctrl).*)?$`) });
+  }
+
+  /** A text field of the open dialog, e.g. 'Name'. */
+  dialogField(label) {
+    return this.page.getByRole('dialog').getByLabel(label, { exact: true });
+  }
+
+  /** A button of the open dialog, by its text or tooltip. */
+  dialogButton(name) {
+    return this.page.getByRole('dialog').getByRole('button', { name, exact: true });
+  }
+
   /** The Size icon button of the "ALL" card; opens the size slider popover. */
   sizeButton() {
     return this.page.getByRole('button', { name: 'Size', exact: true }).first();
@@ -409,6 +429,16 @@ class AppSteps {
     await this.field(fieldLabel).click({ button: 'right' });
     await this.subMenu('Timeline Parts').click();
     await this.menuItem(part).click();
+  }
+
+  /** Instant File → Save under a new name. Writes to the snapshot store of the app that is recorded. */
+  async saveSnapshot(name, folder) {
+    await this.fileMenuButton().click();
+    await this.fileMenuItem('Save').click();
+    await this.dialogField('Name').fill(name);
+    await this.dialogField('Folder').fill(folder);
+    await this.dialogButton('Save').click();
+    await this.page.getByRole('dialog').waitFor({ state: 'detached' });
   }
 
   /** Add an empty sheet and open it. */
