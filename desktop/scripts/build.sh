@@ -33,6 +33,11 @@ echo "==> Generating backend version.json"
 echo "==> Ensuring PySide6 + PyInstaller are installed"
 "$PYTHON" -m pip install -q -r "$DESKTOP_DIR/requirements.txt"
 
+# The app serves the manual at /help/ and reads its Help panel from there.
+echo "==> Building user manual -> site/"
+"$PYTHON" -m pip install -q -r "$ROOT_DIR/docs-requirements.txt"
+(cd "$ROOT_DIR" && "$PYTHON" -m mkdocs build --strict)
+
 # kaggle authenticates on import, so give PyInstaller dummy credentials for its analysis pass.
 export KAGGLE_USERNAME="${KAGGLE_USERNAME:-pyinstaller-ci}"
 export KAGGLE_KEY="${KAGGLE_KEY:-0123456789abcdef0123456789abcdef}"

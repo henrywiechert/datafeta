@@ -859,7 +859,7 @@ function AppContent() {
     <div className="App">
       {isPortrait && <TabletRotateOverlay />}
       {/* Main content area, with the Help panel beside it */}
-      <Box sx={{ flex: 1, minHeight: 0, display: 'flex' }}>
+      <Box sx={{ flex: 1, minHeight: 0, display: 'flex', position: 'relative' }}>
         <Box sx={{ flex: 1, minWidth: 0, overflow: 'auto' }}>
           <Suspense fallback={null}>
             <Routes>
