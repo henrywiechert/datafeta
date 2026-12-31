@@ -248,7 +248,7 @@ class AppSteps {
   field(label) {
     return this.page
       .locator('.field-chip')
-      .filter({ hasText: new RegExp(`^#?\\s*${escapeRegExp(label)}$`) })
+      .filter({ hasText: new RegExp(`^[#ƒ]?\\s*${escapeRegExp(label)}$`) })
       .first();
   }
 
@@ -256,7 +256,7 @@ class AppSteps {
   fieldStartingWith(label) {
     return this.page
       .locator('.field-chip')
-      .filter({ hasText: new RegExp(`^#?\\s*${escapeRegExp(label)}`) })
+      .filter({ hasText: new RegExp(`^[#ƒ]?\\s*${escapeRegExp(label)}`) })
       .first();
   }
 
@@ -269,7 +269,7 @@ class AppSteps {
   shelfField(axis, label) {
     return this.shelf(axis)
       .locator('.field-chip')
-      .filter({ hasText: new RegExp(`^#?\\s*${escapeRegExp(label)}(\\s|$)`) })
+      .filter({ hasText: new RegExp(`^[#ƒ]?\\s*${escapeRegExp(label)}(\\s|$)`) })
       .first();
   }
 
@@ -353,6 +353,11 @@ class AppSteps {
   /** A chart type of the "ALL" card in Field Overrides, e.g. 'area' or 'line'. */
   chartTypeButton(type) {
     return this.page.getByRole('button', { name: `${type} chart`, exact: true }).first();
+  }
+
+  /** The + beside Virtual Columns. */
+  addColumnButton() {
+    return this.page.getByText('Virtual Columns', { exact: true }).locator('xpath=..').getByRole('button');
   }
 
   /** The table picker of the Data Source card. */
@@ -564,6 +569,11 @@ class AppSteps {
   /** Wait until the Fields panel lists the connected table's columns. */
   async waitForFields() {
     await this.page.locator('.field-chip').first().waitFor();
+  }
+
+  /** Wait until a table is on screen, which is what discrete fields alone give. */
+  async waitForTable() {
+    await this.page.locator('[data-table-cell-id]').first().waitFor();
   }
 
   /** Wait until an Observable Plot chart is on screen. */

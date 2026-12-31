@@ -2,7 +2,7 @@
 import { create } from 'zustand';
 
 /** Pages of the user manual that the Help panel can show, as paths below /help/. */
-export type HelpPage = 'field-basics' | 'building-charts' | 'filtering' | 'combining-tables' | 'saving-sharing';
+export type HelpPage = 'field-basics' | 'building-charts' | 'filtering' | 'combining-tables' | 'calculated-columns' | 'saving-sharing';
 
 interface HelpPanelState {
   /** The page shown, or null while the panel is closed. */

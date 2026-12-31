@@ -2,6 +2,8 @@
 
 Virtual columns let you create new fields derived from your existing data — without modifying the source. They appear in the Fields panel alongside regular columns and can be used in charts and filters just like any other field.
 
+New to this? [Calculate new columns](../calculated-columns/index.md) shows it in short clips.
+
 ---
 
 ## Opening the Virtual Column Manager
@@ -12,27 +14,43 @@ Virtual columns let you create new fields derived from your existing data — wi
 
 ## SQL Expressions
 
-You can write any SQL expression supported by your data source.
+An expression can use this part of SQL:
 
-Examples:
+| | |
+|---|---|
+| **Arithmetic** | `+`, `-`, `*`, `/`, `%` and parentheses |
+| **Numbers** | `ROUND(x, 2)`, `FLOOR(x)`, `CEIL(x)`, `ABS(x)`, `INT(x)` |
+| **Text** | `CONCAT(a, ' ', b)`, `UPPER(a)`, `LOWER(a)`, `LENGTH(a)`, `SUBSTRING(a, 1, 3)`, `SPLIT(a, '-', 1)` |
+| **Empty values** | `COALESCE(a, 'unknown')` puts a value of your own in their place |
+| **Conditions** | `CASE WHEN … THEN … ELSE … END` with `=`, `!=`, `<`, `<=`, `>`, `>=` |
+
+Examples, each for a column of its own:
 
 ```sql
--- Profit margin as a percentage
-revenue / NULLIF(cost, 0) * 100
+(revenue - cost) / revenue * 100
+```
 
--- Full name concatenated
-first_name || ' ' || last_name
+```sql
+CONCAT(first_name, ' ', last_name)
+```
 
--- Bucketed age groups
+```sql
 CASE
-  WHEN age < 18  THEN 'Under 18'
-  WHEN age < 35  THEN '18–34'
-  WHEN age < 55  THEN '35–54'
+  WHEN age < 18 THEN 'Under 18'
+  WHEN age < 35 THEN '18–34'
+  WHEN age < 55 THEN '35–54'
   ELSE '55+'
 END
 ```
 
-Give the column a **name** and click **Save**. The column immediately appears in the Fields panel as a Dimension or Measure (detected automatically from the expression return type).
+- **Column names** with spaces or special characters need double quotes: `"Body mass (g)" / 1000`. **Insert column** in the dialog writes the name without them, so add them yourself. Text goes in single quotes.
+- **Several conditions:** join them with `&` (and) or `|` (or), each condition in parentheses: `CASE WHEN (country = 'DE') & (age > 30) THEN 'yes' ELSE 'no' END`.
+- **Function names** are written in capital letters.
+- **Not supported:** `AND`, `OR`, `IN`, `LIKE`, `BETWEEN`, `IS NULL`, `<>`, `||`, comments, a `CASE` inside another one, other functions, and other virtual columns.
+
+Give the column a **name** and choose its **type**. For a number, choose **Numeric**: with **Auto**, the column counts as text. Then click **Create**. The column appears in the Fields panel, marked with **ƒ**, as a discrete Dimension.
+
+To use a number as a Measure, right-click it and choose **Measure**. It starts as a count: choose **Continuous** and, under **Aggregation**, for example **avg**.
 
 ---
 
@@ -57,11 +75,13 @@ For a histogram, place the bins on X and a Measure with the aggregation **count*
 
 ## Date / Time Binning
 
-Group a DateTime field by a calendar unit.
+Group a DateTime field by a calendar unit. This needs no virtual column.
 
-1. Select a Date field and choose **Bin by**.
-2. Available units: **Year**, **Quarter**, **Month**, **Week**, **Day**, **Hour**.
-3. The binned field acts as a Dimension — drag it to the X axis for time-series charts with consistent spacing.
+1. Right-click the date field and open **Timeline Parts** or **Distinct Parts**.
+2. Choose a unit, such as **Year**, **Month**, **Week**, **Weekday**, **Day** or **Hour**.
+3. Drag the field to an axis.
+
+**Timeline Parts** keep the order in time: January 2024 and January 2025 are two values. **Distinct Parts** put the same part of all dates together: there is one January.
 
 ---
 
