@@ -1,4 +1,4 @@
-<h1>Data Slicer - Data Analysis Platform (OLAP in Browser)</h1>
+<h1>DataFeta - Data Analysis Platform (OLAP in Browser)</h1>
 
 <p>
   <img src="frontend/public/datafeta-icons/datafeta-icon.svg" alt="datafeta" width="120" height="120" align="left" hspace="16" />
