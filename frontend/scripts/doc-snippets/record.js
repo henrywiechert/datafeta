@@ -13,7 +13,7 @@
  * already running app instead.
  */
 
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -113,15 +113,32 @@ async function startBackend() {
   };
 }
 
+/** Re-encode as VP9, well under half the size. Skipped without a system ffmpeg: Playwright's own has only VP8. */
+function compressVideo(video) {
+  const compressed = `${video}.vp9.webm`;
+  const { status, error } = spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', video, '-c:v', 'libvpx-vp9',
+    '-crf', '36', '-b:v', '0', '-row-mt', '1', '-cpu-used', '3', compressed], { stdio: ['ignore', 'ignore', 'inherit'] });
+  if (status === 0) fs.renameSync(compressed, video);
+  else {
+    fs.rmSync(compressed, { force: true });
+    console.warn(`  ${path.basename(video)} stays VP8: ${error ? 'ffmpeg not found' : 'ffmpeg failed'}`);
+  }
+}
+
 async function recordSnippet(browser, baseURL, snippet) {
   const context = await browser.newContext({
     baseURL,
     viewport: VIEWPORT,
     deviceScaleFactor: 1,
-    colorScheme: 'light',
+    colorScheme: 'dark',
     reducedMotion: 'no-preference',
   });
   await context.addInitScript(installOverlay);
+  // The app's Dim theme (storage keys: src/theme/ThemeRoot.tsx).
+  await context.addInitScript(() => {
+    localStorage.setItem('dataslicer.themeMode', 'dark');
+    localStorage.setItem('dataslicer.themeScheme-dark', 'dim');
+  });
   const page = await context.newPage();
   const director = new Director(page);
   const video = path.join(OUT_DIR, `${snippet.name}.webm`);
@@ -139,6 +156,7 @@ async function recordSnippet(browser, baseURL, snippet) {
   } finally {
     await context.close();
   }
+  compressVideo(video);
   return [video, poster];
 }
 

@@ -38,6 +38,7 @@ import { sheetSyncBus } from './services/sheetSyncBus';
 import { useAppConfig } from './contexts/AppConfigContext';
 import { useTabletUi } from './hooks/useTabletUi';
 import TabletRotateOverlay from './components/TabletRotateOverlay';
+import HelpPanel from './components/HelpPanel';
 import './App.css';
 
 const DataSourceSelectionPage = lazy(() => import('./pages/DataSourceSelectionPage'));
@@ -857,24 +858,27 @@ function AppContent() {
   return (
     <div className="App">
       {isPortrait && <TabletRotateOverlay />}
-      {/* Main content area */}
-      <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
-        <Suspense fallback={null}>
-          <Routes>
-            <Route path="/" element={<DataSourceSelectionPage onLoadConfiguration={handleLoadConfiguration} onOpenGallery={appConfig.snapshots.enabled ? () => setShowSnapshotGallery(true) : undefined} />} />
-            <Route
-              path="/visualize"
-              element={
-                !isConnected
-                  ? <Navigate to="/" replace />
-                  : activeDashboard
-                    ? <DashboardPage dashboard={activeDashboard} fileMenu={fileMenu} />
-                    : <VisualizationPage fileMenu={fileMenu} />
-              }
-            />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </Suspense>
+      {/* Main content area, with the Help panel beside it */}
+      <Box sx={{ flex: 1, minHeight: 0, display: 'flex' }}>
+        <Box sx={{ flex: 1, minWidth: 0, overflow: 'auto' }}>
+          <Suspense fallback={null}>
+            <Routes>
+              <Route path="/" element={<DataSourceSelectionPage onLoadConfiguration={handleLoadConfiguration} onOpenGallery={appConfig.snapshots.enabled ? () => setShowSnapshotGallery(true) : undefined} />} />
+              <Route
+                path="/visualize"
+                element={
+                  !isConnected
+                    ? <Navigate to="/" replace />
+                    : activeDashboard
+                      ? <DashboardPage dashboard={activeDashboard} fileMenu={fileMenu} />
+                      : <VisualizationPage fileMenu={fileMenu} />
+                }
+              />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
+        </Box>
+        <HelpPanel />
       </Box>
 
       {/* Bottom tabs - Data Sources + Sheet Tabs */}

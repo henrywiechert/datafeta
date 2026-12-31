@@ -16,6 +16,27 @@ const MIDDLE_PANEL_PX = 280;
 const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+const CAPTION_STYLE = 'position:fixed;background:rgba(255,255,255,0.94);color:#14141e;' +
+  'font:500 18px/1.3 system-ui,sans-serif;padding:10px 18px;border-radius:8px;';
+
+/** Caption bar at the bottom centre. */
+const captionHtml = (text) =>
+  `<div style="${CAPTION_STYLE}left:50%;bottom:28px;transform:translateX(-50%);max-width:80%;text-align:center">${text}</div>`;
+
+/** Caption to the right of `box`, with a small pointer towards it; to the left where the right has no room. */
+const captionBesideHtml = (text, box, viewport) => {
+  const gap = 18;
+  const onRight = box.x + box.width + gap + 320 < viewport.width;
+  const side = onRight
+    ? `left:${box.x + box.width + gap}px`
+    : `right:${viewport.width - box.x + gap}px`;
+  const middle = Math.min(Math.max(box.y + box.height / 2, 30), viewport.height - 30);
+  return `<div style="${CAPTION_STYLE}${side};top:${middle}px;transform:translateY(-50%);` +
+    `max-width:300px;box-shadow:0 4px 16px rgba(0,0,0,0.45)">${text}` +
+    `<span style="position:absolute;${onRight ? 'left' : 'right'}:-6px;top:50%;width:12px;height:12px;` +
+    'margin-top:-6px;background:#fff;transform:rotate(45deg)"></span></div>';
+};
+
 class Director {
   constructor(page, { pace = 1 } = {}) {
     this.page = page;
@@ -154,13 +175,30 @@ class Director {
 
   /** Caption bar at the bottom of the frame for `ms`; returns at once so actions run beneath it. */
   async caption(text, { ms = 2500 } = {}) {
-    const html =
-      '<div style="position:fixed;left:50%;bottom:28px;transform:translateX(-50%);' +
-      'background:rgba(20,20,30,0.85);color:#fff;font:500 18px/1.3 system-ui,sans-serif;' +
-      `padding:10px 18px;border-radius:8px;max-width:80%;text-align:center">${text}</div>`;
     // showOverlay's own `duration` blocks until it expires, so remove it on a timer instead.
-    const overlay = await this.page.screencast.showOverlay(html);
+    const overlay = await this.page.screencast.showOverlay(captionHtml(text));
     setTimeout(() => overlay.dispose().catch(() => {}), ms * this.pace);
+  }
+
+  /**
+   * Name the next step: like caption(), but it stays until the next step or the end of the clip.
+   * The caption stands beside `target` (a locator or a {x, y, width, height} box), where the viewer
+   * has to look anyway; without one it is a bar at the bottom.
+   */
+  async step(text, target) {
+    await this.endStep();
+    await target?.scrollIntoViewIfNeeded?.();
+    const box = target?.boundingBox ? await target.boundingBox() : target;
+    this.stepOverlay = await this.page.screencast.showOverlay(
+      box ? captionBesideHtml(text, box, this.page.viewportSize()) : captionHtml(text),
+    );
+    await this.pause(900);
+  }
+
+  /** Take the caption away, so that it does not cover the result. */
+  async endStep() {
+    await this.stepOverlay?.dispose();
+    this.stepOverlay = null;
   }
 }
 
@@ -228,6 +266,36 @@ class AppSteps {
       .locator('label[class*="checkboxItem"]')
       .filter({ hasText: new RegExp(`^${escapeRegExp(label)}$`) })
       .first();
+  }
+
+  /** Start (0) or end (1) date of the expanded date filter. */
+  filterDateInput(index) {
+    return this.filtersShelf().locator('input[type="date"]').nth(index);
+  }
+
+  /** The first chart on the sheet. */
+  chart() {
+    return this.page.locator('svg[class^="plot"]').first();
+  }
+
+  /** The topmost dot of a scatter plot: easy to see, and rarely covered by others. */
+  async highestPoint() {
+    const dots = this.chart().locator('circle');
+    const index = await dots.evaluateAll((circles) => {
+      const tops = circles.map((circle) => circle.getBoundingClientRect().top);
+      return tops.indexOf(Math.min(...tops));
+    });
+    return dots.nth(index);
+  }
+
+  /** The details of a clicked point. */
+  pointDetails() {
+    return this.keepOnlyButton().locator('xpath=ancestor::*[contains(concat(" ", @class, " "), " custom-tooltip ")][1]');
+  }
+
+  /** "Keep only" beside the first value in the details of a clicked point. */
+  keepOnlyButton() {
+    return this.page.locator('.custom-tooltip__action-btn--keep').first();
   }
 
   applyFiltersButton() {
@@ -318,6 +386,15 @@ class AppSteps {
     await this.connectButton().click();
     await this.page.getByRole('link', { name: 'Go to Visualization' }).click();
     await this.waitForFields();
+    await this.setMiddlePanelWidth();
+  }
+
+  /** Open a sheet of a bundled sample dataset (backend/demo_datasets), for setup. */
+  async openSample(id, sheetName) {
+    await this.page.goto(`/?demo=${id}`);
+    await this.waitForFields();
+    if (sheetName) await this.page.getByRole('tab', { name: sheetName, exact: true }).click();
+    await this.waitForChart();
     await this.setMiddlePanelWidth();
   }
 

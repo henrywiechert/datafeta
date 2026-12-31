@@ -3,4 +3,5 @@ export { useSelectionStore, type SelectedField, type SelectionStore } from './se
 export { useIsFieldSelected, useSelectionCount, useSelectionAnchor } from './useFieldSelected';
 export { useTooltipPreferencesStore } from './tooltipPreferencesStore';
 export { useFieldNameDisplayStore } from './fieldNameDisplayStore';
+export { useHelpPanelStore, type HelpPage } from './helpPanelStore';
 export { useSheetRenderCacheStore, sheetRenderCacheStore, type SheetCacheEntry } from './sheetRenderCacheStore';
