@@ -47,7 +47,7 @@ Drag a field from **Measures** and drop it on the **Y axis** drop zone. DataSlic
 
 ### 3. Add colour
 
-Drag a Dimension onto the **Color** drop zone. The bars are now split and colored by that dimension.
+Open **Field Overrides** and drag a Dimension onto **Color**. The bars are now split and colored by that dimension.
 
 <video src="../assets/snippets/color-by-dimension.webm" poster="../assets/snippets/color-by-dimension.png" controls loop muted playsinline width="100%"></video>
 
@@ -63,12 +63,16 @@ Click a bar to keep its details open. Charts with a number or time axis also zoo
 
 ### 6. Save
 
-Click the **Save** (💾) icon in the sheet tab bar to store the current configuration as a snapshot.
+Choose **File → Save** at the top left to store the current configuration as a snapshot.
+
+---
+
+The next steps, each with a clip: [Build a chart](../building-charts/index.md).
 
 ---
 
 ## Tips
 
-- **Auto chart selection** — DataSlicer picks the best chart type for your field combination. You can override this in the Properties panel.
-- **Swap axes** — Use the swap button between the X and Y drop zones to flip the orientation.
+- **Auto chart selection** — DataSlicer picks the best chart type for your field combination. You can [change the chart type](../building-charts/index.md#change-the-chart-type) in **Field Overrides**.
+- **Swap axes** — Use **Swap X/Y Axes** (⇄) in the toolbar below the chart to flip the orientation.
 - **Undo / Redo** — Press `Cmd+Z` / `Cmd+Shift+Z` (macOS) or `Ctrl+Z` / `Ctrl+Shift+Z` (Windows, Linux) to undo or redo changes.

@@ -1,23 +1,21 @@
-// Building Charts → Faceting: colour the faceted scatter plot by another discrete field;
-// each server role forms its own cluster in both datacenters. Shrinking the dots to 2
-// separates the clusters and sets up the size-by-measure snippet.
+// Faceting: colour the panels of scatter-faceted by a second discrete field. Adelie live on all
+// three islands, the other two species on one each.
 
 module.exports = {
   async setup(d) {
-    await d.app.connectFile();
     await d.app.buildScatter();
-    await d.app.place('Datacenter', d.app.shelf('x'));
+    await d.app.place('Island', d.app.shelf('x'));
     await d.app.waitForChart();
   },
 
   async record(d) {
+    await d.step('Open Field Overrides', d.app.sectionHeader('Field Overrides'));
     await d.click(d.app.sectionHeader('Field Overrides'));
-    await d.drag(d.app.field('Role'), d.app.colorShelf());
+    await d.step('Drag a dimension to Color', d.app.colorShelf());
+    await d.drag(d.app.field('Species'), d.app.colorShelf(), { pauseAfter: 200 });
+    await d.endStep();
     await d.app.waitForChart();
-    await d.click(d.app.sizeButton());
-    await d.setSlider(d.app.sizeSliderThumb(), 2);
-    await d.app.closePopover();
     await d.app.restCursor();
-    await d.app.waitForChart();
+    await d.pause(800);
   },
 };

@@ -1,16 +1,16 @@
-// Building Charts → Faceting: a discrete field on X splits the scatter plot into panels.
-// Datacenter (2 panels) rather than Role (5): the colour legend added in
-// scatter-faceted-colored would otherwise push facets out of view.
+// Build a chart → Split into small charts; also Faceting: a discrete field on X gives one panel per value.
 
 module.exports = {
   async setup(d) {
-    await d.app.connectFile();
     await d.app.buildScatter();
   },
 
   async record(d) {
-    await d.drag(d.app.field('Datacenter'), d.app.shelf('x'));
-    await d.app.restCursor();
+    await d.step('Drag a dimension to the X axis', d.app.field('Island'));
+    await d.drag(d.app.field('Island'), d.app.shelf('x'), { pauseAfter: 200 });
+    await d.endStep();
     await d.app.waitForChart();
+    await d.app.restCursor();
+    await d.pause(1000);
   },
 };

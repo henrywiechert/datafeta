@@ -1,8 +1,9 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React from 'react';
-import { Box, Typography } from '@mui/material';
+import { Box, Link, Typography } from '@mui/material';
 import { useDataSource } from '../../../../contexts/DataSourceContext';
 import { useTabletUi } from '../../../../hooks/useTabletUi';
+import { useHelpPanelStore } from '../../../../stores';
 
 const DRAG_STEPS = [
   <>Drag a field from <b>Fields</b> on the left to the upper shelf above, the X axis.</>,
@@ -20,6 +21,7 @@ const TAP_STEPS = [
 const EmptySheetHint: React.FC = () => {
   const { dataSource } = useDataSource();
   const { isTablet } = useTabletUi();
+  const openHelpPage = useHelpPanelStore((state) => state.openPage);
 
   return (
     <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', p: 3 }}>
@@ -36,6 +38,12 @@ const EmptySheetHint: React.FC = () => {
             Choose a table under <b>Data Source</b> on the left first.
           </Typography>
         )}
+        <Typography variant="body2">
+          With a short clip for each step:{' '}
+          <Link component="button" variant="body2" onClick={() => openHelpPage('building-charts')} sx={{ verticalAlign: 'baseline' }}>
+            Build a chart
+          </Link>
+        </Typography>
         <Typography variant="body2">
           How to zoom, filter and more: <b>?</b> at the top left, then <b>Chart controls</b>.
         </Typography>

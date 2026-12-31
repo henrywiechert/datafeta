@@ -64,22 +64,23 @@ follow it:
 | Action | Purpose |
 |---|---|
 | `d.click(locator)` | glide to an element and click it |
+| `d.clickInSubMenu(locator)` | click an entry of an open submenu, e.g. after `d.click(d.app.subMenu('Aggregation'))`; goes sideways first, because the submenu closes when the pointer leaves its row |
 | `d.rightClick(locator)` | open a context menu, e.g. a field menu; then use `d.click(d.app.menuItem('Continuous'))` |
 | `d.drag(source, target, { targetPosition })` | HTML5 drag-and-drop, with a ghost of the dragged element; `targetPosition: {x, y}` picks the drop point, e.g. the start of a shelf to insert before its chips |
 | `d.setSlider(thumb, value)` | drag an MUI slider thumb (`role="slider"`) to a value, e.g. `d.setSlider(d.app.sizeSliderThumb(), 2)` |
 | `d.type(locator, text)` | click, then type with a per-key delay |
 | `d.press(key)` | keyboard shortcut |
-| `d.chooseFiles(input, names)` | click a file input and answer the chooser with files from `data/` |
+| `d.chooseFiles(input, names)` | click a file input and answer the chooser; paths are relative to this folder |
 | `d.moveTo(locator)` / `d.moveToPoint(x, y)` | point at something |
 | `d.step(text, target)` | name the next step in a caption beside `target`; it stays until the next step |
 | `d.endStep()` | take the caption away, so that it does not cover the result |
 | `d.caption(text)` | caption bar at the bottom of the frame, for a fixed time |
 | `d.pause(ms)` | let a result settle |
 
-`d.app` holds app-specific locators (`field`, `shelf`, `shelfField`, `menuItem`, `filtersShelf`,
-`colorShelf`, `sizeShelf`, `sizeButton`, `sizeSliderThumb`, `sectionHeader`, `filterValue`, ...) and
-setup flows (`openSample`, `connectFile`, `newSheet`, `place`, `setFieldType`, `chooseFromMenu`, `setAggregation`,
-`buildScatter`, `setDotSize`, `setBandThickness`, `closePopover`, `waitForChart`, `restCursor`, `setMiddlePanelWidth`). `connectFile` also widens the middle panel to 280 px,
+`d.app` holds app-specific locators (`field`, `fieldStartingWith`, `shelf`, `shelfField`, `menuItem`, `subMenu`, `filtersShelf`,
+`colorShelf`, `chartTypeButton`, `sizeShelf`, `sizeButton`, `sizeSliderThumb`, `sectionHeader`, `filterValue`, ...) and
+setup flows (`openSample`, `newSheet`, `place`, `setFieldType`, `chooseFromMenu`, `setAggregation`, `setTimelinePart`,
+`buildScatter`, `setDotSize`, `setBandThickness`, `closePopover`, `waitForChart`, `restCursor`, `setMiddlePanelWidth`). `openSample` and `newSheet` also widen the middle panel to 280 px,
 because at the default width chips in filter cards and on the Color shelf shrink to their icon. Keep all selectors in `AppSteps`, so a UI change only needs fixing in one place.
 Several of them match CSS-module class prefixes (for example `DropZone_dropZone`), so renaming
 one of those classes breaks the recorder.
@@ -119,27 +120,9 @@ frozen in the poster image.
   use `pointer-events: none`, so they never affect what the app receives.
 - **Trimming.** The recording uses `page.screencast.start()`/`stop()` (Playwright ≥ 1.62) around
   `record()` only, so setup and page loads never show up in the video.
-- **Demo data.** New snippets open a bundled sample dataset with `d.app.openSample('penguins', 'Scatter plot')`, so
-  they can be recorded from any checkout. The older ones use `data/servers.csv`, which is not in the repository
-  (`.gitignore` excludes `data/`). It is synthetic, hourly monitoring data for 24 servers over one
-  week (4,032 rows). It is generated from a fixed seed by
-  [data/generate-servers.js](data/generate-servers.js), so every run produces the same file.
-  Edit and re-run the generator rather than editing the CSV by hand. Add more files to `data/`
-  when a snippet needs them.
-
-  | Columns | Kind |
-  |---|---|
-  | `Timestamp` | datetime (discrete by default; switch to timeline mode for a time axis) |
-  | `Host`, `Role` (web, api, database, cache, batch), `Environment` (production, staging), `Datacenter` (eu-west, us-east), `OS` | dimensions |
-  | `Requests`, `Errors`, `Network Out (GB)` | additive measures; the default sum is meaningful |
-  | `CPU (%)`, `Memory (%)`, `Disk Used (%)` | gauges; switch the aggregation to average or max, because a sum is meaningless |
-
-  Patterns built into the data, for snippets that need something to find:
-  - a daily traffic cycle peaking mid-afternoon, with a quieter weekend
-  - batch servers busy at 01:00–05:00
-  - the `db-02` disk filling from 58% to about 92% over the week
-  - an error burst on `web-05` on Thursday from 10:00 to 13:00
-  - staging carrying about 5% of production traffic
+- **Demo data.** Snippets open a bundled sample dataset (`backend/demo_datasets/`) with
+  `d.app.openSample('penguins', 'Scatter plot')`, or build a chart from scratch on a new sheet of it
+  (`d.app.openSample('penguins')`, then `d.app.newSheet()`). So they can be recorded from any checkout.
 
 ## Checking a recording without a video player
 

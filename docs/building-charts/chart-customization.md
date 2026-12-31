@@ -1,6 +1,6 @@
 # Chart Customization
 
-Use the **Properties** panel on the right side of the workspace to customize how your chart looks.
+Most settings for the look of a chart are in **Field Overrides**, in the panel between the fields and the chart.
 
 ---
 
@@ -11,7 +11,7 @@ Controls how the **Color** encoding is rendered.
 - **Categorical palettes** (e.g. Tableau 10, Set1) — for Dimension fields with distinct values. Each value gets a unique colour.
 - **Sequential / diverging palettes** (e.g. Viridis, Blues, RdBu) — for Measure fields on Color. Values are mapped to a colour gradient.
 
-To change the palette, click the palette icon next to **Color** in the Properties panel.
+To change the palette, click the palette icon in **Field Overrides**.
 
 **Color assignment** — in the same menu, for a discrete field on Color:
 
@@ -30,7 +30,7 @@ Sheets saved before this setting existed stay on **Stable**.
 
 When a Measure is placed on the **Size** drop zone:
 
-- The **Size range** sliders in the Properties panel control the minimum and maximum mark size in pixels.
+- Click **Size** in **Field Overrides** to set the smallest and the largest mark size in pixels.
 - Useful for bubble charts where you want to emphasize differences in magnitude.
 - The **Reverse sizes** button next to the range draws larger values smaller, for example to make the lowest values or the earliest dates stand out. The legend follows.
 - [Distribution charts](chart-types.md#distribution-charts) ignore a Size field. Their slider sets the length of the ticks, the height of the boxes, or the largest size of the dots.
@@ -39,14 +39,14 @@ When a Measure is placed on the **Size** drop zone:
 
 ## Labels
 
-- Toggle **Show Labels** in the Properties panel to display the measure value on each mark.
+- Click **Label** in **Field Overrides** and turn on **Show labels** to display the measure value on each mark.
 - Labels are automatically positioned to minimise overlap.
 
 ---
 
 ## Events (Line and Scatter Charts)
 
-Some datasets mix measurement rows with rare event rows, for example test phases: the event rows carry a timestamp and a name, the measurement rows carry the values. Drop the field that names the events (e.g. `name`) on the **Events** zone in the Properties panel to draw each event at its position on the continuous axis (usually time):
+Some datasets mix measurement rows with rare event rows, for example test phases: the event rows carry a timestamp and a name, the measurement rows carry the values. Drop the field that names the events (e.g. `name`) on **Events** in **Field Overrides** to draw each event at its position on the continuous axis (usually time):
 
 - **Lines** — a vertical line with its label at each event.
 - **Bands (to next)** — a shaded band from each event to the next one, e.g. one band per test phase. The last band ends at the last data point of the chart.
@@ -67,11 +67,10 @@ How the events are found:
 
 ## Sort Order (Bar Charts)
 
-In the Properties panel under **Sort**:
+Right-click the measure on its axis (on a tablet: double-tap it) and open **Bar Sort Order**:
 
-- **None** — bars appear in the natural data order.
-- **Ascending** / **Descending** — bars are sorted by the measure value.
-- You can choose which measure to sort by when multiple measures are present.
+- **None (Natural Order)** — bars appear in the natural data order.
+- **Ascending ↑** / **Descending ↓** — bars are sorted by the value of this measure.
 
 ### Order of categories
 
@@ -137,4 +136,4 @@ On a dashboard the range and its pins are shown, but the range, the start and th
 
 ## Chart Type Override
 
-See [Chart Types](chart-types.md) for details on forcing a specific chart type via the Properties panel.
+See [Chart Types](chart-types.md) for how to choose a specific chart type.

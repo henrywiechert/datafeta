@@ -30,13 +30,13 @@ every combination is listed, also the one where all fields are empty.
 
 <video src="../assets/snippets/faceted-bar-chart.webm" poster="../assets/snippets/faceted-bar-chart.png" controls loop muted playsinline width="100%"></video>
 
-The same works for scatter plots. Here `Datacenter` on X splits the scatter plot of every row
-into one panel per datacenter:
+The same works for scatter plots. Here `Island` on X splits the scatter plot of all penguins
+into one panel per island:
 
 <video src="../assets/snippets/scatter-faceted.webm" poster="../assets/snippets/scatter-faceted.png" controls loop muted playsinline width="100%"></video>
 
-Colouring by another discrete Dimension adds a third grouping. Each server role forms its own
-cluster in both panels:
+Colouring by another discrete Dimension adds a third grouping. Adelie penguins live on all
+three islands, the other two species on one island each:
 
 <video src="../assets/snippets/scatter-faceted-colored.webm" poster="../assets/snippets/scatter-faceted-colored.png" controls loop muted playsinline width="100%"></video>
 

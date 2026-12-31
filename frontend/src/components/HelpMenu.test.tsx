@@ -37,6 +37,7 @@ describe('HelpMenu', () => {
 
   it.each([
     ['Field basics', 'field-basics'],
+    ['Build a chart', 'building-charts'],
     ['Filter your data', 'filtering'],
   ])('opens "%s" beside the chart', async (item, page) => {
     render(<HelpMenu />);
