@@ -1,0 +1,52 @@
+/* The menu on the left, where it stands beside the page (narrower windows show it behind the menu button). */
+@media screen and (min-width: 76.25em) {
+  .md-sidebar--primary .md-nav__link {
+    margin-top: 0;
+    padding: 0.15rem 0.4rem;
+    border-radius: 0.2rem;
+    font-size: 0.75rem;
+  }
+
+  /* Repeats the header, and covers Home when the menu scrolls to the current page. */
+  .md-sidebar--primary .md-nav__title[for="__drawer"] {
+    display: none;
+  }
+
+  .md-sidebar--primary .md-nav__item--section {
+    margin: 0.6rem 0;
+  }
+
+  /* Section headers, and Home, which is on the same level. */
+  .md-sidebar--primary .md-nav__item--section > .md-nav__link[for],
+  .md-sidebar--primary .md-nav--primary > .md-nav__list > .md-nav__item > a.md-nav__link {
+    font-size: 0.9rem;
+    font-weight: 700;
+  }
+
+  .md-sidebar--primary .md-nav__item--section > .md-nav__link[for] {
+    color: var(--md-default-fg-color);
+  }
+
+  /* The pages of a section: set in, along a thin line. */
+  .md-sidebar--primary .md-nav__item--section > .md-nav > .md-nav__list {
+    margin-left: 1.05rem; /* 0.6rem of it undo the theme's shift to the left */
+    padding: 0 0 0 0.25rem;
+    border-left: 0.05rem solid var(--md-default-fg-color--lighter);
+  }
+
+  /* Room for the longest name in bold. */
+  .md-sidebar--primary .md-nav__item--section > .md-nav > .md-nav__list > .md-nav__item > .md-nav__link {
+    margin-right: 0;
+  }
+
+  .md-sidebar--primary a.md-nav__link:hover {
+    background-color: var(--md-accent-fg-color--transparent);
+  }
+
+  .md-sidebar--primary a.md-nav__link--active,
+  .md-sidebar--primary a.md-nav__link--active:hover {
+    color: var(--md-primary-bg-color);
+    background-color: var(--md-primary-fg-color);
+    font-weight: 700;
+  }
+}

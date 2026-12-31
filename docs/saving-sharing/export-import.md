@@ -10,6 +10,7 @@ In addition to server-side snapshots, you can export your visualization configur
 2. A `.json` file is downloaded to your computer containing the full configuration: data source details, field assignments, filters, properties, and all sheets.
 
 This is useful for:
+
 - Backing up a configuration locally
 - Sharing a configuration with a colleague who is on a different DataSlicer instance
 - Checking a configuration into version control
