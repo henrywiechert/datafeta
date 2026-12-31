@@ -26,11 +26,11 @@ means it gets a new session.
 
 ## Embedding in the manual
 
-The site uses directory URLs, so `docs/getting-started/first-chart.md` is served from
-`/getting-started/first-chart/`. The path in the HTML must therefore go up two levels:
+Write the path relative to the Markdown file, as in a Markdown link. From
+`docs/getting-started/first-chart.md` that is one level up; the build adjusts it to the page's address:
 
 ```html
-<video src="../../assets/snippets/first-bar-chart.webm" poster="../../assets/snippets/first-bar-chart.png"
+<video src="../assets/snippets/first-bar-chart.webm" poster="../assets/snippets/first-bar-chart.png"
        controls loop muted playsinline width="100%"></video>
 ```
 

@@ -23,7 +23,7 @@ RUN pip install --no-cache-dir -r docs-requirements.txt
 
 COPY mkdocs.yml ./
 COPY docs/ ./docs/
-RUN mkdocs build --strict
+RUN zensical build --strict
 
 # ===== Backend build stage =====
 FROM python:3.11-slim AS backend

@@ -14,7 +14,7 @@ const BACKEND_URL = process.env.DEV_BACKEND_URL || 'http://localhost:8010';
  * would swallow the bundle; list the backend's paths explicitly instead.
  *
  * /help is included so that full-page HTML navigations to /help/ reach the
- * MkDocs site mounted by FastAPI (when the site/ build directory exists)
+ * user manual mounted by FastAPI (when the site/ build directory exists)
  * instead of being served as the React SPA.
  */
 const BACKEND_PATHS = ['/api', '/help', '/version', '/health', '/api-info'];

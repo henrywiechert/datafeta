@@ -28,17 +28,17 @@ A facet or a category whose values are all empty (NULL) is not drawn at all. Zer
 value, and a sum or an average over no values is zero, so with those the facet stays. In a table
 every combination is listed, also the one where all fields are empty.
 
-<video src="../../assets/snippets/faceted-bar-chart.webm" poster="../../assets/snippets/faceted-bar-chart.png" controls loop muted playsinline width="100%"></video>
+<video src="../assets/snippets/faceted-bar-chart.webm" poster="../assets/snippets/faceted-bar-chart.png" controls loop muted playsinline width="100%"></video>
 
 The same works for scatter plots. Here `Datacenter` on X splits the scatter plot of every row
 into one panel per datacenter:
 
-<video src="../../assets/snippets/scatter-faceted.webm" poster="../../assets/snippets/scatter-faceted.png" controls loop muted playsinline width="100%"></video>
+<video src="../assets/snippets/scatter-faceted.webm" poster="../assets/snippets/scatter-faceted.png" controls loop muted playsinline width="100%"></video>
 
 Colouring by another discrete Dimension adds a third grouping. Each server role forms its own
 cluster in both panels:
 
-<video src="../../assets/snippets/scatter-faceted-colored.webm" poster="../../assets/snippets/scatter-faceted-colored.png" controls loop muted playsinline width="100%"></video>
+<video src="../assets/snippets/scatter-faceted-colored.webm" poster="../assets/snippets/scatter-faceted-colored.png" controls loop muted playsinline width="100%"></video>
 
 DataSlicer renders all charts with shared axis scales so values are directly comparable across panels.
 

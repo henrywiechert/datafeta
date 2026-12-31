@@ -7,7 +7,7 @@ Full-stack OLAP-in-browser data analysis platform (Polaris Formalism / Tableau-l
 ```
 frontend/   — React 18 + TypeScript, MUI, Observable Plot
 backend/    — FastAPI + Python 3.11+, PyPika SQL generation, multi-connector system
-docs/       — MkDocs user manual
+docs/       — user manual (Zensical)
 doc/design/ — HTML architecture docs (joins/unions)
 ```
 
@@ -79,7 +79,7 @@ docker run -p 8000:8000 data-slicer          # API at /api/v1, frontend at /
 
 ## Documentation
 
-- User manual: `docs/` (MkDocs) — see [mkdocs.yml](../mkdocs.yml) for structure
+- User manual: `docs/` (Zensical) — see [mkdocs.yml](../mkdocs.yml) for structure
 - Backend internals: [backend/README.md](../backend/README.md), [QUERY_FLOW_DIAGRAM.md](../backend/QUERY_FLOW_DIAGRAM.md)
 - Frontend internals: [frontend/README.md](../frontend/README.md), plus topic-specific docs (ARROW.md, etc.)
 - Query optimization catalog: [doc/QUERY_OPTIMIZATION_INVENTORY.md](../doc/QUERY_OPTIMIZATION_INVENTORY.md)

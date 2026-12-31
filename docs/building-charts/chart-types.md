@@ -40,7 +40,7 @@ DataSlicer automatically selects the most appropriate chart type based on the fi
   to the new left edge. This changes only the display, not the query. A line whose first
   visible value is zero or negative can't be indexed and is hidden while the toggle is on.
 
-<video src="../../assets/snippets/line-chart.webm" poster="../../assets/snippets/line-chart.png" controls loop muted playsinline width="100%"></video>
+<video src="../assets/snippets/line-chart.webm" poster="../assets/snippets/line-chart.png" controls loop muted playsinline width="100%"></video>
 
 ---
 
@@ -89,12 +89,12 @@ DataSlicer automatically selects the most appropriate chart type based on the fi
   next to the number of rows lights up. Rare points can then be missing in the chart; they come back when you switch the
   overlay off. The limits are in the **Query optimization settings** in the chart toolbar.
 
-<video src="../../assets/snippets/scatter-plot.webm" poster="../../assets/snippets/scatter-plot.png" controls loop muted playsinline width="100%"></video>
+<video src="../assets/snippets/scatter-plot.webm" poster="../assets/snippets/scatter-plot.png" controls loop muted playsinline width="100%"></video>
 
 A Measure on **Size** (in **Field Overrides**) scales each point by its value. Here `Errors`
 stays small almost everywhere, so the few points from an error burst stand out as large bubbles:
 
-<video src="../../assets/snippets/size-by-measure.webm" poster="../../assets/snippets/size-by-measure.png" controls loop muted playsinline width="100%"></video>
+<video src="../assets/snippets/size-by-measure.webm" poster="../assets/snippets/size-by-measure.png" controls loop muted playsinline width="100%"></video>
 
 ---
 

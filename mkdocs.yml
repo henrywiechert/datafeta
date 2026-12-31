@@ -1,3 +1,4 @@
+# Built by Zensical (docs-requirements.txt), which reads the MkDocs format of this file.
 site_name: DataSlicer User Manual
 site_description: End-user documentation for DataSlicer
 docs_dir: docs
@@ -5,9 +6,24 @@ site_dir: site
 
 theme:
   name: material
+  # The look of Material for MkDocs. Without this line Zensical uses its newer design.
+  variant: classic
+  # Follows the system's light or dark setting; the toggle in the header overrides it.
   palette:
-    primary: indigo
-    accent: indigo
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
   features:
     - navigation.tabs
     - navigation.sections

@@ -1,2 +1,4 @@
 # Build-time dependency for the user manual (not needed at runtime)
-mkdocs-material>=9.5
+# Zensical is the successor of Material for MkDocs and reads mkdocs.yml as it is.
+# Pinned: it is at 0.x, and the build is strict, so a new release could break it.
+zensical==0.1.8
