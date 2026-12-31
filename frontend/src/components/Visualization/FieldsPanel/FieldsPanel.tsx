@@ -1,6 +1,7 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React, { useMemo, useEffect, useRef, useCallback, useState } from 'react';
-import { Button, Collapse } from '@mui/material';
+import { Button, Collapse, IconButton, Tooltip } from '@mui/material';
+import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import LabelIcon from '@mui/icons-material/Label';
 import FieldsSearch from './FieldsSearch';
 import FieldCategory from './FieldCategory';
@@ -11,6 +12,7 @@ import { Field, VirtualColumnDefinition, VirtualTableDefinition } from '../../..
 import { useFieldsPanelDrag, RemoveFromZone } from '../../../hooks/useFieldsPanelDrag';
 import styles from './FieldsPanel.module.css';
 import { useSelectionStore } from '../../../stores/selectionStore';
+import { useHelpPanelStore } from '../../../stores';
 
 // Sorting the field lists calls the comparator O(n log n) times, and it re-runs
 // on every field edit (a datetime part/mode change reallocates availableFields).
@@ -89,6 +91,7 @@ const FieldsPanel: React.FC<FieldsPanelProps> = ({
   
   // Get clearSelection action (stable reference, never causes re-render)
   const clearSelection = useSelectionStore((s: any) => s.clearSelection);
+  const openHelpPage = useHelpPanelStore((state) => state.openPage);
   
   // Use our custom hook for drag and drop functionality
   const {
@@ -221,6 +224,13 @@ const FieldsPanel: React.FC<FieldsPanelProps> = ({
           expanded={fieldsExpanded}
           onToggle={() => setFieldsExpanded((current) => !current)}
           controls="fields-panel-content"
+          actions={
+            <Tooltip title="Help with fields">
+              <IconButton size="small" aria-label="Help with fields" onClick={() => openHelpPage('field-basics')} sx={{ color: 'text.secondary' }}>
+                <HelpOutlineIcon sx={{ fontSize: 16 }} />
+              </IconButton>
+            </Tooltip>
+          }
         />
         {fieldsExpanded && (
           <div className={styles.headerSearch}>

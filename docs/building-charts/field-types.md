@@ -7,6 +7,8 @@ that holds at most 20 different values, each several times, starts as a discrete
 usually a category (a year, a rating, a status code). DataSlicer checks this on the first 100,000 rows of the table.
 Right-click a field to change what it is.
 
+New to these terms? [Field basics](../field-basics/index.md) explains them in two short clips.
+
 ---
 
 ## Discrete vs. Continuous

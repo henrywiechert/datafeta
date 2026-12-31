@@ -16,8 +16,14 @@ import {
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import { useTabletUi } from '../hooks/useTabletUi';
 import { IS_MAC } from '../utils/platform';
-import { useHelpPanelStore } from '../stores';
+import { useHelpPanelStore, type HelpPage } from '../stores';
 import { chartControls, TABLET_CHART_CONTROLS } from './chartControls';
+
+/** The manual pages that open beside the chart, under the title of each page. */
+const HELP_PAGES: [HelpPage, string][] = [
+  ['field-basics', 'Field basics'],
+  ['filtering', 'Filter your data'],
+];
 
 /** The ? button: help beside the chart, an overview of the chart controls, and the user manual. */
 export default function HelpMenu() {
@@ -42,14 +48,17 @@ export default function HelpMenu() {
         </IconButton>
       </Tooltip>
       <Menu open={anchor !== null} anchorEl={anchor} onClose={closeMenu}>
-        <MenuItem
-          onClick={() => {
-            closeMenu();
-            openPage('filtering');
-          }}
-        >
-          Filter your data
-        </MenuItem>
+        {HELP_PAGES.map(([page, title]) => (
+          <MenuItem
+            key={page}
+            onClick={() => {
+              closeMenu();
+              openPage(page);
+            }}
+          >
+            {title}
+          </MenuItem>
+        ))}
         <MenuItem
           onClick={() => {
             closeMenu();

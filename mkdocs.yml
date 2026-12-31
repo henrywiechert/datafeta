@@ -36,6 +36,7 @@ nav:
   - Home: index.md
   - Getting Started:
     - Connecting to Data: getting-started/connecting-data.md
+    - Field basics: field-basics/index.md
     - Your First Chart: getting-started/first-chart.md
   - Building Charts:
     - Field Types: building-charts/field-types.md

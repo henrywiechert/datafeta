@@ -10,7 +10,7 @@
  * <name>.png poster (the final frame). By default a private backend is started on
  * DOC_SNIPPETS_PORT (8011) serving frontend/build with an empty snapshot store,
  * so recordings never touch real data. Set DOC_SNIPPETS_URL to record against an
- * already running app instead.
+ * already running app instead. Snippets that only play an explainer page need neither.
  */
 
 const { spawn, spawnSync } = require('child_process');
@@ -54,6 +54,9 @@ function loadSnippets(names) {
     ...require(path.join(SNIPPETS_DIR, `${name}.js`)),
   }));
 }
+
+/** A snippet with `app: false` plays a page of ./explainers: it needs no backend and shows no cursor. */
+const usesApp = (snippet) => snippet.app !== false;
 
 function findPython() {
   const candidates = [
@@ -146,7 +149,7 @@ async function recordSnippet(browser, baseURL, snippet) {
   try {
     if (snippet.setup) await snippet.setup(director);
     // Park the pointer where the recording starts so the first frame has a cursor.
-    await page.mouse.move(director.pos.x, director.pos.y);
+    if (usesApp(snippet)) await page.mouse.move(director.pos.x, director.pos.y);
     await page.screencast.start({ path: video, size: VIEWPORT, quality: 95 });
     await director.pause(400);
     await snippet.record(director);
@@ -165,9 +168,9 @@ async function main() {
   const snippets = loadSnippets(args.names);
   fs.mkdirSync(OUT_DIR, { recursive: true });
 
-  const server = process.env.DOC_SNIPPETS_URL
-    ? { url: process.env.DOC_SNIPPETS_URL.replace(/\/$/, ''), stop: () => {} }
-    : await startBackend();
+  let server = { url: undefined, stop: () => {} };
+  if (process.env.DOC_SNIPPETS_URL) server.url = process.env.DOC_SNIPPETS_URL.replace(/\/$/, '');
+  else if (snippets.some(usesApp)) server = await startBackend();
   const browser = await chromium.launch({ headless: !args.headed });
   let failed = 0;
   try {

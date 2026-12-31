@@ -37,11 +37,11 @@ To collapse a panel, double-click its divider — or press `Ctrl+B` for the Fiel
 
 ### 1. Add a field to the X axis
 
-Drag any **Dimension** (shown in blue) from the Fields panel and drop it on the **X axis** drop zone at the top of the chart area.
+Drag any field from **Dimensions** in the Fields panel and drop it on the **X axis** drop zone at the top of the chart area. [Field basics](../field-basics/index.md) explains what Dimensions and Measures are.
 
 ### 2. Add a field to the Y axis
 
-Drag a **Measure** (shown in green/orange) and drop it on the **Y axis** drop zone. DataSlicer automatically runs the query and displays a bar chart.
+Drag a field from **Measures** and drop it on the **Y axis** drop zone. DataSlicer automatically runs the query and displays a bar chart.
 
 <video src="../assets/snippets/first-bar-chart.webm" poster="../assets/snippets/first-bar-chart.png" controls loop muted playsinline width="100%"></video>
 
