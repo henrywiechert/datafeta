@@ -67,7 +67,7 @@ Separate frontend hosting, reverse proxy setups, side-by-side flavours and envir
 
 ## Documentation
 
-- [User manual](./docs/index.md) (MkDocs sources in [`docs/`](./docs))
+- [User manual](./docs/index.md) (sources in [`docs/`](./docs), built with [Zensical](https://zensical.org))
 - [`backend/`](./backend/README.md) — backend API and service internals
 - [`frontend/`](./frontend/README.md) — frontend internals, incl. [Arrow transport](./frontend/ARROW.md)
 

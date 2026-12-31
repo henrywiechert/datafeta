@@ -162,7 +162,7 @@ DOCS_BUILD_DIR = os.path.abspath(
     or os.path.join(os.path.dirname(__file__), "..", "site")
 )
 
-# If MkDocs docs have been built, serve them at /help (must be mounted before the SPA frontend at /)
+# If the user manual has been built, serve it at /help (must be mounted before the SPA frontend at /)
 if os.path.isdir(DOCS_BUILD_DIR):
     logger.info(f"Serving user manual from: {DOCS_BUILD_DIR}")
     app.mount("/help", StaticFiles(directory=DOCS_BUILD_DIR, html=True), name="docs")
