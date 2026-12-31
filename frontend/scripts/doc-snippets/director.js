@@ -355,6 +355,21 @@ class AppSteps {
     return this.page.getByRole('button', { name: `${type} chart`, exact: true }).first();
   }
 
+  /** The table picker of the Data Source card. */
+  tablePicker() {
+    return this.page.getByPlaceholder('Search Table');
+  }
+
+  /** The picker for a further table to stack on the first (file and SQLite connections). */
+  unionPicker() {
+    return this.page.getByPlaceholder('Add table (UNION ALL)');
+  }
+
+  /** An entry of an open picker, e.g. a table or a column. */
+  option(label) {
+    return this.page.getByRole('option', { name: label, exact: true });
+  }
+
   /** The File button beside the app's name. */
   fileMenuButton() {
     return this.page.getByRole('button', { name: 'File', exact: true });
@@ -502,6 +517,18 @@ class AppSteps {
     await this.place('Flipper length (mm)', this.shelf('x'));
     await this.place('Body mass (g)', this.shelf('y'));
     await this.waitForChart();
+  }
+
+  /** Connect files (paths relative to this folder) and select a table, for setup. */
+  async connectFiles(fileNames, table) {
+    await this.page.goto('/');
+    await this.fileInput().setInputFiles(fileNames.map((name) => path.resolve(__dirname, name)));
+    await this.connectButton().click();
+    await this.page.getByRole('link', { name: 'Go to Visualization' }).click();
+    await this.tablePicker().click();
+    await this.option(table).click();
+    await this.waitForFields();
+    await this.setMiddlePanelWidth();
   }
 
   /** Open a sheet of a bundled sample dataset (backend/demo_datasets), for setup. */

@@ -81,8 +81,8 @@ follow it:
 | `d.pause(ms)` | let a result settle |
 
 `d.app` holds app-specific locators (`field`, `fieldStartingWith`, `shelf`, `shelfField`, `menuItem`, `subMenu`, `filtersShelf`,
-`colorShelf`, `chartTypeButton`, `sizeShelf`, `sizeButton`, `sizeSliderThumb`, `sectionHeader`, `filterValue`, `fileMenuItem`, `dialogField`, `dialogButton`, ...) and
-setup flows (`openSample`, `newSheet`, `place`, `setFieldType`, `chooseFromMenu`, `setAggregation`, `setTimelinePart`, `saveSnapshot`,
+`colorShelf`, `chartTypeButton`, `sizeShelf`, `sizeButton`, `sizeSliderThumb`, `sectionHeader`, `filterValue`, `fileMenuItem`, `tablePicker`, `unionPicker`, `option`, `dialogField`, `dialogButton`, ...) and
+setup flows (`openSample`, `connectFiles`, `newSheet`, `place`, `setFieldType`, `chooseFromMenu`, `setAggregation`, `setTimelinePart`, `saveSnapshot`,
 `buildScatter`, `setDotSize`, `setBandThickness`, `closePopover`, `waitForChart`, `restCursor`, `setMiddlePanelWidth`). `openSample` and `newSheet` also widen the middle panel to 280 px,
 because at the default width chips in filter cards and on the Color shelf shrink to their icon. Keep all selectors in `AppSteps`, so a UI change only needs fixing in one place.
 Several of them match CSS-module class prefixes (for example `DropZone_dropZone`), so renaming
@@ -126,6 +126,8 @@ frozen in the poster image.
 - **Demo data.** Snippets open a bundled sample dataset (`backend/demo_datasets/`) with
   `d.app.openSample('penguins', 'Scatter plot')`, or build a chart from scratch on a new sheet of it
   (`d.app.openSample('penguins')`, then `d.app.newSheet()`). So they can be recorded from any checkout.
+  `d.app.connectFiles(paths, table)` connects files instead: the Parquet files of the samples, or the small
+  ones in [files/](files/) (rows of the penguins sample, one file per year).
 
 ## Checking a recording without a video player
 
