@@ -24,6 +24,7 @@ const HELP_PAGES: [HelpPage, string][] = [
   ['field-basics', 'Field basics'],
   ['building-charts', 'Build a chart'],
   ['filtering', 'Filter your data'],
+  ['combining-tables', 'Combine tables'],
   ['saving-sharing', 'Save and share'],
 ];
 

@@ -2,6 +2,8 @@
 
 DataSlicer can combine data from multiple tables before visualizing it, using joins (for related tables in the same database) or unions (for appending rows from multiple tables or databases). Both work together when you union the same table from several databases.
 
+New to this? [Combine tables](../combining-tables/index.md) shows both in short clips.
+
 ---
 
 ## Table Joins
@@ -60,15 +62,19 @@ Rows are matched within their own database only: an order from `prod_eu` is join
 
 ---
 
-## Cross-Database Unions
+## Unions
 
-A union stacks two datasets **vertically** — appending the rows of one data source on top of another. Both sources must have compatible columns.
+A union stacks tables **vertically** — appending the rows of one table to those of another. The tables must have compatible columns and belong to the same connection. They can be in different databases of a ClickHouse server.
 
 **Steps:**
 
-1. In the Data Sources panel, click **Add Union Source**.
-2. Connect a second data source (e.g. a second CSV file, another ClickHouse table).
-3. DataSlicer maps columns by name. Columns that exist in only one source are filled with `null` in the other.
+1. Select the first table in the **Data Source** card.
+2. Choose the table to add:
+    - **Files and SQLite:** pick it beside **Union**. If the file is not loaded yet, add it with **Add more files** in the header of the card.
+    - **ClickHouse:** pick the database, then the table.
+3. Click **+**. The table appears in **Selected Tables** with a **U** badge.
+
+DataSlicer maps columns by name. Columns that exist in only one table are empty in the rows of the other. The fields `_source_table` and `_source_database` tell where a row comes from.
 
 ### Adding a whole database at once (ClickHouse)
 

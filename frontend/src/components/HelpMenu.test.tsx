@@ -39,6 +39,7 @@ describe('HelpMenu', () => {
     ['Field basics', 'field-basics'],
     ['Build a chart', 'building-charts'],
     ['Filter your data', 'filtering'],
+    ['Combine tables', 'combining-tables'],
     ['Save and share', 'saving-sharing'],
   ])('opens "%s" beside the chart', async (item, page) => {
     render(<HelpMenu />);

@@ -56,6 +56,7 @@ nav:
     - Shown Filters: filtering/shown-filters.md
   - Advanced:
     - Virtual Columns: advanced/virtual-columns.md
+    - Combine tables: combining-tables/index.md
     - Joins & Unions: advanced/joins.md
     - Multi-Sheet Workspaces: advanced/multi-sheet.md
   - Saving & Sharing:
