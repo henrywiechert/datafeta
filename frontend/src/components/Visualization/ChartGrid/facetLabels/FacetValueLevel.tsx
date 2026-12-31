@@ -6,6 +6,7 @@ import type { Field } from '../../../../types';
 import { T } from '../../../../theme/tokens';
 import type { HierarchicalHeaderSegment } from '../utils/hierarchicalHeaderUtils';
 import { CATEGORY_SELECTION_ATTRIBUTE } from '../categorySelection';
+import { dividerBorder, useFacetDividers } from '../utils/facetDividers';
 import { renderWithBreaks } from '../utils/labelUtils';
 import {
   facetValueFormatOf,
@@ -38,7 +39,7 @@ export interface FacetValueLevelProps {
   segments: HierarchicalHeaderSegment[];
   valuesStyle: FacetValuesStyle;
   defaultOrientation: 'horizontal' | 'vertical';
-  /** Axis-specific cell styling (borders, fixed track size). */
+  /** Axis-specific cell styling (borders across the levels, fixed track size). */
   cellStyle?: React.CSSProperties;
   onClick: (event: React.MouseEvent<HTMLDivElement>, segment: HierarchicalHeaderSegment) => void;
   onContextMenu?: (event: React.MouseEvent<HTMLDivElement>, segment: HierarchicalHeaderSegment) => void;
@@ -111,12 +112,18 @@ const FacetValueLevel: React.FC<FacetValueLevelProps> = ({
   const wrapsVertically = shouldWrap && isVerticalOrientation;
 
   const format = facetValueFormatOf(segments.map((seg) => seg.value), field);
+  const dividers = useFacetDividers();
   return (
     <>
       {segments.map((seg) => {
         const label = format(seg.value);
         const isSelected = selectedKeys?.has(categoryValueKey(seg.value));
         const span = `${seg.startIndex} / span ${seg.span}`;
+        // The line behind the header continues the one between the facets below or beside it.
+        const lastTrack = seg.startIndex + seg.span - 2;
+        const endBorder: React.CSSProperties = axis === 'rows'
+          ? { borderBottom: dividerBorder(dividers.afterRow, lastTrack) }
+          : { borderRight: dividerBorder(dividers.afterColumn, lastTrack) };
         return (
           <div
             key={`${axis}-level-${levelIdx}-tuple-${seg.firstTupleIndex}`}
@@ -141,6 +148,7 @@ const FacetValueLevel: React.FC<FacetValueLevelProps> = ({
               cursor: 'pointer',
               userSelect: selectedKeys ? 'none' : undefined,
               ...cellStyle,
+              ...endBorder,
             }}
           >
             <div

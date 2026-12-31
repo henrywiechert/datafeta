@@ -10,6 +10,8 @@ import {
   FacetLeftValuesLabelStyle,
 } from '../../../../contexts/VisualizationContext/types';
 import type { CategoryAxisActions } from '../../../../utils/categoryAxisActions';
+import { dividerBorder, useFacetDividers } from '../utils/facetDividers';
+import FacetBordersSection from './FacetBordersSection';
 import FacetLevel from './FacetLevel';
 import FacetStylePopover from './FacetStylePopover';
 import { useHeaderStyleState } from './useHeaderStyleState';
@@ -45,6 +47,7 @@ const LeftFacetLabelsComponent: React.FC<LeftFacetLabelsProps> = ({
   categoryAxisActions,
 }) => {
   const { state, dispatch } = useVisualizationContext();
+  const dividers = useFacetDividers();
   const effectiveFacetLabelStyles = getEffectiveFacetLabelStyles(state.facetLabelStyles, state.globalChartType);
 
   const handleHeaderStyleChange = useCallback((updates: Partial<FacetHeaderLabelStyle & { widthPx: number | null }>) => {
@@ -209,7 +212,7 @@ const LeftFacetLabelsComponent: React.FC<LeftFacetLabelsProps> = ({
                     justifyContent: 'flex-end',
                     padding: '2px 6px',
                     borderLeft: `1px solid ${GRID_DIVIDER_COLOR}`,
-                    borderBottom: `1px solid ${GRID_DIVIDER_COLOR}`,
+                    borderBottom: dividerBorder(dividers.afterRow, rowIdx),
                     fontVariantNumeric: 'tabular-nums',
                     fontSize: `${valuesStyle.fontSize}px`,
                     overflow: 'hidden',
@@ -238,7 +241,6 @@ const LeftFacetLabelsComponent: React.FC<LeftFacetLabelsProps> = ({
           cellStyle={{
             borderRight: levelIdx === rowLevels.length - 1 ? `1px solid ${GRID_DIVIDER_COLOR}` : undefined,
             borderLeft: levelIdx > 0 ? `1px solid ${GRID_DIVIDER_COLOR}` : undefined,
-            borderBottom: `1px solid ${GRID_DIVIDER_COLOR}`,
           }}
           actions={categoryAxisActions}
           onEditStyle={handleValuesClick}
@@ -260,7 +262,13 @@ const LeftFacetLabelsComponent: React.FC<LeftFacetLabelsProps> = ({
         onVerticalAlignChange={(alignment) => handleHeaderDepthAlignChange('vertical', alignment)}
         onResetSize={handleHeaderSizeReset}
         orientationOptions={['horizontal', 'vertical']}
-      />
+      >
+        <FacetBordersSection
+          levels={rowLevels}
+          widthByDepth={valuesStyle.borderWidthByDepth}
+          onChange={(borderWidthByDepth) => handleValuesStyleChange({ borderWidthByDepth })}
+        />
+      </FacetStylePopover>
 
       <FacetStylePopover
         anchorEl={valuesAnchor}
@@ -278,7 +286,16 @@ const LeftFacetLabelsComponent: React.FC<LeftFacetLabelsProps> = ({
         onVerticalAlignChange={(alignment) => handleValuesDepthAlignChange('vertical', alignment)}
         onWrapModeChange={(mode) => handleValuesDepthWrapModeChange(mode)}
         orientationOptions={['horizontal', 'vertical']}
-      />
+      >
+        {activeValuesDepth && (
+          <FacetBordersSection
+            levels={rowLevels}
+            onlyLevel={activeValuesDepth.depthIndex}
+            widthByDepth={valuesStyle.borderWidthByDepth}
+            onChange={(borderWidthByDepth) => handleValuesStyleChange({ borderWidthByDepth })}
+          />
+        )}
+      </FacetStylePopover>
     </div>
   );
 };

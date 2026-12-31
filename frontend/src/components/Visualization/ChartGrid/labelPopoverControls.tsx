@@ -32,6 +32,17 @@ export const LabelPopoverBody: React.FC<{ children: React.ReactNode }> = ({ chil
   <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>{children}</Box>
 );
 
+/** A small text action beside a title. */
+export const LabelPopoverAction: React.FC<{ onClick: () => void; children: React.ReactNode }> = ({ onClick, children }) => (
+  <Button
+    size="small"
+    onClick={onClick}
+    sx={{ minWidth: 0, py: 0, px: 0.5, fontSize: '0.65rem', textTransform: 'none', lineHeight: 1.6 }}
+  >
+    {children}
+  </Button>
+);
+
 interface LabelPopoverTitleProps {
   title: string;
   scopeLabel?: string;
@@ -45,15 +56,7 @@ export const LabelPopoverTitle: React.FC<LabelPopoverTitleProps> = ({ title, sco
       <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: '0.8rem', lineHeight: 1.3 }}>
         {title}
       </Typography>
-      {onResetSize && (
-        <Button
-          size="small"
-          onClick={onResetSize}
-          sx={{ minWidth: 0, py: 0, px: 0.5, fontSize: '0.65rem', textTransform: 'none', lineHeight: 1.6 }}
-        >
-          Reset size
-        </Button>
-      )}
+      {onResetSize && <LabelPopoverAction onClick={onResetSize}>Reset size</LabelPopoverAction>}
     </Box>
     {scopeLabel && (
       <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.65rem', lineHeight: 1.2 }}>
@@ -64,15 +67,23 @@ export const LabelPopoverTitle: React.FC<LabelPopoverTitleProps> = ({ title, sco
 );
 
 /** The rows below apply to another kind of label than those above. */
-export const LabelPopoverSection: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
+export const LabelPopoverSection: React.FC<{
+  title: string;
+  /** Shown beside the title, e.g. a `LabelPopoverAction`. */
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}> = ({ title, action, children }) => (
   <Box
     role="group"
     aria-label={title}
     sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, pt: 0.75, borderTop: 1, borderColor: 'divider' }}
   >
-    <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: '0.8rem', lineHeight: 1.3 }}>
-      {title}
-    </Typography>
+    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
+      <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: '0.8rem', lineHeight: 1.3 }}>
+        {title}
+      </Typography>
+      {action}
+    </Box>
     {children}
   </Box>
 );

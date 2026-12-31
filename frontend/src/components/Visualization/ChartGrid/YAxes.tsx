@@ -4,7 +4,8 @@ import * as Plot from '@observablehq/plot';
 import ObservablePlot from '../ObservablePlot';
 import { keepYTickLabelsInside } from '../keepTickLabelsInside';
 import { GridResultModel, getPlotGridCellAtRow } from '../../../observable-plot-generator/gridModel';
-import { MIN_GRID_ROW_PX, GRID_DIVIDER_COLOR } from '../../../config/chartLayoutConfig';
+import { MIN_GRID_ROW_PX } from '../../../config/chartLayoutConfig';
+import { DEFAULT_DIVIDER_PX, dividerBorder, dividerPx, useFacetDividers } from './utils/facetDividers';
 import { categoryTicksFor } from './utils/categoryTicks';
 import type { PopoverAnchor } from './labelPopoverControls';
 import { isContinuousNumericDomain, numericTickFormatFor } from '../../../observable-plot-generator/utils/numericTickFormat';
@@ -85,6 +86,7 @@ function buildYAxisOptions(
 const YAxes: React.FC<YAxesProps> = ({ grid, rows, dynamicYAxisPx, rowHeights, hasRowFacets, viewportController, yIndependent, valueAxisActions, categoryAxisActions, categoryFontSize, onEditLabels }) => {
   useLiveViewportVersion(viewportController, AXIS_LIVE_UPDATE_INTERVAL_MS);
   const [rangePreview, setRangePreview] = useAxisRangePreview(grid.cells);
+  const dividers = useFacetDividers();
 
   return (
     <>
@@ -105,7 +107,9 @@ const YAxes: React.FC<YAxesProps> = ({ grid, rows, dynamicYAxisPx, rowHeights, h
         const effectiveYTickFormat = categoryTicks
           ? categoryTicks.tickFormat
           : yTickFormat ?? (yIsNumeric ? numericTickFormatFor(yDomain) : undefined);
-        const trackHeightPx = Math.max(1, rowHeights[r] ?? MIN_GRID_ROW_PX);
+        // The plot beside the axis loses the line below it; a thicker line takes more of the track.
+        const widerLinePx = Math.max(0, dividerPx(dividers.afterRow, r) - DEFAULT_DIVIDER_PX);
+        const trackHeightPx = Math.max(1, (rowHeights[r] ?? MIN_GRID_ROW_PX) - widerLinePx);
         return (
           <AxisZoomGutter
             key={`y-axis-${r}`}
@@ -118,7 +122,7 @@ const YAxes: React.FC<YAxesProps> = ({ grid, rows, dynamicYAxisPx, rowHeights, h
               gridRow: r + 1,
               overflow: 'hidden',
               position: 'relative',
-              borderBottom: r < rows - 1 ? `1px solid ${GRID_DIVIDER_COLOR}` : undefined,
+              borderBottom: r < rows - 1 ? dividerBorder(dividers.afterRow, r) : undefined,
             }}
           >
             <ObservablePlot onPlotReady={categoryTicks ? undefined : keepYTickLabelsInside} options={{ ...buildYAxisOptions(yDomain, dynamicYAxisPx, yType, yPadding, yTicks, effectiveYTickFormat, yReverse), height: trackHeightPx, marks: [Plot.axisY({ ...(yTicks !== undefined ? { ticks: yTicks } : {}), ...(effectiveYTickFormat !== undefined ? { tickFormat: effectiveYTickFormat } : {}), ...categoryTicks?.mark })] as any }} />

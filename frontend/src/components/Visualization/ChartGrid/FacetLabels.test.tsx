@@ -1,7 +1,8 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { LeftFacetLabels, TopFacetHeaderTitle, TopFacetLabels } from './FacetLabels';
+import { FacetDividersContext } from './utils/facetDividers';
 
 const mockDispatch = jest.fn();
 let mockGlobalChartType: any = 'bar';
@@ -21,6 +22,12 @@ jest.mock('../../../contexts/VisualizationContext', () => ({
     },
     dispatch: mockDispatch,
   }),
+}));
+
+// The test DOM drops a border whose colour is a CSS variable, so the lines get a plain colour here.
+jest.mock('../../../config/chartLayoutConfig', () => ({
+  ...jest.requireActual('../../../config/chartLayoutConfig'),
+  GRID_DIVIDER_COLOR: 'gray',
 }));
 
 jest.mock('@mui/material', () => {
@@ -626,5 +633,83 @@ describe('FacetLabels', () => {
 
     const valuesAction = mockDispatch.mock.calls.find(([action]) => action.type === 'SET_FACET_LEFT_VALUES_STYLE')?.[0];
     expect(valuesAction.payload.wrapModeByDepth[0]).toBe('nowrap');
+  });
+
+  describe('border width per level', () => {
+    const topLabels = (
+      <TopFacetLabels
+        grid={buildGrid()}
+        plotTemplateColumns="repeat(4, 100px)"
+        baseCols={1}
+        facetTopHeaderPx={20}
+        facetTopValueHeightsPx={[24, 36]}
+      />
+    );
+    const leftLabels = (
+      <LeftFacetLabels
+        grid={buildGrid()}
+        plotRowsSpec="80px 80px 80px"
+        baseRows={1}
+        facetLeftHeaderPx={28}
+        facetLeftValueWidthsPx={[44, 72]}
+      />
+    );
+    const borderSection = () => within(screen.getByRole('group', { name: 'Border width (px)' }));
+    const lastPayload = (type: string) => mockDispatch.mock.calls.filter(([action]) => action.type === type).pop()?.[0].payload;
+
+    it('offers a width for every level where the facet names are clicked', () => {
+      render(topLabels);
+      fireEvent.click(screen.getByTitle('Click to edit style: Region | Category'));
+
+      expect(borderSection().getByText('Region')).toBeTruthy();
+      expect(borderSection().getByText('Category')).toBeTruthy();
+      // Every level starts at 1 px.
+      expect(borderSection().getAllByRole('button', { name: '1' }).map((button) => button.getAttribute('aria-pressed'))).toEqual(['true', 'true']);
+
+      fireEvent.click(borderSection().getAllByRole('button', { name: '3' })[0]);
+      expect(lastPayload('SET_FACET_TOP_VALUES_STYLE').borderWidthByDepth).toEqual([3]);
+
+      fireEvent.click(borderSection().getAllByRole('button', { name: 'None' })[1]);
+      expect(lastPayload('SET_FACET_TOP_VALUES_STYLE').borderWidthByDepth).toEqual([undefined, 0]);
+    });
+
+    it('makes outer levels thicker with Graded', () => {
+      render(leftLabels);
+      fireEvent.click(screen.getByTitle('Click to edit style: Segment | State'));
+
+      fireEvent.click(borderSection().getByRole('button', { name: 'Graded' }));
+      expect(lastPayload('SET_FACET_LEFT_VALUES_STYLE').borderWidthByDepth).toEqual([2, 1]);
+    });
+
+    it('offers the width of the one level in the style popover of its values', () => {
+      mockFacetLabelStyles.topValues = { ...mockFacetLabelStyles.topValues, borderWidthByDepth: [3] } as any;
+      render(topLabels);
+      fireEvent.click(screen.getAllByTitle('A')[0]);
+
+      expect(borderSection().queryByText('Region')).toBeNull();
+      expect(borderSection().getByText('Category')).toBeTruthy();
+      expect(borderSection().queryByRole('button', { name: 'Graded' })).toBeNull();
+
+      fireEvent.click(borderSection().getByRole('button', { name: '2' }));
+      expect(lastPayload('SET_FACET_TOP_VALUES_STYLE').borderWidthByDepth).toEqual([3, 2]);
+    });
+
+    it('draws the line behind a header as wide as the line between the facets', () => {
+      render(
+        <FacetDividersContext.Provider value={{ afterColumn: [0, 3, 0, 1], afterRow: [2, 4, 1] }}>
+          {topLabels}
+          {leftLabels}
+        </FacetDividersContext.Provider>,
+      );
+
+      // East spans the columns 1-2 and ends at the region line; its A ends at a hidden category line.
+      expect(screen.getByTitle('East').style.borderRightWidth).toBe('3px');
+      expect(screen.getAllByTitle('A')[0].style.borderRightWidth).toBe('');
+      expect(screen.getAllByTitle('B')[0].style.borderRightWidth).toBe('3px');
+      expect(screen.getByTitle('West').style.borderRightWidth).toBe('1px');
+
+      expect(screen.getByTitle('Consumer').style.borderBottomWidth).toBe('4px');
+      expect(screen.getAllByTitle('CA')[0].style.borderBottomWidth).toBe('2px');
+    });
   });
 });

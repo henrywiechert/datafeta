@@ -4,8 +4,15 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import PlotArea from './PlotArea';
 import { GridCellModel, GridResultModel } from '../../../observable-plot-generator/gridModel';
 import { GanttMeasurementResult } from './utils/ganttMeasure';
+import { FacetDividersContext } from './utils/facetDividers';
 
 const mockReceivedOptions: any[] = [];
+
+// The test DOM drops a border whose colour is a CSS variable, so the lines get a plain colour here.
+jest.mock('../../../config/chartLayoutConfig', () => ({
+  ...jest.requireActual('../../../config/chartLayoutConfig'),
+  GRID_DIVIDER_COLOR: 'gray',
+}));
 
 // Jest cannot load the library; the ticks of time axes (timeAxisTicks) are not drawn here.
 jest.mock('@observablehq/plot', () => ({}));
@@ -388,6 +395,26 @@ describe('PlotArea cell dispatch', () => {
     // Empty cell wraps in a single div with the emptyCell class hash
     const emptyCells = container.querySelectorAll('div[class*="emptyCell"]');
     expect(emptyCells.length).toBe(1);
+  });
+
+  it('draws the lines behind a cell as wide as the facet levels ask for, 1 px by default', () => {
+    const cellAt = (row: number, col: number): GridCellModel => (
+      { id: `cell-${row}-${col}`, position: { row, col }, content: { kind: 'empty' } }
+    );
+    const grid = buildGrid([cellAt(0, 0), cellAt(0, 1), cellAt(1, 0), cellAt(1, 1)]);
+    const lines = (container: HTMLElement) => Array.from(container.querySelectorAll<HTMLElement>('div[class*="emptyCell"]'))
+      .map((cell) => [cell.style.borderRightWidth, cell.style.borderBottomWidth]);
+
+    expect(lines(renderArea(grid).container)).toEqual([['1px', '1px'], ['1px', '1px'], ['1px', '1px'], ['1px', '1px']]);
+    cleanup();
+
+    const { container } = render(
+      <FacetDividersContext.Provider value={{ afterColumn: [3, 1], afterRow: [0, 1] }}>
+        {area(grid)}
+      </FacetDividersContext.Provider>,
+    );
+    // No line below the first row, a 3 px line behind the first column.
+    expect(lines(container)).toEqual([['3px', ''], ['1px', ''], ['3px', '1px'], ['1px', '1px']]);
   });
 });
 

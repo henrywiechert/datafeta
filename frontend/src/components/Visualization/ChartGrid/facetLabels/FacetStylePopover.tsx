@@ -44,6 +44,8 @@ export interface FacetStylePopoverProps {
   /** When set, shows a button that returns the label size to auto-fit. */
   onResetSize?: () => void;
   orientationOptions: string[];
+  /** Further sections, below the label settings. */
+  children?: React.ReactNode;
 }
 
 const FacetStylePopover: React.FC<FacetStylePopoverProps> = ({
@@ -63,6 +65,7 @@ const FacetStylePopover: React.FC<FacetStylePopoverProps> = ({
   onWrapModeChange,
   onResetSize,
   orientationOptions,
+  children,
 }) => {
   const open = Boolean(anchorEl);
   // In fullscreen mode the browser only paints the fullscreen element's subtree,
@@ -121,6 +124,8 @@ const FacetStylePopover: React.FC<FacetStylePopoverProps> = ({
             onChange={(val) => onWrapModeChange(val as FacetWrapMode)}
           />
         )}
+
+        {children}
       </LabelPopoverBody>
     </Popover>
   );

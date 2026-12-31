@@ -5,6 +5,7 @@ import ObservablePlot from '../ObservablePlot';
 import { keepXTickLabelsInside } from '../keepTickLabelsInside';
 import { GridResultModel, getPlotGridCellAtCol, getXAxisLabelAtCol, hasFacetHeaders } from '../../../observable-plot-generator/gridModel';
 import { GRID_DIVIDER_COLOR } from '../../../config/chartLayoutConfig';
+import { dividerBorder, useFacetDividers } from './utils/facetDividers';
 import AxisLabel from './AxisLabel';
 import AxisLabelStylePopover from './AxisLabelStylePopover';
 import { XAxisLabelStyle } from '../../../contexts/VisualizationContext/types';
@@ -120,6 +121,7 @@ const XAxes: React.FC<XAxesProps> = ({
   valueAxisActions,
   categoryAxisActions,
 }) => {
+  const dividers = useFacetDividers();
   useLiveViewportVersion(viewportController, AXIS_LIVE_UPDATE_INTERVAL_MS);
   const [rangePreview, setRangePreview] = useAxisRangePreview(grid.cells);
   const [xLabelPopoverAnchor, setXLabelPopoverAnchor] = useState<PopoverAnchor | null>(null);
@@ -184,7 +186,7 @@ const XAxes: React.FC<XAxesProps> = ({
                 style={{
                   gridColumn: c + 1,
                   position: 'relative',
-                  borderRight: c < columns - 1 ? `1px solid ${GRID_DIVIDER_COLOR}` : undefined,
+                  borderRight: c < columns - 1 ? dividerBorder(dividers.afterColumn, c) : undefined,
                   borderTop: `1px solid ${GRID_DIVIDER_COLOR}`,
                 }}
               >

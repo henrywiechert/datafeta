@@ -1,5 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import React, { RefObject, useState, useCallback } from 'react';
+import React, { RefObject, useState, useCallback, useMemo } from 'react';
 import {
   GridResultModel,
   getYAxisLabelAtRow,
@@ -42,6 +42,7 @@ import {
   resolveFacetTrackSize,
 } from './utils/uniformCellSizing';
 import { resolvePlotResizePolicy } from './utils/plotResizePolicy';
+import { dividerBorder, FacetDividersContext, trackDividerWidths } from './utils/facetDividers';
 import styles from './ChartGrid.module.css';
 import { T } from '../../../theme/tokens';
 
@@ -234,6 +235,14 @@ export const MultiPlotGrid: React.FC<MultiPlotGridProps> = ({
     chartTypeParams,
   } = state;
   const distributionVariant = chartTypeParams.distribution.variant;
+
+  // Lines between facets: each header level has its own width.
+  const columnBorderWidths = state.facetLabelStyles?.topValues?.borderWidthByDepth;
+  const rowBorderWidths = state.facetLabelStyles?.leftValues?.borderWidthByDepth;
+  const facetDividers = useMemo(() => ({
+    afterColumn: trackDividerWidths(grid.headers?.cols, columns, columnBorderWidths),
+    afterRow: trackDividerWidths(grid.headers?.rows, rows, rowBorderWidths),
+  }), [grid.headers, columns, rows, columnBorderWidths, rowBorderWidths]);
   const { allowColumnResize, allowRowResize } = resolvePlotResizePolicy(
     grid,
     fieldOverrides,
@@ -361,6 +370,7 @@ export const MultiPlotGrid: React.FC<MultiPlotGridProps> = ({
   }, [dispatch]);
 
   return (
+    <FacetDividersContext.Provider value={facetDividers}>
     <div
       className={styles.container}
       ref={containerRef}
@@ -655,7 +665,7 @@ export const MultiPlotGrid: React.FC<MultiPlotGridProps> = ({
                       justifyContent: 'center',
                       padding: 0,
                       margin: 0,
-                      borderBottom: `1px solid ${GRID_DIVIDER_COLOR}`,
+                      borderBottom: dividerBorder(facetDividers.afterRow, r),
                     }}
                   >
                     <AxisLabel
@@ -982,5 +992,6 @@ export const MultiPlotGrid: React.FC<MultiPlotGridProps> = ({
         onChange={handleYLabelStyleChange}
       />
     </div>
+    </FacetDividersContext.Provider>
   );
 };

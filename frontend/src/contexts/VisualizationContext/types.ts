@@ -64,6 +64,8 @@ export interface FacetTopValuesLabelStyle {
   verticalAlignByDepth?: FacetLabelAlign[];
   wrapMode?: FacetWrapMode;
   wrapModeByDepth?: FacetWrapMode[];
+  /** Width (px) of the vertical lines between the facets of each level; missing = 1, 0 = no line. */
+  borderWidthByDepth?: number[];
 }
 
 export interface FacetLeftValuesLabelStyle {
@@ -78,6 +80,8 @@ export interface FacetLeftValuesLabelStyle {
   verticalAlignByDepth?: FacetLabelAlign[];
   wrapMode?: FacetWrapMode;
   wrapModeByDepth?: FacetWrapMode[];
+  /** Width (px) of the horizontal lines between the facets of each level; missing = 1, 0 = no line. */
+  borderWidthByDepth?: number[];
 }
 
 // Per-band size overrides for table axis-measure value bands (table-refactor).

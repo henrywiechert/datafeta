@@ -53,6 +53,14 @@ exclude the selected values, to sort the facets, and to change the style of the 
 actions appear next to them. With the mouse, drag a header to move the facet, in nested headers within its group. The
 same value then moves in all groups. See [Order of categories](chart-customization.md#order-of-categories).
 
+### Lines between facets
+
+Click the field names above or beside the headers and set a **Border width** from None to 4 px. With nested headers
+every level has its own width: a line between two facets takes the width of the outermost level that changes there, so
+with Region and Country the Region width separates the regions and the Country width the countries within one.
+**Graded** makes outer levels thicker in one click. The width of a single level is also in **Label style…**, in the
+right-click menu of its headers. Columns and rows have their own widths, and they apply to tables too.
+
 ---
 
 ## Scrolling large facet grids

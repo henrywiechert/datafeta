@@ -10,6 +10,8 @@ import {
   FacetTopValuesLabelStyle,
 } from '../../../../contexts/VisualizationContext/types';
 import type { CategoryAxisActions } from '../../../../utils/categoryAxisActions';
+import { dividerBorder, useFacetDividers } from '../utils/facetDividers';
+import FacetBordersSection from './FacetBordersSection';
 import FacetLevel from './FacetLevel';
 import FacetStylePopover from './FacetStylePopover';
 import { useHeaderStyleState } from './useHeaderStyleState';
@@ -137,7 +139,13 @@ const TopFacetHeaderTitleComponent: React.FC<TopFacetHeaderTitleProps> = ({ grid
         onVerticalAlignChange={(alignment) => handleHeaderDepthAlignChange('vertical', alignment)}
         onResetSize={handleHeaderSizeReset}
         orientationOptions={['horizontal', 'vertical']}
-      />
+      >
+        <FacetBordersSection
+          levels={colLevels}
+          widthByDepth={facetLabelStyles.topValues.borderWidthByDepth}
+          onChange={(borderWidthByDepth) => dispatch({ type: 'SET_FACET_TOP_VALUES_STYLE', payload: { borderWidthByDepth } })}
+        />
+      </FacetStylePopover>
     </>
   );
 };
@@ -154,6 +162,7 @@ const TopFacetLabelsComponent: React.FC<TopFacetLabelsProps> = ({
 }) => {
   const { state, dispatch } = useVisualizationContext();
   const { facetLabelStyles } = state;
+  const dividers = useFacetDividers();
 
   const handleValuesStyleChange = useCallback((updates: Partial<FacetTopValuesLabelStyle>) => {
     dispatch({ type: 'SET_FACET_TOP_VALUES_STYLE', payload: updates });
@@ -228,7 +237,7 @@ const TopFacetLabelsComponent: React.FC<TopFacetLabelsProps> = ({
                       justifyContent: 'center',
                       height: `${xMeasureBandHeightsPx[bandIdx]}px`,
                       borderBottom: `1px solid ${GRID_DIVIDER_COLOR}`,
-                      borderRight: `1px solid ${GRID_DIVIDER_COLOR}`,
+                      borderRight: dividerBorder(dividers.afterColumn, colIdx),
                       fontVariantNumeric: 'tabular-nums',
                       fontSize: `${valuesStyle.fontSize}px`,
                       overflow: 'hidden',
@@ -266,7 +275,6 @@ const TopFacetLabelsComponent: React.FC<TopFacetLabelsProps> = ({
             cellStyle={{
               height: `${facetTopValueHeightsPx[levelIdx]}px`,
               borderBottom: `1px solid ${GRID_DIVIDER_COLOR}`,
-              borderRight: `1px solid ${GRID_DIVIDER_COLOR}`,
             }}
             actions={categoryAxisActions}
             onEditStyle={handleValuesClick}
@@ -290,7 +298,16 @@ const TopFacetLabelsComponent: React.FC<TopFacetLabelsProps> = ({
         onVerticalAlignChange={(alignment) => handleValuesDepthAlignChange('vertical', alignment)}
         onWrapModeChange={(mode) => handleValuesDepthWrapModeChange(mode)}
         orientationOptions={['horizontal', 'vertical', 'angled']}
-      />
+      >
+        {activeValuesDepth && (
+          <FacetBordersSection
+            levels={colLevels}
+            onlyLevel={activeValuesDepth.depthIndex}
+            widthByDepth={valuesStyle.borderWidthByDepth}
+            onChange={(borderWidthByDepth) => handleValuesStyleChange({ borderWidthByDepth })}
+          />
+        )}
+      </FacetStylePopover>
     </div>
   );
 };

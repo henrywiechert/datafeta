@@ -9,8 +9,8 @@ import PieSvgRenderer from './renderers/PieSvgRenderer';
 import TableCellTooltip, { TABLE_CELL_ID_ATTRIBUTE } from './TableCellTooltip';
 import BrushOverlay, { BrushRectangle, BrushResult } from './BrushOverlay';
 import styles from './ChartGrid.module.css';
-import { GRID_DIVIDER_COLOR } from '../../../config/chartLayoutConfig';
 import { buildPlotGridSizingStyle } from './utils/layoutUtils';
+import { dividerBorder, useFacetDividers, type FacetDividers } from './utils/facetDividers';
 import { GanttMeasurementResult, projectMeasurement } from './utils/ganttMeasure';
 import { useGanttMeasurement } from './hooks/useGanttMeasurement';
 import { T } from '../../../theme/tokens';
@@ -165,13 +165,13 @@ function suppressAxes(options: any, hideX: boolean, hideY: boolean) {
   return next;
 }
 
-function buildBaseCellStyle(cell: GridCellModel): React.CSSProperties {
+function buildBaseCellStyle(cell: GridCellModel, dividers: FacetDividers): React.CSSProperties {
   const facetBg = (cell.content as any).facetBackground;
   return {
     gridColumn: cell.position.col + 1,
     gridRow: cell.position.row + 1,
-    borderRight: `1px solid ${GRID_DIVIDER_COLOR}`,
-    borderBottom: `1px solid ${GRID_DIVIDER_COLOR}`,
+    borderRight: dividerBorder(dividers.afterColumn, cell.position.col),
+    borderBottom: dividerBorder(dividers.afterRow, cell.position.row),
     ...(facetBg?.backgroundColor && !facetBg.isMixed
       ? { backgroundColor: facetBg.backgroundColor }
       : {}),
@@ -350,6 +350,7 @@ const PlotCell: React.FC<PlotCellProps> = ({
   verticalScrollOffset = 0,
 }) => {
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const dividers = useFacetDividers();
   const facetBg = cell.content.facetBackground;
   const xField = cell.metadata?.xField;
   const yField = cell.metadata?.yField;
@@ -517,7 +518,7 @@ const PlotCell: React.FC<PlotCellProps> = ({
   // at the cell along those axes, or they draw into neighbouring facets. `clip`
   // (unlike `hidden`) leaves the other axis visible for cross-facet measurements.
   const cellStyle: React.CSSProperties = {
-    ...buildBaseCellStyle(cell),
+    ...buildBaseCellStyle(cell, dividers),
     ...(clipsAxis(cell.content.options, 'x') ? { overflowX: 'clip' } : {}),
     ...(clipsAxis(cell.content.options, 'y') ? { overflowY: 'clip' } : {}),
   };
@@ -750,6 +751,7 @@ interface PieCellProps {
 }
 
 const PieCell: React.FC<PieCellProps> = ({ cell, onPlotRenderComplete, onCellContextMenu, onCellZoom }) => {
+  const dividers = useFacetDividers();
   const facetBg = cell.content.facetBackground;
   const handleContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -758,7 +760,7 @@ const PieCell: React.FC<PieCellProps> = ({ cell, onPlotRenderComplete, onCellCon
   const doubleTap = useDoubleTap(onCellZoom && (() => onCellZoom(cell.id)));
 
   return (
-    <div className={styles.plotWrapper} style={buildBaseCellStyle(cell)} onContextMenu={handleContextMenu} {...doubleTap}>
+    <div className={styles.plotWrapper} style={buildBaseCellStyle(cell, dividers)} onContextMenu={handleContextMenu} {...doubleTap}>
       {facetBg?.isMixed && (
         <Tooltip title="Mixed values in background field" placement="top" arrow>
           <DoNotDisturbAltIcon
@@ -804,6 +806,7 @@ interface TableCellProps {
  * The tooltip is drawn by `TableCellTooltip`, which finds the cell by its id attribute.
  */
 const TableCell: React.FC<TableCellProps> = ({ cell, cellBackground, onCellContextMenu }) => {
+  const dividers = useFacetDividers();
   const handleContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
     e.preventDefault();
     onCellContextMenu?.(cell.id, e.clientX, e.clientY);
@@ -818,7 +821,7 @@ const TableCell: React.FC<TableCellProps> = ({ cell, cellBackground, onCellConte
   return (
     <div
       className={styles.tableCell}
-      style={buildBaseCellStyle(cell)}
+      style={buildBaseCellStyle(cell, dividers)}
       onContextMenu={handleContextMenu}
       {...{ [TABLE_CELL_ID_ATTRIBUTE]: cell.id }}
     >
@@ -935,7 +938,8 @@ interface EmptyCellProps {
 }
 
 const EmptyCell: React.FC<EmptyCellProps> = ({ cell }) => {
-  return <div className={styles.emptyCell} style={buildBaseCellStyle(cell)} />;
+  const dividers = useFacetDividers();
+  return <div className={styles.emptyCell} style={buildBaseCellStyle(cell, dividers)} />;
 };
 
 // Memoize to prevent re-renders when props haven't changed. Use the default
