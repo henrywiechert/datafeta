@@ -7,6 +7,11 @@ import { useHelpPanelStore, type HelpPage } from '../stores';
 import { HelpPageContent, HelpTopic, parseHelpPage } from '../utils/helpTopics';
 
 const PANEL_WIDTH_PX = 340;
+/**
+ * In a narrower window the panel lies over the edge of the chart. Beside the page it would leave
+ * the sheet less room than its side panels need, and one of them would collapse.
+ */
+const BESIDE_PAGE_FROM_PX = 1340;
 
 /** One topic's text and clip. The clip plays by itself, unless the system asks for less motion; a click enlarges it. */
 function TopicBody({ topic }: { topic: HelpTopic }) {
@@ -120,6 +125,9 @@ function HelpPageView({ page, onClose }: { page: HelpPage; onClose: () => void }
         borderColor: 'divider',
         bgcolor: 'background.paper',
         color: 'text.primary',
+        [`@media (max-width: ${BESIDE_PAGE_FROM_PX - 1}px)`]: {
+          position: 'absolute', top: 0, right: 0, bottom: 0, zIndex: 'drawer', boxShadow: 8,
+        },
       }}
     >
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pl: 2, pr: 1, py: 1 }}>

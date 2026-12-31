@@ -6,7 +6,7 @@ Filters decide which rows a chart uses. Pick the way that fits what you see in f
 
 <video src="../assets/snippets/filter-values.webm" poster="../assets/snippets/filter-values.png" controls loop muted playsinline width="100%"></video>
 
-1. Drag a field from **Fields** to **Filters**.
+1. Drag a field from **Fields** to **Filters** (on a tablet: tap the field and choose **Filters**).
 2. Open the filter with the arrow on its right.
 3. Untick the values you don't need.
 4. Click **Apply**.
@@ -21,7 +21,7 @@ To name only what you want to leave out, turn on **Exclude ticked**. [More about
 2. Set **Start** and **End**, or choose a **Preset** such as *Last 7 Days*.
 3. Click **Apply**.
 
-If you see a list of dates instead, right-click the field in the filter and choose **Continuous**. [More about date filters](datetime-filters.md)
+If you see a list of dates instead, right-click the field in the filter (on a tablet: double-tap it) and choose **Continuous**. [More about date filters](datetime-filters.md)
 
 ## Filter from the chart
 
@@ -39,7 +39,7 @@ The chart changes at once, without **Apply**. Beside a number, **≤**, **=** an
 1. Hold **Ctrl** (**⌘** on a Mac).
 2. Drag across the part of the chart you want to see.
 
-This adds a filter, so the chart loads the rows in that range again. Remove the filter to see everything. [More about zooming](../reference/keyboard-shortcuts.md#zoom-and-move)
+This adds a filter, so the chart loads the rows in that range again. Remove the filter to see everything. This zoom needs a keyboard, so a tablet does not have it. [More about zooming](../reference/keyboard-shortcuts.md#zoom-and-move)
 
 ## Use a filter on all sheets
 
