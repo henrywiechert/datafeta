@@ -33,7 +33,7 @@
 |---|---|
 | [Getting Started](getting-started/connecting-data.md) | How to connect to your data and build your first chart |
 | [Building Charts](building-charts/field-types.md) | Chart types, encodings, customization, faceting |
-| [Filtering](filtering/discrete-filters.md) | All filter types — checkbox, range, date |
+| [Filtering](filtering/index.md) | Filter by values, dates or from the chart, with a clip for each |
 | [Advanced](advanced/virtual-columns.md) | Computed fields, joins, multi-sheet workspaces |
 | [Saving & Sharing](saving-sharing/snapshots.md) | Snapshots, import/export, URL sharing |
 | [Reference](reference/keyboard-shortcuts.md) | Keyboard shortcuts, connector details |

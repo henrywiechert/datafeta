@@ -16,7 +16,7 @@ DOC_SNIPPETS_URL=http://localhost:3000 npm run doc-snippets   # use a running ap
 
 Each snippet writes two files to `docs/assets/snippets/`:
 
-- `<name>.webm`: the video (VP8, 1200×750)
+- `<name>.webm`: the video (1200×750; VP9 if `ffmpeg` is installed, otherwise VP8 at more than twice the size)
 - `<name>.png`: the final frame, used as the poster image
 
 By default, the recorder starts a separate backend on port `8011` (override with
@@ -45,13 +45,14 @@ Add `snippets/<name>.js`:
 module.exports = {
   // Not recorded: get the app into the starting state quickly.
   async setup(d) {
-    await d.app.connectFile();                     // data/servers.csv by default
-    await d.app.place('Role', d.app.shelf('x'));   // instant drag
+    await d.app.openSample('penguins', 'Scatter plot');
   },
   // Recorded: human-paced actions.
   async record(d) {
-    await d.drag(d.app.field('Requests (sum)'), d.app.shelf('y'));
-    await d.app.waitForChart();
+    await d.step('Drag Island to the X axis', d.app.field('Island'));
+    await d.drag(d.app.field('Island'), d.app.shelf('x'));
+    await d.endStep();
+    await d.app.restCursor();
   },
 };
 ```
@@ -70,12 +71,14 @@ follow it:
 | `d.press(key)` | keyboard shortcut |
 | `d.chooseFiles(input, names)` | click a file input and answer the chooser with files from `data/` |
 | `d.moveTo(locator)` / `d.moveToPoint(x, y)` | point at something |
-| `d.caption(text)` | caption bar at the bottom of the frame |
+| `d.step(text, target)` | name the next step in a caption beside `target`; it stays until the next step |
+| `d.endStep()` | take the caption away, so that it does not cover the result |
+| `d.caption(text)` | caption bar at the bottom of the frame, for a fixed time |
 | `d.pause(ms)` | let a result settle |
 
 `d.app` holds app-specific locators (`field`, `shelf`, `shelfField`, `menuItem`, `filtersShelf`,
 `colorShelf`, `sizeShelf`, `sizeButton`, `sizeSliderThumb`, `sectionHeader`, `filterValue`, ...) and
-setup flows (`connectFile`, `place`, `setFieldType`, `buildScatter`, `setDotSize`, `closePopover`,
+setup flows (`openSample`, `connectFile`, `place`, `setFieldType`, `buildScatter`, `setDotSize`, `closePopover`,
 `waitForChart`, `restCursor`, `setMiddlePanelWidth`). `connectFile` also widens the middle panel to 280 px,
 because at the default width chips in filter cards and on the Color shelf shrink to their icon. Keep all selectors in `AppSteps`, so a UI change only needs fixing in one place.
 Several of them match CSS-module class prefixes (for example `DropZone_dropZone`), so renaming
@@ -86,13 +89,16 @@ frozen in the poster image.
 
 ## How it looks the way it does
 
+- **Theme.** Clips are recorded in the app's Dim theme, set in [record.js](record.js).
 - **Cursor, clicks, drag ghost.** Headless screenshots contain no mouse pointer and no native drag
   image. [overlay.js](overlay.js) is injected into every page and draws an arrow that follows
   `mousemove`/`dragover`, a ripple on each press, and a copy of the dragged element. All of these
   use `pointer-events: none`, so they never affect what the app receives.
 - **Trimming.** The recording uses `page.screencast.start()`/`stop()` (Playwright ≥ 1.62) around
   `record()` only, so setup and page loads never show up in the video.
-- **Demo data.** `data/servers.csv` is synthetic, hourly monitoring data for 24 servers over one
+- **Demo data.** New snippets open a bundled sample dataset with `d.app.openSample('penguins', 'Scatter plot')`, so
+  they can be recorded from any checkout. The older ones use `data/servers.csv`, which is not in the repository
+  (`.gitignore` excludes `data/`). It is synthetic, hourly monitoring data for 24 servers over one
   week (4,032 rows). It is generated from a fixed seed by
   [data/generate-servers.js](data/generate-servers.js), so every run produces the same file.
   Edit and re-run the generator rather than editing the CSV by hand. Add more files to `data/`

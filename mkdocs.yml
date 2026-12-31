@@ -28,6 +28,7 @@ nav:
     - Faceting: building-charts/faceting.md
     - Measure Groups: building-charts/measure-groups.md
   - Filtering:
+    - Filter your data: filtering/index.md
     - Discrete Filters: filtering/discrete-filters.md
     - Continuous Filters: filtering/continuous-filters.md
     - DateTime Filters: filtering/datetime-filters.md

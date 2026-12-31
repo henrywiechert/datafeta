@@ -16,13 +16,15 @@ import {
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import { useTabletUi } from '../hooks/useTabletUi';
 import { IS_MAC } from '../utils/platform';
+import { useHelpPanelStore } from '../stores';
 import { chartControls, TABLET_CHART_CONTROLS } from './chartControls';
 
-/** The ? button: an overview of the chart controls, and the user manual. */
+/** The ? button: help beside the chart, an overview of the chart controls, and the user manual. */
 export default function HelpMenu() {
   const { isTablet } = useTabletUi();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [showControls, setShowControls] = useState(false);
+  const openPage = useHelpPanelStore((state) => state.openPage);
   const closeMenu = () => setAnchor(null);
   const closeControls = () => setShowControls(false);
 
@@ -40,6 +42,14 @@ export default function HelpMenu() {
         </IconButton>
       </Tooltip>
       <Menu open={anchor !== null} anchorEl={anchor} onClose={closeMenu}>
+        <MenuItem
+          onClick={() => {
+            closeMenu();
+            openPage('filtering');
+          }}
+        >
+          Filter your data
+        </MenuItem>
         <MenuItem
           onClick={() => {
             closeMenu();

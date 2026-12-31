@@ -1,7 +1,8 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
 import React from 'react';
-import { Button, Tooltip } from '@mui/material';
+import { Button, IconButton, Tooltip } from '@mui/material';
 import FilterListIcon from '@mui/icons-material/FilterList';
+import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import {
   Field,
   DragSource,
@@ -9,6 +10,7 @@ import {
   FilterMetadata,
   DiscreteValueListMode,
 } from '../../../types';
+import { useHelpPanelStore } from '../../../stores';
 import { PropertySection } from '../Properties';
 import FilterDropZone from './FilterDropZone';
 import type { FilterValueListFetchOptions } from '../../../hooks/useFilterMetadata';
@@ -67,6 +69,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
   onToggleFilterShown,
 }) => {
   const hasActiveFilters = filterFields.length > 0;
+  const openHelpPage = useHelpPanelStore((state) => state.openPage);
 
   return (
     <PropertySection
@@ -75,31 +78,38 @@ const FilterPanel: React.FC<FilterPanelProps> = ({
       defaultExpanded={true}
       storageKey="filterPanel.expanded"
       headerActions={
-        hasActiveFilters ? (
-          <Tooltip
-            title={
-              hasPendingApply
-                ? 'Filter changes are not applied to the chart yet'
-                : 'No pending filter changes'
-            }
-            enterDelay={400}
-          >
-            <span>
-              <Button
-                size="small"
-                variant={hasPendingApply ? 'contained' : 'text'}
-                disabled={!hasPendingApply}
-                onClick={onApplyFilters}
-                className={`${styles.applyButton} ${
-                  hasPendingApply ? styles.applyButtonPending : ''
-                }`}
-              >
-                {hasPendingApply ? <span className={styles.applyPendingDot} /> : null}
-                Apply
-              </Button>
-            </span>
+        <>
+          <Tooltip title="Help with filters">
+            <IconButton size="small" aria-label="Help with filters" onClick={() => openHelpPage('filtering')} sx={{ color: 'text.secondary' }}>
+              <HelpOutlineIcon sx={{ fontSize: 16 }} />
+            </IconButton>
           </Tooltip>
-        ) : null
+          {hasActiveFilters && (
+            <Tooltip
+              title={
+                hasPendingApply
+                  ? 'Filter changes are not applied to the chart yet'
+                  : 'No pending filter changes'
+              }
+              enterDelay={400}
+            >
+              <span>
+                <Button
+                  size="small"
+                  variant={hasPendingApply ? 'contained' : 'text'}
+                  disabled={!hasPendingApply}
+                  onClick={onApplyFilters}
+                  className={`${styles.applyButton} ${
+                    hasPendingApply ? styles.applyButtonPending : ''
+                  }`}
+                >
+                  {hasPendingApply ? <span className={styles.applyPendingDot} /> : null}
+                  Apply
+                </Button>
+              </span>
+            </Tooltip>
+          )}
+        </>
       }
     >
       <FilterDropZone

@@ -1,21 +1,21 @@
-// Getting Started → Your First Chart, step 4: keep only some values of a dimension.
-// A new discrete filter starts with every value selected; unticking removes a value.
+// Filter your data → Keep or remove values. A new filter starts with every value ticked.
 
 module.exports = {
   async setup(d) {
-    await d.app.connectFile();
-    await d.app.place('Role', d.app.shelf('x'));
-    await d.app.place('Requests (sum)', d.app.shelf('y'));
-    await d.app.waitForChart();
+    await d.app.openSample('penguins', 'Scatter plot');
   },
 
   async record(d) {
-    await d.drag(d.app.field('Role'), d.app.filtersShelf());
+    await d.step('Drag a field to Filters', d.app.field('Island'));
+    await d.drag(d.app.field('Island'), d.app.filtersShelf());
+    await d.step('Open the filter', d.app.filterExpandButton());
     await d.click(d.app.filterExpandButton());
-    await d.click(d.app.filterValue('cache'), { pauseAfter: 300 });
-    await d.click(d.app.filterValue('batch'));
+    await d.step("Untick the values you don't need", d.app.filterValue('Dream'));
+    await d.click(d.app.filterValue('Biscoe'), { pauseAfter: 300 });
+    await d.click(d.app.filterValue('Torgersen'));
+    await d.step('Click Apply', d.app.applyFiltersButton());
     await d.click(d.app.applyFiltersButton(), { pauseAfter: 300 });
+    await d.endStep();
     await d.app.restCursor();
-    await d.app.waitForChart();
   },
 };
