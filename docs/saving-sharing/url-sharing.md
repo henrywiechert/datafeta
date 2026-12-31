@@ -24,8 +24,7 @@ saved version. A new analysis cannot be shared as a link there — use
 On plain-HTTP deployments the browser may block clipboard access. The link field is then selected
 for you — press `Cmd+C` / `Ctrl+C` to copy it.
 
-You can also copy a link from the Snapshot Gallery (hover over a snapshot and click the **link**
-icon), or from your browser's address bar after loading a snapshot.
+You can also copy a link from the Snapshot Gallery: click **Show shareable link** on the snapshot's row.
 
 The URL looks like:  
 ```

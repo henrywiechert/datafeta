@@ -59,6 +59,7 @@ nav:
     - Joins & Unions: advanced/joins.md
     - Multi-Sheet Workspaces: advanced/multi-sheet.md
   - Saving & Sharing:
+    - Save and share: saving-sharing/index.md
     - Snapshots: saving-sharing/snapshots.md
     - Export & Import: saving-sharing/export-import.md
     - URL Sharing: saving-sharing/url-sharing.md

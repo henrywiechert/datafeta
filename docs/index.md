@@ -35,7 +35,7 @@
 | [Building Charts](building-charts/index.md) | Build a chart step by step, with a clip for each; chart types, customization, faceting |
 | [Filtering](filtering/index.md) | Filter by values, dates or from the chart, with a clip for each |
 | [Advanced](advanced/virtual-columns.md) | Computed fields, joins, multi-sheet workspaces |
-| [Saving & Sharing](saving-sharing/snapshots.md) | Snapshots, import/export, URL sharing |
+| [Saving & Sharing](saving-sharing/index.md) | Save your work, open it again and share it, with clips; snapshots, files and links in detail |
 | [Reference](reference/keyboard-shortcuts.md) | Keyboard shortcuts, connector details |
 
 ## Architecture diagrams
