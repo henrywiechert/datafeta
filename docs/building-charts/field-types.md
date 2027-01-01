@@ -23,7 +23,7 @@ This is the most fundamental property of a field — it determines how the chart
 | **Chip colour in panel** | Blue | Green |
 
 **Discrete** fields produce categorical groupings — the chart shows one band or position per distinct value.  
-**Continuous** fields produce a numeric scale — the chart maps values to positions or sizes on a linear (or log) axis.
+**Continuous** fields produce a numeric scale — the chart maps values to positions or sizes on a linear axis.
 
 ---
 
@@ -45,10 +45,9 @@ Used when you want values placed on a true continuous scale — e.g. a timeline 
 
 Drag Dimensions to:
 
-- **X axis** or **Y axis** — to group or scale the chart by that field
+- **X axis** or **Y axis** — to group or scale the chart by that field. A further discrete field on an axis gives a separate sub-chart per value, see [Faceting](faceting.md)
 - **Color** — discrete → one colour per value; continuous → colour gradient
 - **Filters** — checkbox list (discrete) or date range picker (continuous)
-- **Facet** — to create a separate sub-chart per value (discrete)
 
 ---
 

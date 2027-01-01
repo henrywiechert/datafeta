@@ -49,7 +49,7 @@ the bottom bar. See [Sharing via URL](url-sharing.md) for details.
 ## Opening the Snapshot Gallery
 
 Choose **Saved Configurations…** from the **File** menu, or click **Saved Configurations…** on the
-Connect page.
+**Data Sources** page.
 
 The gallery shows all saved snapshots, organised by folder. The search field finds them by name. To open one,
 click **Load**, the first button on its row. The snapshot you currently have open is marked **Current**, and its folder is expanded for you.

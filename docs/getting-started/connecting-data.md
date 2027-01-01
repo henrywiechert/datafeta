@@ -1,6 +1,6 @@
 # Connecting to a Data Source
 
-On the **Connect** page, choose a data source type and fill in the connection details.
+On the **Data Sources** page, choose a data source type and fill in the connection details. After **Connect**, click **Go to Visualization** in the message that appears.
 
 ---
 
@@ -40,7 +40,7 @@ Upload one or more files directly from your computer. Supported formats:
 
 <video src="../assets/snippets/connect-file.webm" poster="../assets/snippets/connect-file.png" controls loop muted playsinline width="100%"></video>
 
-Each file becomes its own queryable table (a workbook: one table per selected sheet). To add more files after connecting, use **Add Files** in the Fields panel.
+Each file becomes its own queryable table (a workbook: one table per selected sheet). To add more files after connecting, click the **Add more files** icon in the header of the **Data Source** card, above the fields.
 
 ### JSON / NDJSON / JSONL
 
@@ -62,7 +62,7 @@ one table, with a `_source_file` column to tell (and compare) the files. See
 
 ### Excel / OpenDocument workbooks
 
-After you click **Connect** (or **Add Files**), a **Select Sheets** dialog lists every sheet of each
+After you click **Connect** (or **Add more files**), a **Select Sheets** dialog lists every sheet of each
 workbook. Visible sheets are selected by default; hidden sheets and chart sheets are shown but cannot
 be loaded. Workbooks with a single usable sheet skip the dialog.
 

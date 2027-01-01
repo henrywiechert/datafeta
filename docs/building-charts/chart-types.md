@@ -74,7 +74,8 @@ DataSlicer automatically selects the most appropriate chart type based on the fi
 - Place a Measure on X and a different Measure on Y.
 - To plot **every row** instead of aggregated values, turn both numeric fields into Dimensions
   (right-click the field → **Dimension**). Numeric dimensions are continuous, so with one on each
-  axis each row becomes a point.
+  axis each row becomes a point. A whole number with few different values starts as a discrete
+  Dimension: choose **Continuous** for it as well.
 - Add a Dimension to **Color** to distinguish groups.
 - Add a Measure to **Size** to create a bubble chart.
 - **Zoom to an area:** Ctrl + drag (Cmd + drag on Mac) draws a rectangle and filters both axes to it in
@@ -178,7 +179,8 @@ airline, placed by its average distance and departure delay. Its size shows the 
 **Best for:** the shape of a distribution, for example whether the values have more than one peak.
 
 - Turn a numeric field into a Dimension (right-click the field → **Dimension**), place it on X and choose
-  **Density** as the chart type. The chart is a smooth curve, high where many rows are.
+  **Density** as the chart type. The chart is a smooth curve, high where many rows are. The Dimension has to be
+  continuous: if the chart does not change, right-click the field and choose **Continuous**.
 - A discrete Dimension on **Color** draws one curve per value in the same chart. On Y it gives each value a chart
   of its own.
 - Each curve is scaled to its own number of rows. Compare where the curves peak and how wide they are, not how
@@ -186,7 +188,8 @@ airline, placed by its average distance and departure delay. Its size shows the 
   [histogram](../advanced/virtual-columns.md#numeric-binning).
 - **Smoothing** below the chart types decides how much detail you see: too little shows chance bumps, too much hides
   real peaks. The other settings there change the fineness of the curve, its line and its fill.
-- Large tables are sampled, and the **S** next to the number of rows lights up.
+- Large tables are sampled, and the **S** next to the number of rows lights up. Each curve is drawn from at most
+  10,000 rows, also while the **S** is off.
 
 ---
 
@@ -195,12 +198,14 @@ airline, placed by its average distance and departure delay. Its size shows the 
 **Best for:** the shares of a few parts in one total.
 
 - Place a Measure on X or Y, a discrete Dimension on **Color**, and choose **Pie** as the chart type. Each value of the
-  Dimension becomes a slice, labelled with its share.
+  Dimension becomes a slice, labelled with its share. A value whose total is zero or empty gets no slice.
 - Use a sum or a count. Averages do not add up to a total, so their shares have no meaning.
 - A discrete Dimension on an axis gives one pie per value. Each pie shows the shares within its own total. To show how
   large the totals are, drag the same Measure onto **Size** as well: a smaller total then gives a smaller pie.
+  Very small pies all get the same smallest size, so that they stay visible.
 - Several Measures on one axis give a pie each. With Measures on both axes there is no pie.
-- A measure with both positive and negative values cannot be drawn as a pie. Use a bar chart instead.
+- A pie whose slices are partly positive and partly negative cannot be drawn, and a message says so. Use a bar chart
+  instead. If all slices are negative, the pie shows their sizes.
 - Many or similar slices are hard to compare; a bar chart sorted by value shows them better.
 - The pie chart is marked as experimental in the app.
 
@@ -275,7 +280,7 @@ Country borders, coastlines and city names: [Natural Earth](https://www.naturale
 
 ## Overriding the chart type
 
-Open **Field Overrides** and click the icon of a chart type. The first icon, **Auto**, returns to DataSlicer's automatic selection.
+Open **Field Overrides** and click the icon of a chart type. The first icon in the row, **Auto-detect chart type**, returns to DataSlicer's automatic selection.
 
 ---
 

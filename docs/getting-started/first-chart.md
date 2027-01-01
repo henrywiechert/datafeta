@@ -1,6 +1,6 @@
 # Building Your First Chart
 
-After connecting to a data source you are taken to the **Visualization workspace**. This is where you build and explore charts.
+After connecting to a data source, click **Go to Visualization** in the message that appears, or a sheet tab at the bottom. A sample dataset takes you there by itself. This workspace is where you build and explore charts.
 
 ---
 
@@ -12,16 +12,19 @@ After connecting to a data source you are taken to the **Visualization workspace
 │   Fields     │  ──────────  │  [ Y axis drop zone ]        │
 │   Panel      │  Overrides   │  ────────────────────        │
 │              │  ──────────  │                              │
-│              │  Measure     │       Chart Area             │
-│              │  Groups      │                              │
+│              │  Overlays    │       Chart Area             │
+│              │  ──────────  │                              │
+│              │  Measure     │                              │
+│              │  Group       │                              │
 └──────────────┴──────────────┴──────────────────────────────┘
 ```
 
-- **Fields panel** (left) — all columns from your data, grouped as Dimensions and Measures; also contains the database/table selector, virtual columns, and join controls
+- **Fields panel** (left) — all columns from your data, grouped as Dimensions and Measures, and your virtual columns; above them, the **Data Source** card holds the database/table selector and the join controls
 - **Middle panel** — stacked vertically from top to bottom:
     - **Filters** — drag fields here to filter; configure values and click Apply
     - **Field Overrides** — per-field chart type, color, and label settings
-    - **Overlays / Measure Groups** — multi-metric and overlay configuration
+    - **Overlays** — additions such as a regression or reference lines; shown only when the chart can have them
+    - **Measure Group** — the measures that share one axis, see [Measure Groups](../building-charts/measure-groups.md)
 - **Chart panel** (right) — at the top, two stacked drop zones:
     - **X axis drop zone** — drag a Dimension or Measure here for the horizontal axis
     - **Y axis drop zone** — drag a Dimension or Measure here for the vertical axis
@@ -29,7 +32,7 @@ After connecting to a data source you are taken to the **Visualization workspace
 
 All three panels are resizable by dragging the dividers, and each can be collapsed to give the chart more space.
 
-To collapse a panel, double-click its divider — or press `Ctrl+B` for the Fields panel and `Ctrl+J` for the middle panel. A collapsed panel leaves a narrow labelled rail behind; click the rail (or its `>` arrow) to bring the panel back. Dividers can also be resized from the keyboard: focus one with `Tab`, then use the arrow keys, or `Home` / `End` to jump to the smallest and largest allowed size. Panel sizes and collapsed state are remembered per sheet.
+To collapse a panel, double-click its divider — or press `Ctrl+B` for the Fields panel and `Ctrl+J` for the middle panel (`Cmd+B` and `Cmd+J` on macOS). A collapsed panel leaves a narrow labelled rail behind; click the rail (or its `>` arrow) to bring the panel back. Dividers can also be resized from the keyboard: focus one with `Tab`, then use the arrow keys, or `Home` / `End` to jump to the smallest and largest allowed size. Panel sizes and collapsed state are remembered per sheet.
 
 ---
 

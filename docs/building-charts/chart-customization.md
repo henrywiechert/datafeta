@@ -8,7 +8,7 @@ Most settings for the look of a chart are in **Field Overrides**, in the panel b
 
 Controls how the **Color** encoding is rendered.
 
-- **Categorical palettes** (e.g. Tableau 10, Set1) — for Dimension fields with distinct values. Each value gets a unique colour.
+- **Categorical palettes** (e.g. Tableau 10, Set1) — for Dimension fields with distinct values. Each value gets a colour of its own; with more values than the palette has colours, they repeat.
 - **Sequential / diverging palettes** (e.g. Viridis, Blues, RdBu) — for Measure fields on Color. Values are mapped to a colour gradient.
 
 To change the palette, click the palette icon in **Field Overrides**.
@@ -39,7 +39,7 @@ When a Measure is placed on the **Size** drop zone:
 
 ## Labels
 
-- Click **Label** in **Field Overrides** and turn on **Show labels** to display the measure value on each mark.
+- Click the **Labels** icon in **Field Overrides** and turn on **Show labels** to display the measure value on each mark.
 - Labels are automatically positioned to minimise overlap.
 
 ---
