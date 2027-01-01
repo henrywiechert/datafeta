@@ -4,8 +4,17 @@
 import pytest
 
 from backend.dialects import DuckDbDialect
-from backend.models.query import Dimension, QueryDescription, Measure, ResultBudget
+from backend.models.query import (
+    Dimension,
+    Measure,
+    OptimizationHints,
+    OrderBy,
+    QueryDescription,
+    ResultBudget,
+)
+from backend.services.optimization.optimizer import QueryOptimizer
 from backend.services.query_components.result_budget_applier import apply_result_budget
+from backend.services.query_components.sql_text import as_plain_scan
 
 
 def _heatmap_like_sql() -> str:
@@ -201,6 +210,124 @@ class TestPreserveExtremesExecution:
         assert keys == list(range(100))
 
 
+class TestPreserveExtremesPlainScan:
+    """A beeswarm keeps all rows, so the base is the whole table: no full sorts."""
+
+    def _desc(self, max_rows: int, fields: tuple = ("v",)) -> QueryDescription:
+        return QueryDescription(
+            target_table="t",
+            dimensions=[
+                Dimension(field=field, flavour="continuous", axis=axis)
+                for field, axis in zip(fields, ("x", "y"))
+            ],
+            result_budget=ResultBudget(
+                max_rows=max_rows, strategy="preserve_extremes", preserve_fields=list(fields)
+            ),
+        )
+
+    def _run(self, table_sql: str, max_rows: int, fields: tuple = ("v",)):
+        duckdb = pytest.importorskip("duckdb")
+        con = duckdb.connect()
+        con.execute(f"CREATE TABLE t AS {table_sql}")
+        base = "SELECT " + ", ".join(f'"{f}" "{f}"' for f in fields) + ' FROM "t"'
+        cursor = con.execute(
+            apply_result_budget(base, self._desc(max_rows, fields), dialect=DuckDbDialect())
+        )
+        assert [d[0] for d in cursor.description] == list(fields)
+        return cursor.fetchall()
+
+    @pytest.mark.parametrize("dialect_name", ["clickhouse", "duckdb"])
+    def test_does_not_rank_the_whole_table(self, dialect_name):
+        from backend.dialects import get_dialect
+
+        dialect = get_dialect(dialect_name)
+        q = dialect.quote_char
+        sql = apply_result_budget(
+            f"SELECT {q}v{q} {q}v{q} FROM {q}t{q}", self._desc(10000), dialect=dialect
+        )
+        assert "row_number" not in sql
+        assert f"ORDER BY {dialect.random_func_name()}() LIMIT 9998" in sql
+
+    def test_request_of_a_beeswarm(self):
+        """As the app sends it: always with orderBy, and with hints that keep all rows."""
+        from backend.services.query_service import QueryService
+
+        desc = self._desc(10000)
+        desc.orderBy = [OrderBy(field="v")]
+        desc.optimization_hints = OptimizationHints(
+            field_hints=[], enable_global_distinct=False, optimization_level="none"
+        )
+        sql, _ = QueryService().translate_to_sql(
+            desc, "t", db_type="clickhouse", with_sampling=True, optimizer=QueryOptimizer()
+        )
+        assert "row_number" not in sql
+        assert "DISTINCT `v`" not in sql
+        assert sql.count("FROM `t`") == 3
+
+    def test_keeps_both_ends_within_the_budget(self):
+        for _ in range(5):
+            values = [r[0] for r in self._run("SELECT i AS v FROM range(40000) tbl(i)", 100)]
+            assert 98 <= len(values) <= 100
+            assert values[0] == 0 and values[-1] == 39999
+            assert len(set(values)) == len(values)
+
+    def test_everything_comes_back_once_when_it_fits(self):
+        rows = self._run("SELECT i // 10 AS v FROM range(1000) tbl(i)", 50000)
+        assert rows == [(i // 10,) for i in range(1000)]
+
+    def test_repeated_extreme_values_keep_their_share(self):
+        rows = self._run(
+            "SELECT CASE WHEN i % 2 = 0 THEN 0 ELSE i END AS v FROM range(40000) tbl(i)", 2000
+        )
+        assert 0.4 < sum(r[0] == 0 for r in rows) / len(rows) < 0.6
+
+    def test_nulls(self):
+        mostly_null = "SELECT CASE WHEN i IN (7, 9) THEN i END AS v FROM range(40000) tbl(i)"
+        assert {r[0] for r in self._run(mostly_null, 10)} == {7, 9, None}
+        assert len(self._run("SELECT NULL::INTEGER AS v FROM range(50)", 1000)) == 50
+
+    def test_extremes_of_two_columns(self):
+        # One row holds the smallest x and y, others the largest x and y.
+        table = """SELECT 5 + i % 10 AS x, 5 + i % 7 AS y FROM range(40000) tbl(i)
+                   UNION ALL SELECT 0, 0 UNION ALL SELECT 99, 5 UNION ALL SELECT 5, 98"""
+        for _ in range(5):
+            rows = self._run(table, 20, ("x", "y"))
+            assert len(rows) <= 20
+            for row in ((0, 0), (99, 5), (5, 98)):
+                assert rows.count(row) == 1
+
+    @pytest.mark.parametrize(
+        "base",
+        [
+            'SELECT DISTINCT "v" "v" FROM "t"',
+            'SELECT "t"."v" "v" FROM "t" LEFT JOIN "u" ON "t"."k"="u"."k"',
+        ],
+    )
+    def test_expensive_base_is_still_evaluated_once(self, base):
+        sql = apply_result_budget(base, self._desc(100), dialect=DuckDbDialect())
+        assert sql.count(base) == 1
+
+
+class TestAsPlainScan:
+    def test_keywords_in_quotes_do_not_count(self):
+        sql = """SELECT "GROUP BY" "v", `limit` FROM "join" WHERE "a"='it''s DISTINCT' AND `b`='ORDER BY'"""
+        assert as_plain_scan(sql) == sql
+
+    def test_final_order_by_is_dropped(self):
+        scan = 'SELECT "v" FROM "t" WHERE "a"=\'x\''
+        assert as_plain_scan(f'{scan} ORDER BY "v" ASC,f("w") DESC') == scan
+
+    @pytest.mark.parametrize(
+        "sql",
+        ["SELECT DISTINCT a FROM t", "SELECT a FROM t GROUP  BY a", "SELECT a FROM t JOIN u ON 1=1",
+         "SELECT a FROM t ORDER BY a LIMIT 5", "SELECT sum(a) OVER () FROM t",
+         "SELECT a FROM (SELECT a FROM t ORDER BY a LIMIT 5) AS s",
+         "SELECT row_number() OVER (ORDER BY a) FROM t"],
+    )
+    def test_queries_that_do_more(self, sql):
+        assert as_plain_scan(sql) is None
+
+
 def _tick_strip_sql() -> str:
     """Multi-strip tick chart: a continuous value plus a discrete category."""
     return 'SELECT "cat" "cat", "v" "v" FROM "t"'
@@ -371,11 +498,44 @@ class TestStratifiedKeepsExtremes:
         from backend.dialects import ClickHouseDialect
 
         sql = apply_result_budget(
-            "SELECT `cat` `cat`, `v` `v` FROM `db`.`t`",
+            "SELECT DISTINCT `cat` `cat`, `v` `v` FROM `db`.`t`",
             self._desc(max_rows=5000),
             dialect=ClickHouseDialect(),
         )
         assert "* EXCEPT (`__rb_min_0`, `__rb_max_0`)" in sql
+        assert "row_number() OVER (PARTITION BY `cat` ORDER BY `v` DESC)" in sql
+
+
+class TestStratifiedPlainScanClickHouse:
+    """A faceted beeswarm on ClickHouse: one GROUP BY instead of sorting the table."""
+
+    def _sql(self, base: str, preserve: bool = True, min_per_stratum: int = 0) -> str:
+        from backend.dialects import ClickHouseDialect
+
+        desc = _stratified_desc(max_rows=10000, min_per_stratum=min_per_stratum)
+        desc.result_budget.preserve_fields = ["v"] if preserve else None
+        return apply_result_budget(base, desc, dialect=ClickHouseDialect())
+
+    BASE = "SELECT `cat`,`v` FROM `t` WHERE NOT `v` IS NULL"
+
+    def test_reads_rows_through_one_aggregation(self):
+        sql = self._sql(f"{self.BASE} ORDER BY `cat` ASC,`v` ASC")
+        assert "ORDER BY `cat` ASC" not in sql
+        assert sql.count("GROUP BY `cat`") == 1
+        assert "argMin(tuple(*), `v`)" in sql and "argMax(tuple(*), `v`)" in sql
+        assert "* EXCEPT (`__rb_extreme`, `__rb_min_0`, `__rb_max_0`)" in sql
+
+    def test_small_strata_cover_the_guaranteed_rows(self):
+        assert "groupArraySample(100)" in self._sql(self.BASE)
+        assert "groupArraySample(200)" in self._sql(self.BASE, min_per_stratum=200)
+
+    def test_without_preserve_fields(self):
+        sql = self._sql(self.BASE, preserve=False)
+        assert "argMin" not in sql and "groupArraySample" in sql
+
+    def test_reduced_base_is_still_ranked(self):
+        sql = self._sql("SELECT DISTINCT `cat`,`v` FROM `t`")
+        assert "groupArraySample" not in sql
         assert "row_number() OVER (PARTITION BY `cat` ORDER BY `v` DESC)" in sql
 
 
