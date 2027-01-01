@@ -35,7 +35,7 @@ The shared column should have each value only once in the second table, like the
 - **Keys unique:** all is well, each row has at most one match.
 - **Keys repeat:** DataSlicer cannot tell which row of the second table you mean, and leaves those rows out. Click **+ Key column** and add another shared column that tells the rows apart, such as the date.
 
-If you want every match instead, change **Rows**. If the values repeat in both tables, rows are then counted several times and sums are too high. A warning sign beside the joined table reminds you. To change the columns later, click the key icon there. [More about join keys](../advanced/joins.md#defining-relationships-yourself)
+If you want every match instead, change **Rows**. If the values repeat in both tables, rows are then counted several times and sums are too high. A warning sign beside the joined table reminds you. Choose *one → one* only if the values repeat in neither table: rows of your first table with a repeated value are then left out as well. To change the columns later, click the key icon there. [More about join keys](../advanced/joins.md#defining-relationships-yourself)
 
 ## Remove a table
 

@@ -21,7 +21,7 @@ An expression can use this part of SQL:
 | **Arithmetic** | `+`, `-`, `*`, `/`, `%` and parentheses |
 | **Numbers** | `ROUND(x, 2)`, `FLOOR(x)`, `CEIL(x)`, `ABS(x)`, `INT(x)` |
 | **Text** | `a || b` or `CONCAT(a, ' ', b)`, `UPPER(a)`, `LOWER(a)`, `LENGTH(a)`, `SUBSTRING(a, 1, 3)`, `SPLIT(a, '-', 1)` |
-| **Empty values** | `COALESCE(a, 'unknown')` puts a value of your own in their place, `NULLIF(a, 0)` makes a value empty |
+| **Empty values** | `COALESCE(a, 'unknown')` puts a value of your own in their place, `NULLIF(x, 0)` makes a value empty. The value must suit the column: text for text, a number for numbers |
 | **Groups** | `CASE WHEN … THEN … ELSE … END`, also one inside another |
 | **Conditions** | `=`, `!=`, `<>`, `<`, `<=`, `>`, `>=`, `IN (…)`, `LIKE '…%'`, `BETWEEN … AND …`, `IS NULL`, joined with `AND`, `OR`, `NOT` |
 
@@ -49,15 +49,18 @@ CASE WHEN country IN ('DE', 'AT') AND age >= 18 THEN 'yes' ELSE 'no' END
 ```
 
 - **Column names** with spaces or special characters need double quotes: `"Body mass (g)" / 1000`. **Insert column** in the dialog adds them where they are needed. Text goes in single quotes.
+- **A name in double quotes that is no column** counts as text if it has no space. A misspelt `"Bill-length"` is therefore not reported as missing.
 - **Not supported:** comments, other functions, and other virtual columns.
 
 Give the column a **name** and click **Create**. DataSlicer first checks the expression with the database. If something is wrong, the message appears below the expression, and nothing is saved.
+
+The check looks at the types, not at every value. An expression that puts text where the column holds numbers, such as `COALESCE(cost, 'unknown')`, can pass it and fail in the chart. **Query** then turns red.
 
 The column gets the **type** of its result. Choose another one under **Type** if you need it. Columns from before this check keep counting as text until you open and save them once.
 
 The column appears in the Fields panel, marked with **ƒ**, as a discrete Dimension.
 
-To use a number as a Measure, right-click it and choose **Measure**. It is summed up at first. To change that, choose for example **avg** under **Aggregation**.
+To use a number as a Measure, right-click it and choose **Measure**. It is counted at first. To change that, choose for example **sum** or **avg** under **Aggregation**. A column that you made **Continuous** before is summed up at once.
 
 ---
 
@@ -71,6 +74,7 @@ Binning groups a continuous numeric field into discrete buckets. This is useful 
 
 For a histogram, place the bins on X and a Measure with the aggregation **count** on Y.
 
+- Bins are made of a column of the table. A virtual column has no **Create Bins...**.
 - The axis, the tooltip and the facet headers show bins as ranges, for example `20–30`. If the axis has no room for them, it shows where each bin starts.
 - Bins without rows keep their place, so gaps in the data stay visible. If one far outlier would add too many empty bins, they are left out, and a note in the chart says how many.
 - To make the bars touch, set the **Size** to its maximum.

@@ -7,6 +7,8 @@ A global filter applies to **all sheets** in your workspace. A filter that is no
 | Page | This sheet only |
 | Globe | All sheets |
 
+A filter made by zooming shows a magnifying glass in both cases. Point at it to read which kind it is. A click switches it like the other icons.
+
 A sheet uses both kinds together: its own filters narrow the data down further.
 
 ---

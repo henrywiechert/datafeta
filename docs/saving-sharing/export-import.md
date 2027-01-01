@@ -6,7 +6,7 @@ In addition to server-side snapshots, you can export your visualization configur
 
 ## Exporting to a file
 
-1. Open the **File** menu and choose **Export to File…**.
+1. Open the **File** menu and choose **Export to File…** (**Save Configuration** on a server without snapshots).
 2. Choose a name and a place, if your browser asks for them. The `.json` file contains the full configuration: data source details, field assignments, filters, properties, and all sheets. Passwords and the data itself are not in it.
 
 This is useful for:
@@ -19,7 +19,7 @@ This is useful for:
 
 ## Importing from a file
 
-1. On the **Connect** page, click **Import Config from File…**, or choose **Import from File…** in the **File** menu. If you are connected, DataSlicer asks before it leaves the current data source.
+1. On the **Connect** page, click **Import Config from File…**, or choose **Import from File…** (**Load Configuration** on a server without snapshots) in the **File** menu. If you are connected, DataSlicer asks before it leaves the current data source.
 2. Select the `.json` file exported previously.
 3. DataSlicer reads the configuration and pre-fills the connection form and all visualization settings.
 4. Click **Connect** to apply it.

@@ -16,7 +16,7 @@ A join merges tables **horizontally** — matching rows of your primary table wi
 2. Click the link icon on the primary table's row, next to its bin. A **Join table…** list opens below the primary. Tables that DataSlicer recognises as related (from key naming such as `customer_id` → `customers`) are listed first, under **Suggested**. Tables of workbook sheets, JSON sections and record types are named after the part, so `customer_id` in sheet `orders` suggests sheet `customers`. When such tables hold several files, the join also matches `_source_file`, so rows of different files never join — see [Several files of the same kind](../reference/data-sources.md#several-files-of-the-same-kind).
 3. Pick a suggested table to join it. It appears under the primary with a **J** badge and the key it joins on, e.g. *on customer_id*. A table joined through another joined table says so: *on region_id · via customers*.
 
-Joins are always **left joins**: every row of the primary table is kept, and the joined table's columns are empty where no row matches. Hover the **J** badge to see this.
+Joins are **left joins**: every row of the primary table is kept, and the joined table's columns are empty where no row matches. Hover the **J** badge to see this. The one exception is *one → one* under **Rows**, see [Defining relationships yourself](#defining-relationships-yourself).
 
 !!! note "ClickHouse users with read-only access"
     If your ClickHouse user is not allowed to change settings (`readonly = 1`), the server fills these columns with `0`, an empty text or 1970-01-01 instead, and averages and minimums include those values. Ask your administrator to set `join_use_nulls = 1` for the user.
@@ -29,7 +29,7 @@ Fields of the joined tables now appear in the Fields panel, named `table.column`
 
 If the table you need is not suggested, pick it from **Other tables — define keys first** in the same list. A small **Join key** popover opens: pick the key column of your primary table and the matching column of the new table, then click **Save** and the table is joined. For a composite key, add more pairs with **+ Key column**. **Rows** says how rows match (*many → one* means many primary rows share one row of the joined table). DataSlicer checks the key and warns in two cases:
 
-- **Rows are left out:** with *many → one* and *one → one*, the joined table must have one row per key. Its rows with a repeated key are left out of the join.
+- **Rows are left out:** with *many → one* and *one → one*, the joined table must have one row per key. Its rows with a repeated key are left out of the join. With *one → one*, the same goes for the primary table: its rows with a repeated key are left out, too.
 - **Rows are multiplied:** with *one → many* and *many → many*, every match is joined. If the key repeats in both tables, each row counts several times, so sums and counts are too high and queries are slow. A warning sign on the **J** row shows this as well. Add a key column that tells the rows apart, for example the slot in addition to the frame.
 
 To change the key of a table that is already joined, click the key icon on its **J** row; the same popover opens with the current key filled in.
@@ -70,7 +70,7 @@ A union stacks tables **vertically** — appending the rows of one table to thos
 
 1. Select the first table in the **Data Source** card.
 2. Choose the table to add:
-    - **Files and SQLite:** pick it beside **Union**. If the file is not loaded yet, add it with **Add more files** in the header of the card.
+    - **Files and SQLite:** pick it beside **Union**. With files, add one that is not loaded yet with **Add more files** in the header of the card. A SQLite connection has no such button.
     - **ClickHouse:** pick the database, then the table.
 3. Click **+**. The table appears in **Selected Tables** with a **U** badge.
 
