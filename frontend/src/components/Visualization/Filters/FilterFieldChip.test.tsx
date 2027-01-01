@@ -10,14 +10,32 @@ import {
   VirtualTableDefinition,
 } from '../../../types';
 
+const mockSheetDispatch = jest.fn();
+
 jest.mock('../../../contexts/VisualizationContext', () => ({
-  useVisualizationContext: () => ({ dispatch: jest.fn() }),
+  useVisualizationContext: () => ({ dispatch: mockSheetDispatch }),
+  // The chip's context menu reads the shelves from the context itself, if there is one.
+  VisualizationContext: jest.requireActual('react').createContext(undefined),
 }));
 
 let mockVirtualTable: VirtualTableDefinition | null = null;
+let mockSessionFilterFields: Field[] = [];
+const mockUpdateSessionFilterField = jest.fn();
 
 jest.mock('../../../contexts/DataSourceContext', () => ({
-  useDataSource: () => ({ dataSource: { fieldDisplayAliases: {}, virtualTable: mockVirtualTable } }),
+  useDataSource: () => ({
+    dataSource: {
+      fieldDisplayAliases: {},
+      virtualTable: mockVirtualTable,
+      sessionFilterFields: mockSessionFilterFields,
+    },
+    updateSessionFilterField: mockUpdateSessionFilterField,
+  }),
+}));
+
+// The chip's context menu reads the field list through the narrower hook.
+jest.mock('../../../contexts/DataSourceContext/hooks', () => ({
+  useDataSourceMetadata: () => ({ availableFields: [] }),
 }));
 
 // FieldChip's label truncation detection observes the DOM; jsdom has no ResizeObserver.
@@ -184,5 +202,57 @@ describe('FilterFieldChip stacked tables', () => {
     renderRntiChip();
 
     expect(screen.queryByRole('button', { name: /^Tables:/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('FilterFieldChip field menu', () => {
+  const day: Field = {
+    id: 'day',
+    columnName: 'day',
+    type: 'dimension',
+    flavour: 'discrete',
+    dataType: 'datetime',
+  };
+
+  const chooseContinuous = (scope: 'sheet' | 'session') => {
+    render(
+      <FilterFieldChip
+        field={day}
+        filterConfig={undefined}
+        filterMetadata={undefined}
+        filterScope={scope}
+        onConfigChange={jest.fn()}
+        onRemove={jest.fn()}
+        onRefetchValues={jest.fn().mockResolvedValue(undefined)}
+      />
+    );
+    fireEvent.contextMenu(screen.getByText('day'));
+    fireEvent.click(screen.getByText('Continuous'));
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockSessionFilterFields = [];
+  });
+
+  test('a change on a sheet filter goes to the sheet', () => {
+    chooseContinuous('sheet');
+
+    expect(mockSheetDispatch).toHaveBeenCalledWith({
+      type: 'UPDATE_FIELD',
+      payload: expect.objectContaining({ id: 'day', flavour: 'continuous' }),
+    });
+    expect(mockUpdateSessionFilterField).not.toHaveBeenCalled();
+  });
+
+  test('a change on a global filter goes to the session store, where its field lives', () => {
+    mockSessionFilterFields = [day];
+
+    chooseContinuous('session');
+
+    expect(mockUpdateSessionFilterField).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'day', flavour: 'continuous' }),
+    );
+    expect(mockSheetDispatch).not.toHaveBeenCalled();
   });
 });

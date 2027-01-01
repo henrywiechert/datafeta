@@ -132,3 +132,31 @@ describe('dataSourceReducer — batched union tables', () => {
     });
   });
 });
+
+describe('dataSourceReducer — session filter fields', () => {
+  const region = {
+    id: 'region',
+    columnName: 'region',
+    type: 'dimension',
+    flavour: 'discrete',
+    dataType: 'string',
+  } as const;
+  const day = { ...region, id: 'day', columnName: 'day', dataType: 'datetime' } as const;
+
+  it('UPDATE_SESSION_FILTER_FIELD replaces the field with the same id and keeps the others', () => {
+    const state: DataSourceState = { ...initialDataSourceState, sessionFilterFields: [region, day] };
+    const continuousDay = { ...day, flavour: 'continuous' } as const;
+
+    const next = dataSourceReducer(state, { type: 'UPDATE_SESSION_FILTER_FIELD', payload: continuousDay });
+
+    expect(next.sessionFilterFields).toEqual([region, continuousDay]);
+  });
+
+  it('UPDATE_SESSION_FILTER_FIELD returns the identical state for a field that is no session filter', () => {
+    const state: DataSourceState = { ...initialDataSourceState, sessionFilterFields: [region] };
+
+    const next = dataSourceReducer(state, { type: 'UPDATE_SESSION_FILTER_FIELD', payload: day });
+
+    expect(next).toBe(state);
+  });
+});

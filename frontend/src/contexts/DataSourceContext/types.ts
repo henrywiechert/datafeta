@@ -117,6 +117,7 @@ export type DataSourceAction =
   // ----- SESSION-FILTERS -----
   | { type: 'SET_SESSION_FILTER_FIELDS'; payload: Field[] }
   | { type: 'ADD_SESSION_FILTER_FIELD'; payload: Field }
+  | { type: 'UPDATE_SESSION_FILTER_FIELD'; payload: Field }
   | { type: 'REMOVE_SESSION_FILTER_FIELD'; payload: string }
   | { type: 'SET_SESSION_FILTER_CONFIG'; payload: { fieldId: string; config: FilterConfig } }
   | { type: 'SET_AND_APPLY_SESSION_FILTER_CONFIG'; payload: { fieldId: string; config: FilterConfig } }
