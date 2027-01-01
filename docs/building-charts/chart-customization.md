@@ -130,7 +130,7 @@ A small pin marks each fixed end. **Reset to automatic** in the dialog removes b
 - **Zooming still works.** The fixed range is what the chart returns to when you reset the zoom. While the axis is zoomed, its ends cannot be dragged.
 - 100% bars and areas and lines indexed to 100 have no range, as their axis does not show the measure's own values. For indexed lines you can still choose the axis start. Dates and categories have none either.
 
-On a dashboard the range and its pins are shown, but the range, the start and the stacking cannot be changed.
+On a [dashboard](../advanced/dashboards.md) the range and its pins are shown, but the range, the start and the stacking cannot be changed.
 
 ---
 

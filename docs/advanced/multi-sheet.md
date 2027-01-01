@@ -2,42 +2,34 @@
 
 Sheets let you maintain multiple independent visualizations in a single session, all connected to the same data source.
 
----
-
-## Adding sheets
-
-Click the **+** button in the sheet tab bar at the bottom (or top, depending on your layout) to add a new sheet.  
-Each sheet starts blank — drag fields to build an independent chart.
+New to this? [Sheets and dashboards](../sheets-dashboards/index.md) shows it in short clips.
 
 ---
 
-## Switching between sheets
+## Working with sheets
 
-Click any sheet tab to switch to it. Sheets are independent: changing fields, filters, or properties on one sheet does not affect the others (except [Global Filters](../filtering/global-filters.md), which are shared).
+The sheets are tabs at the bottom of the window.
 
----
+| To | Do this |
+|---|---|
+| Add a sheet | Click **+** beside the tabs and choose **New sheet** |
+| Open a sheet | Click its tab |
+| Rename, duplicate or delete it | Right-click its tab. For the open sheet, you can also click **⋮** beside the tabs |
+| Change the order | Drag the tabs |
 
-## Renaming sheets
-
-Double-click a sheet tab to enter edit mode, type the new name, and press **Enter**.
-
----
-
-## Duplicating a sheet
-
-Right-click a sheet tab and choose **Duplicate**. The new sheet starts as an identical copy — useful as a starting point for a variation of an existing chart.
-
----
-
-## Reordering sheets
-
-Drag sheet tabs left or right to reorder them.
+- A new sheet starts empty. A duplicate starts as an identical copy, with its filters, and opens at once.
+- A sheet is deleted without asking, and you cannot undo it. The last sheet cannot be deleted.
+- To see several sheets at the same time, put them on a [dashboard](dashboards.md).
 
 ---
 
-## Closing sheets
+## What sheets share
 
-Click the **×** on a sheet tab to close it. You will be prompted to confirm if the sheet has unsaved changes.
+Changing fields, filters or properties on one sheet does not affect the others. These are the same on all sheets:
+
+- the data source with its tables, joins and unions
+- [virtual columns](virtual-columns.md)
+- [global filters](../filtering/global-filters.md)
 
 ---
 
