@@ -24,7 +24,7 @@ Open the backend data source + plugin architecture diagram:
 | Header detection | Automatic | First row is used as column names |
 | Supported extensions | `.csv`, `.tsv`, `.txt` | Any plain-text delimited format |
 
-**Multiple files:** You can load several CSV files as if they were one table. All files must have the same column structure. Use **Add Files** on the visualization page to add files to an existing CSV connection.
+**Multiple files:** You can load several CSV files as if they were one table. All files must have the same column structure. Use the **Add more files** icon in the header of the **Data Source** card to add files to an existing CSV connection.
 
 ---
 
@@ -69,7 +69,7 @@ Tables are named after the section, e.g. `authors` (or after the file when only 
 
 ### Several files of the same kind
 
-Tables of multi-part files — workbook sheets, JSON sections and record types — are named after the part, not the file: a trace stream gives `session`, `interval` and `mark`. Load several such files (or add them later with **Add Files**) and the same part of every file goes into **one** table, with a `_source_file` column holding the file name each row came from:
+Tables of multi-part files — workbook sheets, JSON sections and record types — are named after the part, not the file: a trace stream gives `session`, `interval` and `mark`. Load several such files (or add them later with **Add more files**) and the same part of every file goes into **one** table, with a `_source_file` column holding the file name each row came from:
 
 | `interval` | `startNs` | `_source_file` |
 |---|---|---|

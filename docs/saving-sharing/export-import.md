@@ -19,7 +19,7 @@ This is useful for:
 
 ## Importing from a file
 
-1. On the **Connect** page, click **Import Config from File…**, or choose **Import from File…** (**Load Configuration** on a server without snapshots) in the **File** menu. If you are connected, DataSlicer asks before it leaves the current data source.
+1. On the **Data Sources** page, click **Import Config from File…**, or choose **Import from File…** (**Load Configuration** on a server without snapshots) in the **File** menu. If you are connected, DataSlicer asks before it leaves the current data source.
 2. Select the `.json` file exported previously.
 3. DataSlicer reads the configuration and pre-fills the connection form and all visualization settings.
 4. Click **Connect** to apply it.
