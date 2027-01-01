@@ -291,6 +291,7 @@ const FieldsPanel: React.FC<FieldsPanelProps> = ({
           <VirtualColumnManager
             virtualColumns={virtualColumns}
             availableColumns={availableFields.map(f => f.columnName)}
+            source={{ table: selectedTable, database: selectedDatabase || undefined, virtualTable: virtualTable || undefined }}
             onAdd={onAddVirtualColumn}
             onEdit={onUpdateVirtualColumn}
             onDelete={onRemoveVirtualColumn}

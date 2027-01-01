@@ -21,10 +21,13 @@ from backend.models.query import (
     QueryDescription,
     QueryResult,
     RowCountRequest,
+    VirtualColumnCheckRequest,
+    VirtualColumnCheckResponse,
 )
 from backend.services.cardinality_service import CardinalityService
 from backend.services.field_profile_service import FieldProfileService
 from backend.services.query_execution_service import QueryExecutionService
+from backend.services.virtual_column_check_service import VirtualColumnCheckService
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +98,16 @@ def get_field_profile(
     """Statistical profile of a single raw column, for the Quick View panel."""
     service = FieldProfileService(connector, conn_details)
     return service.profile(request)
+
+
+@router.post("/virtual-column-check", response_model=VirtualColumnCheckResponse)
+def check_virtual_column(
+    request: VirtualColumnCheckRequest = Body(...),
+    connector: BaseConnector = Depends(get_active_connector),
+    conn_details: ConnectionDetails = Depends(get_connection_details)
+):
+    """Tell whether a virtual column can be used and which type it has, without reading any rows."""
+    return VirtualColumnCheckService(connector, conn_details).check(request)
 
 
 @router.post("/query", response_model=QueryResult, response_model_exclude_none=True)

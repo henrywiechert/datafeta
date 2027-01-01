@@ -4,34 +4,17 @@
 from __future__ import annotations
 
 import logging
-import re
-from typing import Dict, List, Optional, Set
+from typing import AbstractSet, Dict, List, Optional, Set
 
+from backend.services.query_components.expression_parser import referenced_columns
 
-# SQL keywords to filter out when parsing expressions
-SQL_KEYWORDS = {
-    'CASE', 'WHEN', 'THEN', 'ELSE', 'END', 'AND', 'OR', 'NOT',
-    'IS', 'NULL', 'TRUE', 'FALSE', 'IN', 'BETWEEN', 'LIKE',
-    'ASC', 'DESC', 'AS', 'FROM', 'WHERE', 'GROUP', 'ORDER', 'BY',
-}
-
-# Function names to filter out when parsing expressions
-FUNCTION_NAMES = {
-    'ROUND', 'ABS', 'COALESCE', 'CONCAT', 'UPPER', 'LOWER',
-    'LENGTH', 'SUBSTRING', 'CAST', 'SUM', 'AVG', 'COUNT', 
-    'MIN', 'MAX', 'FLOOR', 'CEIL', 'SQRT', 'POW', 'MOD', 'SPLIT', 'INT',
-}
 BUILTIN_SOURCE_FIELDS = {'_source_database', '_source_table'}
-
-
-def _strip_string_literals(expression: str) -> str:
-    """Remove single-quoted SQL string literals before identifier matching."""
-    return re.sub(r"'(?:''|[^'])*'", ' ', expression)
 
 
 def get_virtual_column_source_fields(
     virtual_columns: Optional[List],
     logger: Optional[logging.Logger] = None,
+    known_columns: AbstractSet[str] = frozenset(),
 ) -> Dict[str, List[str]]:
     """
     Extract source field names for each virtual column.
@@ -42,6 +25,8 @@ def get_virtual_column_source_fields(
     Args:
         virtual_columns: List of VirtualColumnDefinition objects
         logger: Optional logger instance
+        known_columns: Columns of all tables involved; they tell a double-quoted
+            column name from a double-quoted text such as a SPLIT delimiter
         
     Returns:
         Dictionary mapping virtual column name -> list of source field names
@@ -53,18 +38,9 @@ def get_virtual_column_source_fields(
     
     vc_source_map: Dict[str, List[str]] = {}
     for vc in virtual_columns:
-        # Extract field references from expression using regex
-        # Pattern matches identifiers: word or word.word.word... (any number of dot-separated parts)
-        expression = _strip_string_literals(vc.expression)
-        pattern = r'\b([a-zA-Z_][a-zA-Z0-9_]*(?:\.[a-zA-Z_][a-zA-Z0-9_]*)*)\b'
-        matches = re.findall(pattern, expression)
-        
-        source_fields = []
-        for match in matches:
-            if match.upper() not in SQL_KEYWORDS and match.upper() not in FUNCTION_NAMES:
-                if match not in source_fields:
-                    source_fields.append(match)
-        
+        source_fields = referenced_columns(
+            vc.expression, lambda name: ' ' in name or name in known_columns
+        )
         vc_source_map[vc.name] = source_fields
         logger.debug(f"Virtual column '{vc.name}' depends on fields: {source_fields}")
     

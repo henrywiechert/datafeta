@@ -165,7 +165,8 @@ The server-side approach enables complex expressions like `CASE WHEN`, window fu
 interface VirtualColumnDefinition {
   name: string;                              // Column identifier (e.g., profit_margin)
   expression: string;                        // SQL expression
-  output_type?: 'numeric' | 'text' | 'datetime';  // Data type hint
+  output_type?: 'numeric' | 'text' | 'datetime';  // Chosen type; not set for "Auto"
+  inferred_type?: 'numeric' | 'text' | 'datetime';  // For "Auto": what the database reported on save
   description?: string;                      // User documentation
   link?: boolean;                            // Value is a URL — render as a link
 }
@@ -217,6 +218,7 @@ string, so a value containing spaces or slashes is not encoded automatically.
 interface VirtualColumnManagerProps {
   virtualColumns: VirtualColumnDefinition[];   // Current list
   availableColumns: string[];                  // Column names for picker
+  source: VirtualColumnSource;                 // Table, database, JOIN or UNION, for the check
   onAdd: (column: VirtualColumnDefinition) => void;
   onEdit: (index: number, column: VirtualColumnDefinition) => void;
   onDelete: (index: number) => void;
@@ -230,6 +232,7 @@ interface VirtualColumnEditorProps {
   open: boolean;
   column: VirtualColumnDefinition | null;      // null = new, object = edit
   availableColumns: string[];
+  source: VirtualColumnSource;
   existingNames: string[];                     // For duplicate validation
   onSave: (column: VirtualColumnDefinition) => void;
   onCancel: () => void;
@@ -246,6 +249,15 @@ interface VirtualColumnEditorProps {
 ### Expression Validation
 - Required
 - Blocks dangerous keywords: `DROP`, `DELETE`, `INSERT`, `UPDATE`, `TRUNCATE`, `ALTER`, `CREATE`
+- Checked by the database on save (`POST /virtual-column-check`): the backend
+  describes the query that reads the column, which costs no scan, and returns
+  its type or a message. An error is shown below the expression and nothing is
+  saved. Without a selected table there is no check.
+
+### Auto type
+With "Auto", `output_type` stays empty, so the backend does not cast, and the
+type from the check is stored as `inferred_type`. Columns saved before the check
+existed have neither and count as text until they are saved again.
 
 ## UI Features
 
@@ -259,7 +271,7 @@ interface VirtualColumnEditorProps {
 - **Column Picker**: Autocomplete with search for large column lists
   - Shows first 100 by default
   - Filters as user types
-  - Click inserts column name at cursor position
+  - Click inserts column name at cursor position, in double quotes if it needs them (`columnInExpression`)
 - **Example Expressions**: Click to populate expression field
 - **Output Type**: Optional hint for field classification
 
@@ -272,8 +284,8 @@ interface VirtualColumnEditorProps {
 | String concat | `CONCAT(first_name, ' ', last_name)` |
 | Conditional | `CASE WHEN amount > 1000 THEN 'High' ELSE 'Low' END` |
 | Multi-condition | `CASE WHEN score >= 90 THEN 'A' WHEN score >= 80 THEN 'B' ELSE 'C' END` |
-| Absolute value | `ABS(delta)` |
-| Upper case | `UPPER(status)` |
+| AND, OR, IN | `CASE WHEN country IN ('DE', 'AT') AND age >= 18 THEN 'yes' ELSE 'no' END` |
+| Empty values | `CASE WHEN email IS NULL THEN 'missing' ELSE 'given' END` |
 | Split segment | `SPLIT(process_name, ":", -1)` |
 
 ## Integration Points
@@ -296,7 +308,10 @@ interface VirtualColumnEditorProps {
 
 ## Security
 
-The frontend validation blocks obvious SQL injection keywords, but the **backend must also validate** expressions since client-side checks can be bypassed.
+The backend parses every expression with its own grammar (`backend/services/query_components/expression_parser.py`)
+and builds the SQL from the result: names become quoted identifiers, constants escaped literals, and functions come
+from a fixed list. No part of the text reaches the database as it is. The keyword check in the dialog only gives an
+earlier message.
 
 Blocked keywords:
 - `DROP`
@@ -307,17 +322,11 @@ Blocked keywords:
 - `ALTER`
 - `CREATE`
 
-### String literals are not scanned
+### Texts and quoted names are not scanned
 
-Both validators mask single-quoted string literals before scanning, and match
-keywords on word boundaries. Literals are wrapped by pypika's `ValueWrapper`
-into properly quoted parameters and so are never an injection vector; scanning
-them only produced false positives on legitimate content — a URL such as
-`'.../report?sort=created_at'` contains "CREATE", and `'/updates'` contains
-"UPDATE".
-
-Comment tokens (`--`, `/*`, `*/`), the statement separator (`;`) and `__` are
-likewise only rejected *outside* string literals.
+Keywords, comment tokens (`--`, `/*`, `*/`) and `;` are only rejected outside
+texts and quoted names: a URL such as `'.../report?sort=created_at'` contains
+"CREATE", and a column may be called `"Last update"`.
 
 ## Design Notes
 

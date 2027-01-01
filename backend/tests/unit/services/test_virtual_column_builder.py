@@ -511,7 +511,7 @@ class TestVirtualColumnExpressionBuilder:
             expression='__import__("os").system("ls")'
         )
 
-        with pytest.raises(QueryGenerationError, match='Unsupported attribute'):
+        with pytest.raises(QueryGenerationError, match='__import__ is not a supported function'):
             self.builder.register_virtual_column(vc)
 
     @pytest.mark.parametrize('expression', [
@@ -527,9 +527,9 @@ class TestVirtualColumnExpressionBuilder:
         "f'{revenue}'",
     ])
     def test_python_sandbox_escapes_rejected(self, expression):
-        """Constructs outside the expression grammar never reach eval."""
+        """Python constructs are outside the expression grammar."""
         vc = VirtualColumnDefinition(name='malicious', expression=expression)
-        with pytest.raises(QueryGenerationError, match='Unsupported'):
+        with pytest.raises(QueryGenerationError, match='Unsupported|Unexpected'):
             self.builder.register_virtual_column(vc)
 
     @pytest.mark.parametrize('expression, expected', [
@@ -667,7 +667,7 @@ class TestVirtualColumnExpressionBuilder:
             expression='price()'  # Trying to call column as function
         )
         
-        with pytest.raises(QueryGenerationError, match='trying to call a column as a function'):
+        with pytest.raises(QueryGenerationError, match='price is not a supported function. If it is a column'):
             self.builder.register_virtual_column(vc)
     
     def test_undefined_column_warning(self):

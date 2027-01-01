@@ -8,10 +8,10 @@ You can make new columns out of the ones you have: a ratio, a group, a range. Th
 
 1. In **Fields**, click **+** beside **Virtual Columns**.
 2. Enter a name. It can have letters, numbers and underscores.
-3. If the result is a number, choose **Numeric** as the type. Otherwise the column counts as text.
-4. Write the formula and click **Create**.
+3. Write the formula. **Insert column** adds the name of a column for you.
+4. Click **Create**. If something is wrong with the formula, a message tells you what.
 
-Put column names with spaces or special characters in double quotes, as in `"Bill length (mm)"`. The new column is marked with **ƒ** and starts as a discrete dimension. Right-click it (on a tablet: double-tap it) to change that, for example to **Continuous**. [What a formula can contain](../advanced/virtual-columns.md#sql-expressions)
+Column names with spaces or special characters need double quotes, as in `"Bill length (mm)"`. The new column is marked with **ƒ** and starts as a discrete dimension. Right-click it (on a tablet: double-tap it) to change that, for example to **Continuous**. [What a formula can contain](../advanced/virtual-columns.md#sql-expressions)
 
 ## Sort rows into groups
 
@@ -25,7 +25,7 @@ CASE
 END
 ```
 
-Text goes in single quotes. Drag the new column to **Color** or to an axis to compare the groups. [More examples](../advanced/virtual-columns.md#sql-expressions)
+Text goes in single quotes. Combine conditions with **AND** and **OR**. Drag the new column to **Color** or to an axis to compare the groups. [More examples](../advanced/virtual-columns.md#sql-expressions)
 
 ## Make bins of a number
 
@@ -50,4 +50,4 @@ Dates need no formula. Right-click a date field (on a tablet: double-tap it):
 
 Click the column under **Virtual Columns** to change its formula. To remove it, point at it and click the **×** on its right. Both apply to all sheets that use the column.
 
-If a chart stays empty and **Query** turns red, there is probably a mistake in the formula. Check the quotes first.
+If a chart stays empty and **Query** turns red, a column that the formula uses may be missing in the data. Open the virtual column and save it again: the message tells you which one.

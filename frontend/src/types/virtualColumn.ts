@@ -22,6 +22,8 @@ export interface VirtualColumnDefinition {
   name: string;                    // Column name (identifier format)
   expression: string;              // SQL expression (e.g., "(revenue - cost) / revenue * 100")
   output_type?: 'numeric' | 'text' | 'datetime';  // Output data type
+  /** The type of the expression as the database reports it; used while `output_type` is not set ("Auto"). */
+  inferred_type?: 'numeric' | 'text' | 'datetime';
   description?: string;            // User-friendly description
   binConfig?: BinnedFieldDefinition; // Present if this is a binned field (for edit/display)
   /**

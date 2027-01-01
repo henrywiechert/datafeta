@@ -240,7 +240,8 @@ def resolve_column_source(
     vc_builder = None
     if virtual_columns:
         column_types = None
-        if engine_name(db_type) in _TYPED_VC_ENGINES:
+        # A double-quoted name needs the schema to tell a column from a text.
+        if engine_name(db_type) in _TYPED_VC_ENGINES or any('"' in vc.expression for vc in virtual_columns):
             column_types = type_provider.get_types(None, resolved_table_name)
         vc_builder = VirtualColumnExpressionBuilder(
             table_map=table_map,

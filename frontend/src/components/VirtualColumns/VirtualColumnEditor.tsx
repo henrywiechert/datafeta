@@ -1,5 +1,5 @@
 // Copyright (c) 2024-2026 Henry Wiechert (datafeta.io). SPDX-License-Identifier: AGPL-3.0-only
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   Dialog,
   DialogTitle,
@@ -22,12 +22,21 @@ import FunctionsIcon from '@mui/icons-material/Functions';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import OpenInFullIcon from '@mui/icons-material/OpenInFull';
 import CloseFullscreenIcon from '@mui/icons-material/CloseFullscreen';
-import { VirtualColumnDefinition } from '../../types';
+import { VirtualColumnDefinition, VirtualTableDefinition } from '../../types';
+import { apiService } from '../../services/api';
+import { columnInExpression, inferredTypeOf } from '../../utils/virtualColumnExpression';
+
+export interface VirtualColumnSource {
+  table: string;
+  database?: string;
+  virtualTable?: VirtualTableDefinition;
+}
 
 interface VirtualColumnEditorProps {
   open: boolean;
   column: VirtualColumnDefinition | null;
   availableColumns: string[];
+  source: VirtualColumnSource;
   existingNames: string[];
   onSave: (column: VirtualColumnDefinition) => void;
   onCancel: () => void;
@@ -44,7 +53,7 @@ interface VirtualColumnEditorProps {
 type OutputTypeChoice = '' | 'numeric' | 'text' | 'datetime' | 'link';
 
 const OUTPUT_TYPE_HINTS: Record<OutputTypeChoice, string> = {
-  '': 'Type is inferred from the expression.',
+  '': 'The database tells the type of the expression when you save it.',
   numeric: 'Treated as a number (float) in fields and charts.',
   text: 'Treated as a discrete text dimension.',
   datetime: 'Treated as a date/time dimension.',
@@ -99,6 +108,7 @@ const VirtualColumnEditor: React.FC<VirtualColumnEditorProps> = ({
   open,
   column,
   availableColumns,
+  source,
   existingNames,
   onSave,
   onCancel,
@@ -111,6 +121,12 @@ const VirtualColumnEditor: React.FC<VirtualColumnEditorProps> = ({
   const [columnSearch, setColumnSearch] = useState('');
   const [showExamples, setShowExamples] = useState(false);
   const [expressionExpanded, setExpressionExpanded] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const openRef = useRef(true);
+  useEffect(() => {
+    openRef.current = true;
+    return () => { openRef.current = false; };
+  }, []);
 
   const isLink = outputType === 'link';
 
@@ -177,11 +193,10 @@ const VirtualColumnEditor: React.FC<VirtualColumnEditorProps> = ({
       newErrors.expression = 'Expression is required';
     } else {
       // Basic validation - check for dangerous keywords.
-      // Mirrors the backend's _validate_expression_safety: string literals are
-      // masked out and keywords match on word boundaries, so legitimate content
-      // such as a URL ('.../report?sort=created_at') is not rejected.
+      // Like the backend's parser it skips texts and quoted names, so that a URL
+      // ('.../report?sort=created_at') or a column "Last update" is not rejected.
       const dangerousKeywords = ['DROP', 'DELETE', 'INSERT', 'UPDATE', 'TRUNCATE', 'ALTER', 'CREATE'];
-      const scanned = expression.replace(/'(?:''|[^'])*'/g, "''");
+      const scanned = expression.replace(/'(?:''|[^'])*'|"[^"]*"|`[^`]*`/g, "''");
       const upperExpr = scanned.toUpperCase();
       for (const keyword of dangerousKeywords) {
         if (new RegExp(`\\b${keyword}\\b`).test(upperExpr)) {
@@ -210,8 +225,8 @@ const VirtualColumnEditor: React.FC<VirtualColumnEditorProps> = ({
     }
   }, [errors.expression]);
 
-  const handleSave = () => {
-    if (validateForm()) {
+  const handleSave = async () => {
+    if (!checking && validateForm()) {
       const virtualColumn: VirtualColumnDefinition = {
         name: name.trim(),
         expression: expression.trim(),
@@ -220,7 +235,24 @@ const VirtualColumnEditor: React.FC<VirtualColumnEditorProps> = ({
         description: description.trim() || undefined,
         link: isLink || undefined,
       };
-      onSave(virtualColumn);
+      if (!source.table) {
+        onSave(virtualColumn);
+        return;
+      }
+      setChecking(true);
+      let error: string | null;
+      try {
+        const result = await apiService.checkVirtualColumn(virtualColumn, source.table, source.database, source.virtualTable);
+        error = result.error;
+        if (result.type && !virtualColumn.output_type) virtualColumn.inferred_type = inferredTypeOf(result.type);
+      } catch (e) {
+        error = e instanceof Error ? e.message : String(e);
+      }
+      // Cancelled in the meantime
+      if (!openRef.current) return;
+      setChecking(false);
+      if (error) setErrors({ expression: error });
+      else onSave(virtualColumn);
     }
   };
 
@@ -230,14 +262,15 @@ const VirtualColumnEditor: React.FC<VirtualColumnEditorProps> = ({
     if (textField) {
       const start = textField.selectionStart || 0;
       const end = textField.selectionEnd || 0;
+      const inserted = columnInExpression(columnName);
       const newExpression = 
-        expression.substring(0, start) + columnName + expression.substring(end);
+        expression.substring(0, start) + inserted + expression.substring(end);
       setExpression(newExpression);
       
       // Set cursor after inserted text
       setTimeout(() => {
         textField.focus();
-        textField.setSelectionRange(start + columnName.length, start + columnName.length);
+        textField.setSelectionRange(start + inserted.length, start + inserted.length);
       }, 0);
     }
   }, [expression]);
@@ -248,8 +281,8 @@ const VirtualColumnEditor: React.FC<VirtualColumnEditorProps> = ({
     { label: 'String concat', value: 'CONCAT(first_name, \' \', last_name)' },
     { label: 'Conditional', value: 'CASE WHEN amount > 1000 THEN \'High\' ELSE \'Low\' END' },
     { label: 'Multi-condition', value: 'CASE WHEN score >= 90 THEN \'A\' WHEN score >= 80 THEN \'B\' ELSE \'C\' END' },
-    { label: 'Absolute value', value: 'ABS(delta)' },
-    { label: 'Upper case', value: 'UPPER(status)' },
+    { label: 'AND, OR, IN', value: 'CASE WHEN country IN (\'DE\', \'AT\') AND age >= 18 THEN \'yes\' ELSE \'no\' END' },
+    { label: 'Empty values', value: 'CASE WHEN email IS NULL THEN \'missing\' ELSE \'given\' END' },
     { label: 'Split segment', value: 'SPLIT(process_name, ":", -1)' },
     { label: 'Link URL', value: 'CONCAT(\'https://host/cell/\', cell_id)' },
   ];
@@ -391,13 +424,12 @@ const VirtualColumnEditor: React.FC<VirtualColumnEditorProps> = ({
         {/* Column picker - Autocomplete for performance with large column lists */}
         <Autocomplete
           options={filteredColumns}
+          // A picker, not a field: nothing stays selected, so the next column can be inserted
+          value={null}
           inputValue={columnSearch}
-          onInputChange={(_, newValue) => setColumnSearch(newValue)}
+          onInputChange={(_, newValue, reason) => setColumnSearch(reason === 'input' ? newValue : '')}
           onChange={(_, value) => {
-            if (value) {
-              insertColumn(value);
-              setColumnSearch(''); // Clear search after insertion
-            }
+            if (value) insertColumn(value);
           }}
           size="small"
           renderInput={(params) => (
@@ -489,8 +521,8 @@ const VirtualColumnEditor: React.FC<VirtualColumnEditorProps> = ({
                 </Box>
               ))}
               <Typography variant="caption" sx={{ ...captionSx, mt: 0.5 }}>
-                Arithmetic (+, -, *, /, %), functions (ROUND, ABS, COALESCE, CONCAT, UPPER, LOWER,
-                SPLIT, …) and conditionals (CASE WHEN … THEN … ELSE … END).
+                Arithmetic (+, -, *, /, %), text (||), functions (ROUND, ABS, COALESCE, NULLIF, CONCAT, UPPER,
+                LOWER, SPLIT, …), conditions (AND, OR, NOT, IN, LIKE, BETWEEN, IS NULL) and CASE WHEN … THEN … ELSE … END.
               </Typography>
             </Box>
           </Collapse>
@@ -504,10 +536,11 @@ const VirtualColumnEditor: React.FC<VirtualColumnEditorProps> = ({
         <Button
           size="small"
           onClick={handleSave}
+          disabled={checking}
           variant="outlined"
           sx={{ textTransform: 'none', fontSize: '0.8125rem' }}
         >
-          {column ? 'Save Changes' : 'Create'}
+          {checking ? 'Checking…' : column ? 'Save Changes' : 'Create'}
         </Button>
       </DialogActions>
     </Dialog>
