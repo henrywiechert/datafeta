@@ -70,6 +70,7 @@ follow it:
 | `d.clickInSubMenu(locator)` | click an entry of an open submenu, e.g. after `d.click(d.app.subMenu('Aggregation'))`; goes sideways first, because the submenu closes when the pointer leaves its row |
 | `d.rightClick(locator)` | open a context menu, e.g. a field menu; then use `d.click(d.app.menuItem('Continuous'))` |
 | `d.drag(source, target, { targetPosition })` | HTML5 drag-and-drop, with a ghost of the dragged element; `targetPosition: {x, y}` picks the drop point, e.g. the start of a shelf to insert before its chips |
+| `d.dragBy(locator, dx, dy)` | drag a divider by a distance in pixels |
 | `d.setSlider(thumb, value)` | drag an MUI slider thumb (`role="slider"`) to a value, e.g. `d.setSlider(d.app.sizeSliderThumb(), 2)` |
 | `d.type(locator, text)` | click, then type with a per-key delay |
 | `d.press(key)` | keyboard shortcut |
@@ -81,8 +82,8 @@ follow it:
 | `d.pause(ms)` | let a result settle |
 
 `d.app` holds app-specific locators (`field`, `fieldStartingWith`, `shelf`, `shelfField`, `menuItem`, `subMenu`, `filtersShelf`,
-`colorShelf`, `chartTypeButton`, `sizeShelf`, `sizeButton`, `sizeSliderThumb`, `sectionHeader`, `filterValue`, `fileMenuItem`, `addColumnButton`, `tablePicker`, `unionPicker`, `option`, `dialogField`, `dialogButton`, ...) and
-setup flows (`openSample`, `connectFiles`, `newSheet`, `place`, `setFieldType`, `chooseFromMenu`, `setAggregation`, `setTimelinePart`, `saveSnapshot`,
+`colorShelf`, `chartTypeButton`, `sizeShelf`, `sizeButton`, `sizeSliderThumb`, `sectionHeader`, `filterValue`, `fileMenuItem`, `addColumnButton`, `tab`, `menuEntry`, `tileTitle`, `tablePicker`, `unionPicker`, `option`, `dialogField`, `dialogButton`, ...) and
+setup flows (`openSample`, `connectFiles`, `newSheet`, `newDashboard`, `splitTile`, `place`, `setFieldType`, `chooseFromMenu`, `setAggregation`, `setTimelinePart`, `saveSnapshot`,
 `buildScatter`, `setDotSize`, `setBandThickness`, `closePopover`, `waitForChart`, `restCursor`, `setMiddlePanelWidth`). `openSample` and `newSheet` also widen the middle panel to 280 px,
 because at the default width chips in filter cards and on the Color shelf shrink to their icon. Keep all selectors in `AppSteps`, so a UI change only needs fixing in one place.
 Several of them match CSS-module class prefixes (for example `DropZone_dropZone`), so renaming

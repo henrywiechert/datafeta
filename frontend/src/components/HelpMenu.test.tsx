@@ -41,6 +41,7 @@ describe('HelpMenu', () => {
     ['Filter your data', 'filtering'],
     ['Combine tables', 'combining-tables'],
     ['Calculate new columns', 'calculated-columns'],
+    ['Sheets and dashboards', 'sheets-dashboards'],
     ['Save and share', 'saving-sharing'],
   ])('opens "%s" beside the chart', async (item, page) => {
     render(<HelpMenu />);

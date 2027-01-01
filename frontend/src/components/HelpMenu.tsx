@@ -26,6 +26,7 @@ const HELP_PAGES: [HelpPage, string][] = [
   ['filtering', 'Filter your data'],
   ['combining-tables', 'Combine tables'],
   ['calculated-columns', 'Calculate new columns'],
+  ['sheets-dashboards', 'Sheets and dashboards'],
   ['saving-sharing', 'Save and share'],
 ];
 

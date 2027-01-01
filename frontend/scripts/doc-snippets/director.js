@@ -136,6 +136,17 @@ class Director {
     await this.pause(pauseAfter);
   }
 
+  /** Drag a divider by `dx` and `dy` pixels. */
+  async dragBy(target, dx, dy, { pauseAfter = 900 } = {}) {
+    await this.moveTo(target);
+    await this.pause(250);
+    await this.page.mouse.down();
+    await this.moveToPoint(this.pos.x + dx, this.pos.y + dy, { duration: 900 });
+    await this.pause(200);
+    await this.page.mouse.up();
+    await this.pause(pauseAfter);
+  }
+
   /**
    * Drag an MUI slider thumb (the role="slider" input) to `value`, then nudge with the
    * arrow keys if the pointer landed a step off.
@@ -395,6 +406,50 @@ class AppSteps {
     return this.page.getByRole('dialog').getByRole('button', { name, exact: true });
   }
 
+  /** The tab of a sheet or dashboard in the bottom bar. */
+  tab(name) {
+    return this.page.getByRole('tab', { name, exact: true });
+  }
+
+  /** The + beside the tabs. */
+  addTabButton() {
+    return this.page.getByRole('button', { name: 'Add sheet or dashboard' });
+  }
+
+  /** An entry of an open menu of a tab, of the + beside the tabs, or of a dashboard tile. */
+  menuEntry(label) {
+    return this.page.getByRole('menuitem', { name: label, exact: true });
+  }
+
+  /** The icon before the n-th filter in the Filters panel: a page, or a globe for a filter on all sheets. */
+  filterScopeButton(index = 0) {
+    return this.filtersShelf().locator('button[value="session"]').nth(index);
+  }
+
+  /** The area of the open dashboard that holds the tiles. */
+  dashboard() {
+    return this.page.locator('[class*="Dashboard_layout__"]');
+  }
+
+  /** The title of a dashboard tile, which also is the handle to drag the tile by. */
+  tileTitle(name) {
+    return this.page.locator('[class*="Dashboard_title__"]').filter({ hasText: new RegExp(`^${escapeRegExp(name)}$`) });
+  }
+
+  tileMenuButton(name) {
+    return this.page.getByRole('button', { name: `Tile menu for ${name}`, exact: true });
+  }
+
+  /** An entry of an empty tile: the name of a sheet, or 'Global filters'. */
+  tileChoice(name) {
+    return this.page.locator('[class*="Dashboard_picker__"]').getByRole('button', { name, exact: true });
+  }
+
+  /** The dividers between dashboard tiles. */
+  tileDividers() {
+    return this.page.getByRole('separator', { name: 'Resize tile' });
+  }
+
   /** The Size icon button of the "ALL" card; opens the size slider popover. */
   sizeButton() {
     return this.page.getByRole('button', { name: 'Size', exact: true }).first();
@@ -463,10 +518,25 @@ class AppSteps {
 
   /** Add an empty sheet and open it. */
   async newSheet() {
-    await this.page.getByRole('button', { name: 'Add sheet or dashboard' }).click();
-    await this.page.getByRole('menuitem', { name: 'New sheet' }).click();
+    await this.addTabButton().click();
+    await this.menuEntry('New sheet').click();
     await this.waitForFields();
     await this.setMiddlePanelWidth();
+  }
+
+  /** Instant new dashboard with one sheet, for setup. */
+  async newDashboard(sheetName) {
+    await this.addTabButton().click();
+    await this.menuEntry('New dashboard').click();
+    await this.tileChoice(sheetName).click();
+    await this.waitForChart();
+  }
+
+  /** Instant split of a dashboard tile, 'right' or 'below', showing `choice` in the new one, for setup. */
+  async splitTile(name, side, choice) {
+    await this.tileMenuButton(name).click();
+    await this.menuEntry(`Split ${side}`).click();
+    await this.tileChoice(choice).click();
   }
 
   /**

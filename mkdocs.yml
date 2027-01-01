@@ -59,7 +59,10 @@ nav:
     - Virtual Columns: advanced/virtual-columns.md
     - Combine tables: combining-tables/index.md
     - Joins & Unions: advanced/joins.md
+  - Sheets & Dashboards:
+    - Sheets and dashboards: sheets-dashboards/index.md
     - Multi-Sheet Workspaces: advanced/multi-sheet.md
+    - Dashboards: advanced/dashboards.md
   - Saving & Sharing:
     - Save and share: saving-sharing/index.md
     - Snapshots: saving-sharing/snapshots.md

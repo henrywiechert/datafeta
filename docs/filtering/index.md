@@ -43,7 +43,7 @@ This adds a filter, so the chart loads the rows in that range again. Remove the 
 
 ## Use a filter on all sheets
 
-Click the page icon to the left of the filter. It turns into a globe, and the filter applies to every sheet. Click it again to keep the filter on this sheet only. [More about global filters](global-filters.md)
+Click the page icon to the left of the filter. It turns into a globe, and the filter applies to every sheet. Click it again to give every sheet a copy of its own. [More about global filters](global-filters.md)
 
 ## Show a filter beside the chart
 
