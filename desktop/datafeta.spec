@@ -16,7 +16,7 @@ REPO_ROOT = SPECDIR.parent
 BACKEND_DIR = REPO_ROOT / "backend"
 STATIC_DIR = BACKEND_DIR / "static"
 VERSION = json.loads((REPO_ROOT / "desktop" / "package.json").read_text())["version"]
-PRODUCT_NAME = "Data Slicer"
+PRODUCT_NAME = "DataFeta"
 BUNDLE_ID = "io.datafeta.dataslicer"
 
 datas = []
@@ -194,7 +194,7 @@ coll = COLLECT(
     strip=False,
     upx=False,
     upx_exclude=[],
-    name="data-slicer",
+    name="datafeta",
 )
 
 if sys.platform == "darwin":

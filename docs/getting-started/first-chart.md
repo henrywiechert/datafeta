@@ -44,7 +44,7 @@ Drag any field from **Dimensions** in the Fields panel and drop it on the **X ax
 
 ### 2. Add a field to the Y axis
 
-Drag a field from **Measures** and drop it on the **Y axis** drop zone. DataSlicer automatically runs the query and displays a bar chart.
+Drag a field from **Measures** and drop it on the **Y axis** drop zone. DataFeta automatically runs the query and displays a bar chart.
 
 <video src="../assets/snippets/first-bar-chart.webm" poster="../assets/snippets/first-bar-chart.png" controls loop muted playsinline width="100%"></video>
 
@@ -76,6 +76,6 @@ The next steps, each with a clip: [Build a chart](../building-charts/index.md).
 
 ## Tips
 
-- **Auto chart selection** — DataSlicer picks the best chart type for your field combination. You can [change the chart type](../building-charts/index.md#change-the-chart-type) in **Field Overrides**.
+- **Auto chart selection** — DataFeta picks the best chart type for your field combination. You can [change the chart type](../building-charts/index.md#change-the-chart-type) in **Field Overrides**.
 - **Swap axes** — Use **Swap X/Y Axes** (⇄) in the toolbar below the chart to flip the orientation.
 - **Undo / Redo** — Press `Cmd+Z` / `Cmd+Shift+Z` (macOS) or `Ctrl+Z` / `Ctrl+Shift+Z` (Windows, Linux) to undo or redo changes.

@@ -5,8 +5,10 @@
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
-#define AppName "Data Slicer"
-#define AppExe "Data Slicer.exe"
+#define AppName "DataFeta"
+#define AppExe "DataFeta.exe"
+; Name up to 0.3.0. Updates keep the old install folder, so its leftovers are handled below.
+#define OldAppName "Data Slicer"
 
 [Setup]
 AppId={{6C1E3E0B-9B7E-4C8C-9F0B-3D5A8E2C7A41}
@@ -33,9 +35,13 @@ CloseApplications=yes
 [InstallDelete]
 ; Drop files from the previous version before copying the new bundle.
 Type: filesandordirs; Name: "{app}\_internal"
+Type: files; Name: "{autoprograms}\{#OldAppName}.lnk"
+Type: files; Name: "{autodesktop}\{#OldAppName}.lnk"
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; The old updater restarts the app, and pinned shortcuts open it, under the old exe name.
+Source: "{#SourceDir}\{#AppExe}"; DestDir: "{app}"; DestName: "{#OldAppName}.exe"; Flags: ignoreversion; Check: FileExists(ExpandConstant('{app}\{#OldAppName}.exe'))
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"

@@ -182,7 +182,7 @@ File and SQLite uploads may be compressed. They are decompressed once on upload,
 | Password | *(empty)* | |
 | Database | *(from browser)* | Select after connecting |
 
-DataSlicer uses the ClickHouse **HTTP interface**. Make sure port `8123` (or your configured HTTP port) is accessible from the DataSlicer server.
+DataFeta uses the ClickHouse **HTTP interface**. Make sure port `8123` (or your configured HTTP port) is accessible from the DataFeta server.
 
 ---
 
@@ -205,7 +205,7 @@ Reconnect to pick up newer points.
 
 **Table and column mapping:**
 
-| InfluxDB | DataSlicer |
+| InfluxDB | DataFeta |
 |---|---|
 | Measurement | Table. Characters other than letters, digits and `_` become `_` (`disk.io` → `disk_io`) |
 | `time` | `time` — a UTC timestamp, truncated from nanoseconds to microseconds |
@@ -248,7 +248,7 @@ Credentials are entered in the connection form, used only for that session, and 
 
 CSV and Parquet files in the dataset are downloaded to a session-scoped temporary directory on the server, queried via DuckDB, and removed on disconnect.
 
-**CSV parsing:** Kaggle datasets are read as CSV via DuckDB. Use **Advanced CSV Options** on the connection form (delimiter, decimal separator, date/timestamp formats, type inference sample size). These settings apply **connection-wide** to every CSV file in the dataset—the same options as [CSV Files](#csv-files) above. If a single file in a dataset uses a different date format, adjust that file outside DataSlicer or use a different dataset connection.
+**CSV parsing:** Kaggle datasets are read as CSV via DuckDB. Use **Advanced CSV Options** on the connection form (delimiter, decimal separator, date/timestamp formats, type inference sample size). These settings apply **connection-wide** to every CSV file in the dataset—the same options as [CSV Files](#csv-files) above. If a single file in a dataset uses a different date format, adjust that file outside DataFeta or use a different dataset connection.
 
 ---
 

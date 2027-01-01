@@ -288,7 +288,7 @@ class BrowserWindow(QMainWindow):
         answer = QMessageBox.question(
             self,
             "Page stopped",
-            "The Data Slicer page stopped unexpectedly. Reload it?",
+            "The DataFeta page stopped unexpectedly. Reload it?",
         )
         if answer == QMessageBox.StandardButton.Yes:
             self.page.triggerAction(QWebEnginePage.WebAction.Reload)

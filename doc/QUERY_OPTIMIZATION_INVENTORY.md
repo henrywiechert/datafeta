@@ -1,6 +1,6 @@
 # Query Optimization Inventory
 
-This document provides a comprehensive inventory of all query optimization techniques currently implemented in Data Slicer, across backend and frontend. Every query runs on the backend.
+This document provides a comprehensive inventory of all query optimization techniques currently implemented in DataFeta, across backend and frontend. Every query runs on the backend.
 
 **Last Updated**: December 2026 (browser-side DuckDB cache removed; the rest is from January 2026)
 

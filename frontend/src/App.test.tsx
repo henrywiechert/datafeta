@@ -26,7 +26,7 @@ jest.mock('./contexts/AppConfigContext', () => ({
   useFileFormats: () => [],
 }));
 
-test('renders Data Slicer navigation tabs', async () => {
+test('renders DataFeta navigation tabs', async () => {
   // ThemeRoot mirrors index.tsx: App is always rendered inside it, and the
   // theme toggle reads the colour scheme from that provider.
   render(
@@ -49,5 +49,5 @@ test('renders Data Slicer navigation tabs', async () => {
   expect(dataSourcesTab).toBeInTheDocument();
   // The "Visualization" tab label can vary (sheet name) and may not render as literal text.
   // Sanity-check that the navigation tablist is present instead.
-  expect(await screen.findByRole('tablist', { name: /Data Slicer navigation/i })).toBeInTheDocument();
+  expect(await screen.findByRole('tablist', { name: /DataFeta navigation/i })).toBeInTheDocument();
 });

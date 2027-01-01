@@ -11,7 +11,7 @@ There are two ways to combine tables. A **join** adds columns: it looks up match
 3. Choose the column that both tables share, once for each table.
 4. Click **Save**.
 
-The fields of both tables are now in **Fields**, with the table's name in front. A table listed under **Suggested** is joined at once, because DataSlicer has recognised the shared column. All rows of your first table stay, also those without a match. [More about joins](../advanced/joins.md#table-joins)
+The fields of both tables are now in **Fields**, with the table's name in front. A table listed under **Suggested** is joined at once, because DataFeta has recognised the shared column. All rows of your first table stay, also those without a match. [More about joins](../advanced/joins.md#table-joins)
 
 ## Add rows from another table
 
@@ -33,10 +33,10 @@ Both tables have to be in the same connection. To add a file to the ones you hav
 The shared column should have each value only once in the second table, like the code in a list of airlines. When you have chosen the columns, a note below them tells you whether that is so:
 
 - **Keys unique:** all is well, each row has at most one match.
-- **Keys repeat:** DataSlicer cannot tell which row of the second table you mean, and leaves those rows out. Click **+ Key column** and add another shared column that tells the rows apart, such as the date.
+- **Keys repeat:** DataFeta cannot tell which row of the second table you mean, and leaves those rows out. Click **+ Key column** and add another shared column that tells the rows apart, such as the date.
 
 If you want every match instead, change **Rows**. If the values repeat in both tables, rows are then counted several times and sums are too high. A warning sign beside the joined table reminds you. Choose *one → one* only if the values repeat in neither table: rows of your first table with a repeated value are then left out as well. To change the columns later, click the key icon there. [More about join keys](../advanced/joins.md#defining-relationships-yourself)
 
 ## Remove a table
 
-Click the bin beside the table in **Selected Tables**. The first table, marked **P**, carries the others: if you remove it, they all go, so DataSlicer asks first.
+Click the bin beside the table in **Selected Tables**. The first table, marked **P**, carries the others: if you remove it, they all go, so DataFeta asks first.

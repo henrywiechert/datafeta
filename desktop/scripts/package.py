@@ -24,9 +24,9 @@ DESKTOP_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = DESKTOP_DIR.parent
 BUILD_DIR = DESKTOP_DIR / "dist-pyinstaller"
 DIST_DIR = DESKTOP_DIR / "dist"
-PRODUCT_NAME = "Data Slicer"
+PRODUCT_NAME = "DataFeta"
 APP_ID = "io.datafeta.dataslicer"
-ONEDIR = BUILD_DIR / "data-slicer"
+ONEDIR = BUILD_DIR / "datafeta"
 ICON = REPO_ROOT / "frontend" / "public" / "logo512.png"
 APPIMAGETOOL_URL = (
     "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-{arch}.AppImage"
@@ -77,23 +77,23 @@ def _appimagetool() -> Path:
 def package_linux(base: str) -> Path:
     tarball = DIST_DIR / f"{base}.tar.gz"
     with tarfile.open(tarball, "w:gz") as tar:
-        tar.add(ONEDIR, arcname="data-slicer")
+        tar.add(ONEDIR, arcname="datafeta")
 
     appdir = DESKTOP_DIR / "build-pyinstaller" / "AppDir"
     shutil.rmtree(appdir, ignore_errors=True)
-    shutil.copytree(ONEDIR, appdir / "usr" / "lib" / "data-slicer", symlinks=True)
+    shutil.copytree(ONEDIR, appdir / "usr" / "lib" / "datafeta", symlinks=True)
     apprun = appdir / "AppRun"
     apprun.write_text(
         "#!/bin/sh\n"
         'HERE="$(dirname "$(readlink -f "$0")")"\n'
-        f'exec "$HERE/usr/lib/data-slicer/{PRODUCT_NAME}" "$@"\n'
+        f'exec "$HERE/usr/lib/datafeta/{PRODUCT_NAME}" "$@"\n'
     )
     apprun.chmod(0o755)
     (appdir / f"{APP_ID}.desktop").write_text(
         "[Desktop Entry]\n"
         "Type=Application\n"
         f"Name={PRODUCT_NAME}\n"
-        "Exec=data-slicer\n"
+        "Exec=datafeta\n"
         f"Icon={APP_ID}\n"
         "Categories=Office;\n"
     )
@@ -163,7 +163,7 @@ def main() -> None:
     DIST_DIR.mkdir(parents=True)
 
     key = platform_key()
-    base = f"Data-Slicer-{version()}-{key}"
+    base = f"DataFeta-{version()}-{key}"
     if sys.platform == "win32":
         update_file = package_windows(base)
     elif sys.platform == "darwin":

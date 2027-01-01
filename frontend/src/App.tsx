@@ -899,7 +899,7 @@ function AppContent() {
           scrollButtons="auto"
           indicatorColor="secondary"
           textColor="secondary"
-          aria-label="Data Slicer navigation"
+          aria-label="DataFeta navigation"
           className="compact-tabs"
           sx={{ flexGrow: 0 }}
         >

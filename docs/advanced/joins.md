@@ -1,6 +1,6 @@
 # Joins & Unions
 
-DataSlicer can combine data from multiple tables before visualizing it, using joins (for related tables in the same database) or unions (for appending rows from multiple tables or databases). Both work together when you union the same table from several databases.
+DataFeta can combine data from multiple tables before visualizing it, using joins (for related tables in the same database) or unions (for appending rows from multiple tables or databases). Both work together when you union the same table from several databases.
 
 New to this? [Combine tables](../combining-tables/index.md) shows both in short clips.
 
@@ -13,7 +13,7 @@ A join merges tables **horizontally** — matching rows of your primary table wi
 **Steps:**
 
 1. Select a table in the **Data Source** card. It becomes the primary table, marked **P** in **Selected Tables**.
-2. Click the link icon on the primary table's row, next to its bin. A **Join table…** list opens below the primary. Tables that DataSlicer recognises as related (from key naming such as `customer_id` → `customers`) are listed first, under **Suggested**. Tables of workbook sheets, JSON sections and record types are named after the part, so `customer_id` in sheet `orders` suggests sheet `customers`. When such tables hold several files, the join also matches `_source_file`, so rows of different files never join — see [Several files of the same kind](../reference/data-sources.md#several-files-of-the-same-kind).
+2. Click the link icon on the primary table's row, next to its bin. A **Join table…** list opens below the primary. Tables that DataFeta recognises as related (from key naming such as `customer_id` → `customers`) are listed first, under **Suggested**. Tables of workbook sheets, JSON sections and record types are named after the part, so `customer_id` in sheet `orders` suggests sheet `customers`. When such tables hold several files, the join also matches `_source_file`, so rows of different files never join — see [Several files of the same kind](../reference/data-sources.md#several-files-of-the-same-kind).
 3. Pick a suggested table to join it. It appears under the primary with a **J** badge and the key it joins on, e.g. *on customer_id*. A table joined through another joined table says so: *on region_id · via customers*.
 
 Joins are **left joins**: every row of the primary table is kept, and the joined table's columns are empty where no row matches. Hover the **J** badge to see this. The one exception is *one → one* under **Rows**, see [Defining relationships yourself](#defining-relationships-yourself).
@@ -27,14 +27,14 @@ Fields of the joined tables now appear in the Fields panel, named `table.column`
 
 ### Defining relationships yourself
 
-If the table you need is not suggested, pick it from **Other tables — define keys first** in the same list. A small **Join key** popover opens: pick the key column of your primary table and the matching column of the new table, then click **Save** and the table is joined. For a composite key, add more pairs with **+ Key column**. **Rows** says how rows match (*many → one* means many primary rows share one row of the joined table). DataSlicer checks the key and warns in two cases:
+If the table you need is not suggested, pick it from **Other tables — define keys first** in the same list. A small **Join key** popover opens: pick the key column of your primary table and the matching column of the new table, then click **Save** and the table is joined. For a composite key, add more pairs with **+ Key column**. **Rows** says how rows match (*many → one* means many primary rows share one row of the joined table). DataFeta checks the key and warns in two cases:
 
 - **Rows are left out:** with *many → one* and *one → one*, the joined table must have one row per key. Its rows with a repeated key are left out of the join. With *one → one*, the same goes for the primary table: its rows with a repeated key are left out, too.
 - **Rows are multiplied:** with *one → many* and *many → many*, every match is joined. If the key repeats in both tables, each row counts several times, so sums and counts are too high and queries are slow. A warning sign on the **J** row shows this as well. Add a key column that tells the rows apart, for example the slot in addition to the frame.
 
 To change the key of a table that is already joined, click the key icon on its **J** row; the same popover opens with the current key filled in.
 
-Saving a key switches the table relationships from automatic detection to **manual**; the relationships DataSlicer had detected are kept. To review or edit all relationships at once, click **Manage relationships** in the Data Source header: each relationship is a pair of tables, its key column pairs and its row cardinality. Switch back to **Auto** there to return to automatic detection (your manual relationships are dropped).
+Saving a key switches the table relationships from automatic detection to **manual**; the relationships DataFeta had detected are kept. To review or edit all relationships at once, click **Manage relationships** in the Data Source header: each relationship is a pair of tables, its key column pairs and its row cardinality. Switch back to **Auto** there to return to automatic detection (your manual relationships are dropped).
 
 ### Joins together with unions
 
@@ -58,7 +58,7 @@ Rows are matched within their own database only: an order from `prod_eu` is join
 
 **What the added database needs:** every joined table, with the key columns of its join. If a table or a key column is missing, the database is not added, and a short notice under the picker names what is missing — hover it for the full list. Other columns may differ between the databases, as in any union.
 
-**Any other union table turns the joins off.** If you add a union table with a different name, or tables from files, the joins become inactive: their **J** rows turn grey with a dashed badge, the link icon is disabled, and the joined columns leave the Fields panel. The primary table's columns also lose their `table.` prefix, so fields already on the chart become invalid — which is why DataSlicer asks you to confirm first. Remove those union tables again and the joins come back as they were.
+**Any other union table turns the joins off.** If you add a union table with a different name, or tables from files, the joins become inactive: their **J** rows turn grey with a dashed badge, the link icon is disabled, and the joined columns leave the Fields panel. The primary table's columns also lose their `table.` prefix, so fields already on the chart become invalid — which is why DataFeta asks you to confirm first. Remove those union tables again and the joins come back as they were.
 
 ---
 
@@ -74,7 +74,7 @@ A union stacks tables **vertically** — appending the rows of one table to thos
     - **ClickHouse:** pick the database, then the table.
 3. Click **+**. The table appears in **Selected Tables** with a **U** badge.
 
-DataSlicer maps columns by name. Columns that exist in only one table are empty in the rows of the other. The fields `_source_table` and `_source_database` tell where a row comes from.
+DataFeta maps columns by name. Columns that exist in only one table are empty in the rows of the other. The fields `_source_table` and `_source_database` tell where a row comes from.
 
 ### Adding a whole database at once (ClickHouse)
 
@@ -114,7 +114,7 @@ the added database joins its own tables of the same names — see
 
 The primary table is the one marked **P**. Removing it clears the *whole*
 selection — every unioned and joined table goes with it, along with detected
-relationships — so DataSlicer asks first and tells you what you are about to
+relationships — so DataFeta asks first and tells you what you are about to
 lose. Fields already placed on the axes are marked invalid either way.
 
 ### Removing a database again

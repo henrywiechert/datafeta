@@ -1,8 +1,8 @@
-# Data Slicer Desktop
+# DataFeta Desktop
 
 Double-click desktop app for Windows, macOS and Linux, built on **PySide6 + QtWebEngine**. The FastAPI backend runs **in-process** on a loopback port, and the React build is shown in a bundled Chromium (QtWebEngine). No Docker, Python or Node is needed on the end-user machine. Packaging is PyInstaller + AppImage / Inno Setup / dmg.
 
-Bundle id `io.datafeta.dataslicer`, product name **Data Slicer**.
+Bundle id `io.datafeta.dataslicer`, product name **DataFeta**.
 
 ## What you get
 
@@ -20,7 +20,7 @@ Bundle id `io.datafeta.dataslicer`, product name **Data Slicer**.
 ```
 desktop/
   datafeta_desktop/      # the app: backend.py, web.py, menu.py, updater.py, ...
-  data-slicer.spec       # PyInstaller spec
+  datafeta.spec          # PyInstaller spec
   launcher.py            # PyInstaller entry script
   installer/windows.iss  # Inno Setup script
   scripts/build.sh       # frontend -> PyInstaller -> artifacts

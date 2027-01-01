@@ -1,10 +1,10 @@
-# DataSlicer User Manual
+# DataFeta User Manual
 
-**DataSlicer** is an interactive web-based tool for exploring and visualizing data — without writing any code or SQL. Connect to your data, drag fields onto a chart, and instantly see the results.
+**DataFeta** is an interactive web-based tool for exploring and visualizing data — without writing any code or SQL. Connect to your data, drag fields onto a chart, and instantly see the results.
 
 ---
 
-## What you can do with DataSlicer
+## What you can do with DataFeta
 
 - **Connect to data** from CSV, Parquet, JSON/NDJSON/JSONL and Excel files, ClickHouse databases, or Kaggle datasets
 - **Build charts** by drag-and-drop — bar, line, scatter, heatmap, timeline, and more
@@ -17,11 +17,11 @@
 
 ## Quick Start
 
-1. Open DataSlicer in your browser.
+1. Open DataFeta in your browser.
 2. On the **Data Sources** page, choose a data source and configure it (e.g. upload a CSV file). To look around first, open a [sample dataset](getting-started/connecting-data.md#sample-datasets) and skip to step 4.
 3. Click **Connect**, then **Go to Visualization** in the message that appears.
 4. Drag a field from the **Fields** panel onto the **X axis** or **Y axis** drop zones.
-5. DataSlicer automatically selects an appropriate chart type and runs the query.
+5. DataFeta automatically selects an appropriate chart type and runs the query.
 6. Continue adding fields to color, size, filters, or as facets.
 7. Choose **File → Save** to store the current view as a snapshot.
 

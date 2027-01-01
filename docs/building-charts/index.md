@@ -1,6 +1,6 @@
 # Build a chart
 
-A chart starts with two fields: one on the X axis, one on the Y axis. DataSlicer draws after each field you add, so the first one already shows something, and picks a fitting chart type. Everything else is added the same way, one field at a time.
+A chart starts with two fields: one on the X axis, one on the Y axis. DataFeta draws after each field you add, so the first one already shows something, and picks a fitting chart type. Everything else is added the same way, one field at a time.
 
 ## Put fields on the axes
 
@@ -65,4 +65,4 @@ In a bar chart, drop it in front of the dimension that is already there. [More a
 1. Open **Field Overrides**.
 2. Click the icon of the chart type you want.
 
-The first icon in the row, **Auto-detect chart type**, lets DataSlicer choose again. [More about chart types](chart-types.md)
+The first icon in the row, **Auto-detect chart type**, lets DataFeta choose again. [More about chart types](chart-types.md)

@@ -115,11 +115,11 @@ Today a snapshot holds the configuration only. Uploaded files belong to the sess
 
 | Where the stored dashboard opens | Engine | Assessment |
 |---|---|---|
-| On a DataSlicer server (share link) or in the desktop app (one file) | native DuckDB in the backend, on a Parquet copy kept with the snapshot | Good feature, all chart types and filters work. This is option B used as a save format. No WASM. |
+| On a DataFeta server (share link) or in the desktop app (one file) | native DuckDB in the backend, on a Parquet copy kept with the snapshot | Good feature, all chart types and filters work. This is option B used as a save format. No WASM. |
 | With no backend, results frozen | none: the stored query results are drawn | Works, but no filter can change. No WASM. |
 | With no backend, filters working | DuckDB WASM | Blocked by the SQL generation, which is Python. A second SQL builder in the browser is the risk this plan removes. |
 
-Nothing built or designed. Open for Henry: must such a dashboard open without any DataSlicer backend?
+Nothing built or designed. Open for Henry: must such a dashboard open without any DataFeta backend?
 
 ## Steps
 

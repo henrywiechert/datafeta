@@ -141,7 +141,7 @@ class DesktopApp:
             self._close_splash()
             QMessageBox.critical(
                 self.main_window,
-                "Data Slicer failed to start",
+                "DataFeta failed to start",
                 f"Backend did not become ready within {STARTUP_TIMEOUT_S}s.\n\n"
                 f"Check logs under:\n{paths.data_dir() / 'logs'}",
             )
@@ -153,7 +153,7 @@ class DesktopApp:
             return
         self._health_timer.stop()
         self._close_splash()
-        title = "Data Slicer backend stopped" if self.backend.started else "Data Slicer failed to start"
+        title = "DataFeta backend stopped" if self.backend.started else "DataFeta failed to start"
         QMessageBox.critical(
             self.main_window,
             title,
@@ -205,7 +205,7 @@ def _show_splash(icon) -> QSplashScreen | None:
     pixmap = QPixmap(str(icon)).scaledToWidth(256, Qt.TransformationMode.SmoothTransformation)
     splash = QSplashScreen(pixmap)
     splash.showMessage(
-        "Starting Data Slicer…", Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignHCenter
+        "Starting DataFeta…", Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignHCenter
     )
     splash.show()
     QApplication.processEvents()
@@ -249,7 +249,7 @@ def main() -> int:
                 splash.close()
             QMessageBox.critical(
                 None,
-                "Data Slicer failed to start",
+                "DataFeta failed to start",
                 f"{exc}\n\nCheck logs under:\n{paths.data_dir() / 'logs'}",
             )
             qt_app.exit(1)

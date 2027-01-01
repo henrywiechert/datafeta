@@ -3,7 +3,7 @@ import React from 'react';
 import { SvgIcon, SvgIconProps } from '@mui/material';
 
 /** The datafeta brand mark; same artwork as public/datafeta-icons/datafeta-icon.svg. */
-const DataSlicerIcon: React.FC<SvgIconProps> = (props) => (
+const DataFetaIcon: React.FC<SvgIconProps> = (props) => (
   <SvgIcon viewBox="0 0 512 512" {...props}>
     <rect width="512" height="512" rx="112" fill="#F6EEDB" />
     <g transform="translate(256 258) scale(1.15) translate(-256 -258) translate(25 0)">
@@ -24,4 +24,4 @@ const DataSlicerIcon: React.FC<SvgIconProps> = (props) => (
   </SvgIcon>
 );
 
-export default DataSlicerIcon;
+export default DataFetaIcon;

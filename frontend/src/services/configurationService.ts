@@ -19,6 +19,7 @@ import { isDashboard } from '../utils/dashboardLayout';
 import { savedShapeSetsFor } from '../utils/mapShapeSets';
 
 const CURRENT_VERSION = '1.3.0';
+// File format marker, kept from the former name so old and new files stay interchangeable.
 const APP_NAME = 'data-slicer';
 
 type VirtualColumnFieldPreferences = Record<
@@ -392,7 +393,7 @@ export function importConfiguration(jsonString: string): SavedConfiguration {
  * Generates a default filename for the configuration.
  */
 function getDefaultFilename(): string {
-  return `data-slicer-config-${new Date().toISOString().slice(0, 10)}.json`;
+  return `datafeta-config-${new Date().toISOString().slice(0, 10)}.json`;
 }
 
 /**

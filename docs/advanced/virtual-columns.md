@@ -52,7 +52,7 @@ CASE WHEN country IN ('DE', 'AT') AND age >= 18 THEN 'yes' ELSE 'no' END
 - **A name in double quotes that is no column** counts as text if it has no space. A misspelt `"Bill-length"` is therefore not reported as missing.
 - **Not supported:** comments, other functions, and other virtual columns.
 
-Give the column a **name** and click **Create**. DataSlicer first checks the expression with the database. If something is wrong, the message appears below the expression, and nothing is saved.
+Give the column a **name** and click **Create**. DataFeta first checks the expression with the database. If something is wrong, the message appears below the expression, and nothing is saved.
 
 The check looks at the types, not at every value. An expression that puts text where the column holds numbers, such as `COALESCE(cost, 'unknown')`, can pass it and fail in the chart. **Query** then turns red.
 
@@ -69,7 +69,7 @@ To use a number as a Measure, right-click it and choose **Measure**. It is count
 Binning groups a continuous numeric field into discrete buckets. This is useful for histograms and heatmaps.
 
 1. Right-click a numeric field in the Fields panel and choose **Create Bins...**.
-2. Choose the **width** of the bins with the slider, or type any other width. The preview shows how many rows fall into each bin. DataSlicer suggests a width that suits the data.
+2. Choose the **width** of the bins with the slider, or type any other width. The preview shows how many rows fall into each bin. DataFeta suggests a width that suits the data.
 3. Click **Create**. The bins appear in the Fields panel as a discrete Dimension, for example `revenue_bin`. Each value is the start of its bin: with a width of 10, the bin `20` holds the values from 20 up to, but not including, 30.
 
 For a histogram, place the bins on X and a Measure with the aggregation **count** on Y.

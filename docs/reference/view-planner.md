@@ -1,6 +1,6 @@
 # View Planner Semantics
 
-Datafeta uses a visual specification: users place fields on axes and encoding controls, then the frontend derives a query and a chart layout from that state. The view planner makes those derived rules explicit without adding more shelves to the UI.
+DataFeta uses a visual specification: users place fields on axes and encoding controls, then the frontend derives a query and a chart layout from that state. The view planner makes those derived rules explicit without adding more shelves to the UI.
 
 ## Current Rules
 

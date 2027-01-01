@@ -1,6 +1,6 @@
 {
-  "short_name": "Data Slicer",
-  "name": "Data Slicer - Data Analysis Platform (OLAP in Browser)",
+  "short_name": "DataFeta",
+  "name": "DataFeta - Data Analysis Platform (OLAP in Browser)",
   "icons": [
     {
       "src": "favicon.ico",

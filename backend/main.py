@@ -110,7 +110,7 @@ app.include_router(demo.router, prefix="/api/v1", tags=["demo"])
 # Lightweight informational endpoints to avoid confusing 404s when users hit version or data roots directly
 @app.get("/api/v1", include_in_schema=False)
 def api_version_root():
-    return {"message": "Data Slicer API root", "version": app.version, "data_endpoints": "/api/v1/data/*"}
+    return {"message": "DataFeta API root", "version": app.version, "data_endpoints": "/api/v1/data/*"}
 
 @app.get("/api/v1/data", include_in_schema=False)
 def api_data_root():

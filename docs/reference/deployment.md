@@ -1,6 +1,6 @@
 # Deployment
 
-DataSlicer ships as a single Docker image that serves both the API (`/api/v1`) and the web UI. The quick start in the project README covers the one-line installer, `docker run` and Docker Compose. This page covers advanced setups.
+DataFeta ships as a single Docker image that serves both the API (`/api/v1`) and the web UI. The quick start in the project README covers the one-line installer, `docker run` and Docker Compose. This page covers advanced setups.
 
 ---
 
@@ -66,7 +66,7 @@ location /api/ { proxy_pass http://backend:8000/api/; }
 location / { root /usr/share/nginx/html; try_files $uri /index.html; }
 ```
 
-DataSlicer has no built-in authentication. When exposing it beyond localhost, put it behind a reverse proxy that handles TLS and access control.
+DataFeta has no built-in authentication. When exposing it beyond localhost, put it behind a reverse proxy that handles TLS and access control.
 
 ---
 

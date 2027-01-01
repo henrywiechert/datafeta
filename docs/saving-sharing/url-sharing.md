@@ -1,6 +1,6 @@
 # Sharing via URL
 
-Every saved snapshot has a **unique URL** that you can send to others. Anyone with the URL (and access to the same DataSlicer instance) can open the snapshot directly.
+Every saved snapshot has a **unique URL** that you can send to others. Anyone with the URL (and access to the same DataFeta instance) can open the snapshot directly.
 
 ---
 
@@ -28,14 +28,14 @@ You can also copy a link from the Snapshot Gallery: click **Show shareable link*
 
 The URL looks like:  
 ```
-http://your-dataslicer-host/?snapshot=abc123
+http://your-datafeta-host/?snapshot=abc123
 ```
 
 ---
 
 ## Opening a shared URL
 
-Paste the URL into a browser. DataSlicer loads and applies the snapshot automatically.  
+Paste the URL into a browser. DataFeta loads and applies the snapshot automatically.  
 If the data source requires a password, you will be prompted for credentials before the data loads.
 
 ---
@@ -45,7 +45,7 @@ If the data source requires a password, you will be prompted for credentials bef
 For ClickHouse snapshots that use a **single database** (no cross-database UNION), you can point the same saved analysis at another database with the same table and column names:
 
 ```
-http://your-dataslicer-host/?snapshot=abc123&database=analytics_prod
+http://your-datafeta-host/?snapshot=abc123&database=analytics_prod
 ```
 
 When you open this URL:
@@ -66,9 +66,9 @@ A [sample dataset](../getting-started/connecting-data.md#sample-datasets) has a 
 the sample with its original sheets, without a password or a file:
 
 ```
-http://your-dataslicer-host/?demo=penguins
-http://your-dataslicer-host/?demo=flights
-http://your-dataslicer-host/?demo=earthquakes
+http://your-datafeta-host/?demo=penguins
+http://your-datafeta-host/?demo=flights
+http://your-datafeta-host/?demo=earthquakes
 ```
 
 Changes you make to a sample are not part of this link. Save them as a snapshot and share that instead.

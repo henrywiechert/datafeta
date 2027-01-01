@@ -78,7 +78,7 @@ In the gallery, click the **Delete** icon on the snapshot's row and confirm.
 
 ## Loading a snapshot
 
-In the gallery, click **Load** on the snapshot's row. DataSlicer will:
+In the gallery, click **Load** on the snapshot's row. DataFeta will:
 
 1. Restore the data source connection (it asks for passwords and for uploaded files again, as neither is saved; a sample dataset opens without asking).
 2. Restore all field assignments, filters, and chart properties.

@@ -30,7 +30,7 @@ const TabletRotateOverlay: React.FC = () => (
   >
     <ScreenRotationIcon sx={{ fontSize: 64, color: 'text.secondary' }} />
     <Typography variant="h6" component="p" sx={{ m: 0, maxWidth: 320 }}>
-      Rotate your device to landscape to use DataSlicer.
+      Rotate your device to landscape to use DataFeta.
     </Typography>
   </Box>
 );
