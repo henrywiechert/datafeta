@@ -11,7 +11,7 @@ You can make new columns out of the ones you have: a ratio, a group, a range. Th
 3. Write the formula. **Insert column** adds the name of a column for you.
 4. Click **Create**. If something is wrong with the formula, a message tells you what.
 
-Column names with spaces or special characters need double quotes, as in `"Bill length (mm)"`. The new column is marked with **ƒ** and starts as a discrete dimension. Right-click it (on a tablet: double-tap it) to change that, for example to **Continuous**. [What a formula can contain](../advanced/virtual-columns.md#sql-expressions)
+Column names with spaces or special characters need double quotes, as in `"Bill length (mm)"`. The new column is marked with **ƒ** and starts as a discrete dimension. Right-click it (on a tablet: double-tap it) to change that. A number or a date can for example become **Continuous**. [What a formula can contain](../advanced/virtual-columns.md#sql-expressions)
 
 ## Sort rows into groups
 
@@ -50,4 +50,4 @@ Dates need no formula. Right-click a date field (on a tablet: double-tap it):
 
 Click the column under **Virtual Columns** to change its formula. To remove it, point at it and click the **×** on its right. Both apply to all sheets that use the column.
 
-If a chart stays empty and **Query** turns red, a column that the formula uses may be missing in the data. Open the virtual column and save it again: the message tells you which one.
+If a chart stays empty and **Query** turns red, a column that the formula uses may be missing in the data. Open the virtual column and save it again: the message tells you which one. It does not report a name in double quotes without a space, which then counts as text. Check those yourself.

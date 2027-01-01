@@ -80,7 +80,7 @@ In the gallery, click the **Delete** icon on the snapshot's row and confirm.
 
 In the gallery, click **Load** on the snapshot's row. DataSlicer will:
 
-1. Restore the data source connection (it asks for passwords and for uploaded files again, as neither is saved).
+1. Restore the data source connection (it asks for passwords and for uploaded files again, as neither is saved; a sample dataset opens without asking).
 2. Restore all field assignments, filters, and chart properties.
 3. Open all sheets that were saved.
 
