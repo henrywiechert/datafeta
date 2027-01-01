@@ -1,6 +1,6 @@
 # Chart Types
 
-DataSlicer automatically selects the most appropriate chart type based on the fields you place on the axes. You can also [choose the type yourself](#overriding-the-chart-type).
+DataFeta automatically selects the most appropriate chart type based on the fields you place on the axes. You can also [choose the type yourself](#overriding-the-chart-type).
 
 ---
 
@@ -84,7 +84,7 @@ DataSlicer automatically selects the most appropriate chart type based on the fi
   [Chart Controls](../reference/keyboard-shortcuts.md#zoom-and-move).
 - On larger tables, rows with the same position are loaded only once, as their points cover each other. If you switch on
   an overlay that counts rows (**Linear Regression**, **Density**, **Hexbin**, or **Reference Lines** such as the mean),
-  DataSlicer loads all rows, so its numbers are right.
+  DataFeta loads all rows, so its numbers are right.
 - Above 50,000 rows (20,000 with a discrete Color field), such an overlay is computed from a random sample, and the **S**
   next to the number of rows lights up. Rare points can then be missing in the chart; they come back when you switch the
   overlay off. The limits are in the **Query optimization settings** in the chart toolbar.
@@ -220,12 +220,12 @@ airline, placed by its average distance and departure delay. Its size shows the 
 - Color, Size, Shape and Tooltip work as in a scatter plot. Discrete Dimensions on the shelves become
   facets; each facet is its own map.
 - **Bins:** with a Measure on the map (for example the count of rows on Size, or the sum of revenue on
-  Color), DataSlicer groups the rows into longitude/latitude squares and draws one point per square,
+  Color), DataFeta groups the rows into longitude/latitude squares and draws one point per square,
   at its centre. Every row counts, however many there are. The width is chosen from the data's extent
   under the current filters and shown in the map's corner ("Binned 0.5°"). In the chart type settings,
   **Bin width** fixes a width instead, and **Points** groups by exact coordinates.
 - With an automatic width, zooming in gives finer squares for the area you look at: once you stop
-  zooming, DataSlicer queries the area in view (and a little around it) again. Back at the start view,
+  zooming, DataFeta queries the area in view (and a little around it) again. Back at the start view,
   the whole data is binned again. Maps with facets keep one width for all cells.
 - **Background:** maps show country outlines and city names. If your administrator has set up map
   tiles, maps show those instead, with the tile provider's credit in the corner; **Background** in the
@@ -243,7 +243,7 @@ airline, placed by its average distance and departure delay. Its size shows the 
   finer, with facets too. Hold Shift when you let go to apply the area to all sheets. A drag along a
   border of the map selects one direction: along the top or bottom a range of longitude, along the left
   or right a range of latitude. **Reset zoom** in the chart toolbar removes the filters again.
-- With longitude/latitude on both axes but another chart type, DataSlicer shows a hint suggesting Map.
+- With longitude/latitude on both axes but another chart type, DataFeta shows a hint suggesting Map.
 
 Country borders, coastlines and city names: [Natural Earth](https://www.naturalearthdata.com/) 1:110 million and 1:50 million (public domain). A wide view shows the largest cities; zooming in shows more.
 
@@ -254,7 +254,7 @@ Country borders, coastlines and city names: [Natural Earth](https://www.naturale
 **Best for:** reading exact values by two sets of categories (a pivot table).
 
 - Place only discrete fields on the axes: those on Y become row headers, those on X column headers. This is what
-  DataSlicer draws by default when no axis holds a continuous field.
+  DataFeta draws by default when no axis holds a continuous field.
 - Drag fields onto **Label** to write their values into the cells, one line per field. The cells show the values
   only; hover a cell to see each value with its field name, and click to pin the tooltip and filter from it.
 - **Show labels** in the Labels settings hides the text again; the cells then show a symbol each.
@@ -280,7 +280,7 @@ Country borders, coastlines and city names: [Natural Earth](https://www.naturale
 
 ## Overriding the chart type
 
-Open **Field Overrides** and click the icon of a chart type. The first icon in the row, **Auto-detect chart type**, returns to DataSlicer's automatic selection.
+Open **Field Overrides** and click the icon of a chart type. The first icon in the row, **Auto-detect chart type**, returns to DataFeta's automatic selection.
 
 ---
 

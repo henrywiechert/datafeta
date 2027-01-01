@@ -103,7 +103,7 @@
       },
       {
         "files": [
-          "src/components/icons/DataSlicerIcon.tsx",
+          "src/components/icons/DataFetaIcon.tsx",
           "src/config/colorSchemes.ts",
           "src/theme/**"
         ],

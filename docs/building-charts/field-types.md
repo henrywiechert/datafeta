@@ -4,7 +4,7 @@ The **Fields panel** on the left lists every column available in your connected 
 
 Text and dates start as discrete Dimensions, numbers as continuous Measures. One exception: a whole-number column
 that holds at most 20 different values, each several times, starts as a discrete Dimension, because such a column is
-usually a category (a year, a rating, a status code). DataSlicer checks this on the first 100,000 rows of the table.
+usually a category (a year, a rating, a status code). DataFeta checks this on the first 100,000 rows of the table.
 Right-click a field to change what it is.
 
 New to these terms? [Field basics](../field-basics/index.md) explains them in two short clips.
@@ -138,7 +138,7 @@ Right-click a measure chip on an axis and choose **Table Calculation**. All calc
 
 ## Axis ordering rule
 
-On each axis, **discrete fields always come before continuous fields**. DataSlicer enforces this automatically when you drag multiple fields onto the same axis. The discrete fields define the categorical grouping; the continuous field provides the scale within each group.
+On each axis, **discrete fields always come before continuous fields**. DataFeta enforces this automatically when you drag multiple fields onto the same axis. The discrete fields define the categorical grouping; the continuous field provides the scale within each group.
 
 ---
 

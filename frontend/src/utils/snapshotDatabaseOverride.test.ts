@@ -11,7 +11,7 @@ function clickHouseConfig(
   return {
     version: '1',
     exportedAt: '',
-    appName: 'DataSlicer',
+    appName: 'DataFeta',
     connection: {
       type: 'clickhouse',
       host: 'localhost',

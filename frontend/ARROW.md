@@ -1,6 +1,6 @@
 # Apache Arrow Integration
 
-This document describes how Apache Arrow is used as the data transport format between the backend and frontend in Data Slicer.
+This document describes how Apache Arrow is used as the data transport format between the backend and frontend in DataFeta.
 
 ## Overview
 

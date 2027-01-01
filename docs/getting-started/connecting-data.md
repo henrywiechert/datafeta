@@ -10,7 +10,7 @@ No data at hand? Unfold **Explore a sample dataset** below the connection form a
 per feature. The text above each chart says what you see and what to try. To go back to the original
 sheets or to another sample, open the **Data Sources** tab and click a card again.
 
-Opening a sample replaces your sheets. If your own data is connected, DataSlicer asks first. It does
+Opening a sample replaces your sheets. If your own data is connected, DataFeta asks first. It does
 not ask when you go from one sample to another, so save changes you want to keep.
 
 To send someone straight to a sample, see [Linking to a sample dataset](../saving-sharing/url-sharing.md#linking-to-a-sample-dataset).
@@ -133,7 +133,7 @@ Load measurements from InfluxDB 1.8, or from InfluxDB 2.x through its v1 (Influx
 5. Choose the **Time range**: the last N minutes/hours/days/weeks, a fixed UTC window, or all time.
 6. Click **Connect**.
 
-The points are copied into DataSlicer once, when you connect; each measurement becomes a table. To
+The points are copied into DataFeta once, when you connect; each measurement becomes a table. To
 see newer data, reconnect. See [Data Source Reference](../reference/data-sources.md#influxdb) for
 how tags, fields and timestamps are mapped.
 
@@ -161,6 +161,6 @@ Download and explore public datasets directly from Kaggle.
 
 1. Select **Kaggle** as the connection type.
 2. Enter your **Kaggle dataset identifier** (e.g. `username/dataset-name`).
-3. Click **Connect** — DataSlicer will download and index the dataset.
+3. Click **Connect** — DataFeta will download and index the dataset.
 
-> **Note:** You need a Kaggle API key configured on the server for this to work. Contact your DataSlicer administrator if you encounter authentication errors.
+> **Note:** You need a Kaggle API key configured on the server for this to work. Contact your DataFeta administrator if you encounter authentication errors.

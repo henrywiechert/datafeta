@@ -1,6 +1,6 @@
 # Export & Import Configuration
 
-In addition to server-side snapshots, you can export your visualization configuration as a local JSON file and import it on any DataSlicer instance.
+In addition to server-side snapshots, you can export your visualization configuration as a local JSON file and import it on any DataFeta instance.
 
 ---
 
@@ -12,16 +12,16 @@ In addition to server-side snapshots, you can export your visualization configur
 This is useful for:
 
 - Backing up a configuration locally
-- Sharing a configuration with a colleague who is on a different DataSlicer instance
+- Sharing a configuration with a colleague who is on a different DataFeta instance
 - Checking a configuration into version control
 
 ---
 
 ## Importing from a file
 
-1. On the **Data Sources** page, click **Import Config from File…**, or choose **Import from File…** (**Load Configuration** on a server without snapshots) in the **File** menu. If you are connected, DataSlicer asks before it leaves the current data source.
+1. On the **Data Sources** page, click **Import Config from File…**, or choose **Import from File…** (**Load Configuration** on a server without snapshots) in the **File** menu. If you are connected, DataFeta asks before it leaves the current data source.
 2. Select the `.json` file exported previously.
-3. DataSlicer reads the configuration and pre-fills the connection form and all visualization settings.
+3. DataFeta reads the configuration and pre-fills the connection form and all visualization settings.
 4. Click **Connect** to apply it.
 
 ### Swapping the data source (same schema)
@@ -42,7 +42,7 @@ While exploring, turn on the keep-tables toggle (swap icon next to the ClickHous
 
 | | Export/Import | Snapshots |
 |---|---|---|
-| Storage | Your local file system | DataSlicer server |
+| Storage | Your local file system | DataFeta server |
 | Sharing | Send the file manually | Share via URL or gallery |
 | Works offline | Yes | Requires server access |
 | Appears in gallery | No | Yes |

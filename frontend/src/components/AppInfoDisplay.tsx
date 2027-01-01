@@ -13,7 +13,7 @@ import {
   Typography,
 } from '@mui/material';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
-import DataSlicerIcon from './icons/DataSlicerIcon';
+import DataFetaIcon from './icons/DataFetaIcon';
 
 interface VersionInfo {
   frontend: {
@@ -76,8 +76,8 @@ const AppInfoDisplay: React.FC = () => {
             rel="noopener noreferrer"
             sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'inherit', textDecoration: 'none' }}
           >
-            <DataSlicerIcon sx={{ fontSize: '1.6rem' }} />
-            <Box component="span" sx={{ fontWeight: 700 }}>DataSlicer</Box>
+            <DataFetaIcon sx={{ fontSize: '1.6rem' }} />
+            <Box component="span" sx={{ fontWeight: 700 }}>DataFeta</Box>
           </Box>
         </DialogTitle>
         <DialogContent dividers>
@@ -87,7 +87,7 @@ const AppInfoDisplay: React.FC = () => {
                 App Description
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                Data Slicer started in summer 2025 as a not-so-serious vibe-coded fun project and is 
+                DataFeta started in summer 2025 as a not-so-serious vibe-coded fun project and is 
                 implemented with 99.9% AI generated code.
               </Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>

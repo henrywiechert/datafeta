@@ -33,7 +33,7 @@ import {
 import { readFileAsText } from '../services/configurationService';
 import { apiService } from '../apiService';
 import { DemoDataset } from '../services/api';
-import DataSlicerIcon from '../components/icons/DataSlicerIcon';
+import DataFetaIcon from '../components/icons/DataFetaIcon';
 import styles from './DataSourceSelectionPage.module.css';
 import { T } from '../theme/tokens';
 
@@ -251,8 +251,8 @@ function DataSourceSelectionPage({ onLoadConfiguration, onOpenGallery }: DataSou
           style={{ textDecoration: 'none', color: 'inherit', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '8px', margin: 0 }}
           title="datafeta.io"
         >
-          <DataSlicerIcon style={{ fontSize: '2rem' }} />
-          DataSlicer
+          <DataFetaIcon style={{ fontSize: '2rem' }} />
+          DataFeta
         </a>
         <a
           href="/help/"

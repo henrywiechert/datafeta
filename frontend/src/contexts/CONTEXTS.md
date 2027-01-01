@@ -1,6 +1,6 @@
 # Frontend Contexts Architecture
 
-This document provides a high-level overview of the React contexts used in Data Slicer, their responsibilities, and how they interact.
+This document provides a high-level overview of the React contexts used in DataFeta, their responsibilities, and how they interact.
 
 ## Context Hierarchy
 

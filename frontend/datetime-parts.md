@@ -1,6 +1,6 @@
 # DateTime parts (distinct vs timeline)
 
-Data Slicer supports deriving **DateTime parts** (year/month/week/day/hour/minute/…) from a datetime column in two different modes.
+DataFeta supports deriving **DateTime parts** (year/month/week/day/hour/minute/…) from a datetime column in two different modes.
 
 ## Goals
 

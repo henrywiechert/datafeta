@@ -66,7 +66,7 @@ union of the two views.
 
 ## Question
 
-DataSlicer supports joins and unions, but not both in one selection. Is that a
+DataFeta supports joins and unions, but not both in one selection. Is that a
 SQL limitation or our design?
 
 ## Answer: our design

@@ -7,8 +7,9 @@ import os
 import sys
 from pathlib import Path
 
-APP_NAME = "Data Slicer"
-PRODUCT_NAME = "Data Slicer"
+APP_NAME = "DataFeta"
+PRODUCT_NAME = "DataFeta"
+# Kept from the former name "Data Slicer", so the OS still sees the same app.
 APP_ID = "io.datafeta.dataslicer"
 # Kept from the former Electron shell so existing uploads/snapshots/logs carry over.
 DATA_FOLDER = "datafeta-desktop"

@@ -3,7 +3,7 @@ import React from 'react';
 import { Box, Typography } from '@mui/material';
 import AppInfoDisplay from './AppInfoDisplay';
 import HelpMenu from './HelpMenu';
-import DataSlicerIcon from './icons/DataSlicerIcon';
+import DataFetaIcon from './icons/DataFetaIcon';
 import { PANEL_HEADER_SURFACE, PANEL_RADIUS_PX } from './Layout/layoutTokens';
 
 interface AppBrandHeaderProps {
@@ -12,7 +12,7 @@ interface AppBrandHeaderProps {
 }
 
 /**
- * Left-column brand card: DataSlicer badge on the left, file menu plus
+ * Left-column brand card: DataFeta badge on the left, file menu plus
  * help / about on the right.
  */
 export default function AppBrandHeader({ fileMenu }: AppBrandHeaderProps) {
@@ -51,7 +51,7 @@ export default function AppBrandHeader({ fileMenu }: AppBrandHeaderProps) {
           overflow: 'hidden',
         }}
       >
-        <DataSlicerIcon sx={{ fontSize: '1.6rem', flexShrink: 0 }} />
+        <DataFetaIcon sx={{ fontSize: '1.6rem', flexShrink: 0 }} />
         <Typography
           component="span"
           noWrap
@@ -63,7 +63,7 @@ export default function AppBrandHeader({ fileMenu }: AppBrandHeaderProps) {
             minWidth: 0,
           }}
         >
-          DataSlicer
+          DataFeta
         </Typography>
       </Box>
       <Box sx={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>

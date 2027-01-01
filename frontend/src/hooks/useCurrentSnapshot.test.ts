@@ -15,7 +15,7 @@ function makeConfig(overrides: Partial<SavedConfiguration> = {}): SavedConfigura
   return {
     version: '1.0.0',
     exportedAt: new Date().toISOString(),
-    appName: 'DataSlicer',
+    appName: 'DataFeta',
     sheets: [],
     nextSheetNumber: 1,
     ...overrides,

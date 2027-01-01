@@ -32,7 +32,7 @@ from . import paths
 log = logging.getLogger("datafeta_desktop.updater")
 
 GITHUB_OWNER = "henrywiechert"
-GITHUB_REPO = "data-slicer"
+GITHUB_REPO = "datafeta"
 STARTUP_CHECK_DELAY_MS = 8_000
 
 

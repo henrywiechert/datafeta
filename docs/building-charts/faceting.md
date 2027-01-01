@@ -40,7 +40,7 @@ three islands, the other two species on one island each:
 
 <video src="../assets/snippets/scatter-faceted-colored.webm" poster="../assets/snippets/scatter-faceted-colored.png" controls loop muted playsinline width="100%"></video>
 
-DataSlicer renders all charts with shared axis scales so values are directly comparable across panels.
+DataFeta renders all charts with shared axis scales so values are directly comparable across panels.
 
 ---
 

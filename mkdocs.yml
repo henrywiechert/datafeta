@@ -1,6 +1,6 @@
 # Built by Zensical (docs-requirements.txt), which reads the MkDocs format of this file.
-site_name: DataSlicer User Manual
-site_description: End-user documentation for DataSlicer
+site_name: DataFeta User Manual
+site_description: End-user documentation for DataFeta
 docs_dir: docs
 site_dir: site
 

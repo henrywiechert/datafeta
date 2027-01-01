@@ -6,7 +6,7 @@ usage() {
   cat <<'EOF'
 Usage: ./build-docker.sh [SUFFIX]
 
-Build the Data Slicer Docker image.
+Build the DataFeta Docker image.
 
 SUFFIX:
   Image tag and env-file suffix (default: latest).
@@ -36,7 +36,7 @@ if [[ -z "$SUFFIX" || "$SUFFIX" == *"/"* || "$SUFFIX" == *".."* || "$SUFFIX" =~ 
   exit 1
 fi
 
-echo "=== Building Data Slicer Docker Image ==="
+echo "=== Building DataFeta Docker Image ==="
 echo "Tag: data-slicer:${SUFFIX}"
 echo
 

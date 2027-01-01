@@ -1,4 +1,4 @@
-# Project Guidelines — DataSlicer
+# Project Guidelines — DataFeta
 
 ## Architecture
 

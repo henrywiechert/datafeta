@@ -49,7 +49,7 @@ rm -rf "$DESKTOP_DIR/dist-pyinstaller" "$DESKTOP_DIR/build-pyinstaller"
   --clean \
   --distpath "$DESKTOP_DIR/dist-pyinstaller" \
   --workpath "$DESKTOP_DIR/build-pyinstaller" \
-  "$DESKTOP_DIR/data-slicer.spec"
+  "$DESKTOP_DIR/datafeta.spec"
 
 echo "==> Packaging artifacts"
 "$PYTHON" "$DESKTOP_DIR/scripts/package.py"
