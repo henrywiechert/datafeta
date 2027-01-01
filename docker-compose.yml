@@ -3,8 +3,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: data-slicer:${APP_VERSION:-latest}
-    container_name: ${CONTAINER_NAME:-data-slicer-app}
+    image: datafeta:${APP_VERSION:-latest}
+    container_name: ${CONTAINER_NAME:-datafeta-app}
     environment:
       - LOG_LEVEL=info
       - PORT=8000  # internal container port, always safe — host port is HOST_PORT

@@ -10,7 +10,7 @@
  * so each tab naturally gets its own isolated storage.
  */
 
-const TAB_ID_KEY = 'data-slicer-tab-id';
+const TAB_ID_KEY = 'datafeta-tab-id';
 
 /**
  * Safely access sessionStorage. Some browsers/environments (old Safari,

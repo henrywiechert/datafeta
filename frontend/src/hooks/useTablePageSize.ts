@@ -10,7 +10,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
-const STORAGE_KEY = 'dataslicer.tablePageSize';
+const STORAGE_KEY = 'datafeta.tablePageSize';
 
 /** Allowed page-size values exposed in the pager UI. */
 export const TABLE_PAGE_SIZES: readonly number[] = [25, 50, 100, 250];

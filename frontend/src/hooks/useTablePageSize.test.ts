@@ -2,7 +2,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { useTablePageSize, DEFAULT_TABLE_PAGE_SIZE, TABLE_PAGE_SIZES } from './useTablePageSize';
 
-const STORAGE_KEY = 'dataslicer.tablePageSize';
+const STORAGE_KEY = 'datafeta.tablePageSize';
 
 beforeEach(() => {
   window.localStorage.clear();

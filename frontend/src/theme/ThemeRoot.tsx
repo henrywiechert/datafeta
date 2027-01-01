@@ -18,7 +18,7 @@ import denseTheme from './index';
  * and ag-grid too, once its theme params reference the same variables.
  *
  * Storage keys follow the cleanest existing convention in the app
- * (`dataslicer.tablePageSize`) rather than MUI's `mui-mode`, which would leak
+ * (`datafeta.tablePageSize`) rather than MUI's `mui-mode`, which would leak
  * vendor naming into user storage.
  *
  * `defaultMode` is `'system'`: the dark values are authored and reachable, so
@@ -30,8 +30,8 @@ const ThemeRoot: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <CssVarsProvider
     theme={denseTheme}
     attribute="data-df-color-scheme"
-    modeStorageKey="dataslicer.themeMode"
-    colorSchemeStorageKey="dataslicer.themeScheme"
+    modeStorageKey="datafeta.themeMode"
+    colorSchemeStorageKey="datafeta.themeScheme"
     defaultMode="system"
     disableTransitionOnChange
   >

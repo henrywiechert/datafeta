@@ -44,7 +44,7 @@ the operation to the latest tree, so several changes made before a re-render
 (for example several groups saving their sizes after a window resize) all land.
 
 Dashboards are saved wherever sheets are: browser storage
-(`data-slicer-sheets` holds `{ sheets, dashboards }`), exported files and
+(`datafeta-sheets` holds `{ sheets, dashboards }`), exported files and
 server snapshots (`SavedConfiguration.dashboards` and `activeDashboardId`,
 configuration version 1.1.0; the filter panel since 1.2.0). A file saved while
 a dashboard was open opens on it. Older files have no dashboards and load as

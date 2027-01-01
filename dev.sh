@@ -24,7 +24,12 @@ BACKEND_HOST="${BACKEND_HOST:-127.0.0.1}"
 BACKEND_PORT="${BACKEND_PORT:-8010}"
 FRONTEND_HOST="${FRONTEND_HOST:-localhost}"
 FRONTEND_PORT="${FRONTEND_PORT:-3000}"
-SNAPSHOT_STORAGE_DIR="${SNAPSHOT_STORAGE_DIR:-../data-slicer-data/snapshots}"
+# Snapshots saved under the former name stay in use until the folder is renamed.
+default_data_dir=../datafeta-data
+if [[ ! -d "$REPO_DIR/$default_data_dir" && -d "$REPO_DIR/../data-slicer-data" ]]; then
+  default_data_dir=../data-slicer-data
+fi
+SNAPSHOT_STORAGE_DIR="${SNAPSHOT_STORAGE_DIR:-$default_data_dir/snapshots}"
 [[ "$SNAPSHOT_STORAGE_DIR" = /* ]] || SNAPSHOT_STORAGE_DIR="$REPO_DIR/$SNAPSHOT_STORAGE_DIR"
 export SNAPSHOT_STORAGE_DIR
 

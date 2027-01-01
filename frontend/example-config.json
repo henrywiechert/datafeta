@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
   "exportedAt": "2025-10-19T12:00:00.000Z",
-  "appName": "data-slicer",
+  "appName": "datafeta",
   "connection": {
     "type": "clickhouse",
     "host": "localhost",

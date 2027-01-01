@@ -10,7 +10,7 @@ Build the DataFeta Docker image.
 
 SUFFIX:
   Image tag and env-file suffix (default: latest).
-  Builds data-slicer:<SUFFIX> and is run via:
+  Builds datafeta:<SUFFIX> and is run via:
     docker compose --env-file .env.<SUFFIX> up
   The matching env file should set APP_VERSION=<SUFFIX>.
 
@@ -37,7 +37,7 @@ if [[ -z "$SUFFIX" || "$SUFFIX" == *"/"* || "$SUFFIX" == *".."* || "$SUFFIX" =~ 
 fi
 
 echo "=== Building DataFeta Docker Image ==="
-echo "Tag: data-slicer:${SUFFIX}"
+echo "Tag: datafeta:${SUFFIX}"
 echo
 
 # Generate version files before building Docker image
@@ -58,11 +58,11 @@ echo
 
 # Build Docker image
 echo "2. Building Docker image..."
-docker build --no-cache -t "data-slicer:${SUFFIX}" .
+docker build --no-cache -t "datafeta:${SUFFIX}" .
 
 echo
 echo "=== Build Complete ==="
-echo "Image tag: data-slicer:${SUFFIX}"
+echo "Image tag: datafeta:${SUFFIX}"
 echo
 echo "Run with: docker compose --env-file .env.${SUFFIX} up"
 echo "(ensure .env.${SUFFIX} sets APP_VERSION=${SUFFIX})"

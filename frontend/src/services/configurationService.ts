@@ -19,8 +19,9 @@ import { isDashboard } from '../utils/dashboardLayout';
 import { savedShapeSetsFor } from '../utils/mapShapeSets';
 
 const CURRENT_VERSION = '1.3.0';
-// File format marker, kept from the former name so old and new files stay interchangeable.
-const APP_NAME = 'data-slicer';
+const APP_NAME = 'datafeta';
+// Marker of files and snapshots saved under the former name; they still open.
+const FORMER_APP_NAME = 'data-slicer';
 
 type VirtualColumnFieldPreferences = Record<
   string,
@@ -293,7 +294,7 @@ export function validateConfiguration(config: any): SavedConfiguration {
   }
 
   // Check app name
-  if (config.appName !== APP_NAME) {
+  if (config.appName !== APP_NAME && config.appName !== FORMER_APP_NAME) {
     throw new Error(`Invalid configuration: expected appName "${APP_NAME}", got "${config.appName}"`);
   }
 

@@ -9,8 +9,8 @@ DataFeta ships as a single Docker image that serves both the API (`/api/v1`) and
 Version information is generated from git before the build, so use the provided script:
 
 ```bash
-./build-docker.sh            # builds data-slicer:latest
-./build-docker.sh staging    # builds data-slicer:staging
+./build-docker.sh            # builds datafeta:latest
+./build-docker.sh staging    # builds datafeta:staging
 ```
 
 Or generate the version files manually:
@@ -18,7 +18,7 @@ Or generate the version files manually:
 ```bash
 (cd frontend && node scripts/generate-version.js)
 python3 backend/scripts/generate_version.py
-docker build -t data-slicer .
+docker build -t datafeta .
 ```
 
 ---

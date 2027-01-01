@@ -72,7 +72,7 @@ describe('SheetContext tab reordering', () => {
 
     act(() => result.current.reorderTab('sheet', first.id, third.id));
 
-    const stored = JSON.parse(window.localStorage.getItem('data-slicer-sheets')!);
+    const stored = JSON.parse(window.localStorage.getItem('datafeta-sheets')!);
     expect(stored.sheets.map((sheet: { name: string }) => sheet.name)).toEqual(['Sheet 2', 'Sheet 3', 'Sheet 1']);
   });
 });

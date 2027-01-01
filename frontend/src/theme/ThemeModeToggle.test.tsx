@@ -8,8 +8,8 @@ import ThemeModeToggle from './ThemeModeToggle';
 import denseTheme from './index';
 import { COLOR_SCHEMES } from './tokens.def';
 
-const MODE_STORAGE_KEY = 'dataslicer.themeMode';
-const SCHEME_STORAGE_KEY = 'dataslicer.themeScheme';
+const MODE_STORAGE_KEY = 'datafeta.themeMode';
+const SCHEME_STORAGE_KEY = 'datafeta.themeScheme';
 const SCHEME_ATTRIBUTE = 'data-df-color-scheme';
 
 const renderToggle = () => render(<ThemeRoot><ThemeModeToggle /></ThemeRoot>);

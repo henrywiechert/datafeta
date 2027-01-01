@@ -8,6 +8,27 @@
     <meta name="theme-color" content="#000000" />
     <script>
       /*
+       * Move what the browser stored under the app's former name ("data-slicer-sheets",
+       * "dataslicer.themeMode", ...) to the current one. Runs before anything reads it.
+       */
+      ['localStorage', 'sessionStorage'].forEach(function (name) {
+        try {
+          var store = window[name];
+          Object.keys(store).forEach(function (oldKey) {
+            var newKey = oldKey.replace(/^data-?slicer(?=[-.])/, 'datafeta');
+            if (newKey === oldKey) return;
+            var value = store.getItem(oldKey);
+            /* Remove first: the sheets may fill more than half of the quota. */
+            store.removeItem(oldKey);
+            if (store.getItem(newKey) === null) store.setItem(newKey, value);
+          });
+        } catch (e) {
+          /* storage not available */
+        }
+      });
+    </script>
+    <script>
+      /*
        * Resolve the colour scheme before the first paint.
        *
        * MUI's CssVarsProvider sets this attribute itself, but only once React
@@ -20,7 +41,7 @@
        */
       (function () {
         try {
-          var mode = localStorage.getItem('dataslicer.themeMode') || 'system';
+          var mode = localStorage.getItem('datafeta.themeMode') || 'system';
           if (mode === 'system') {
             mode = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
           }
@@ -31,7 +52,7 @@
            * than assuming scheme === mode, or picking Dim would still flash
            * plain dark on every reload.
            */
-          var scheme = localStorage.getItem('dataslicer.themeScheme-' + mode) || mode;
+          var scheme = localStorage.getItem('datafeta.themeScheme-' + mode) || mode;
           document.documentElement.setAttribute('data-df-color-scheme', scheme);
         } catch (e) {
           /* private browsing, or no matchMedia: light is the default anyway */
