@@ -5,7 +5,7 @@ import { SheetProvider, useSheetContext } from './SheetContext';
 import { Dashboard, DashboardNode } from '../types';
 import { layoutSheetIds } from '../utils/dashboardLayout';
 
-const STORAGE_KEY = 'data-slicer-sheets';
+const STORAGE_KEY = 'datafeta-sheets';
 
 const wrapper = ({ children }: { children: React.ReactNode }) => <SheetProvider>{children}</SheetProvider>;
 

@@ -50,7 +50,7 @@ Details: [user manual](./docs/index.md) and [data source reference](./docs/refer
 Run the pre-built image directly:
 
 ```bash
-docker run -p 8000:8000 ghcr.io/henrywiechert/data-slicer
+docker run -p 8000:8000 ghcr.io/henrywiechert/datafeta
 ```
 
 Open <http://localhost:8000>. The API is served under `/api/v1`.

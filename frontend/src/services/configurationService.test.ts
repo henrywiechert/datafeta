@@ -125,6 +125,13 @@ describe('dashboards in saved configurations', () => {
     expect(validateConfiguration(config).dashboards).toBeUndefined();
   });
 
+  test('a file saved under the former app name still validates, one of another app does not', () => {
+    const config = JSON.parse(JSON.stringify(exportWith()));
+    expect(config.appName).toBe('datafeta');
+    expect(() => validateConfiguration({ ...config, appName: 'data-slicer' })).not.toThrow();
+    expect(() => validateConfiguration({ ...config, appName: 'other' })).toThrow('expected appName "datafeta"');
+  });
+
   test('rejects a malformed dashboard', () => {
     const config = JSON.parse(JSON.stringify(exportWith([dashboard])));
     config.dashboards[0].root = { type: 'tile' };

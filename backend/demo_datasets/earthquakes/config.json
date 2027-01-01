@@ -1,7 +1,7 @@
 {
   "version": "1.3.0",
   "exportedAt": "2026-12-28T00:00:00.000Z",
-  "appName": "data-slicer",
+  "appName": "datafeta",
   "connection": {
     "type": "csv",
     "demo_dataset": "earthquakes"

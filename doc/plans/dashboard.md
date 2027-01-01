@@ -74,7 +74,7 @@ slices.
   file one is `input[type="file"][multiple]`. Fields are moved by HTML5 drag and
   drop, which mouse emulation does not trigger, so dispatch `dragstart`,
   `dragover`, `drop` and `dragend` events with a shared `DataTransfer`. Sheets
-  are stored in `localStorage` under `data-slicer-sheets`, written about a
+  are stored in `localStorage` under `datafeta-sheets`, written about a
   second after a change.
 - Browser checks on this host (2026-12-02): Playwright is in
   `frontend/node_modules`, but its expected Chromium build is not installed;
@@ -1187,7 +1187,7 @@ server snapshots. Shown-filter panels are stage 6b.
   `nextSheetNumber`. Validation accepts any `1.x` version and ignores unknown
   fields, so a file with dashboards still loads in an older build, which
   drops them. The backend stores a snapshot's configuration as an opaque dict.
-  The browser keeps `{ sheets }` under `data-slicer-sheets`; the active sheet
+  The browser keeps `{ sheets }` under `datafeta-sheets`; the active sheet
   is not stored there, so a reload opens the first sheet.
 - **Layout pieces.** The app's one resize handle is `SplitHandle`
   (`components/Layout/`). It owns the drag gesture and leaves sizing to
@@ -1207,7 +1207,7 @@ server snapshots. Shown-filter panels are stage 6b.
 | Data model | New `types/dashboard.ts`: `Dashboard { id, name, root, createdAt, lastModified }`. `root` is a split tree. A split is `{ type: 'split', id, orientation, children, sizes }`, with sizes in percent, one per child; `horizontal` puts the children side by side. A tile is `{ type: 'tile', id, sheetId }`, where a null `sheetId` is an empty tile. Stage 6b adds a filter-panel node. |
 | Layout helpers | New `utils/dashboardLayout.ts`, pure functions: split a tile (a new empty tile to the right or below; it joins the parent split when that has the same orientation, so the tree stays flat), remove a tile (a split left with one child is replaced by it; removing the last tile leaves one empty tile), set a tile's sheet, set a split's sizes, empty the tiles of a removed sheet, list the sheets of a layout, and sanitize a loaded layout (tiles of unknown or repeated sheets become empty). |
 | Store | `SheetManagerState` gains `dashboards`, `activeDashboardId` (null while a sheet or Data Sources is shown) and `nextDashboardNumber`. New actions: `ADD_DASHBOARD` ("Dashboard N" with one empty tile; becomes active), `REMOVE_DASHBOARD`, `RENAME_DASHBOARD`, `SET_ACTIVE_DASHBOARD`, `UPDATE_DASHBOARD_LAYOUT` (id and new root) and `LOAD_DASHBOARDS`. `SET_ACTIVE_SHEET`, `ADD_SHEET` and `DUPLICATE_SHEET` clear `activeDashboardId`; `REMOVE_SHEET` empties that sheet's tiles; `RESET_WORKSPACE` drops all dashboards. `SheetContext` exposes matching callbacks. See question 2. |
-| Browser storage | `data-slicer-sheets` holds `{ sheets, dashboards }`; an entry without dashboards loads as before. The active dashboard is not stored, like the active sheet. |
+| Browser storage | `datafeta-sheets` holds `{ sheets, dashboards }`; an entry without dashboards loads as before. The active dashboard is not stored, like the active sheet. |
 | Saved configuration | `SavedConfiguration` gains optional `dashboards` and `activeDashboardId`. `exportConfiguration` writes them, `validateConfiguration` checks their shape, and `App.tsx` dispatches `LOAD_DASHBOARDS` after `LOAD_SHEETS` when a configuration is loaded. `CURRENT_VERSION` goes to `1.1.0`. The configuration compared for "unsaved changes" then includes the dashboards, so a layout change marks an open snapshot as modified. |
 | Tabs | `App.tsx` and `useSheetManagement.ts`: dashboard tabs follow the sheet tabs, with a dashboard icon. Their tab value is the dashboard id; the selected tab is the active dashboard, else the active sheet. The tab menu offers Rename and Delete for a dashboard. The "+" button opens a menu with "New sheet" and "New dashboard". |
 | Page | `/visualize` renders the new `DashboardPage` while a dashboard is active and `VisualizationPage` otherwise; both get the file menu. `DashboardPage` (`pages/DashboardPage.tsx`) has a thin top bar with `AppBrandHeader` and the file menu, and the layout below. It runs `useMetadataOperations` with no axis fields and a dispatch that drops sheet actions, so a dashboard opened first still loads the table's columns. |

@@ -9,7 +9,7 @@ import { refreshRelativeDateTimeFilters } from '../services/relativeDateTimeFilt
 import { sheetSyncBus } from '../services/sheetSyncBus';
 import { applyLayoutOp, clearSheet, createEmptyTile, isDashboard, sanitizeLayout } from '../utils/dashboardLayout';
 
-const STORAGE_KEY = 'data-slicer-sheets';
+const STORAGE_KEY = 'datafeta-sheets';
 
 /**
  * Clears sheet state from localStorage.

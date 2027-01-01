@@ -68,7 +68,10 @@ jobs:
           push: true
           provenance: false
           platforms: linux/amd64,linux/arm64
+          # The former name stays published: the VPS and the website's installer pull it.
           tags: |
+            ghcr.io/henrywiechert/datafeta:${{ github.sha }}
+            ghcr.io/henrywiechert/datafeta:latest
             ghcr.io/henrywiechert/data-slicer:${{ github.sha }}
             ghcr.io/henrywiechert/data-slicer:latest
 

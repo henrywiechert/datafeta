@@ -14,7 +14,7 @@ const datetimeFilter = (overrides: Partial<DateTimeFilterConfig> = {}): DateTime
 });
 
 const makeConfig = (configurations: Record<string, FilterConfig>) => ({
-  appName: 'data-slicer',
+  appName: 'datafeta',
   version: '1.0.0',
   sheets: [
     {

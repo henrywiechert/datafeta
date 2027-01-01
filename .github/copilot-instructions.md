@@ -58,7 +58,7 @@ npm run build                                # production build
 
 ```bash
 ./build-docker.sh                            # generates version files + builds image
-docker run -p 8000:8000 data-slicer          # API at /api/v1, frontend at /
+docker run -p 8000:8000 datafeta             # API at /api/v1, frontend at /
 ```
 
 ## Code Style

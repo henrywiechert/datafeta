@@ -139,8 +139,8 @@ async function recordSnippet(browser, baseURL, snippet) {
   await context.addInitScript(installOverlay);
   // The app's Dim theme (storage keys: src/theme/ThemeRoot.tsx).
   await context.addInitScript(() => {
-    localStorage.setItem('dataslicer.themeMode', 'dark');
-    localStorage.setItem('dataslicer.themeScheme-dark', 'dim');
+    localStorage.setItem('datafeta.themeMode', 'dark');
+    localStorage.setItem('datafeta.themeScheme-dark', 'dim');
   });
   const page = await context.newPage();
   const director = new Director(page);
