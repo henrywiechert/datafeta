@@ -25,6 +25,7 @@ const dispatch = jest.fn();
 const setSessionFilterMetadata = jest.fn();
 const setSessionFilterConfiguration = jest.fn();
 const setAndApplySessionFilterConfiguration = jest.fn();
+const updateSessionFilterField = jest.fn();
 
 const metadata = { fieldId: 'x', columnName: 'x', type: 'discrete' } as FilterMetadata;
 const config = { fieldId: 'x', columnName: 'x', type: 'discrete' } as FilterConfig;
@@ -36,6 +37,7 @@ beforeEach(() => {
     setSessionFilterMetadata,
     setSessionFilterConfiguration,
     setAndApplySessionFilterConfiguration,
+    updateSessionFilterField,
   });
   (useVisualizationContext as jest.Mock).mockReturnValue({ dispatch });
 });
@@ -65,6 +67,22 @@ describe('routing by filter scope', () => {
 
     expect(setAndApplySessionFilterConfiguration).toHaveBeenCalledWith('region', config);
     expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  test('a change of a session filter\'s field goes to the session store', () => {
+    const continuous: Field = { ...sessionField, flavour: 'continuous' };
+    render()({ type: 'UPDATE_FIELD', payload: continuous });
+
+    expect(updateSessionFilterField).toHaveBeenCalledWith(continuous);
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  test('a change of a sheet filter\'s field still goes to the visualization reducer', () => {
+    const action = { type: 'UPDATE_FIELD', payload: { ...sessionField, id: 'category' } };
+    render()(action);
+
+    expect(dispatch).toHaveBeenCalledWith(action);
+    expect(updateSessionFilterField).not.toHaveBeenCalled();
   });
 
   test('a sheet filter still goes to the visualization reducer', () => {

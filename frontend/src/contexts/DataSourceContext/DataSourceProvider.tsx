@@ -61,6 +61,7 @@ export interface DataSourceContextType {
   // ----- SESSION-FILTERS -----
   setSessionFilterFields: (fields: Field[]) => void;
   addSessionFilterField: (field: Field) => void;
+  updateSessionFilterField: (field: Field) => void;
   removeSessionFilterField: (fieldId: string) => void;
   setSessionFilterConfiguration: (fieldId: string, config: FilterConfig) => void;
   setAndApplySessionFilterConfiguration: (fieldId: string, config: FilterConfig) => void;
@@ -232,6 +233,10 @@ export function DataSourceProvider({ children }: { children: ReactNode }) {
     (field: Field) => dispatch({ type: 'ADD_SESSION_FILTER_FIELD', payload: field }),
     [],
   );
+  const updateSessionFilterField = useCallback(
+    (field: Field) => dispatch({ type: 'UPDATE_SESSION_FILTER_FIELD', payload: field }),
+    [],
+  );
   const removeSessionFilterField = useCallback(
     (fieldId: string) => dispatch({ type: 'REMOVE_SESSION_FILTER_FIELD', payload: fieldId }),
     [],
@@ -379,6 +384,7 @@ export function DataSourceProvider({ children }: { children: ReactNode }) {
       clearAllFieldAliases,
       setSessionFilterFields,
       addSessionFilterField,
+      updateSessionFilterField,
       removeSessionFilterField,
       setSessionFilterConfiguration,
       setAndApplySessionFilterConfiguration,
@@ -424,6 +430,7 @@ export function DataSourceProvider({ children }: { children: ReactNode }) {
       clearAllFieldAliases,
       setSessionFilterFields,
       addSessionFilterField,
+      updateSessionFilterField,
       removeSessionFilterField,
       setSessionFilterConfiguration,
       setAndApplySessionFilterConfiguration,

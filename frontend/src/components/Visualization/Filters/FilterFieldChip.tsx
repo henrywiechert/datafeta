@@ -19,7 +19,7 @@ import FilterControl from './FilterControl';
 import styles from './FilterFieldChip.module.css';
 import FieldChip from '../FieldChip';
 import { T } from '../../../theme/tokens';
-import { useVisualizationContext } from '../../../contexts/VisualizationContext';
+import { useFilterStoreDispatch } from '../../../hooks/useFilterStoreDispatch';
 import { useDataSource } from '../../../contexts/DataSourceContext';
 import { isWindowCalcAlias } from '../../../utils/windowCalcUtils';
 import type { FilterValueListFetchOptions } from '../../../hooks/useFilterMetadata';
@@ -74,7 +74,8 @@ const FilterFieldChip: React.FC<FilterFieldChipProps> = ({
 }) => {
   const [expanded, setExpanded] = useState(false);
   const [menuAnchorEl, setMenuAnchorEl] = useState<null | HTMLElement>(null);
-  const { dispatch } = useVisualizationContext();
+  // A global filter's field lives in the session store, not on the sheet.
+  const dispatch = useFilterStoreDispatch();
   const virtualTable = useDataSource().dataSource.virtualTable;
   const unionTableNames = useMemo(() => unionTableNamesOf(virtualTable), [virtualTable]);
   

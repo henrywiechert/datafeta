@@ -266,6 +266,15 @@ export function dataSourceReducer(
         sessionFilterFields: [...state.sessionFilterFields, action.payload],
       };
 
+    case 'UPDATE_SESSION_FILTER_FIELD':
+      if (!state.sessionFilterFields.some((f) => f.id === action.payload.id)) return state;
+      return {
+        ...state,
+        sessionFilterFields: state.sessionFilterFields.map((f) =>
+          f.id === action.payload.id ? action.payload : f,
+        ),
+      };
+
     case 'REMOVE_SESSION_FILTER_FIELD': {
       const fieldId = action.payload;
       const { [fieldId]: _c, ...remainingConfigs } = state.sessionFilterConfigurations;
