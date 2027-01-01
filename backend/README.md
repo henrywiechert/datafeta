@@ -78,6 +78,7 @@ backend/
 │   │   ├── table_context_builder.py
 │   │   ├── union_query_builder.py
 │   │   ├── virtual_column_builder.py
+│   │   ├── expression_parser.py          # Grammar of virtual column expressions
 │   │   ├── distinct_applier.py
 │   │   ├── field_reference_parser.py
 │   │   ├── contexts.py
@@ -179,6 +180,7 @@ The backend supports multiple concurrent users through **session-based state iso
 - **GET [`/api/v1/data/databases`](routers/data.py#L86)** - List databases via [`list_databases`](routers/data.py#L87)
 - **GET [`/api/v1/data/tables`](routers/data.py#L98)** - List tables via [`list_tables`](routers/data.py#L99)
 - **GET [`/api/v1/data/columns`](routers/data.py#L109)** - List columns via [`list_columns`](routers/data.py#L110)
+- **POST `/api/v1/data/virtual-column-check`** - Type of a virtual column, or why it cannot be used, via [`VirtualColumnCheckService`](services/virtual_column_check_service.py)
 - **POST [`/api/v1/data/distinct-count`](routers/data.py#L140)** - Cardinality queries via [`CardinalityService`](services/cardinality_service.py)
 
 ### Query Execution

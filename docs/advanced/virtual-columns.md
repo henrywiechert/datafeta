@@ -20,9 +20,10 @@ An expression can use this part of SQL:
 |---|---|
 | **Arithmetic** | `+`, `-`, `*`, `/`, `%` and parentheses |
 | **Numbers** | `ROUND(x, 2)`, `FLOOR(x)`, `CEIL(x)`, `ABS(x)`, `INT(x)` |
-| **Text** | `CONCAT(a, ' ', b)`, `UPPER(a)`, `LOWER(a)`, `LENGTH(a)`, `SUBSTRING(a, 1, 3)`, `SPLIT(a, '-', 1)` |
-| **Empty values** | `COALESCE(a, 'unknown')` puts a value of your own in their place |
-| **Conditions** | `CASE WHEN … THEN … ELSE … END` with `=`, `!=`, `<`, `<=`, `>`, `>=` |
+| **Text** | `a || b` or `CONCAT(a, ' ', b)`, `UPPER(a)`, `LOWER(a)`, `LENGTH(a)`, `SUBSTRING(a, 1, 3)`, `SPLIT(a, '-', 1)` |
+| **Empty values** | `COALESCE(a, 'unknown')` puts a value of your own in their place, `NULLIF(a, 0)` makes a value empty |
+| **Groups** | `CASE WHEN … THEN … ELSE … END`, also one inside another |
+| **Conditions** | `=`, `!=`, `<>`, `<`, `<=`, `>`, `>=`, `IN (…)`, `LIKE '…%'`, `BETWEEN … AND …`, `IS NULL`, joined with `AND`, `OR`, `NOT` |
 
 Examples, each for a column of its own:
 
@@ -43,14 +44,20 @@ CASE
 END
 ```
 
-- **Column names** with spaces or special characters need double quotes: `"Body mass (g)" / 1000`. **Insert column** in the dialog writes the name without them, so add them yourself. Text goes in single quotes.
-- **Several conditions:** join them with `&` (and) or `|` (or), each condition in parentheses: `CASE WHEN (country = 'DE') & (age > 30) THEN 'yes' ELSE 'no' END`.
-- **Function names** are written in capital letters.
-- **Not supported:** `AND`, `OR`, `IN`, `LIKE`, `BETWEEN`, `IS NULL`, `<>`, `||`, comments, a `CASE` inside another one, other functions, and other virtual columns.
+```sql
+CASE WHEN country IN ('DE', 'AT') AND age >= 18 THEN 'yes' ELSE 'no' END
+```
 
-Give the column a **name** and choose its **type**. For a number, choose **Numeric**: with **Auto**, the column counts as text. Then click **Create**. The column appears in the Fields panel, marked with **ƒ**, as a discrete Dimension.
+- **Column names** with spaces or special characters need double quotes: `"Body mass (g)" / 1000`. **Insert column** in the dialog adds them where they are needed. Text goes in single quotes.
+- **Not supported:** comments, other functions, and other virtual columns.
 
-To use a number as a Measure, right-click it and choose **Measure**. It starts as a count: choose **Continuous** and, under **Aggregation**, for example **avg**.
+Give the column a **name** and click **Create**. DataSlicer first checks the expression with the database. If something is wrong, the message appears below the expression, and nothing is saved.
+
+The column gets the **type** of its result. Choose another one under **Type** if you need it. Columns from before this check keep counting as text until you open and save them once.
+
+The column appears in the Fields panel, marked with **ƒ**, as a discrete Dimension.
+
+To use a number as a Measure, right-click it and choose **Measure**. It is summed up at first. To change that, choose for example **avg** under **Aggregation**.
 
 ---
 

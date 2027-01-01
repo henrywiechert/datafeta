@@ -109,6 +109,21 @@ class UnionQueryBuilder:
             columns.update({f"{name}.{column}": data_type for column, data_type in table_columns.items()})
         return columns
 
+    def _get_vc_source_map(
+        self, query_desc: QueryDescription, table_refs: List[Tuple[str, str]]
+    ) -> Dict[str, List[str]]:
+        """The source columns of each virtual column, by its name."""
+        if not query_desc.virtual_columns:
+            return {}
+        known_columns = {
+            column
+            for database, table in table_refs
+            for column in self._get_branch_columns(
+                database, table, query_desc.virtual_table.joined_tables
+            )
+        }
+        return get_virtual_column_source_fields(query_desc.virtual_columns, self._logger, known_columns)
+
     @staticmethod
     def _branch_virtual_table(
         virtual_table: VirtualTableDefinition, table_name: str
@@ -365,7 +380,7 @@ class UnionQueryBuilder:
         dialect = get_dialect(db_type)
 
         union_queries: List[str] = []
-        vc_source_map = get_virtual_column_source_fields(query_desc.virtual_columns, self._logger)
+        vc_source_map = self._get_vc_source_map(query_desc, table_refs)
 
         for database, table_name in table_refs:
             if hasattr(query_desc, "model_copy"):
@@ -492,7 +507,7 @@ class UnionQueryBuilder:
         dialect = get_dialect(db_type)
 
         union_queries: List[str] = []
-        vc_source_map = get_virtual_column_source_fields(query_desc.virtual_columns, self._logger)
+        vc_source_map = self._get_vc_source_map(query_desc, table_refs)
 
         for database, table_name in table_refs:
             if hasattr(query_desc, "model_copy"):
@@ -694,7 +709,9 @@ class UnionQueryBuilder:
                     merged_column_types[col_name] = col_type
         
         # Build map of virtual column source fields for determining availability per-table
-        vc_source_map = get_virtual_column_source_fields(query_desc.virtual_columns, self._logger)
+        vc_source_map = get_virtual_column_source_fields(
+            query_desc.virtual_columns, self._logger, merged_column_types.keys()
+        )
         
         # Build ordered field lists
         all_dimension_fields, all_measure_fields = self._build_field_lists(query_desc)

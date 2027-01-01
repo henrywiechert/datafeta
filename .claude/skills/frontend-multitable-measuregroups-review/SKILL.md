@@ -83,11 +83,11 @@ virtual columns (`VirtualColumnDefinition` → `VirtualColumnExpressionBuilder`)
 ### Step 2 — Virtual columns: injection surface (highest priority)
 
 User free-text SQL is the only place in the app where a user authors an expression that
-becomes SQL. Both sides validate with a **forbidden-keyword denylist** ([VirtualColumnEditor.tsx](../../frontend/src/components/VirtualColumns/VirtualColumnEditor.tsx) client-side; `_validate_expression` / `forbidden_keywords` in [virtual_column_builder.py](../../backend/services/query_components/virtual_column_builder.py) server-side, blocking DDL/DML + `--`,`/*`,`*/`).
-- **Denylists are bypassable by design** — confirm the *backend* is the enforcing boundary (client validation is UX only; a crafted API request bypasses the editor). A frontend-only check would be **Critical**.
-- Probe the denylist for gaps: stacked queries via something other than `;`, subqueries/`SELECT`, function-based exfiltration, comment variants, unicode/whitespace evasion. Note that PyPika parsing constrains the surface — confirm the parser (`_parse_expression`) rejects statements, not just keywords.
+becomes SQL. The backend parses it with its own grammar ([expression_parser.py](../../backend/services/query_components/expression_parser.py)) and builds the SQL from PyPika Terms; the keyword check in [VirtualColumnEditor.tsx](../../frontend/src/components/VirtualColumns/VirtualColumnEditor.tsx) only gives an earlier message.
+- Confirm the *backend* is the enforcing boundary (client validation is UX only; a crafted API request bypasses the editor). A frontend-only check would be **Critical**.
+- Probe the grammar for gaps: text that reaches SQL without becoming an escaped literal or a quoted identifier (type names in `CAST`, two minus signs in a row, quotes inside names), and functions outside the fixed table.
 - Confirm the expression is only ever used as a *projection term*, never interpolated into identifiers, table names, or executed standalone.
-Treat any path where an unvalidated/denylist-only expression reaches `get_sql()` execution
+Treat any path where an unparsed expression reaches `get_sql()` execution
 as the top finding. (OWASP A03 — Injection.)
 
 ### Step 3 — Virtual columns: FE↔BE expression parity + type

@@ -381,7 +381,7 @@
     2. VirtualColumnExpressionBuilder:
        • Parse expression: "Revenue - Cost"
        • Build PyPika expression tree
-       • Support operators: +, -, *, /, parentheses
+       • Support operators, conditions, CASE and a fixed list of functions
        • Support table-qualified refs: "table1.Revenue"
        • Cache expression for reuse
                               ↓
@@ -657,7 +657,7 @@ COMPLEXITY: Very High
    - Deduplication metadata
 
 4. **VirtualColumnExpressionBuilder** (Complexity: High)
-   - Expression parsing without full parser
+   - Expression parsing with its own grammar (`expression_parser.py`)
    - Table reference resolution
    - Multi-table context handling
 

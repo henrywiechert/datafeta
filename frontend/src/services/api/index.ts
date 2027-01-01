@@ -57,6 +57,7 @@ export const apiService = {
   getDateTimeRange: metadataApi.getDateTimeRange,
   getRowCount: metadataApi.getRowCount,
   getFieldStats: metadataApi.getFieldStats,
+  checkVirtualColumn: metadataApi.checkVirtualColumn,
 
   // Field profile ("Quick View")
   getFieldProfile: fieldProfileApi.getFieldProfile,

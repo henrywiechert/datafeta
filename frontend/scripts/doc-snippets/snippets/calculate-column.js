@@ -16,10 +16,6 @@ module.exports = {
     const name = d.page.locator('#virtual-column-name');
     await d.step('Give the column a name', name);
     await d.type(name, 'Bill_ratio');
-    const type = d.page.locator('#virtual-column-type');
-    await d.step('Choose Numeric for a number', type);
-    await d.click(type, { pauseAfter: 400 });
-    await d.click(d.app.option('Numeric'), { pauseAfter: 400 });
     const formula = d.page.locator('#expression-input');
     await d.step('Write the formula', formula);
     await d.type(formula, '"Bill length (mm)" / "Bill depth (mm)"', { delay: 45 });

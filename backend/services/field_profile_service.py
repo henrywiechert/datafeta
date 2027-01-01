@@ -391,11 +391,16 @@ class FieldProfileService:
         if virtual_table.joined_tables:
             return []
 
-        vc_sources = get_virtual_column_source_fields(request.virtualColumns, logger)
+        # Unknown schema: assume the column exists, as the union builder does.
+        branch_columns = [
+            (database, table, set(self._type_provider.get_types(database, table) or ()))
+            for database, table in self._resolve_source_branches(request)
+        ]
+        vc_sources = get_virtual_column_source_fields(
+            request.virtualColumns, logger, set().union(*(columns for _, _, columns in branch_columns))
+        )
         branches = []
-        for database, table in self._resolve_source_branches(request):
-            # Unknown schema: assume the column exists, as the union builder does.
-            columns = set(self._type_provider.get_types(database, table) or ())
+        for database, table, columns in branch_columns:
             if request.field in vc_sources:
                 present = can_compute_virtual_column(request.field, vc_sources, columns)
             else:

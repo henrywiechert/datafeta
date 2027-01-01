@@ -10,12 +10,14 @@ import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
 import { VirtualColumnDefinition } from '../../types';
 import { isBinnedField } from '../../utils/binningUtils';
-import VirtualColumnEditor from './VirtualColumnEditor';
+import VirtualColumnEditor, { VirtualColumnSource } from './VirtualColumnEditor';
 import styles from '../Visualization/FieldsPanel/FieldsPanel.module.css';
 
 interface VirtualColumnManagerProps {
   virtualColumns: VirtualColumnDefinition[];
   availableColumns: string[];
+  /** Where the columns come from, to check an expression against the data. */
+  source: VirtualColumnSource;
   onAdd: (column: VirtualColumnDefinition) => void;
   onEdit: (index: number, column: VirtualColumnDefinition) => void;
   onDelete: (index: number) => void;
@@ -26,6 +28,7 @@ interface VirtualColumnManagerProps {
 const VirtualColumnManager: React.FC<VirtualColumnManagerProps> = ({
   virtualColumns,
   availableColumns,
+  source,
   onAdd,
   onEdit,
   onDelete,
@@ -155,6 +158,7 @@ const VirtualColumnManager: React.FC<VirtualColumnManagerProps> = ({
           open={editorOpen}
           column={editingColumn}
           availableColumns={availableColumns}
+          source={source}
           existingNames={virtualColumns.map(c => c.name).filter((_, i) => i !== editingIndex)}
           onSave={handleSave}
           onCancel={handleCancel}

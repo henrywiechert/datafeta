@@ -9,11 +9,11 @@ Tag every finding with its pillar: **join | union | measureGroup | virtualColumn
 - [ ] `rg -n "UnionQueryBuilder|VirtualColumnExpressionBuilder|virtual_table|virtual_columns" backend/services/query_service.py`
 
 ## Step 2 — Virtual columns: injection surface (HIGHEST PRIORITY)
-- [ ] BE enforcing denylist: `rg -n "forbidden_keywords|_validate_expression|raise ValueError|--|/\*" backend/services/query_components/virtual_column_builder.py`
+- [ ] BE grammar (the boundary): read `backend/services/query_components/expression_parser.py`; only Terms may reach SQL, never the text
 - [ ] FE client denylist (UX only): `rg -n "dangerous|forbidden|keyword|toUpperCase|validateForm" frontend/src/components/VirtualColumns/VirtualColumnEditor.tsx`
-- [ ] Parser rejects statements not just keywords: `rg -n "_parse_expression|get_sql|Term" backend/services/query_components/virtual_column_builder.py`
+- [ ] Functions come from a fixed table: `rg -n "_FUNCTIONS|FunctionSpec|_cast" backend/services/query_components/virtual_column_builder.py`
 - [ ] Confirm expression is only a projection term: `rg -n "register_virtual_column|expression" backend/services/query_service.py`
-- [ ] **Verify the BE is the boundary** — is there any path that trusts the FE validation and skips `_validate_expression`?
+- [ ] **Verify the BE is the boundary** — is there any path that trusts the FE validation and skips `ExpressionParser`?
 
 ## Step 3 — Virtual columns: FE↔BE parity + type/cast
 - [ ] Frontend state of the expression: `rg -n "virtualColumn|expression" frontend/src/contexts/VisualizationContext/reducers/virtualColumnReducer.ts`

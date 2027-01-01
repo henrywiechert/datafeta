@@ -330,6 +330,20 @@ class DistinctCountRequest(BaseModel):
     filters: List[Filter] = Field(default_factory=list)
 
 
+class VirtualColumnCheckRequest(BaseModel):
+    """Request body for POST /virtual-column-check."""
+    virtualColumn: VirtualColumnDefinition
+    table: str
+    database: Optional[str] = None
+    virtualTable: Optional[VirtualTableDefinition] = None
+
+
+class VirtualColumnCheckResponse(BaseModel):
+    """The database type a virtual column has, or why it cannot be used."""
+    type: Optional[str] = None
+    error: Optional[str] = None
+
+
 class CountResponse(BaseModel):
     """Response body for count endpoints."""
     count: int

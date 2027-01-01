@@ -663,6 +663,26 @@ export const metadataApi = {
   },
 
   /**
+   * Ask the database whether a virtual column can be used and which type it has.
+   * Reads no rows. An `error` is meant for the author of the expression.
+   */
+  async checkVirtualColumn(
+    virtualColumn: VirtualColumnDefinition,
+    table: string,
+    database?: string,
+    virtualTable?: VirtualTableDefinition,
+  ): Promise<{ type: string | null; error: string | null }> {
+    const response = await fetchWithErrorHandling(`${API_BASE_URL}/virtual-column-check`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ virtualColumn, table, database, virtualTable }),
+    });
+    return response.json();
+  },
+
+  /**
    * Check whether a set of columns forms a unique key in a table
    */
   async checkKeyUniqueness(

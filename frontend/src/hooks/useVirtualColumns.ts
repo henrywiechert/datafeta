@@ -33,15 +33,16 @@ export function useVirtualColumns({
         const virtualFields: Field[] = virtualColumns.map((vc, index) => {
             // Check if this is a binned field
             const isBinned = isBinnedField(vc);
+            const outputType = vc.output_type ?? vc.inferred_type;
             
             // Map output type to data type
             let dataType: DataType;
             if (isBinned) {
                 // Binned fields are always numeric (result of FLOOR arithmetic)
                 dataType = 'float';
-            } else if (vc.output_type === 'numeric') {
+            } else if (outputType === 'numeric') {
                 dataType = 'float'; // Use float for numeric virtual columns
-            } else if (vc.output_type === 'datetime') {
+            } else if (outputType === 'datetime') {
                 dataType = 'datetime';
             } else {
                 dataType = 'string'; // Default to string for text
