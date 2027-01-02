@@ -15,6 +15,7 @@ import { planMapFacets } from '../../../../observable-plot-generator/chartTypes/
 import { validateRenderCost, isWithinAcceptedRenderCost, RenderCostValidation } from '../../../../observable-plot-generator/faceting/renderCostValidation';
 import { isTablePresentation } from '../../../../observable-plot-generator/chartTypes/chartTypePresentation';
 import { useFieldAliasLookup } from '../../../../hooks/useFieldDisplayName';
+import { getResultColumnName } from '../../../../utils/fieldUtils';
 import { ViewSpec } from '../../../../viewPlanner';
 import { devLog } from '../../../../utils/devLog';
 import { LOADING_CONFIG } from '../../../../config/loadingConfig';
@@ -35,6 +36,17 @@ const waitForPaint = () =>
     new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
     new Promise<void>((resolve) => setTimeout(resolve, 250)),
   ]);
+
+/**
+ * Whether the rows lack the column of a discrete dimension on an axis, as they do from the moment
+ * the field is dropped until its query returns. Its facets and categories would read "undefined".
+ */
+function lacksAxisDimension(queryResult: any, axisFields: Field[]): boolean {
+  const row = queryResult.rows?.[0];
+  return row !== undefined && axisFields.some(
+    (field) => field.type === 'dimension' && field.flavour === 'discrete' && row[getResultColumnName(field)] === undefined,
+  );
+}
 
 interface UseChartGenerationProps {
   xAxisFields: any[];
@@ -285,6 +297,17 @@ export const useChartGeneration = ({
 
     // Don't generate chart if we have fields but no query result yet
     if (!queryResult) {
+      return;
+    }
+
+    // The data on screen cannot show a field that was added since: keep its chart until the new data
+    // arrives. New data is always drawn, whatever it holds.
+    if (
+      displayedContextRef.current?.queryResult === queryResult
+      && lacksAxisDimension(queryResult, [...plannedX, ...plannedY])
+    ) {
+      pendingGenerationRef.current = null;
+      setFacetLimitWarning(null);
       return;
     }
 
