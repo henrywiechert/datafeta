@@ -11,6 +11,7 @@ import {
   TABLE_VALUES_BAND_TOP_PX,
   VALUES_BAND_LEFT_PX,
   VALUES_BAND_TOP_PX,
+  VERTICAL_SCROLLBAR_GUTTER_PX,
 } from '../../../../config/chartLayoutConfig';
 import { XAxisLabelStyle, YAxisLabelStyle, FacetLabelStyles, CategoryTickStyles } from '../../../../contexts/VisualizationContext/types';
 import { UserChartType } from '../../../../types';
@@ -34,7 +35,9 @@ import {
   resolveFacetTopValueHeights,
   sumTrackSizes,
 } from '../utils/layoutUtils';
+import { computeFacetTopValueHeights, resolveColumnWidthsPx } from '../utils/facetHeaderHeights';
 import { formatFacetAxisTitle } from '../utils/facetLabelUtils';
+import type { Dimensions } from './useContainerDimensions';
 
 export interface LayoutCalculations {
   layoutType: string;
@@ -80,6 +83,8 @@ export function useChartGridLayout(
   userCellHeight: number | null,
   rowHeightPx: number,
   vScrollRef: RefObject<HTMLDivElement>,
+  containerRef: RefObject<HTMLDivElement>,
+  containerDimensions: Dimensions,
   yAxisLabelStyle?: YAxisLabelStyle,
   xAxisLabelStyle?: XAxisLabelStyle,
   facetLabelStyles?: FacetLabelStyles,
@@ -185,31 +190,14 @@ export function useChartGridLayout(
       },
       isTableGrid ? TABLE_VALUES_BAND_LEFT_PX : VALUES_BAND_LEFT_PX,
     );
-    const topValueFallbackPx = isTableGrid
-      ? computeAutoFacetTopValueHeights(
-          colLevels,
-          effectiveFacetLabelStyles?.topValues ?? {
-            fontSize: 10,
-            orientation: 'horizontal',
-            heightPx: null,
-          },
-          TABLE_VALUES_BAND_TOP_PX,
-        )
-      : VALUES_BAND_TOP_PX;
 
     // Facet dimensions - use style overrides or fall back to constants
     const facetLeftHeaderPx = effectiveFacetLabelStyles?.leftHeader.widthPx ?? leftHeaderFallbackPx;
     const facetLeftValuesPx = effectiveFacetLabelStyles?.leftValues.widthPx ?? (leftValueFallbackPx[0] ?? VALUES_BAND_LEFT_PX);
-    const facetTopValuesPx = effectiveFacetLabelStyles?.topValues.heightPx ?? (Array.isArray(topValueFallbackPx) ? topValueFallbackPx[0] ?? VALUES_BAND_TOP_PX : topValueFallbackPx);
     const facetLeftValueWidthsPx = resolveFacetLeftValueWidths(
       yLevelsCount,
       effectiveFacetLabelStyles?.leftValues,
       leftValueFallbackPx,
-    );
-    const facetTopValueHeightsPx = resolveFacetTopValueHeights(
-      colLevels.length,
-      effectiveFacetLabelStyles?.topValues,
-      topValueFallbackPx,
     );
 
     // Axis-measure value bands (table-refactor only). A Y measure renders as a
@@ -228,6 +216,48 @@ export function useChartGridLayout(
 
     const leftLabelsPx = (hasRowFacets ? facetLeftHeaderPx + sumTrackSizes(facetLeftValueWidthsPx) : 0)
       + yMeasureBandTotalPx;
+
+    // Top header values are as high as their text, wrapped at the width of the columns. The
+    // gutters beside the columns depend on the row height, and that on the height of the headers:
+    // the rows of the whole container are used instead, so that the two cannot chase each other.
+    const topValuesStyle = effectiveFacetLabelStyles?.topValues ?? {
+      fontSize: 10,
+      orientation: 'horizontal' as const,
+      heightPx: null,
+    };
+    const minTopValuePx = isTableGrid ? TABLE_VALUES_BAND_TOP_PX : VALUES_BAND_TOP_PX;
+    let topValueFallbackPx: number[] = [];
+    if (colLevels.length > 0) {
+      const containerWidthPx = containerRef.current?.clientWidth || containerDimensions.width;
+      const containerHeightPx = containerRef.current?.clientHeight || containerDimensions.height;
+      const fullRowHeightPx = userCellHeight ?? Math.max(minRowPx, Math.floor(containerHeightPx / Math.max(1, rows)));
+      const fullRowHeights = getActualRowHeights(
+        inferRowSizes(grid, rows, rowSizes, userCellHeight, fullRowHeightPx),
+        fullRowHeightPx,
+      );
+      const besideColumnsPx = leftLabelsPx
+        + computeDynamicYLabelColPx(grid, fullRowHeightPx, yAxisLabelStyle)
+        + computeDynamicYAxisGutterPx(grid, rows, categoryTickStyles?.yWidthPx ?? null, yAxisLabelStyle?.categoryFontSize, fullRowHeights)
+        + VERTICAL_SCROLLBAR_GUTTER_PX;
+      topValueFallbackPx = computeFacetTopValueHeights(
+        colLevels,
+        grid.headers?.cols?.orderedValueTuples ?? [],
+        baseCols,
+        resolveColumnWidthsPx(columns, columnSizes, userCellWidth, minColumnPx, containerWidthPx - besideColumnsPx),
+        topValuesStyle,
+        minTopValuePx,
+      );
+      if (isTableGrid) {
+        const tablePx = computeAutoFacetTopValueHeights(colLevels, topValuesStyle, minTopValuePx);
+        topValueFallbackPx = topValueFallbackPx.map((height, depth) => Math.max(height, tablePx[depth]));
+      }
+    }
+    const facetTopValuesPx = topValuesStyle.heightPx ?? topValueFallbackPx[0] ?? VALUES_BAND_TOP_PX;
+    const facetTopValueHeightsPx = resolveFacetTopValueHeights(
+      colLevels.length,
+      effectiveFacetLabelStyles?.topValues,
+      topValueFallbackPx,
+    );
 
     // Dynamic gutters
     const dynamicYAxisPx = computeDynamicYAxisGutterPx(grid, rows, categoryTickStyles?.yWidthPx ?? null, yAxisLabelStyle?.categoryFontSize, actualRowHeights);
@@ -296,6 +326,8 @@ export function useChartGridLayout(
     userCellHeight,
     rowHeightPx,
     vScrollRef,
+    containerRef,
+    containerDimensions,
     yAxisLabelStyle,
     xAxisLabelStyle,
     facetLabelStyles,

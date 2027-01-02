@@ -56,7 +56,7 @@ export interface FacetTopValuesLabelStyle {
   fontSize: number;  // 8-26, default 10
   orientation: 'horizontal' | 'vertical' | 'angled';
   orientationByDepth?: Array<'horizontal' | 'vertical' | 'angled'>;
-  heightPx: number | null;  // null = auto (VALUES_BAND_TOP_PX), or manual override
+  heightPx: number | null;  // null = auto (fits the text), or manual override
   heightPxByDepth?: Array<number | null>;
   horizontalAlign?: FacetLabelAlign;
   verticalAlign?: FacetLabelAlign;

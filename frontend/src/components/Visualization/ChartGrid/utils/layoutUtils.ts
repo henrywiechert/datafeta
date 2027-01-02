@@ -291,7 +291,7 @@ export function getEffectiveFacetLabelStyles(
 // line-height across the fallback font stack with a little slack; at the
 // default 12px it yields exactly the 20px bands the grid used before header
 // sizing became font-aware, so existing charts do not shift.
-const FACET_HEADER_LINE_HEIGHT_EM = 1.3;
+export const FACET_HEADER_LINE_HEIGHT_EM = 1.3;
 const FACET_HEADER_PADDING_PX = 4;
 
 // Auto-sized header bands are capped so a long "Dim A | Dim B | Dim C" title
