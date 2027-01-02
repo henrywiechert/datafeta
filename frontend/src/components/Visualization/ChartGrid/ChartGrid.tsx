@@ -168,6 +168,8 @@ const ChartGrid: React.FC<ChartGridProps> = ({
     userCellHeight,
     rowHeightPx,
     vScrollRef,
+    containerRef,
+    containerDimensions,
     axisLabelStyles.yAxis,
     axisLabelStyles.xAxis,
     facetLabelStyles,
