@@ -85,7 +85,7 @@ function buildSeriesMarks(
   params: Required<Pick<DensityParams, 'filled' | 'opacity' | 'strokeWidth'>>,
   fallbackColor: string,
   colorColumnName?: string,
-): Plot.Markish[] {
+): { marks: Plot.Markish[]; curveData?: any[] } {
   const { filled, opacity, strokeWidth } = params;
   const marks: Plot.Markish[] = [];
 
@@ -93,7 +93,7 @@ function buildSeriesMarks(
     const curveData = series.flatMap((s) =>
       s.points.map((p) => ({ ...p, [colorColumnName]: s.category })),
     );
-    if (curveData.length === 0) return marks;
+    if (curveData.length === 0) return { marks };
 
     marks.push(Plot.line(curveData, {
       x: 'x',
@@ -114,7 +114,7 @@ function buildSeriesMarks(
         className: 'overlay-no-tooltip',
       }));
     }
-    return marks;
+    return { marks, curveData };
   }
 
   for (const s of series) {
@@ -138,7 +138,7 @@ function buildSeriesMarks(
     }
   }
 
-  return marks;
+  return { marks };
 }
 
 /**
@@ -214,6 +214,13 @@ export function buildDensityOptions(params: DensityBuildParams): Plot.PlotOption
 
   const yDomain: [number, number] = [0, yMax * 1.05];
 
+  const { marks, curveData } = buildSeriesMarks(
+    xDomain ? series.map((s) => ({ ...s, points: extendToDomain(s.points, xDomain) })) : series,
+    resolvedParams,
+    fallbackColor,
+    colorField?.flavour === 'discrete' ? colorColumnName : undefined,
+  );
+
   const plotOptions: Plot.PlotOptions = {
     x: {
       label: valueLabel,
@@ -224,13 +231,10 @@ export function buildDensityOptions(params: DensityBuildParams): Plot.PlotOption
       ...densityAxis,
       domain: yDomain,
     } as any,
-    marks: buildSeriesMarks(
-      xDomain ? series.map((s) => ({ ...s, points: extendToDomain(s.points, xDomain) })) : series,
-      resolvedParams,
-      fallbackColor,
-      colorField?.flavour === 'discrete' ? colorColumnName : undefined,
-    ),
+    marks,
   };
+  // The curves bind their points, not the query's rows; the color legend finds their category here.
+  if (curveData) (plotOptions as any).__seriesHighlightData = curveData;
 
   // Facet cells share the highest peak per field, unless Y is independent (harmonizeLineChartDomains).
   attachLineDomainMetadata({ plotOptions, axis: 'y', column: valueColumn, domain: yDomain });

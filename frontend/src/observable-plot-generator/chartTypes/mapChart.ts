@@ -142,7 +142,7 @@ export interface MapOptionsInput {
    */
   overRegions?: boolean;
   /** Regions filled under the points, once their rows are there. */
-  regions?: Omit<RegionFillInput, 'tiles' | 'noteLine'> | null;
+  regions?: Omit<RegionFillInput, 'tiles' | 'noteLine' | 'underPoints'> | null;
 }
 
 export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
@@ -302,7 +302,7 @@ export function buildMapOptions(input: MapOptionsInput): Plot.PlotOptions {
   // same points and gets the regions appended once they resolve.
   const tooltipData: any[] = regions ? [...budgeted] : budgeted;
   const regionLayer = regions
-    ? createRegionFillLayer({ ...regions, tiles, noteLine: shownNote ? 1 : 0 }, tooltipData)
+    ? createRegionFillLayer({ ...regions, tiles, noteLine: shownNote ? 1 : 0, underPoints: true }, tooltipData)
     : null;
 
   const plotOptions: Plot.PlotOptions = { marks: dataMarks };

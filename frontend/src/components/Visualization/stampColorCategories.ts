@@ -112,6 +112,8 @@ export function stampColorCategories(
   const fieldName: string | undefined = options.__colorCategoryField;
   const data: any[] | undefined =
     options.__seriesHighlightData || options.__customTooltip?.data;
+  // Marks may bind items that wrap their row (a map's regions).
+  const rowOf: (datum: any) => any = options.__seriesHighlightRow ?? ((datum) => datum);
   if (!fieldName) return;
 
   // Inside a grid/axis/frame group: an ancestor below the plot matches.
@@ -134,7 +136,7 @@ export function stampColorCategories(
     const datum = resolveDatum(el, data);
     if (!datum) continue;
 
-    el.setAttribute('data-cat', encodeCatValue(datum[fieldName]));
+    el.setAttribute('data-cat', encodeCatValue(rowOf(datum)[fieldName]));
   }
 
   // --- Series-end labels ---

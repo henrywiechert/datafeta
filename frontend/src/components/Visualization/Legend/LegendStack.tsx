@@ -2,6 +2,9 @@
 import React from 'react';
 import styles from './LegendStack.module.css';
 
+/** Marks the legends, whose swatches the series highlight must not dim. */
+export const LEGEND_STACK_ATTR = 'data-legend-stack';
+
 interface LegendStackProps {
   children: React.ReactNode;
 }
@@ -17,7 +20,7 @@ interface LegendStackProps {
  * while every other one committed on release.
  */
 const LegendStack: React.FC<LegendStackProps> = ({ children }) => (
-  <div className={styles.stackContainer}>
+  <div className={styles.stackContainer} {...{ [LEGEND_STACK_ATTR]: '' }}>
     <div className={styles.stackContent}>
       {children}
     </div>

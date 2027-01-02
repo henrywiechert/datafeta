@@ -35,6 +35,7 @@ import type { ChartViewport } from '../viewport/chartViewport';
 import { deriveColorScaleInfo, ColorScaleInfo, resolveColorForRow } from '../utils/colorSchemeUtils';
 import type { TooltipField } from '../../types/tooltip';
 import { createTooltipFieldsGetter } from '../utils/tooltipUtils';
+import { OVERLAY_NO_HIGHLIGHT_CLASS } from '../overlays/types';
 import { addMapFrame, mapCreditMark } from './mapFrame';
 import { cellNoteMark } from '../utils/cellNote';
 
@@ -66,6 +67,8 @@ export interface RegionFillInput {
   tiles?: MapTileConfig | null;
   /** Line of the cell's corner notes for this layer's notes (above another note). */
   noteLine?: number;
+  /** The regions lie under points: the color legend then highlights the points, not the regions. */
+  underPoints?: boolean;
 }
 
 export interface ChoroplethOptionsInput extends RegionFillInput {
@@ -161,6 +164,7 @@ export function createRegionFillLayer(input: RegionFillInput, items: any[] = [])
     facetFields = [],
     tiles = null,
     noteLine = 0,
+    underPoints = false,
   } = input;
   const note = (text: string, title?: string) => cellNoteMark(text, title, noteLine);
 
@@ -255,6 +259,7 @@ export function createRegionFillLayer(input: RegionFillInput, items: any[] = [])
         fillOpacity: !tiles ? 1 : colorField && colorInfo ? FILL_OPACITY_OVER_TILES : PLAIN_FILL_OPACITY_OVER_TILES,
         stroke: T.chartPlotBg,
         strokeWidth: 0.5,
+        ...(underPoints && { className: OVERLAY_NO_HIGHLIGHT_CLASS }),
       }),
     ];
     if (shapeSet) {
@@ -333,6 +338,7 @@ export function buildChoroplethOptions(input: ChoroplethOptionsInput): Plot.Plot
     data: items,
     getFields: layer.tooltipFields,
   };
+  (plotOptions as any).__seriesHighlightRow = (item: RegionItem) => item.row;
 
   return plotOptions;
 }
