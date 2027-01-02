@@ -67,14 +67,14 @@ How the events are found:
 
 ## Sort Order (Bar Charts)
 
-Right-click the measure on its axis (on a tablet: double-tap it) and open **Bar Sort Order**:
+Right-click the measure on its axis and open **Bar Sort Order**:
 
 - **None (Natural Order)** — bars appear in the natural data order.
 - **Ascending ↑** / **Descending ↓** — bars are sorted by the value of this measure.
 
 ### Order of categories
 
-Right-click a category on an axis, or a facet header, to change the order of its field (on a tablet: tap it, then **More…**):
+Right-click a category on an axis, or a facet header, to change the order of its field:
 
 - **Sort ascending** / **Sort descending** — by name, number or date. Empty values come last.
 - **Sort by value ↑ / ↓** — the same as the setting above, for charts that support it.

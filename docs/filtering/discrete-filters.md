@@ -71,9 +71,8 @@ take effect immediately and appear as a filter on the shelf:
   selected value cannot be excluded this way.
 
 On a category axis, click a category to select it. Ctrl/Cmd + click adds or removes one, Shift + click selects a range,
-and a right-click opens the menu. On a tablet, every tap adds or removes a category and the actions appear next to the
-axis. Escape or a click elsewhere clears the selection. With the keyboard, move with the arrow keys, select with Space
-and open the menu with Enter.
+and a right-click opens the menu. Escape or a click elsewhere clears the selection. With the keyboard, move with the
+arrow keys, select with Space and open the menu with Enter.
 
 Facet headers are selected in the same way, except with the keyboard.
 

@@ -48,13 +48,6 @@ Bars, heatmaps and other charts without such an axis only support *Zoom to a ran
 `Ctrl` / `⌘` + click adds to a selection. On categories, facet headers and fields, `Shift` + click selects a range.
 Drag categories or facet headers to reorder them, and selected fields to place them together.
 
-## On a tablet
-
-- **Place a field:** tap it and choose where it goes. Double-tap it for its menu.
-- **Details of a point:** tap it.
-- **Categories and facet headers:** tap them; the actions appear beside them.
-- **Enlarge a facet:** double-tap it.
-
 ---
 
 ## Keyboard shortcuts

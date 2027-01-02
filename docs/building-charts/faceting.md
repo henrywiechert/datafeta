@@ -49,9 +49,8 @@ DataFeta renders all charts with shared axis scales so values are directly compa
 Each sub-chart has a label at the top (column facet) or left (row facet) showing the facet value. For long text values the labels are truncated — hover to see the full value.
 
 Click a header to select it; Ctrl/Cmd + click and Shift + click select several. A right-click opens a menu to keep only or
-exclude the selected values, to sort the facets, and to change the style of the labels. On a tablet, tap the headers; the
-actions appear next to them. With the mouse, drag a header to move the facet, in nested headers within its group. The
-same value then moves in all groups. See [Order of categories](chart-customization.md#order-of-categories).
+exclude the selected values, to sort the facets, and to change the style of the labels. Drag a header to move the facet,
+in nested headers within its group. The same value then moves in all groups. See [Order of categories](chart-customization.md#order-of-categories).
 
 ### Lines between facets
 
