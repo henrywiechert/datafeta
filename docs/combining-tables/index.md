@@ -20,7 +20,7 @@ The fields of both tables are now in **Fields**, with the table's name in front.
 1. Beside **Union**, choose the second table.
 2. Click **+**.
 
-Charts you have already made include the new rows at once. To tell the tables apart, drag **_source_table** to **Color** or to an axis (on a tablet: tap it and choose the place). Columns that only one table has stay empty for the rows of the other.
+Charts you have already made include the new rows at once. To tell the tables apart, drag **_source_table** to **Color** or to an axis. Columns that only one table has stay empty for the rows of the other.
 
 With ClickHouse, choose the database and the table instead, and click **+**. You can also add the same tables of a whole database in one step. [More about unions](../advanced/joins.md#unions)
 

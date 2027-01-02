@@ -11,7 +11,7 @@ A sheet holds one chart. Use several sheets to look at your data in different wa
 - **Rename or delete:** right-click the tab. A sheet is deleted at once, and you cannot undo it.
 - **Change the order:** drag the tabs.
 
-Instead of right-clicking, you can click **⋮** beside the tabs, for example on a tablet. It works on the open sheet. [More about sheets](../advanced/multi-sheet.md)
+Instead of right-clicking, you can click **⋮** beside the tabs. It works on the open sheet. [More about sheets](../advanced/multi-sheet.md)
 
 ## Filter all sheets at once
 

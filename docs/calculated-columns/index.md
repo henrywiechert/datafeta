@@ -11,7 +11,7 @@ You can make new columns out of the ones you have: a ratio, a group, a range. Th
 3. Write the formula. **Insert column** adds the name of a column for you.
 4. Click **Create**. If something is wrong with the formula, a message tells you what.
 
-Column names with spaces or special characters need double quotes, as in `"Bill length (mm)"`. The new column is marked with **ƒ** and starts as a discrete dimension. Right-click it (on a tablet: double-tap it) to change that. A number or a date can for example become **Continuous**. [What a formula can contain](../advanced/virtual-columns.md#sql-expressions)
+Column names with spaces or special characters need double quotes, as in `"Bill length (mm)"`. The new column is marked with **ƒ** and starts as a discrete dimension. Right-click it to change that. A number or a date can for example become **Continuous**. [What a formula can contain](../advanced/virtual-columns.md#sql-expressions)
 
 ## Sort rows into groups
 
@@ -31,7 +31,7 @@ Text goes in single quotes. Combine conditions with **AND** and **OR**. Drag the
 
 <video src="../assets/snippets/create-bins.webm" poster="../assets/snippets/create-bins.png" controls loop muted playsinline width="100%"></video>
 
-1. Right-click a number in **Fields** (on a tablet: double-tap it) and choose **Create Bins…**.
+1. Right-click a number in **Fields** and choose **Create Bins…**.
 2. Choose the width. The preview shows how the rows spread.
 3. Click **Create** and drag the bins to the **X axis**.
 
@@ -39,7 +39,7 @@ With a count on the **Y axis**, this is a histogram. For a count, right-click an
 
 ## Group dates
 
-Dates need no formula. Right-click a date field (on a tablet: double-tap it):
+Dates need no formula. Right-click a date field:
 
 - **Timeline Parts** puts the dates into steps along the time, such as every month of every year.
 - **Distinct Parts** puts the same part of all dates together, such as all Mondays.
