@@ -14,7 +14,7 @@ module.exports = {
 
   async record(d) {
     await d.step('Drop a dimension in front of the first', d.app.shelfField('x', 'Species'));
-    await d.drag(d.app.field('Island'), d.app.shelf('x'), { targetPosition: { x: 6, y: 16 }, pauseAfter: 200 });
+    await d.drag(d.app.field('Island'), d.app.shelf('x'), { targetPosition: { x: 45, y: 16 }, pauseAfter: 200 });
     await d.endStep();
     await d.app.waitForChart();
     await d.app.restCursor();

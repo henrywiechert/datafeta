@@ -15,6 +15,20 @@
 
 ---
 
+## Large datasets
+
+<video src="assets/snippets/large-dataset.webm" poster="assets/snippets/large-dataset.png" controls loop muted playsinline width="100%"></video>
+
+Explore hundreds of millions of rows in seconds. The clip shows 440 million New York taxi trips in a ClickHouse database: distance against fare, then one chart for each rate. The flat fare to JFK Airport stands out as a straight line. The clip runs in real time, with the database on the same computer.
+
+- **The database does the work.** It reads every row, and your browser receives only what the chart needs. How long that takes depends on your database server.
+- **Scatter plots show a sample.** Rows with the same position become one point. If more than 50,000 points are left, the chart draws a random selection of them, and the **S** next to the number of rows lights up. [More about scatter plots](building-charts/chart-types.md#scatter-plot)
+- **Use ClickHouse for tables of this size.** An uploaded file can have at most 1 GB. [Connect to ClickHouse](getting-started/connecting-data.md#clickhouse)
+
+*Data: [TLC Trip Record Data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page), NYC Taxi & Limousine Commission, without trips that have implausible distances or fares.*
+
+---
+
 ## Quick Start
 
 1. Open DataFeta in your browser.
