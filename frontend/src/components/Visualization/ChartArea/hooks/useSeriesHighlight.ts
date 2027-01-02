@@ -2,6 +2,7 @@
 import { useEffect, useId, useRef, RefObject } from 'react';
 import { SERIES_END_LABEL_CLASS } from '../../../../observable-plot-generator/utils/seriesEndLabels';
 import { encodeCatValue } from '../../stampColorCategories';
+import { LEGEND_STACK_ATTR } from '../../Legend/LegendStack';
 import { OVERLAY_NO_HIGHLIGHT_CLASS } from '../../../../observable-plot-generator/overlays/types';
 
 // ---------------------------------------------------------------------------
@@ -73,13 +74,15 @@ function buildHighlightCSS(values: any[], instanceId: string): string {
     `${hlSel} svg line.chart-mark--highlighted`,
   ];
 
-  // 4. Never dim grid / axis / frame decoration
+  // 4. Never dim grid / axis / frame decoration, nor the legends
   const protectSelectors = [
     `${hlSel} svg [aria-label*="grid" i] *`,
     `${hlSel} svg [aria-label*="axis" i] *`,
     `${hlSel} svg [aria-label*="frame" i] *`,
     // Overlays that summarise the cell or aggregate rows (reference lines, hexbin).
     `${hlSel} svg g.${OVERLAY_NO_HIGHLIGHT_CLASS} *`,
+    // The legends sit in the container too: their size and shape swatches are no marks.
+    `${hlSel} [${LEGEND_STACK_ATTR}] svg *`,
   ];
 
   const rules: string[] = [

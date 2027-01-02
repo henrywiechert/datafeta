@@ -430,6 +430,21 @@ function generatePlotCore(context: ChartGenerationContext, overrides?: ChartType
 }
 
 /**
+ * Inject the color category field name into each plot's options so
+ * ObservablePlot can stamp per-element `data-cat` attributes after
+ * rendering.  This enables the series-highlight hook to match by
+ * category value instead of fill colour (which breaks when the
+ * palette wraps and multiple categories share the same colour).
+ */
+function declareColorCategory(plots: PlotResult['plots'], colorField: Field | null | undefined): void {
+  if (colorField?.flavour !== 'discrete') return;
+  const colorCatField = getResultColumnName(colorField);
+  for (const plot of plots) {
+    (plot.options as any).__colorCategoryField = colorCatField;
+  }
+}
+
+/**
  * Internal chart generation that returns the legacy `PlotResult` used by the
  * faceting / chart-type pipeline. Public callers should use `generatePlot`,
  * which collapses this into a `GridResultModel` at the boundary.
@@ -527,6 +542,7 @@ function generatePlotAsResult(context: ChartGenerationContext, overrides?: Chart
       ) {
         const gridResult = generator(effectiveContext);
         applyChartViewport(gridResult.plots, effectiveContext.chartViewport);
+        declareColorCategory(gridResult.plots, effectiveContext.color?.field);
         return gridResult;
       }
       if (descriptor?.clearWhenNotAllowed) {
@@ -593,17 +609,7 @@ function generatePlotAsResult(context: ChartGenerationContext, overrides?: Chart
       }
     }
 
-    // Inject the color category field name into each plot's options so
-    // ObservablePlot can stamp per-element `data-cat` attributes after
-    // rendering.  This enables the series-highlight hook to match by
-    // category value instead of fill colour (which breaks when the
-    // palette wraps and multiple categories share the same colour).
-    if (effectiveContext.color?.field?.flavour === 'discrete') {
-      const colorCatField = getResultColumnName(effectiveContext.color.field);
-      for (const plot of result.plots) {
-        (plot.options as any).__colorCategoryField = colorCatField;
-      }
-    }
+    declareColorCategory(result.plots, effectiveContext.color?.field);
 
     return result;
 
