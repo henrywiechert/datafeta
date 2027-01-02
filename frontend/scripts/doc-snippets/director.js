@@ -70,6 +70,30 @@ class Director {
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   }
 
+  /**
+   * Nudge the pointer until the drop target holds still. Chromium refuses a drop when the element under
+   * the pointer has just changed, and a shelf changes it itself by drawing its insertion mark there.
+   */
+  async _settleDrop() {
+    await this.page.evaluate(() => {
+      window.movesOnTarget = null;
+      if (window.countsDragEvents) return;
+      window.countsDragEvents = true;
+      // Capturing, because some targets stop these events.
+      window.addEventListener('dragenter', () => { window.movesOnTarget = 0; }, true);
+      window.addEventListener('dragover', () => { window.movesOnTarget += 1; }, true);
+    });
+    for (let i = 1; i <= 40; i++) {
+      await this.page.mouse.move(this.pos.x + (i % 2), this.pos.y);
+      const moves = await this.page.evaluate(() => new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.movesOnTarget)));
+      }));
+      // No such events at all: the app moves this element itself, like a dashboard tile.
+      if (moves >= 3 || (moves === null && i >= 3)) return;
+    }
+    throw new Error('The drop target does not hold still: pick another targetPosition');
+  }
+
   /** Glide the pointer to a point; ~60 events/s so the video shows real motion. */
   async moveToPoint(x, y, { duration } = {}) {
     const from = this.pos;
@@ -132,6 +156,7 @@ class Director {
       await this.moveTo(target, { duration: 900 });
     }
     await this.pause(200);
+    await this._settleDrop();
     await this.page.mouse.up();
     await this.pause(pauseAfter);
   }
@@ -226,6 +251,29 @@ class Director {
       box ? captionBesideHtml(text, box, this.page.viewportSize()) : captionHtml(text),
     );
     await this.pause(900);
+  }
+
+  /**
+   * Enlarge the page around `target` until zoomOut(); captions keep their size. The left edge stays
+   * in place, because what is worth a close-up sits in the panels there.
+   */
+  async zoomIn(target, { scale = 2.4, ms = 900 } = {}) {
+    const { y } = await this._center(target);
+    await this.page.evaluate(({ originY, factor, duration }) => {
+      Object.assign(document.body.style, {
+        transformOrigin: `0 ${originY}px`, transition: `transform ${duration}ms ease-in-out`, transform: `scale(${factor})`,
+      });
+    }, { originY: y, factor: scale, duration: ms });
+    await this.page.waitForTimeout(ms + 100);
+  }
+
+  /** Back to the whole page. Leaves no transform behind: it would shift menus and drags. */
+  async zoomOut({ ms = 900 } = {}) {
+    await this.page.evaluate(() => { document.body.style.transform = 'scale(1)'; });
+    await this.page.waitForTimeout(ms + 100);
+    await this.page.evaluate(() => {
+      Object.assign(document.body.style, { transform: '', transformOrigin: '', transition: '' });
+    });
   }
 
   /** Take the caption away, so that it does not cover the result. */
@@ -374,6 +422,21 @@ class AppSteps {
   /** The table picker of the Data Source card. */
   tablePicker() {
     return this.page.getByPlaceholder('Search Table');
+  }
+
+  /** The divider right of the middle panel. Its centre holds the button that collapses the panel. */
+  middlePanelDivider() {
+    return this.page.getByRole('separator', { name: 'Resize Properties panel' });
+  }
+
+  /** The + that adds the picked table (ClickHouse connections). */
+  addTableButton() {
+    return this.page.getByRole('button', { name: 'Add table', exact: true });
+  }
+
+  /** The "rows · columns" figure beside a selected table. */
+  tableSize() {
+    return this.page.locator('[class*="SelectedTablesList_stats"]').first();
   }
 
   /** The picker for a further table to stack on the first (file and SQLite connections). */
@@ -604,6 +667,27 @@ class AppSteps {
     await this.option(table).click();
     await this.waitForFields();
     await this.setMiddlePanelWidth();
+  }
+
+  /** Connect to a ClickHouse server (clickhouse://user:pass@host:port) and pick a database, for setup. */
+  async connectClickHouse(connectionString, database) {
+    await this.page.goto('/');
+    await this.page.locator('select').first().selectOption('clickhouse');
+    await this.page.getByPlaceholder('clickhouse://user:pass@host:port/db').fill(connectionString);
+    await this.connectButton().click();
+    await this.page.getByRole('link', { name: 'Go to Visualization' }).click();
+    await this.page.getByPlaceholder(/Database/i).first().click();
+    await this.option(database).click();
+  }
+
+  /** Wait until the query has answered and its chart is drawn, for charts that take seconds. */
+  async waitForDrawnChart(action) {
+    const answered = this.page.waitForResponse(/\/query-arrow/, { timeout: 30000 });
+    await action();
+    await answered;
+    await this.d.pause(500);
+    await this.page.getByText('Processing...').waitFor({ state: 'hidden', timeout: 30000 });
+    await this.waitForChart();
   }
 
   /** Open a sheet of a bundled sample dataset (backend/demo_datasets), for setup. */

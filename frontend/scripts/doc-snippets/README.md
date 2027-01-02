@@ -27,6 +27,15 @@ means it gets a new session.
 `save-snapshot`, `open-snapshot` and `share-link` save a snapshot. With `DOC_SNIPPETS_URL` it ends up in the
 store of that app, so record these three with the recorder's own backend, one after the other.
 
+`large-dataset` shows a table of hundreds of millions of rows and is skipped unless `DOC_CLICKHOUSE_URL`
+names a ClickHouse server that holds it. [load-taxi-trips.sh](load-taxi-trips.sh) loads the table, about 309
+million trips for these two years; the clip in the manual was recorded with 440 million:
+
+```bash
+scripts/doc-snippets/load-taxi-trips.sh 2014 2015
+DOC_CLICKHOUSE_URL=clickhouse://user:pass@localhost:8123 npm run doc-snippets -- large-dataset
+```
+
 ## Embedding in the manual
 
 Write the path relative to the Markdown file, as in a Markdown link. From
@@ -46,6 +55,8 @@ Add `snippets/<name>.js`:
 
 ```js
 module.exports = {
+  // Optional: skip the snippet unless this variable is set.
+  // needsEnv: 'DOC_CLICKHOUSE_URL',
   // Not recorded: get the app into the starting state quickly.
   async setup(d) {
     await d.app.openSample('penguins', 'Scatter plot');
@@ -76,6 +87,7 @@ follow it:
 | `d.press(key)` | keyboard shortcut |
 | `d.chooseFiles(input, names)` | click a file input and answer the chooser; paths are relative to this folder |
 | `d.moveTo(locator)` / `d.moveToPoint(x, y)` | point at something |
+| `d.zoomIn(locator)` / `d.zoomOut()` | close-up of something small at the left of the page, and back |
 | `d.step(text, target)` | name the next step in a caption beside `target`; it stays until the next step |
 | `d.endStep()` | take the caption away, so that it does not cover the result |
 | `d.caption(text)` | caption bar at the bottom of the frame, for a fixed time |

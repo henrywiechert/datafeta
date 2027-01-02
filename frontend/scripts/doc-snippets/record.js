@@ -163,9 +163,18 @@ async function recordSnippet(browser, baseURL, snippet) {
   return [video, poster];
 }
 
+/** Leave out snippets whose data is not at hand: `needsEnv` names the variable that points to it. */
+function withData(snippets) {
+  return snippets.filter(({ name, needsEnv }) => {
+    if (!needsEnv || process.env[needsEnv]) return true;
+    console.warn(`- ${name} skipped: ${needsEnv} is not set`);
+    return false;
+  });
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const snippets = loadSnippets(args.names);
+  const snippets = withData(loadSnippets(args.names));
   fs.mkdirSync(OUT_DIR, { recursive: true });
 
   let server = { url: undefined, stop: () => {} };
